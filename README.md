@@ -7,24 +7,23 @@
 
 **Shamata** (`v1.0.0`) is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring — designed in a calm **Warm Studio** aesthetic with flexible, dockable panels in both **Dark** and **Light** modes.
 
-### Showcase — Warm Dark Studio & Crisp Light Studio
+### Showcase 
 
-**Dark Studio (Warm Walnut)**
-![Shamata Dark Studio Workbench](docs/screenshots/shamata-dark-studio.png)
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/c3465bcc-c524-46a1-8a10-da1091a6354f" />
 
-**Light Studio (Nordic Ice)**
-![Shamata Light Studio Workbench](docs/screenshots/shamata-light-studio.png)
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/da237318-3f05-4e96-8b77-fb65370f0525" />
 
-**Live Multi-Engine Analysis (WDL, Narrow Path & PV Arrows)**
-![Shamata Live Multi-Engine Analysis](docs/screenshots/shamata-multi-engine-analysis.png)
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/73f13bd8-7242-429b-984d-d887cc8a6d0a" />
 
-**Database Browser, Position Search & Instant Sparring**
-<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/5dc44380-2367-4144-803c-8c9143323510" />
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/feffe3ce-6650-4d19-9b78-b06d71545f20" />
 
-<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/c83950fb-4d0d-428e-a2c8-5671ad8f5d44" />
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/50726967-4a92-4c36-a024-32caa731bbc6" />
 
-**Custom Themes**
-<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/55056808-76f0-46dd-b8cb-cb0ffd9ed574" />
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/d5b6dd29-f4d3-4cb9-961a-3d7d47d4f217" />
+
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/0911daf0-115c-4d2e-9994-6f5ab89f0790" />
+
+<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/df6264c1-277a-4597-9ae9-95f3b1ad2d9f" />
 
 ---
 
