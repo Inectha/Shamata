@@ -19,6 +19,7 @@ import { BoardSetupModal } from './components/BoardSetupModal';
 import { ChessBoardPanel } from './components/ChessBoardPanel';
 import {
   applyCustomThemeCssVars,
+  BOARD_THEMES,
   DEFAULT_CUSTOM_THEME,
   PieceMaterialDefs,
 } from './components/ChessPieces';
@@ -628,10 +629,15 @@ export const App: React.FC = () => {
   // Appearance, Sound & GM Study Mode state
   const [uiTheme, setUiTheme] = useState<UiThemeId>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.UI_THEME);
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    return saved === 'light' || saved === 'dark' || saved === 'dark_cool' || saved === 'light_cool'
+      ? saved
+      : 'dark';
   });
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', uiTheme);
+    const isLight = uiTheme === 'light' || uiTheme === 'light_cool';
+    const isCool = uiTheme === 'dark_cool' || uiTheme === 'light_cool';
+    document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-tone', isCool ? 'cool' : 'warm');
   }, [uiTheme]);
 
   const [pieceSet, setPieceSet] = useState<PieceSetId>(
@@ -2477,11 +2483,21 @@ export const App: React.FC = () => {
   const handleChangeBoardTheme = useCallback((theme: BoardThemeId) => {
     setBoardTheme(theme);
     localStorage.setItem(STORAGE_KEYS.BOARD_THEME, theme);
+    const meta = BOARD_THEMES[theme];
+    if (meta?.recommendedAccent) {
+      setCustomTheme((prev) => ({ ...prev, accentColor: meta.recommendedAccent! }));
+    }
   }, []);
 
   const handleChangeUiTheme = useCallback((theme: UiThemeId) => {
     setUiTheme(theme);
     localStorage.setItem(STORAGE_KEYS.UI_THEME, theme);
+    const coolAccent = theme === 'light_cool' ? '#3D7AB5' : '#5E9ED6';
+    const warmAccent = '#C99A5B';
+    setCustomTheme((prev) => ({
+      ...prev,
+      accentColor: theme === 'dark_cool' || theme === 'light_cool' ? coolAccent : warmAccent,
+    }));
   }, []);
 
   const handleToggleSound = useCallback(() => {

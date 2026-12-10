@@ -45,9 +45,10 @@
 - **Play vs. Local UCI or Cloud Engines:** Configure time controls, Elo limits, and Polyglot `.bin` opening books, or click **Spar** right beneath the board to play out any analysis position immediately — followed by 1-click **Post-Mortem**.
 
 ### 4. Theme Studio & Open-Source Download Hub
+- **4 Studio Environments & Dynamic Accents:** Choose between **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Light Studio (Warm Parchment)**, and **Light Studio (Cool Porcelain)** — with accent colors that dynamically harmonize with your chosen board theme or custom palette.
 - **10 Board Themes & 5 Piece Sets:** Includes **Newspaper Print** (B&W diagonal hatching), **DGT Rosewood**, **Warm Walnut**, **Nordic Ice**, and custom color pickers with **Woodgrain & Relief**, **Polished Marble**, and **Newspaper** textures.
 - **1-Click Open-Source Download Hub (`File → Open-Source Download Hub`):** Automatically download and install **This Week in Chess (TWIC)**, **PGN Mentor GM Collections**, **Lichess Broadcasts**, **9 Polyglot `.bin` opening books**, and **9 free open-source UCI engines**.
-- **Bilingual UI & Session Resume:** Switch seamlessly between **English** and **Nederlands**, Dark & Light Studio themes, and resume right where you left off.
+- **Bilingual UI & Session Resume:** Switch seamlessly between **English** and **Nederlands**, across all four Warm & Cool Studio themes, and resume right where you left off.
 
 ---
 

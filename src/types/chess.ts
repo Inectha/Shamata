@@ -1,5 +1,5 @@
 export type LanguageId = 'en' | 'nl';
-export type UiThemeId = 'dark' | 'light';
+export type UiThemeId = 'dark' | 'dark_cool' | 'light' | 'light_cool';
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
 export type PieceSetId = 'atelier' | 'staunty' | 'tournament' | 'royal_wood' | 'custom_tint';

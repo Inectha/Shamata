@@ -310,9 +310,19 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           onSelect={() => runAction(() => onChangeUiTheme('dark'))}
                         />
                         <MenuItem
+                          label={t(lang, 'uiThemeDarkCool')}
+                          checked={uiTheme === 'dark_cool'}
+                          onSelect={() => runAction(() => onChangeUiTheme('dark_cool'))}
+                        />
+                        <MenuItem
                           label={t(lang, 'uiThemeLight')}
                           checked={uiTheme === 'light'}
                           onSelect={() => runAction(() => onChangeUiTheme('light'))}
+                        />
+                        <MenuItem
+                          label={t(lang, 'uiThemeLightCool')}
+                          checked={uiTheme === 'light_cool'}
+                          onSelect={() => runAction(() => onChangeUiTheme('light_cool'))}
                         />
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'chessPieces')} />
@@ -488,11 +498,27 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
       {/* Right: Quick Light/Dark Toggle + Window Controls */}
       <div className="app-no-drag flex items-center gap-1">
         <button
-          onClick={() => onChangeUiTheme(uiTheme === 'dark' ? 'light' : 'dark')}
-          title={uiTheme === 'dark' ? t(lang, 'uiThemeLight') : t(lang, 'uiThemeDark')}
+          onClick={() => {
+            const order: UiThemeId[] = ['dark', 'dark_cool', 'light', 'light_cool'];
+            const next = order[(order.indexOf(uiTheme) + 1) % order.length];
+            onChangeUiTheme(next);
+          }}
+          title={
+            uiTheme === 'dark'
+              ? t(lang, 'uiThemeDarkCool')
+              : uiTheme === 'dark_cool'
+                ? t(lang, 'uiThemeLight')
+                : uiTheme === 'light'
+                  ? t(lang, 'uiThemeLightCool')
+                  : t(lang, 'uiThemeDark')
+          }
           className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#C99A5B]"
         >
-          {uiTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+          {uiTheme === 'dark' || uiTheme === 'dark_cool' ? (
+            <Sun className="h-3.5 w-3.5" />
+          ) : (
+            <Moon className="h-3.5 w-3.5" />
+          )}
         </button>
 
         {isElectron && (

@@ -1299,5 +1299,6 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
 
     const marbleLight = getSquareSurfaceStyle(BOARD_THEMES.slate, true, 'marble');
     expect(String(marbleLight.background)).toContain('linear-gradient(118deg');
+    expect(BOARD_THEMES.nordic.recommendedAccent).toBe('#5E9ED6');
   });
 });

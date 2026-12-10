@@ -101,7 +101,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 {(
                   [
                     { id: 'dark' as const, label: isNl ? 'Donker Studio (Warm)' : 'Dark Studio (Warm)' },
+                    { id: 'dark_cool' as const, label: isNl ? 'Donker Studio (Koel)' : 'Dark Studio (Cool)' },
                     { id: 'light' as const, label: isNl ? 'Licht Studio (Perkament)' : 'Light Studio (Parchment)' },
+                    { id: 'light_cool' as const, label: isNl ? 'Licht Studio (Koel)' : 'Light Studio (Cool)' },
                   ] as const
                 ).map((tOpt) => (
                   <button

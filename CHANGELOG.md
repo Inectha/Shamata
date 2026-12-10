@@ -16,6 +16,7 @@ All notable changes to **Shamata** are documented in this file.
   - **Repertoire Studio & SRS Drill**: chapter management, PGN import/merge, full prefix move-tree context during drills, random sideline training from move 1, and novelty/deviation scanner.
 - **Play & Spar Mode**:
   - Spar against local UCI engines or **Cloud Engines** (with automatic local UCI fallback), Elo limiter, time controls, and instant **Spar from Current Position** directly beneath the board, plus 1-click **Post-Mortem**.
+- **4 Studio Environments & Dynamic Accent Colors**: **Dark Warm**, **Dark Cool (Midnight)**, **Light Warm (Parchment)**, and **Light Cool (Porcelain)** with automatic accent harmonization.
 - **Theme & Color Studio**:
   - **10 Board Themes** (including **Newspaper Print** B&W hatching), **5 Piece Sets**, **Woodgrain / Marble / Newspaper** square textures & relief, **DGT Rosewood** & color presets, and live custom color pickers.
 - **Open-Source Download Hub**:

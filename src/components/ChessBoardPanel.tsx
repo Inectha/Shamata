@@ -1076,26 +1076,26 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       {t(lang, 'interfaceTheme')}
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <button
-                        onClick={() => onChangeUiTheme('dark')}
-                        className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
-                          uiTheme === 'dark'
-                            ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                            : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                        }`}
-                      >
-                        {lang === 'nl' ? 'Donker' : 'Dark Studio'}
-                      </button>
-                      <button
-                        onClick={() => onChangeUiTheme('light')}
-                        className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
-                          uiTheme === 'light'
-                            ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                            : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                        }`}
-                      >
-                        {lang === 'nl' ? 'Licht' : 'Light Studio'}
-                      </button>
+                      {(
+                        [
+                          { id: 'dark' as const, label: lang === 'nl' ? 'Donker Warm' : 'Dark Warm' },
+                          { id: 'dark_cool' as const, label: lang === 'nl' ? 'Donker Koel' : 'Dark Cool' },
+                          { id: 'light' as const, label: lang === 'nl' ? 'Licht Warm' : 'Light Warm' },
+                          { id: 'light_cool' as const, label: lang === 'nl' ? 'Licht Koel' : 'Light Cool' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          onClick={() => onChangeUiTheme(opt.id)}
+                          className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
+                            uiTheme === opt.id
+                              ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                              : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
                     </div>
                   </div>
 

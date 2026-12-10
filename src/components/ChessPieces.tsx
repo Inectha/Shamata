@@ -100,6 +100,7 @@ export interface BoardThemeMeta {
   lastMoveDark: string;
   border: string;
   defaultTexture?: BoardTextureId;
+  recommendedAccent?: string;
 }
 
 export function getSquareSurfaceStyle(
@@ -162,6 +163,7 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     lastMoveLight: 'rgba(201, 154, 91, 0.42)',
     lastMoveDark: 'rgba(201, 154, 91, 0.48)',
     border: '#2C2622',
+    recommendedAccent: '#C99A5B',
   },
   slate: {
     id: 'slate',
@@ -246,6 +248,7 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     lastMoveLight: 'rgba(94, 194, 183, 0.42)',
     lastMoveDark: 'rgba(94, 194, 183, 0.48)',
     border: '#2D3944',
+    recommendedAccent: '#5E9ED6',
   },
   amber: {
     id: 'amber',
@@ -275,6 +278,7 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {
     lastMoveDark: 'rgba(195, 150, 62, 0.42)',
     border: '#1A1A1A',
     defaultTexture: 'newspaper',
+    recommendedAccent: '#68788C',
   },
   custom: {
     id: 'custom',

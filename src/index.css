@@ -172,3 +172,105 @@ html[data-theme="light"] [data-eval-bar="true"] {
   background-color: #23201D !important;
   border-color: #2E2B28 !important;
 }
+
+/* ============================================================================
+   Cool Studio Environments ("Cool Midnight" & "Cool Porcelain") + Dynamic Accents
+   ============================================================================ */
+html[data-theme="dark"][data-tone="cool"],
+html[data-theme="dark"][data-tone="cool"] body,
+html[data-theme="dark"][data-tone="cool"] #root {
+  background-color: #0E131A;
+  color: #E3ECF5;
+}
+
+html[data-theme="dark"][data-tone="cool"] .dockview-theme-shamata {
+  --dv-paneview-active-outline-color: var(--shamata-accent, #5E9ED6);
+  --dv-drag-over-background-color: rgba(94, 158, 214, 0.16);
+  --dv-drag-over-border-color: var(--shamata-accent, #5E9ED6);
+  --dv-background-color: #0E131A;
+  --dv-group-view-background-color: #151C26;
+  --dv-tabs-and-actions-container-background-color: #111720;
+  --dv-activegroup-visiblepanel-tab-background-color: #151C26;
+  --dv-activegroup-hiddenpanel-tab-background-color: #111720;
+  --dv-inactivegroup-visiblepanel-tab-background-color: #131923;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: #111720;
+  --dv-tab-divider-color: #1E2836;
+  --dv-activegroup-visiblepanel-tab-color: #E7F0FA;
+  --dv-activegroup-hiddenpanel-tab-color: #8CA0B6;
+  --dv-inactivegroup-visiblepanel-tab-color: #BDCBDD;
+  --dv-inactivegroup-hiddenpanel-tab-color: #778BA2;
+  --dv-separator-border: #222D3D;
+  --dv-paneview-header-border-color: #222D3D;
+}
+
+html[data-theme="dark"][data-tone="cool"] .dockview-theme-shamata .dv-groupview {
+  border-color: #222D3D;
+}
+
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#141312\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#151413\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#161514\] {
+  background-color: #10161E !important;
+}
+
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#181715\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1A1917\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1B1A18\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1C1B19\] {
+  background-color: #141B25 !important;
+}
+
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1E1D1B\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1F1E1C\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#211E1B\] {
+  background-color: #17202B !important;
+}
+
+html[data-theme="light"][data-tone="cool"],
+html[data-theme="light"][data-tone="cool"] body,
+html[data-theme="light"][data-tone="cool"] #root {
+  background-color: #E6ECF4;
+  color: #18222E;
+}
+
+html[data-theme="light"][data-tone="cool"] .dockview-theme-shamata {
+  --dv-paneview-active-outline-color: var(--shamata-accent, #3D7AB5);
+  --dv-drag-over-background-color: rgba(61, 122, 181, 0.16);
+  --dv-drag-over-border-color: var(--shamata-accent, #3D7AB5);
+  --dv-background-color: #E6ECF4;
+  --dv-group-view-background-color: #F4F7FB;
+  --dv-tabs-and-actions-container-background-color: #EBF0F7;
+  --dv-activegroup-visiblepanel-tab-background-color: #F4F7FB;
+  --dv-activegroup-hiddenpanel-tab-background-color: #EBF0F7;
+  --dv-inactivegroup-visiblepanel-tab-background-color: #EFF4FA;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: #EBF0F7;
+  --dv-tab-divider-color: #D2DCE8;
+  --dv-activegroup-visiblepanel-tab-color: #18222E;
+  --dv-activegroup-hiddenpanel-tab-color: #5C6F84;
+  --dv-inactivegroup-visiblepanel-tab-color: #36475A;
+  --dv-inactivegroup-hiddenpanel-tab-color: #6B7F94;
+  --dv-separator-border: #CBD6E4;
+  --dv-paneview-header-border-color: #CBD6E4;
+}
+
+html[data-theme="light"][data-tone="cool"] .dockview-theme-shamata .dv-groupview {
+  border-color: #CBD6E4;
+}
+
+/* Dynamic accent harmonization in Cool Studio & custom accent mode */
+html[data-tone="cool"] .dockview-theme-shamata .dv-tab.dv-active-tab {
+  box-shadow: inset 0 2px 0 0 var(--shamata-accent, #5E9ED6) !important;
+}
+
+html[data-tone="cool"] .text-\[\#C99A5B\],
+html[data-tone="cool"] .text-\[\#E8BF84\] {
+  color: var(--shamata-accent, #5E9ED6) !important;
+}
+
+html[data-tone="cool"] .bg-\[\#C99A5B\] {
+  background-color: var(--shamata-accent, #5E9ED6) !important;
+}
+
+html[data-tone="cool"] .border-\[\#C99A5B\] {
+  border-color: var(--shamata-accent, #5E9ED6) !important;
+}
