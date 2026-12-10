@@ -18,8 +18,8 @@
 **Live Multi-Engine Analysis (WDL, Narrow Path & PV Arrows)**
 ![Shamata Live Multi-Engine Analysis](docs/screenshots/shamata-multi-engine-analysis.png)
 
-**Database, Repertoire, Syzygy 7 & Opponent Scouting**
-![Shamata Database and Repertoire Workbench](docs/screenshots/shamata-database-repertoire.png)
+**Database Browser, Position Search & Instant Sparring**
+![Shamata Database Browser and Preparation](docs/screenshots/shamata-database-browser.png)
 
 ---
 

@@ -98,9 +98,15 @@ function createMainWindow(): void {
                 tab.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
                 tab.click();
               }
+              setTimeout(() => {
+                const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+                  b.textContent?.includes('DB Browser')
+                );
+                if (btn) btn.click();
+              }, 600);
             })()`
           );
-        }, 1600);
+        }, 1500);
       }
       setTimeout(async () => {
         try {
