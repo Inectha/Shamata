@@ -1,4 +1,4 @@
-# Shamata — Grandmaster Chess Analysis & Preparation Studio
+# Shamata — Chess Analysis & Preparation Studio
 
 ![Version](https://img.shields.io/badge/version-1.0.0-C99A5B?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square)
