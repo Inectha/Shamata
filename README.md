@@ -10,7 +10,7 @@
 ### Showcase — Warm Dark Studio & Crisp Light Studio
 
 **Dark Studio (Warm Walnut)**
-![Shamata Dark Studio Workbench](docs/screenshots/shamata-studio-main.png)
+![Shamata Dark Studio Workbench](docs/screenshots/shamata-dark-studio.png)
 
 **Light Studio (Nordic Ice)**
 ![Shamata Light Studio Workbench](docs/screenshots/shamata-light-studio.png)
