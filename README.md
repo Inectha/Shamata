@@ -5,9 +5,15 @@
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square)
 ![Tests](https://img.shields.io/badge/tests-24%20passing-4E7A5B?style=flat-square)
 
-**Shamata** (`v1.0.0`) is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring — designed in a calm **Warm Studio** aesthetic with flexible, dockable panels.
+**Shamata** (`v1.0.0`) is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring — designed in a calm **Warm Studio** aesthetic with flexible, dockable panels in both **Dark** and **Light** modes.
 
-![Shamata Grandmaster Studio Workbench](docs/screenshots/shamata-studio-main.png)
+### Showcase — Warm Dark Studio & Crisp Light Studio
+
+**Dark Studio (Warm Walnut)**
+![Shamata Dark Studio Workbench](docs/screenshots/shamata-studio-main.png)
+
+**Light Studio (Nordic Ice)**
+![Shamata Light Studio Workbench](docs/screenshots/shamata-light-studio.png)
 
 ---
 

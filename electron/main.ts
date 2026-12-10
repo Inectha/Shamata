@@ -68,9 +68,15 @@ function createMainWindow(): void {
   });
 
   const screenshotArg = process.argv.find((a) => a.startsWith('--verify-screenshot='));
+  const verifyLight = process.argv.includes('--verify-light');
   if (screenshotArg) {
     const targetPath = screenshotArg.slice('--verify-screenshot='.length);
     mainWindow.webContents.once('did-finish-load', () => {
+      if (verifyLight) {
+        void mainWindow?.webContents.executeJavaScript(
+          `if (localStorage.getItem('shamata.uiTheme.v1') !== 'light') { localStorage.setItem('shamata.uiTheme.v1', 'light'); location.reload(); }`
+        );
+      }
       setTimeout(async () => {
         try {
           if (mainWindow && !mainWindow.isDestroyed()) {
@@ -81,7 +87,7 @@ function createMainWindow(): void {
           uciManager?.disposeAll();
           app.quit();
         }
-      }, 3200);
+      }, verifyLight ? 4500 : 3200);
     });
   }
 
