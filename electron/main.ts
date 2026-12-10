@@ -69,6 +69,8 @@ function createMainWindow(): void {
 
   const screenshotArg = process.argv.find((a) => a.startsWith('--verify-screenshot='));
   const verifyLight = process.argv.includes('--verify-light');
+  const verifyActionArg = process.argv.find((a) => a.startsWith('--verify-action='));
+  const verifyAction = verifyActionArg ? verifyActionArg.slice('--verify-action='.length) : '';
   if (screenshotArg) {
     const targetPath = screenshotArg.slice('--verify-screenshot='.length);
     mainWindow.webContents.once('did-finish-load', () => {
@@ -76,6 +78,29 @@ function createMainWindow(): void {
         void mainWindow?.webContents.executeJavaScript(
           `if (localStorage.getItem('shamata.uiTheme.v1') !== 'light') { localStorage.setItem('shamata.uiTheme.v1', 'light'); location.reload(); }`
         );
+      } else if (verifyAction === 'analysis') {
+        setTimeout(() => {
+          void mainWindow?.webContents.executeJavaScript(
+            `(() => {
+              const btn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Start');
+              if (btn) btn.click();
+            })()`
+          );
+        }, 1400);
+      } else if (verifyAction === 'database') {
+        setTimeout(() => {
+          void mainWindow?.webContents.executeJavaScript(
+            `(() => {
+              const tabs = Array.from(document.querySelectorAll('.dv-tab'));
+              const tab = tabs.find((el) => el.textContent?.includes('Database & Repertoire'));
+              if (tab) {
+                tab.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+                tab.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
+                tab.click();
+              }
+            })()`
+          );
+        }, 1600);
       }
       setTimeout(async () => {
         try {
@@ -87,7 +112,7 @@ function createMainWindow(): void {
           uciManager?.disposeAll();
           app.quit();
         }
-      }, verifyLight ? 4500 : 3200);
+      }, verifyLight || verifyAction ? 5200 : 3200);
     });
   }
 

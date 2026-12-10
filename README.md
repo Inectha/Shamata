@@ -15,6 +15,12 @@
 **Light Studio (Nordic Ice)**
 ![Shamata Light Studio Workbench](docs/screenshots/shamata-light-studio.png)
 
+**Live Multi-Engine Analysis (WDL, Narrow Path & PV Arrows)**
+![Shamata Live Multi-Engine Analysis](docs/screenshots/shamata-multi-engine-analysis.png)
+
+**Database, Repertoire, Syzygy 7 & Opponent Scouting**
+![Shamata Database and Repertoire Workbench](docs/screenshots/shamata-database-repertoire.png)
+
 ---
 
 ## Key Capabilities
