@@ -1,0 +1,73 @@
+# Shamata — Grandmaster Chess Analysis & Preparation Studio
+
+![Version](https://img.shields.io/badge/version-1.0.0-C99A5B?style=flat-square)
+![License](https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-24%20passing-4E7A5B?style=flat-square)
+
+**Shamata** (`v1.0.0`) is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring — designed in a calm **Warm Studio** aesthetic with flexible, dockable panels.
+
+![Shamata Grandmaster Studio Workbench](docs/screenshots/shamata-studio-main.png)
+
+---
+
+## Key Capabilities
+
+### 1. Multi-Engine UCI & Cloud Analysis Studio
+- **Simultaneous Local UCI Engines:** Run multiple engines side by side (e.g. Stockfish, Leela Chess Zero, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with individual toggle switches, distinct PV arrow colors, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement** detection.
+- **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
+- **Horizon Minimax:** Multi-layer interactive tree exploration with consensus scoring, swing detection, custom branch labels, and saved exploration projects.
+- **Tactical & Strategic Overlays:** Null-Move **Threat Analysis (`T`)**, **X-Ray Telemetry (`X`)** for hanging pieces, passed pawns, and open files, **Blindfold Calculation Mode (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
+
+### 2. Persistent Database, Scouting & Repertoire Studio
+- **SHDB v3 Disk-Backed Database:** Import large PGN archives in background workers without UI freezes, browse with infinite scroll, and search by **exact position**, **pawn structure**, material patterns, or player/Elo/ECO filters.
+- **Opponent Scouting & PDF Dossiers:** Generate opening profiles and export printable **PDF Dossiers** with board diagrams and statistics.
+- **Repertoire Studio & SRS Drill:** Organize White/Black repertoire chapters, import/merge PGNs, drill lines with full prefix move-tree context, train random opponent sidelines from move 1, and scan databases for novelties and deviations.
+
+### 3. Play & Spar Mode
+- **Play vs. Local UCI or Cloud Engines:** Configure time controls, Elo limits, and Polyglot `.bin` opening books, or click **Spar** right beneath the board to play out any analysis position immediately — followed by 1-click **Post-Mortem**.
+
+### 4. Theme Studio & Open-Source Download Hub
+- **10 Board Themes & 5 Piece Sets:** Includes **Newspaper Print** (B&W diagonal hatching), **DGT Rosewood**, **Warm Walnut**, **Nordic Ice**, and custom color pickers with **Woodgrain & Relief**, **Polished Marble**, and **Newspaper** textures.
+- **1-Click Open-Source Download Hub (`File → Open-Source Download Hub`):** Automatically download and install **This Week in Chess (TWIC)**, **PGN Mentor GM Collections**, **Lichess Broadcasts**, **9 Polyglot `.bin` opening books**, and **9 free open-source UCI engines**.
+- **Bilingual UI & Session Resume:** Switch seamlessly between **English** and **Nederlands**, Dark & Light Studio themes, and resume right where you left off.
+
+---
+
+## Quick Start
+
+### End Users (Windows, No Coding Required)
+1. Download or clone this repository.
+2. Double-click **`Start Shamata.bat`** in the project folder.
+3. Open **File → Open-Source Download Hub...** to fetch free engines (Stockfish, Lc0, etc.), Polyglot books, and TWIC / GM PGN databases in one click.
+
+### Developers
+```bash
+npm install
+npm start       # Build Electron + Vite bundle and launch desktop app
+npm run dev     # Launch Vite HMR dev server + Electron
+npm test        # Run the Vitest test suite (24 tests)
+```
+
+---
+
+## Keyboard Shortcuts
+
+| Key | Action |
+| --- | --- |
+| `←` / `→` | Step backward / forward |
+| `↑` / `↓` | Switch variations |
+| `Space` | Start / pause engine analysis |
+| `T` | Toggle Null-Move Threat arrow |
+| `X` | Toggle Strategic X-Ray overlay |
+| `B` | Toggle Blindfold Calculation mode |
+| `F` | Flip chessboard |
+| `Ctrl+K` / `Cmd+K` | Open Command Palette |
+| `F1` | Open In-App Grandmaster Manual |
+
+---
+
+## Documentation & License
+- **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Full walkthrough of every studio module.
+- **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes for `v1.0.0`.
+- **[License (LICENSE)](LICENSE)** — Released under the **MIT License**.

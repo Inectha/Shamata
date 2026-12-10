@@ -1,0 +1,174 @@
+﻿@import "tailwindcss";
+@import "dockview/dist/styles/dockview.css";
+@import "./lightTheme.css";
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+    --font-display: 'Cormorant Garamond', Georgia, serif;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #141312;
+    color: #ECE7DF;
+    font-family: var(--font-sans);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Electron frameless titlebar drag helpers */
+.app-drag-region {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Subtle Warm Studio Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #181715;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #332F2B;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #4A443D;
+}
+
+/* Custom Dockview Warm Studio Theme */
+.dockview-theme-shamata {
+  --dv-paneview-active-outline-color: #C99A5B;
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-drag-over-background-color: rgba(201, 154, 91, 0.16);
+  --dv-drag-over-border-color: #C99A5B;
+  --dv-tabs-container-scrollbar-color: #38332E;
+  --dv-icon-hover-background-color: rgba(236, 231, 223, 0.08);
+  --dv-floating-box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --dv-overlay-z-index: 999;
+
+  --dv-background-color: #141312;
+  --dv-group-view-background-color: #1E1D1B;
+  --dv-tabs-and-actions-container-background-color: #181715;
+
+  --dv-activegroup-visiblepanel-tab-background-color: #1E1D1B;
+  --dv-activegroup-hiddenpanel-tab-background-color: #181715;
+  --dv-inactivegroup-visiblepanel-tab-background-color: #1C1B19;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: #181715;
+
+  --dv-tab-divider-color: #262320;
+  --dv-activegroup-visiblepanel-tab-color: #F2ECE1;
+  --dv-activegroup-hiddenpanel-tab-color: #9A938A;
+  --dv-inactivegroup-visiblepanel-tab-color: #CFC8BC;
+  --dv-inactivegroup-hiddenpanel-tab-color: #857E75;
+
+  --dv-separator-border: #2B2824;
+  --dv-paneview-header-border-color: #2B2824;
+}
+
+.dockview-theme-shamata .dv-groupview {
+  border: 1px solid #2B2824;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.dockview-theme-shamata .dv-tab.dv-active-tab {
+  box-shadow: inset 0 2px 0 0 #C99A5B;
+  font-weight: 500;
+}
+
+.dockview-theme-shamata .dv-tab {
+  padding: 0 12px;
+  letter-spacing: 0.01em;
+}
+
+/* ============================================================================
+   Light Studio Theme ("Warm Parchment" — ChessBase / Archival Paper Aesthetic)
+   ============================================================================ */
+html[data-theme="light"],
+html[data-theme="light"] body,
+html[data-theme="light"] #root {
+  background-color: #EDE6DA;
+  color: #241F1A;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #ECE5D9;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #C9BFAE;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #B3A793;
+}
+
+html[data-theme="light"] .dockview-theme-shamata {
+  --dv-paneview-active-outline-color: #A67638;
+  --dv-drag-over-background-color: rgba(166, 118, 56, 0.16);
+  --dv-drag-over-border-color: #A67638;
+  --dv-tabs-container-scrollbar-color: #CFC6B7;
+  --dv-icon-hover-background-color: rgba(36, 31, 26, 0.08);
+  --dv-floating-box-shadow: 0 16px 40px rgba(36, 31, 26, 0.22);
+
+  --dv-background-color: #EAE2D5;
+  --dv-group-view-background-color: #FAF7F1;
+  --dv-tabs-and-actions-container-background-color: #EFE9DE;
+
+  --dv-activegroup-visiblepanel-tab-background-color: #FAF7F1;
+  --dv-activegroup-hiddenpanel-tab-background-color: #EFE9DE;
+  --dv-inactivegroup-visiblepanel-tab-background-color: #F4EFE6;
+  --dv-inactivegroup-hiddenpanel-tab-background-color: #EFE9DE;
+
+  --dv-tab-divider-color: #DDD4C6;
+  --dv-activegroup-visiblepanel-tab-color: #221D18;
+  --dv-activegroup-hiddenpanel-tab-color: #70665B;
+  --dv-inactivegroup-visiblepanel-tab-color: #4A423A;
+  --dv-inactivegroup-hiddenpanel-tab-color: #7A7064;
+
+  --dv-separator-border: #D7CEC0;
+  --dv-paneview-header-border-color: #D7CEC0;
+}
+
+html[data-theme="light"] .dockview-theme-shamata .dv-groupview {
+  border-color: #D7CEC0;
+}
+
+html[data-theme="light"] .dockview-theme-shamata .dv-tab.dv-active-tab {
+  box-shadow: inset 0 2px 0 0 #A67638;
+}
+
+
+/* Eval bar keeps its own true black/white contrast in both themes */
+html[data-theme="light"] [data-eval-bar="true"] .text-\[\#E5DDD0\] {
+  color: #E5DDD0 !important;
+}
+html[data-theme="light"] [data-eval-bar="true"] {
+  background-color: #23201D !important;
+  border-color: #2E2B28 !important;
+}

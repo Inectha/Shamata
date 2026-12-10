@@ -1,0 +1,936 @@
+import type { LanguageId } from '../types/chess';
+
+export interface HelpSectionBlock {
+  heading: string;
+  paragraphs?: string[];
+  bullets?: Array<{ lead: string; detail: string }>;
+  tip?: string;
+  table?: {
+    headers: string[];
+    rows: string[][];
+  };
+}
+
+export interface HelpChapter {
+  id: string;
+  title: string;
+  subtitle: string;
+  blocks: HelpSectionBlock[];
+}
+
+export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
+  en: [
+    {
+      id: 'overview',
+      title: '1. Quick Start & Workbench Philosophy',
+      subtitle: 'Modular Warm Studio architecture, Light/Dark modes, presets, and startup safety',
+      blocks: [
+        {
+          heading: 'What is Shamata?',
+          paragraphs: [
+            'Shamata is a local-first desktop chess analysis, opening preparation, database, and sparring suite engineered for tournament players, coaches, and grandmasters. Every computation runs natively on your PC — no cloud queues, no telemetry, and full hardware access for multi-core CPU engines like Stockfish and GPU/neural engines like Leela Chess Zero (Lc0).',
+            'Instead of locking you into a rigid layout, Shamata uses a fully dockable Warm Studio workbench. Every tool — Chessboard, Multi-Engine UCI, Move Tree & Notation, Evaluation Graph, Database & Repertoire, and Play & Spar — lives in an independent panel that can be dragged, split horizontally or vertically, stacked as tabs, or resized freely.',
+          ],
+        },
+        {
+          heading: 'Workspace Presets & Visual Comfort',
+          bullets: [
+            {
+              lead: 'Deep Analysis',
+              detail: 'Primary analytical cockpit: large board + vertical evaluation bar on the left, clickable Game Flow & Review graph below, Multi-Engine UCI studio top-right, and Variation Tree + Database bottom-right.',
+            },
+            {
+              lead: 'Focus Studio',
+              detail: 'Quiet book-like study layout dedicating ~70% width to the chessboard alongside the Move Tree & Notation panel.',
+            },
+            {
+              lead: 'Openings & DB',
+              detail: 'Elevates your Persistent PGN Library, Position & Pawn Structure Explorer, Live FIDE Masters Book, My Games, and interactive Repertoire Drills.',
+            },
+            {
+              lead: 'Play & Spar',
+              detail: 'Dedicated playing layout with live increment clocks, UCI Elo calibration, Hint, Takeback, Move Now, and 1-click Post-Mortem analysis.',
+            },
+            {
+              lead: 'Dark Studio vs. Light Studio',
+              detail: 'Click the sun/moon icon in the top-right titlebar (or choose Board → Interface Theme) to switch between low-glare Dark Studio and crisp high-legibility Light Studio for bright daylight.',
+            },
+            {
+              lead: 'Engines Start Paused by Design',
+              detail: 'On startup, configured engines remain idle until you click Start (or press Space). This eliminates fan noise, thermal load, and unwanted hints before you begin calculating.',
+            },
+          ],
+          tip: 'Customize your layout by dragging any panel tab header, then select Workspace → Save Current Layout to store it permanently in your local profile.',
+        },
+      ],
+    },
+    {
+      id: 'board',
+      title: '2. Chessboard, Pieces, Sound & Visual Annotations',
+      subtitle: 'Centered drag mechanics, piece sets, board finishes, tactical arrows, and acoustics',
+      blocks: [
+        {
+          heading: 'Precision Piece Movement & Mouse Gestures',
+          bullets: [
+            {
+              lead: 'Centered Drag & Drop',
+              detail: 'When grabbing a piece, it centers cleanly directly under your cursor with a highlighted target ring underneath so you can place fast moves accurately without visual offset.',
+            },
+            {
+              lead: 'Click-to-Move & Promotion Dialog',
+              detail: 'Click any friendly piece to display legal destination markers (dots for quiet moves, subtle rings for captures). Pawn promotions open a clean piece selector overlay.',
+            },
+            {
+              lead: 'Right-Click Square Highlights',
+              detail: 'Right-click any square to toggle an amber circle marker. Highlights created on a position are stored inside the active move node of your variation tree.',
+            },
+            {
+              lead: 'Right-Click Tactical Arrows',
+              detail: 'Press the right mouse button on a source square, drag to the target square, and release to lock an analysis arrow in place. Left-clicking an empty square clears temporary shapes.',
+            },
+            {
+              lead: 'Auto-Play Game (▶)',
+              detail: 'Use the circular Play button under the board to step forward automatically at a steady study cadence; press any navigation key or click Pause to resume manual control.',
+            },
+          ],
+        },
+        {
+          heading: 'Sculpted Piece Sets, Board Themes & Acoustics',
+          bullets: [
+            {
+              lead: 'Piece Sets (Staunty Atelier / Staunty Studio / Classic Parchment)',
+              detail: 'Switch instantly via Board or the palette icon under the board. Staunty Atelier pairs warm ivory with polished ebony; Classic Parchment renders crisp tournament linework.',
+            },
+            {
+              lead: 'Board Themes',
+              detail: 'Choose Warm Walnut, Warm Slate, Classic Olive, or Obsidian Night — all calibrated for extended multi-hour study without eye strain.',
+            },
+            {
+              lead: 'Tournament Acoustic Sound Cues',
+              detail: 'Distinct acoustic samples signal quiet moves, captures, checks, castling, notifications, and game end — audible across forward stepping, backward navigation, and tree clicks.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'engines',
+      title: '3. Multi-Engine UCI Studio & Engine Manager',
+      subtitle: 'Adding engines, dynamic UCI options, hardware sizing, WDL, and disagreement detection',
+      blocks: [
+        {
+          heading: 'UCI Engine Manager & Full Option Probing',
+          paragraphs: [
+            'Open Analysis → Manage UCI Engines & Options... (or click Manage Engines in the Multi-Engine panel) to manage your engine roster:',
+          ],
+          bullets: [
+            {
+              lead: 'Add Engine (.exe) & Scan Folder',
+              detail: 'Select any UCI-compliant executable manually or scan an entire local directory (e.g., C:\\Aquarium2021\\Data\\Engines) to auto-detect compatible 64-bit engines.',
+            },
+            {
+              lead: 'Dynamic UCI Option Extraction',
+              detail: 'Every engine is probed via the UCI protocol (`uci` / `uciok`) to expose all native `spin`, `check`, `combo`, and `string` parameters — including `WeightsFile`, `Backend`, `SyzygyPath`, `Move Overhead`, `Contempt`, and NNUE files. Modified parameters are marked and saved permanently.',
+            },
+            {
+              lead: 'Board Arrow Colors & MultiPV',
+              detail: 'Assign distinct arrow colors per engine (e.g., warm amber for Stockfish and slate blue for Leela Chess Zero) and configure 1–5 MultiPV candidate lines.',
+            },
+          ],
+        },
+        {
+          heading: 'Hardware Sizing Guide (Threads & Hash RAM)',
+          table: {
+            headers: ['Scenario', 'Recommended Threads', 'Hash Table (MB)'],
+            rows: [
+              ['Single Engine (Stockfish) — Deep Study', 'Physical cores minus 2', '1024 – 4096 MB'],
+              ['Dual-Engine (Stockfish + Lc0 GPU)', 'SF: 50–70% CPU cores · Lc0: 2 threads', '512 – 2048 MB each'],
+              ['Dual CPU Engines (e.g. Stockfish + Rybka)', 'Split CPU cores 50/50 (no oversubscription)', '512 – 1024 MB each'],
+              ['Battery / Laptop Quiet Mode', '2 – 4 threads', '256 MB'],
+            ],
+          },
+          tip: 'Do not set Threads higher than your physical core count when running two CPU engines simultaneously; CPU contention reduces nodes per second and increases system heat.',
+        },
+        {
+          heading: 'Multi-Engine Diagnostics (WDL, Sharpness & Disagreement)',
+          bullets: [
+            {
+              lead: 'Win / Draw / Loss (UCI_ShowWDL)',
+              detail: 'Shows realistic outcome probabilities alongside centipawn scores so you can tell apart a sterile +0.80 fortress from a dynamic +0.40 attack.',
+            },
+            {
+              lead: 'Sharpness & Only-Move Detector',
+              detail: 'Scores position volatility (0–100) and highlights narrow-path positions where the gap between #1 and #2 exceeds 1.15 pawns.',
+            },
+            {
+              lead: 'Engine Disagreement Banner',
+              detail: 'Alerts you immediately when your top two engines pick different best moves or diverge by >0.40 pawns — ideal moments to launch Horizon Minimax.',
+            },
+            {
+              lead: 'Cloud & Remote Engines (Free & Secondant Servers)',
+              detail: 'Switch to the Cloud Engines tab inside Engine Manager to enable built-in free Lichess Cloud Stockfish (depth 30–60+), ChessDB Cloud, or your secondant’s custom remote HTTP/HTTPS UCI server with optional Bearer API token.',
+            },
+            {
+              lead: 'Hover Preview & 1-Click Tree Insertion',
+              detail: 'Hover over any SAN move in a PV line to view a floating mini chessboard of that future position. Click any PV line or its branch button to insert it into your Move Tree.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'horizon',
+      title: '4. Horizon Minimax Studio (Showpiece Feature)',
+      subtitle: 'Interactive N-ply recursive Minimax tree exploration with Dual-Engine Consensus',
+      blocks: [
+        {
+          heading: 'What Makes Horizon Minimax Special?',
+          paragraphs: [
+            'Even top engines running a normal linear search can suffer from horizon effects: a tempting move looks +0.70 at depth 15 before collapsing two moves later against a subtle defensive resource. Horizon Minimax solves this by systematically branching out the top candidate moves, forcing the opponent’s strongest replies over 2, 3, or 4 half-moves (plies), and back-propagating true Minimax leaf scores back to the root.',
+          ],
+        },
+        {
+          heading: 'Configurable Parameters & Dual-Engine Consensus',
+          bullets: [
+            {
+              lead: 'Engine Selection & Dual-Engine Consensus',
+              detail: 'Inside Horizon Minimax Studio (Multi-Engine → Horizon Minimax, Analysis menu, or Ctrl+K), choose one engine or combine 2+ engines (e.g. Stockfish 19 + Leela Chess Zero). Multi-engine mode evaluates positions in parallel and offers Average, Conservative (worst-case Minimax), or Primary-leads consensus.',
+            },
+            {
+              lead: 'Depth Presets (Fast 2 ply / GM Standard 3 ply / Deep 4 ply)',
+              detail: 'Start quickly with 2-ply tactical refutations or expand to 3–4 plies on critical turning points. Fine-tune Candidates (Top 2–5), Replies per branch (2–4), and Time per position (150–1000 ms).',
+            },
+            {
+              lead: 'Evaluation Swing & Trap Detection',
+              detail: 'Each explored candidate compares its shallow 1-ply score against its back-propagated Minimax score. Whenever a line rises or drops by >=0.35 pawns under deeper defense, an upward/downward trend badge highlights the shift immediately (e.g., +0.75 → -0.25).',
+            },
+            {
+              lead: 'Interactive Leaf Preview & Tree Insertion',
+              detail: 'Click any branch card to inspect the resulting Minimax Leaf board on the right (toggle between Start and Minimax Leaf), insert individual lines selectively or automatically, or click Jump to Board to step directly onto that branch.',
+            },
+          ],
+          tip: 'During live exploration you can click Stop Exploration at any moment; already evaluated branches remain available cleanly.',
+        },
+      ],
+    },
+    {
+      id: 'xray_blind',
+      title: '5. Position X-Ray, Blind Calculation & Threat Analysis',
+      subtitle: 'Zero-latency bitboard telemetry (X), spoiler-free study (B), and Null-Move threats (T)',
+      blocks: [
+        {
+          heading: 'Position X-Ray (Shortcut: X)',
+          bullets: [
+            {
+              lead: 'Square Control Heatmap',
+              detail: 'Gold-ivory washes denote White control; slate-blue washes denote Black control. Intensity scales with attacker superiority on every square.',
+            },
+            {
+              lead: 'Hanging & Overloaded Pieces',
+              detail: 'Unprotected attacked pieces or pieces attacked more times than defended receive a crimson ring alert directly on the board.',
+            },
+            {
+              lead: 'Strategic Telemetry Panel',
+              detail: 'Quantifies Center Control, Space Advantage, Bishop Pair, Open Files, Passed Pawns, Isolated Pawns, and Doubled Pawns in real time.',
+            },
+          ],
+        },
+        {
+          heading: 'Blind Calculation Mode (Shortcut: B)',
+          paragraphs: [
+            'To avoid engine dependence, press B (or click the eye icon below the board) to veil the evaluation bar, arrows, and PV lines while engines continue calculating quietly underneath. When your own variation calculation is complete, press B again to compare your conclusion against Stockfish and Leela.',
+          ],
+        },
+        {
+          heading: 'Threat Analysis / Null-Move (Shortcut: T)',
+          paragraphs: [
+            'Press T (or click the crosshair icon) to pass the move to your opponent (when not in check) and immediately draw their sharpest threat as a dashed crimson arrow on the board.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'tree_pgn',
+      title: '6. Move Tree, 2-Column Scoresheet & PGN Files',
+      subtitle: 'Variations, promotion/pruning, NAG glyphs, multi-game PGNs, and safe file limits',
+      blocks: [
+        {
+          heading: 'Nested Variation Editing',
+          bullets: [
+            {
+              lead: 'Non-Destructive Side Variations',
+              detail: 'Navigate back to any move and play an alternative move on the board — Shamata automatically opens a nested variation branch without overwriting your mainline.',
+            },
+            {
+              lead: 'Tree View vs. 2-Column GM Scoresheet',
+              detail: 'Switch cleanly between the nested Variation Tree view (including prose annotations) and a classic 2-Column Scoresheet showing recorded evaluations.',
+            },
+            {
+              lead: 'Promote, Delete & Annotate',
+              detail: 'Use Promote Line to turn any variation into the new main line, Delete Branch to trim from the active node, and Annotate Move to attach PGN glyphs (!!, !, !?, ?!, ?, ??, +−, ±, ⩲, =, ∞, ⩱, ∓, −+) and comments.',
+            },
+          ],
+        },
+        {
+          heading: 'Single Games vs. Large Databases',
+          bullets: [
+            {
+              lead: 'File → Open .PGN (Ctrl+O) & Multi-Game Selector',
+              detail: 'Ideal for individual studies or tournament round PGNs up to 25 MB. Multi-game files reveal a quick selector bar at the top of the Move Tree. Files over 25 MB are automatically routed to Database Browser (+ PGN DB) for memory-safe streaming indexing.',
+            },
+            {
+              lead: 'Header Editor, Export (Ctrl+S) & Paste (Ctrl+V)',
+              detail: 'Edit White, Black, Event, and Result headers inline via the pencil icon, save full annotated trees with Ctrl+S, or paste any FEN/PGN string directly with Ctrl+V.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'database',
+      title: '7. Persistent PGN Library & Infinite Database Browser',
+      subtitle: 'Two-stage streaming indexing, 1M+ virtual scroll, transposition search, and Repertoire Drill',
+      blocks: [
+        {
+          heading: 'Persistent PGN Library & Fast 2-Stage Indexing',
+          paragraphs: [
+            'Every PGN file you import via "+ PGN DB" (supports multi-file selection for ChessBase PGN bundles and TWIC archives) becomes part of your permanent local library stored in Shamata’s seekable binary SHDB v3 on-disk paged container (.shdb) inside (~/.shamata-databases), while remaining compatible with .shdb.gz and .json.gz caches. Full PGN and SAN blobs remain on disk with O(1) random-access paging rather than consuming V8 RAM.',
+          ],
+          bullets: [
+            {
+              lead: 'Stage 1 (Instant Split & Immediate Persistence)',
+              detail: 'Quickly parses headers and move previews while keeping the interface responsive with a live progress spinner and Cancel button, writing the Stage-1 cache atomically to disk immediately.',
+            },
+            {
+              lead: 'Stage 2 (Background Worker Bitboard Indexing)',
+              detail: 'A dedicated Node background worker thread validates every move via chessops and constructs 53-bit transposition position hashes and pawn-structure hashes without freezing the UI.',
+            },
+            {
+              lead: 'Dropdown Library Switcher & Safe Removal',
+              detail: 'Switch cleanly between "All Databases" or any imported collection using the filter bar dropdown. Custom databases can be removed cleanly with the trash icon beside the dropdown.',
+            },
+          ],
+        },
+        {
+          heading: 'Infinite Virtual Scroll, Four Search Scopes & Direct Play',
+          bullets: [
+            {
+              lead: 'Seamless Infinite Scrolling (No Page Buttons)',
+              detail: 'Scroll continuously through tens of thousands or over 1,000,000 games via virtualized chunk loading (200 rows per slice). Column headers sort by Player, Elo, Result, Moves, ECO, Event, or Date.',
+            },
+            {
+              lead: 'Four Search Scopes & Material/Endgame Patterns',
+              detail: 'Filter by All Games, Current Board Position (transposition-aware 53-bit EPD matching), Same Pawn Structure, or Annotated Games Only — and combine with Material/Endgame Pattern filters (Rook Endgame, Opposite Bishops, Queen vs 2 Rooks, Exchange Imbalance, IQP, Bishop Pair, Minor/Queen Endgames).',
+            },
+            {
+              lead: 'Live Step-by-Step Preview & Jump',
+              detail: 'Clicking any game loads its preview starting cleanly before move 1 on the right-hand mini-board. Step to any critical move and click "Load into Analysis" or "Play & Spar from Here".',
+            },
+            {
+              lead: 'Opponent Scouting Dossier & Polyglot .BIN Opening Books',
+              detail: 'Click Scout in Database & Repertoire (or Analysis → Opponent Scouting Dossier) to compile any rival’s White/Black ECO winrates, target weak lines (<=42%), exact move choices in the current position, and Markdown prep export. Switch to .BIN Book to load local Polyglot books (Cerebellum, Perfect2023) with O(log N) microsecond binary search and automatic Novelty detection.',
+            },
+            {
+              lead: '7-Man Syzygy Tablebase (Online + Offline), Full Repertoire Studio & PDF Dossiers',
+              detail: 'Switch to Syzygy 7 whenever <=7 pieces remain on the board for WDL/DTZ/DTM verdicts (with automatic offline local UCI/Syzygy fallback). Open Repertoire Studio to edit chapters, inspect all sidelines, import .PGN lines, reset SRS, run SRS or Branch drills with Move Tree context, and export .PDF dossiers.',
+            },
+            {
+              lead: 'Custom Theme Studio & Open-Source Download Hub',
+              detail: 'Open Board → Custom Theme & Color Studio... (or click the Palette icon beneath the board) to choose from 10 board themes (including Newspaper Print B&W), 5 piece styles, woodgrain/marble/newspaper square textures & relief, DGT Rosewood & color presets, or pick custom colors for squares, pieces, and UI accents with live preview. Open File → Open-Source Download Hub... to download & auto-install free TWIC weekly PGNs, PGN Mentor GM archives, Lichess GM Broadcasts, 9 Polyglot .bin books, and 9 free open-source UCI engines (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) in 1 click.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'sparring',
+      title: '8. Play & Thematic Sparring',
+      subtitle: 'Calibrated engine sparring from the opening or any critical analysis board position',
+      blocks: [
+        {
+          heading: 'Persistent Sparring Worker & Calibration',
+          paragraphs: [
+            'Play & Spar uses a dedicated persistent UCI worker that keeps its hash warm between moves and sends the full move history from the starting FEN so threefold repetition and 50-move draws are evaluated accurately.',
+          ],
+          bullets: [
+            {
+              lead: 'UCI Elo Calibration (1350 – 2850)',
+              detail: 'Enable "Limit playing strength" to tune compatible engines like Stockfish or Lc0 to a specific target rating, or disable it for full engine strength.',
+            },
+            {
+              lead: 'Engine Pace Profiles',
+              detail: 'Select Fast (~0.7s), Normal (~1.5s), Deep (~3.5s), or Follow Clock (smartly capped so long rapid/classical time controls stay crisp).',
+            },
+            {
+              lead: 'Thematic Sparring from Current Board Position',
+              detail: 'When loading a database game or position, check "Start from current board position" to practice a specific pawn sacrifice, sharp theoretical tabiya, or technical endgame directly against the engine.',
+            },
+            {
+              lead: 'Cloud Engine Sparring (Lichess, ChessDB & Custom Servers)',
+              detail: 'Select any Cloud Engine directly in the Opponent dropdown. You can spar against free Lichess Cloud Stockfish, ChessDB Cloud, or your own remote HTTP/HTTPS Secondant engine; if a free cloud cache ends mid-game, an available local UCI engine seamlessly takes over.',
+            },
+          ],
+        },
+        {
+          heading: 'In-Game Actions & Post-Mortem Pipeline',
+          bullets: [
+            {
+              lead: 'During Play',
+              detail: 'Use Move Now! to compel an immediate engine move, Hint for an emerald arrow tip, Takeback (undoes a move pair), Draw, or Resign.',
+            },
+            {
+              lead: 'Post-Game Workflow',
+              detail: 'Games end automatically on mate, stalemate, insufficient material, threefold repetition, 50 moves, or flag-fall, archive automatically into My Games, and offer 1-click Rematch, Swap Colors, Save (.PGN), or Open Post-Mortem in Analysis Studio.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'setup_review',
+      title: '9. Position Editor & Automated Game Review',
+      subtitle: 'Custom study construction, FEN validation, accuracy %, and critical moments',
+      blocks: [
+        {
+          heading: 'Position Editor (Board Setup)',
+          paragraphs: [
+            'Open Board → Position Editor (Board Setup)... to construct any endgame, tactical puzzle, or theoretical study. Pick a piece from the palette and click squares (right-click erases), configure Side to Move and Castling Rights, or paste/edit the FEN string directly with real-time legality validation.',
+          ],
+        },
+        {
+          heading: 'Game Flow & Automated Review',
+          paragraphs: [
+            'In the Evaluation Graph panel below the board, click Quick Review (~160 ms/move) or Deep (~450 ms/move). Shamata evaluates every mainline ply, computes White and Black Accuracy (%), classifies Brilliant / Great / Mistake / Blunder moves, plots turning points, and lets you jump directly from one Critical Moment to the next.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'shortcuts',
+      title: '10. Complete Keyboard Shortcuts & Gestures',
+      subtitle: 'Navigate analysis, variations, and studio tools at tournament speed',
+      blocks: [
+        {
+          heading: 'Keyboard & Mouse Reference',
+          table: {
+            headers: ['Input / Shortcut', 'Action'],
+            rows: [
+              ['← / →', 'Step backward / forward along the active line (with sound cues)'],
+              ['↑ / ↓', 'Switch between sibling variations at a branch point'],
+              ['Home / End', 'Jump to the start or end of the active variation'],
+              ['Space', 'Start or pause Multi-Engine UCI analysis'],
+              ['T', 'Toggle Null-Move Threat Analysis arrow'],
+              ['X', 'Toggle Position X-Ray heatmap & hanging piece alerts'],
+              ['B', 'Toggle Blind Calculation Mode (hide/reveal spoilers)'],
+              ['F', 'Flip chessboard orientation'],
+              ['Ctrl + K', 'Open Command Palette'],
+              ['Ctrl + D', 'Open Database Browser'],
+              ['Ctrl + O', 'Open .PGN study/game (up to 25 MB; larger goes to DB Browser)'],
+              ['Ctrl + S', 'Save full variation tree with comments/NAGs as .PGN'],
+              ['Ctrl + V', 'Paste a FEN or PGN directly from clipboard'],
+              ['F1', 'Open this Comprehensive User Guide'],
+              ['Right-Click (Square)', 'Toggle amber highlight ring on a square'],
+              ['Right-Click Drag', 'Draw or toggle a custom tactical arrow'],
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: 'architecture',
+      title: '11. Storage Locations, Security & Troubleshooting',
+      subtitle: 'Where Shamata stores libraries, logs, and preferences, plus recovery steps',
+      blocks: [
+        {
+          heading: 'Local Storage Architecture',
+          table: {
+            headers: ['Data Type', 'Location & Format'],
+            rows: [
+              ['Persistent PGN Library & Indexes', '~/.shamata-databases (manifest.json + *.shamata-db.json.gz + db.log)'],
+              ['Engine Configs, Options, Horizon & UI Theme', 'Local Electron storage (shamata.*.v1 keys)'],
+              ['Repertoire Chapters & Saved My Games', 'Local persistent profile (exportable anytime via .PGN)'],
+            ],
+          },
+        },
+        {
+          heading: 'Troubleshooting Common Scenarios',
+          bullets: [
+            {
+              lead: 'One engine pauses during rapid browsing',
+              detail: 'Shamata throttles rapid start/stop bursts (40 ms coalesce + stop-guard watchdog) to keep Stockfish 19 and Lc0 synchronized. If an engine executable crashes externally, click Pause then Start (or check its path/weights in Engine Manager).',
+            },
+            {
+              lead: 'FIDE Masters Book says Offline or Timed Out',
+              detail: 'The local Database Browser, Position Search, Pawn Structure Search, and Horizon Minimax always work 100% offline. Only the live Lichess 2200+ Masters Explorer requires an active internet connection (times out cleanly after 8 seconds).',
+            },
+            {
+              lead: 'Large PGN File Routing',
+              detail: 'Always import multi-thousand-game files (such as TWIC or Mega collections) via Database Browser → + PGN DB rather than File → Open .PGN so Shamata indexes them with the background worker and caches them compressed on disk.',
+            },
+            {
+              lead: 'Inspecting Database Diagnostics',
+              detail: 'If an import fails due to malformed headers or permissions, inspect the db.log file inside C:\\Users\\<you>\\.shamata-databases for exact timestamps and details.',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  nl: [
+    {
+      id: 'overview',
+      title: '1. Snelstart & Werkbank-filosofie',
+      subtitle: 'Modulaire Warm Studio architectuur, Licht/Donker thema’s, presets en rustig opstarten',
+      blocks: [
+        {
+          heading: 'Wat is Shamata?',
+          paragraphs: [
+            'Shamata is een lokale desktop-schaaksuite voor diepe analyse, openingsvoorbereiding, database-onderzoek en thematisch sparren, ontworpen voor toernooispelers, trainers en grootmeesters. Alle berekeningen draaien rechtstreeks op jouw eigen pc — zonder cloudwachtrijen en met volledige CPU/GPU-rekenkracht voor UCI-engines zoals Stockfish 19 en Leela Chess Zero (Lc0).',
+            'Elk onderdeel in Shamata leeft in een flexibel dockable paneel binnen de Warm Studio-werkbank. Je kunt tabbladen verslepen om horizontaal of verticaal te splitsen, panelen te stapelen, randen op maat te schalen en je favoriete studio-indeling blijvend bewaren.',
+          ],
+        },
+        {
+          heading: 'Werkbank-presets & Visueel Comfort',
+          bullets: [
+            {
+              lead: 'Diepe Analyse',
+              detail: 'De centrale grootmeester-werkbank: schaakbord + evaluatiebalk links, klikbare Partijverloop-grafiek onderaan, Multi-Engine UCI studio rechtsboven, en Zettenboom + Database rechtsonder.',
+            },
+            {
+              lead: 'Focus Studio',
+              detail: 'Rustige studie-indeling met ~70% schermbreedte voor het schaakbord en alleen de Zettenboom ernaast.',
+            },
+            {
+              lead: 'Openingen & DB',
+              detail: 'Zet je Persistente PGN-bibliotheek, Stelling- & Pionnenstructuur-zoekmachine, het FIDE Masters Boek, Mijn Partijen en de Repertoire Drill voorop.',
+            },
+            {
+              lead: 'Spelen & Sparren',
+              detail: 'Speelindeling met schaakklokken, UCI Elo-kalibratie, Hint, Zet terug, Zet nu! en 1-klik Post-Mortem.',
+            },
+            {
+              lead: 'Donker & Licht Studio-thema',
+              detail: 'Klik op het zon/maan-icoon rechtsboven (of via Bord → Interfacethema) om te wisselen tussen rustig Donker Studio en helder Licht Studio bij veel daglicht.',
+            },
+            {
+              lead: 'Engines Starten Gepauzeerd',
+              detail: 'Bij het opstarten van Shamata blijven geconfigureerde engines bewust in ruststand totdat je zelf op Start klikt (of op Spatie drukt). Geen onnodige ventilatorruis of spoilers vooraf.',
+            },
+          ],
+          tip: 'Versleep elk paneel aan de tabtitel en kies Werkbank → Huidige indeling bewaren om jouw eigen opstelling blijvend op te slaan.',
+        },
+      ],
+    },
+    {
+      id: 'board',
+      title: '2. Schaakbord, Stukken, Geluid & Visuele Annotaties',
+      subtitle: 'Gecentreerd slepen, stuksets, bordthema’s, rechtermuis-pijlen en toernooi-akoestiek',
+      blocks: [
+        {
+          heading: 'Precisie-bediening & Muisacties',
+          bullets: [
+            {
+              lead: 'Exact Gecentreerd Slepen',
+              detail: 'Een opgepakt stuk blijft precies gecentreerd onder je muiscursor hangen met een duidelijke gouden landingsring onder het doelveld, zodat snelle zetten feilloos landen.',
+            },
+            {
+              lead: 'Klik-om-te-zetten & Promotiekeuze',
+              detail: 'Klik op een stuk om geldige velden te tonen (stippen voor stille zetten, ringen voor slagen). Bij promotie kies je direct uit Dame, Toren, Loper of Paard.',
+            },
+            {
+              lead: 'Rechtermuis Veldmarkering',
+              detail: 'Rechtsklik op elk veld om een warme amber ring aan of uit te zetten. Markeringen worden direct op de actieve zet in de boom opgeslagen.',
+            },
+            {
+              lead: 'Rechtermuis Tactische Pijlen',
+              detail: 'Houd de rechtermuisknop ingedrukt van beginveld naar doelveld en laat los om een blijvende analysepijl te trekken. Links klikken op een leeg veld wist tijdelijke vormen.',
+            },
+            {
+              lead: 'Automatisch Afspelen (▶)',
+              detail: 'Klik op de ronde afspeelknop onder het bord om een partij rustig zet voor zet automatisch door te lopen.',
+            },
+          ],
+        },
+        {
+          heading: 'Stuksets, Bordthema’s & Akoestiek',
+          bullets: [
+            {
+              lead: 'Stuksets (Staunty Atelier / Staunty Studio / Klassiek Perkament)',
+              detail: 'Wissel via het menu Bord of het palet-icoon onder het bord. Staunty Atelier combineert warm ivoor en ebbenhout; Klassiek Perkament biedt strakke toernooilijnen.',
+            },
+            {
+              lead: 'Bordthema’s',
+              detail: 'Kies uit Warm Walnoot, Warm Leisteen, Klassiek Olijf en Obsidian Nacht — stuk voor stuk afgestemd op urenlang vermoeidheidsvrij analyseren.',
+            },
+            {
+              lead: 'Realistische Schaakgeluiden',
+              detail: 'Onderscheidende akoestische effecten voor stille zetten, slagen, schaak, rokeren, meldingen en partijeinde — zowel bij vooruitstappen, terugbladeren als het aanklikken van zetten in de boom.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'engines',
+      title: '3. Multi-Engine UCI Studio & Engine Beheer',
+      subtitle: 'Engines toevoegen, dynamische UCI-opties, CPU/RAM-richtlijnen, WDL en meningsverschil',
+      blocks: [
+        {
+          heading: 'UCI Engine Beheer & Optie-uitlezing',
+          paragraphs: [
+            'Open Analyse → UCI Engines & Opties Beheren... (of klik op Engine Beheer in het Multi-Engine paneel) om lokale engines te beheren:',
+          ],
+          bullets: [
+            {
+              lead: 'Engine Toevoegen (.exe) & Scan Map',
+              detail: 'Selecteer los een UCI-executable of scan in één keer een volledige map (bijv. C:\\Aquarium2021\\Data\\Engines) om alle compatibele 64-bit engines te detecteren.',
+            },
+            {
+              lead: 'Alle Specifieke UCI-Opties',
+              detail: 'Elke engine wordt live uitgelezen via het UCI-protocol (`uci` / `uciok`), inclusief alle `spin`, `check`, `combo` en `string` parameters — zoals Leela’s `WeightsFile`, `Backend`, `SyzygyPath`, `Move Overhead` en NNUE-paden. Aangepaste opties worden gemarkeerd en blijvend opgeslagen.',
+            },
+            {
+              lead: 'Eigen Pijlkleur & MultiPV',
+              detail: 'Geef iedere engine een eigen kleur pijl (bijv. goud voor Stockfish, leisteenblauw voor Lc0) en kies 1–5 hoofdvarianten (MultiPV).',
+            },
+          ],
+        },
+        {
+          heading: 'Richtlijn voor Hardware (CPU Threads & Hash RAM)',
+          table: {
+            headers: ['Gebruikssituatie', 'Aanbevolen Threads', 'Hash Tabel (MB)'],
+            rows: [
+              ['Enkele Engine (Stockfish) — Diepe Analyse', 'Fysieke cores minus 2', '1024 – 4096 MB'],
+              ['Dual-Engine (Stockfish + Lc0 GPU)', 'SF: 50–70% CPU-cores · Lc0: 2 threads', '512 – 2048 MB per stuk'],
+              ['Twee CPU-engines tegelijk', 'Verdeel CPU-cores 50/50 (geen overbelasting)', '512 – 1024 MB per stuk'],
+              ['Stille Laptop / Accustand', '2 – 4 threads', '256 MB'],
+            ],
+          },
+          tip: 'Zet Threads bij twee gelijktijdige CPU-engines nooit hoger dan je totale fysieke processorkernen; onderlinge strijd om rekentijd verlaagt het aantal knopen per seconde.',
+        },
+        {
+          heading: 'Multi-Engine Diagnostiek (WDL, Scherpte & Meningsverschil)',
+          bullets: [
+            {
+              lead: 'Win / Remise / Verlies (UCI_ShowWDL)',
+              detail: 'Toont realistische winst- en remisekansen naast centipawn-scores, zodat je direct het verschil ziet tussen een dode +0.80 vesting en een scherpe +0.40 aanval.',
+            },
+            {
+              lead: 'Scherpte-index & Enige-Zet Alarm',
+              detail: 'Berekent een Scherpte-score (0–100) en waarschuwt wanneer het verschil tussen zet #1 en #2 groter is dan 1.15 pion ("Smal pad").',
+            },
+            {
+              lead: 'Meningsverschil-banner',
+              detail: 'Zodra twee actieve engines een andere beste zet kiezen of meer dan 0.40 pion uiteenlopen, licht deze waarschuwing op — hét moment om Horizon Minimax te draaien.',
+            },
+            {
+              lead: 'Cloud & Remote Engines (Gratis & Eigen Secondant Server)',
+              detail: 'Open in Engine Beheer het tabblad Cloud Engines om gratis Lichess Cloud (diepte 30–60+), ChessDB Cloud of je eigen remote HTTP/HTTPS secondant-server met optionele Bearer API-sleutel mee te laten rekenen naast je lokale engines.',
+            },
+            {
+              lead: 'Hover Preview & 1-Klik Invoegen',
+              detail: 'Zweef met je muis over een zet in een engine-lijn voor een zwevend voorbeeldbord van die toekomstige stelling. Klik om de variant in je Zettenboom op te nemen.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'horizon',
+      title: '4. Horizon Minimax Studio (Paradepaardje)',
+      subtitle: 'Interactieve N-ply Minimax boomverkenning met Dual-Engine Consensus',
+      blocks: [
+        {
+          heading: 'Waarom Horizon Minimax uniek is',
+          paragraphs: [
+            'Ook de sterkste schaakengines kunnen bij lineair zoeken last hebben van horizon-blindheid: een aantrekkelijk ogende zet lijkt +0.70 waard voordat hij twee zetten later blijkt vast te lopen op een subtiele verdediging. Horizon Minimax lost dit op door de sterkste kandidaatzetten automatisch op te splitsen, de scherpste tegenzetten over 2, 3 of 4 halve zetten (ply) uit te rekenen en alle diepe blad-evaluaties via echte Minimax terug te rekenen naar de uitgangsstelling.',
+          ],
+        },
+        {
+          heading: 'Instelbare Parameters & Dual-Engine Consensus',
+          bullets: [
+            {
+              lead: 'Engine-keuze & Dual-Engine Consensus',
+              detail: 'Open Horizon Minimax Studio (knop in Multi-Engine paneel, menu Analyse of Ctrl+K), kies één favoriete engine óf selecteer er twee tegelijk (bijv. Stockfish 19 + Leela Chess Zero). Bij 2+ engines rekent Horizon beide parallel door en kies je uit Gemiddeld, Voorzichtig (Minimax) of Eerste engine leidend.',
+            },
+            {
+              lead: 'Diepte-presets (Snel 2 ply / GM Standaard 3 ply / Diep 4 ply)',
+              detail: 'Kies met één klik een preset of stel zelf het aantal Kandidaten (2–5), Tegenzetten per tak (2–4), Boomdiepte (2–4 ply) en Denktijd per stelling (150–1000 ms) nauwkeurig in.',
+            },
+            {
+              lead: 'Valkuildetectie & Evaluatie-omslag',
+              detail: 'Elke tak vergelijkt de directe 1-ply score met de diepere Minimax-uitkomst. Zodra de evaluatie >=0.35 pion omslaat na diepere verdediging toont een groene of rode trend-badge de exacte verschuiving (bijv. +0.75 → -0.25).',
+            },
+            {
+              lead: 'Live Voorbeeldbord & Sprong naar Zetboom',
+              detail: 'Klik op een onderzochte tak om rechts het bijbehorende Eindblad-bord te bekijken (wisselbaar tussen Start en Eindblad), voeg desgewenst losse lijnen in, of klik op "Open op Bord" om direct naar die stelling te springen.',
+            },
+          ],
+          tip: 'Je kunt een verkenning tijdens het rekenen op elk moment veilig pauzeren via Stop Verkenning; alle al doorgerekende takken blijven behouden.',
+        },
+      ],
+    },
+    {
+      id: 'xray_blind',
+      title: '5. Stelling-Röntgen, Rekenmodus & Dreigingsanalyse',
+      subtitle: 'Bitboard veldcontrole (X), spoilervrije rekenmodus (B) en Null-Move dreiging (T)',
+      blocks: [
+        {
+          heading: 'Stelling-Röntgen (Sneltoets: X)',
+          bullets: [
+            {
+              lead: 'Veldcontrole-Heatmap',
+              detail: 'Goud-ivoor tinten geven velden aan die Wit domineert; leisteenblauwe tinten markeren Zwarts overwicht op het bord.',
+            },
+            {
+              lead: 'Hangende & Overbelaste Stukken',
+              detail: 'Ongedekte aangevallen stukken of stukken die vaker worden aangevallen dan verdedigd krijgen een subtiele karmozijnrode randmelding.',
+            },
+            {
+              lead: 'Strategische Telemetrie',
+              detail: 'Toont live verhoudingen voor Centrumcontrole, Ruimtevoordeel, Loperpaar, Open lijnen, Vrijpionnen, Geïsoleerde en Dubbelpionnen.',
+            },
+          ],
+        },
+        {
+          heading: 'Rekenmodus / Geen Spoilers (Sneltoets: B)',
+          paragraphs: [
+            'Druk op B (of klik op het oog-icoon onder het bord) om de evaluatiebalk, pijlen en varianten tijdelijk af te schermen terwijl engines stil blijven doorrekenen. Zodra je zelf klaar bent met rekenen druk je opnieuw op B om het oordeel te onthullen.',
+          ],
+        },
+        {
+          heading: 'Dreigingsanalyse / Null-Move (Sneltoets: T)',
+          paragraphs: [
+            'Druk op T (of het vizier-icoon) om de beurt denkbeeldig over te slaan (mits niet schaak) en met een gestippelde rode pijl direct te zien waar je tegenstander mee dreigt.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'tree_pgn',
+      title: '6. Zettenboom, 2-Koloms Notatie & PGN-bestanden',
+      subtitle: 'Zijlijnen, promoten/snoeien, NAG-symbolen, multi-PGN en veilige bestandsgrootte',
+      blocks: [
+        {
+          heading: 'Variaties & Annotaties',
+          bullets: [
+            {
+              lead: 'Zijlijnen Maken',
+              detail: 'Blader terug naar elke zet en speel een alternatief op het bord — Shamata opent automatisch een geneste zijlijn zonder je hoofdvariant te overschrijven.',
+            },
+            {
+              lead: 'Boomweergave vs. 2-Koloms GM-Notatie',
+              detail: 'Wissel met één klik tussen de geneste Boomweergave (met commentaarblokken) en klassieke 2-koloms toernooi-notatie inclusief evaluaties.',
+            },
+            {
+              lead: 'Promoten, Snoeien & NAG-symbolen',
+              detail: 'Promoveer een zijlijn naar hoofdvariant ("Promoot lijn"), knip een tak weg ("Wis tak"), of voeg PGN-symbolen (!!, !, !?, ?!, ?, ??, +−, ±, ⩲, =, ∞) en tekstnotities toe.',
+            },
+          ],
+        },
+        {
+          heading: 'Losse Partijen vs. Grote Databases',
+          bullets: [
+            {
+              lead: 'Bestand → Open .PGN (Ctrl+O)',
+              detail: 'Bedoeld voor losse studies en toernooibundels tot 25 MB (met automatische partijkiezer bovenaan). Bestanden groter dan 25 MB verwijzen automatisch naar Database Browser (+ PGN DB) voor veilige streaming-indexatie.',
+            },
+            {
+              lead: 'Metadata, Opslaan (Ctrl+S) & Plakken (Ctrl+V)',
+              detail: 'Pas spelersnamen, Event en Result aan via het potloodje, bewaar de volledige boom met Ctrl+S, of plak FEN/PGN direct vanaf het klembord met Ctrl+V.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'database',
+      title: '7. Persistente PGN-bibliotheek & Oneindige Database Browser',
+      subtitle: '2-fase indexering, 1M+ scrollen zonder paginaknoppen, transposities & Repertoire Drill',
+      blocks: [
+        {
+          heading: 'Blijvende PGN-bibliotheek & Snelle 2-Fase Indexatie',
+          paragraphs: [
+            'Elke .pgn-database (inclusief meerdere bestanden tegelijk) die je importeert via "+ PGN DB" wordt blijvend opgeslagen in Shamata’s binaire SHDB v3 on-disk paged formaat (.shdb) in (C:\\Users\\<naam>\\.shamata-databases), met ondersteuning voor oudere .shdb.gz en .json.gz caches. Volledige PGN- en zettenlijsten blijven op schijf staan en worden O(1) per partij ingelezen zonder RAM te vullen.',
+          ],
+          bullets: [
+            {
+              lead: 'Fase 1 (Direct Openen & Meteen Opslaan)',
+              detail: 'Scant razendsnel alle partijheaders met een duidelijke draaiende laadindicator en Annuleren-knop, en schrijft de eerste cache meteen atomisch weg naar schijf.',
+            },
+            {
+              lead: 'Fase 2 (Achtergrond-worker Bitboard Index)',
+              detail: 'Een aparte Node worker-thread valideert alle zetten op de achtergrond via chessops en bouwt 53-bits stelling- en pionnenstructuur-hashes zonder dat de app ooit bevriest.',
+            },
+            {
+              lead: 'Dropdown Bibliothek-kiezer & Verwijderen',
+              detail: 'Kies rechtsstreeks via het compacte dropdown-menu tussen "Alle databases" of één specifieke bron. Eigen databases kun je via het prullenbak-icoontje naast het menu ook weer verwijderen.',
+            },
+          ],
+        },
+        {
+          heading: 'Oneindig Scrollen, Zoekscopes & Direct Doorspelen',
+          bullets: [
+            {
+              lead: 'Naadloos Doorscrollen (Zonder Paginaknoppen)',
+              detail: 'Blader vloeiend door tienduizenden tot meer dan 1.000.000 partijen dankzij gevirtualiseerde bloklading (200 rijen per stap) en sorteer op Speler, Elo, Uitslag, Zetten, ECO, Toernooi of Jaar.',
+            },
+            {
+              lead: 'Vier Zoekmodi & Materiaal-/Eindspelpatronen',
+              detail: 'Doorzoek Alle Partijen, Huidige Bordstelling (transpositie-bewust via 53-bits EPD), Gelijke Pionnenstructuur of Geannoteerde Partijen — gecombineerd met Materiaalpatronen (Toreneindspel, Ongelijke Lopers, Dame vs 2 Torens, Kwaliteitsoffer, Geïsoleerde d-pion (IQP), Loperpaar, Lichte-stukkeneindspel en Dame-eindspel).',
+            },
+            {
+              lead: 'Voorbeeld & Sprong naar Analyse of Sparren',
+              detail: 'Een aangeklikte partij start netjes vóór zet 1 op het rechter voorbeeldbord. Blader naar elk kritiek moment en kies "Laad in Analyse" of "Speel & Spar vanaf hier".',
+            },
+            {
+              lead: 'Tegenstander Scouting Dossier & Polyglot .BIN Boeken',
+              detail: 'Klik op Scout in Database & Repertoire (of Analyse → Tegenstander Scouting Dossier) om van elke tegenstander de ECO-openingen, zwakke lijnen (<=42%), keuzes in de huidige stelling en een exporteerbaar voorbereidingsdossier te maken. Via .BIN Book laad je lokale Polyglot openingsboeken (Cerebellum/Perfect2023) met O(log N) binaire zoektijd en automatische Nieuwtjesdetectie.',
+            },
+            {
+              lead: 'Offline Syzygy 7 Fallback, Repertoire Studio & PDF Dossiers',
+              detail: 'Syzygy 7 schakelt automatisch over op je lokale UCI-engine + SyzygyPath wanneer je offline bent. Open Repertoire Studio voor hoofdstukbeheer, zijlijn-overzicht, PGN-import, SRS Drill (met volledige zettenlijst in de notatieboom) of Takken-drill, plus printbare .PDF-dossiers.',
+            },
+            {
+              lead: 'Thema & Kleuren Studio + Open-Source Download Hub',
+              detail: 'Open Bord → Eigen Thema & Kleuren Studio... (of via het palet-icoontje onder het bord) voor 10 bordthema’s (inclusief Krantendruk Z/W), 5 stukkensets, houtnerf-, marmer- en kranttexturen met reliëf, DGT-presets en eigen kleurkiezers met live voorbeeld. Open Bestand → Gratis Download Hub... om met één klik gratis TWIC-weekedities, klassieke grootmeester-collecties, Lichess GM-toernooien, 9 Polyglot .bin-openingsboeken en 9 gratis open-source UCI-engines (o.a. Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax en Weiss) binnen te halen en direct te installeren.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'sparring',
+      title: '8. Spelen & Thematisch Sparren',
+      subtitle: 'Gekalibreerde sparring-partijen of specifieke stellingen uitspelen',
+      blocks: [
+        {
+          heading: 'Persistente Speel-worker & Kalibratie',
+          paragraphs: [
+            'Spelen & Sparren gebruikt een eigen persistente UCI-worker die de hashtabel warm houdt tussen zetten en de hele zettenreeks doorgeeft zodat drievoudige herhaling en de 50-zettenregel exact herkend worden.',
+          ],
+          bullets: [
+            {
+              lead: 'Sterkte-kalibratie (UCI Elo 1350 – 2850)',
+              detail: 'Vink "Beperk speelsterkte" aan om engines als Stockfish of Lc0 op een gewenste Elo-rating te zetten, of laat het uit voor volle sterkte.',
+            },
+            {
+              lead: 'Denktijd-profielen',
+              detail: 'Kies uit Vlot (~0.7s), Normaal (~1.5s), Diep (~3.5s) of Volg klok (slim begrensd bij lange rapid-klokken).',
+            },
+            {
+              lead: 'Vanaf Huidige Bordstelling',
+              detail: 'Vink "Speel vanaf huidige bordstelling" aan na het laden van een partij uit je database om een openingsvariant of moeilijk eindspel zelf tegen de engine uit te spelen.',
+            },
+            {
+              lead: 'Sparren tegen een Cloud Engine (Gratis & Eigen Server)',
+              detail: 'Kies in de tegenstanderlijst direct voor een Cloud Engine (Lichess Cloud, ChessDB Cloud of je eigen remote HTTP/HTTPS Secondant-server). Raakt de partij buiten de gratis online opening-/eindspelcache, dan neemt een lokale UCI-engine automatisch het stuur over.',
+            },
+          ],
+        },
+        {
+          heading: 'Tijdens & Na de Partij',
+          bullets: [
+            {
+              lead: 'Acties tijdens Spelen',
+              detail: 'Zet nu! forceert direct een zet, Hint tekent een subtiele pijl, Zet terug neemt één zetpaar terug, plus Remise en Geef op.',
+            },
+            {
+              lead: 'Automatische Afronding & Post-Mortem',
+              detail: 'Mat, pat, onvoldoende materiaal, zetherhaling, 50-zettenregel en tijdverlies worden automatisch afgehandeld en bewaard in Mijn Partijen, met knoppen voor Rematch, Wissel Kleur, Opslaan (.PGN) en Open Post-Mortem.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'setup_review',
+      title: '9. Stelling-editor & Automatische Partij-Review',
+      subtitle: 'Eigen studies opzetten, FEN-validatie, nauwkeurigheidspercentage en kritieke momenten',
+      blocks: [
+        {
+          heading: 'Stelling-editor (Board Setup)',
+          paragraphs: [
+            'Open Bord → Stelling-editor (Board Setup)... om elke gewenste studie, puzzel of eindspel op te zetten. Plaats stukken vanuit het palet (rechtermuisknop wist een veld), stel Kleur aan zet en Rokaderechten in, of plak direct een FEN met automatische legaliteitscontrole.',
+          ],
+        },
+        {
+          heading: 'Partijverloop & Automatische Review',
+          paragraphs: [
+            'Klik in de Evaluatiegrafiek op Snelle Review (~160 ms/zet) of Diep (~450 ms/zet). Shamata rekent alle hoofdzetten door, berekent het nauwkeurigheidspercentage (%) voor Wit en Zwart, markeert Briljante/Sterke/Foute/Blunder-zetten en laat je langs elk Kritiek Moment springen.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'shortcuts',
+      title: '10. Volledig Overzicht Sneltoetsen & Gebaren',
+      subtitle: 'Bedien elke functie in Shamata razendsnel met toetsenbord of muis',
+      blocks: [
+        {
+          heading: 'Toetsenbord & Muisreferentie',
+          table: {
+            headers: ['Sneltoets / Gebaar', 'Actie'],
+            rows: [
+              ['← / →', 'Vorige / volgende zet in actieve lijn (inclusief geluid)'],
+              ['↑ / ↓', 'Wisselen tussen zijlijnen bij een vertakking'],
+              ['Home / End', 'Direct naar het begin of einde van de variant'],
+              ['Spatie', 'Multi-Engine UCI analyse starten of pauzeren'],
+              ['T', 'Dreigingsanalyse (Null-Move rode pijl) aan/uit'],
+              ['X', 'Stelling-Röntgen (heatmap & ongedekte stukken) aan/uit'],
+              ['B', 'Rekenmodus (verberg / onthul engine-spoilers) aan/uit'],
+              ['F', 'Schaakbord draaien'],
+              ['Ctrl + K', 'Command Palette openen'],
+              ['Ctrl + D', 'Database Browser openen'],
+              ['Ctrl + O', 'Open .PGN partij/studie (tot 25 MB; groter gaat naar DB Browser)'],
+              ['Ctrl + S', 'Volledige zettenboom inclusief annotaties opslaan als .PGN'],
+              ['Ctrl + V', 'FEN of PGN direct vanaf het klembord plakken'],
+              ['F1', 'Deze Uitgebreide Handleiding openen'],
+              ['Rechtermuis klik', 'Gouden markeringsring op een veld zetten/wissen'],
+              ['Rechtermuis sleep', 'Eigen tactische pijl trekken of wissen'],
+            ],
+          },
+        },
+      ],
+    },
+    {
+      id: 'architecture',
+      title: '11. Opslaglocaties, Beveiliging & Probleemoplossing',
+      subtitle: 'Waar Shamata gegevens opslaat en hoe je veelvoorkomende situaties oplost',
+      blocks: [
+        {
+          heading: 'Lokale Opslagarchitectuur',
+          table: {
+            headers: ['Gegevenstype', 'Locatie & Formaat'],
+            rows: [
+              ['Persistente PGN-bibliotheek & Indexen', 'C:\\Users\\<naam>\\.shamata-databases (manifest.json + *.shamata-db.json.gz + db.log)'],
+              ['Engine-opties, Horizon-config & UI-thema', 'Lokale Electron-opslag (shamata.*.v1 sleutels)'],
+              ['Repertoire-hoofdstukken & Mijn Partijen', 'Lokaal profiel (altijd te exporteren naar .PGN)'],
+            ],
+          },
+        },
+        {
+          heading: 'Veelgestelde Vragen & Herstel',
+          bullets: [
+            {
+              lead: 'Een engine valt stil bij razendsnel bladeren',
+              detail: 'Shamata bundelt snelle stellingwisselingen automatisch (40 ms debounce + stop-guard watchdog) om Stockfish 19 en Lc0 synchroon te houden. Mocht een extern proces toch stoppen, druk dan even op Pauze en weer Start of controleer het .exe-pad in Engine Beheer.',
+            },
+            {
+              lead: 'FIDE Masters Boek meldt Offline of Time-out',
+              detail: 'Alle lokale database-functies (positie, pionnenstructuur, oneindig scrollen en Horizon Minimax) werken 100% offline. Alleen het live Lichess 2200+ Masters Boek vereist internet (time-out na 8 seconden).',
+            },
+            {
+              lead: 'Grote PGN-bestanden laden',
+              detail: 'Gebruik voor grote collecties zoals TWIC altijd "+ PGN DB" in de Database Browser in plaats van Bestand → Open .PGN, zodat de achtergrond-worker de database gecomprimeerd en indexklaar opslaat.',
+            },
+            {
+              lead: 'Database-diagnostiek inzien',
+              detail: 'Mocht een PGN-import ooit een leesfout geven, dan vind je in C:\\Users\\<naam>\\.shamata-databases\\db.log een exact logboek van elk importmoment.',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};

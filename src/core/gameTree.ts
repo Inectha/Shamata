@@ -1,0 +1,710 @@
+import { makeFen } from 'chessops/fen';
+import {
+  ChildNode,
+  Node as PgnTreeNode,
+  makePgn,
+  parsePgn,
+  startingPosition,
+  type Game,
+  type PgnNodeData,
+} from 'chessops/pgn';
+import type {
+  BatchEvalResultItem,
+  BoardArrow,
+  GameHeaders,
+  GameTree,
+  MoveClassification,
+  MoveNode,
+  PieceColor,
+  PieceRole,
+} from '../types/chess';
+import {
+  INITIAL_FEN,
+  isValidFen,
+  playMoveOnFen,
+  playSanOnFen,
+  playUciOnFen,
+} from './chessRules';
+
+export interface NagDefinition {
+  code: number;
+  glyph: string;
+  label: string;
+  color: string;
+  category: 'move' | 'eval';
+}
+
+export const NAG_DEFINITIONS: NagDefinition[] = [
+  { code: 3, glyph: '!!', label: 'Brilliant move', color: '#5EC2B7', category: 'move' },
+  { code: 1, glyph: '!', label: 'Strong move', color: '#78A989', category: 'move' },
+  { code: 5, glyph: '!?', label: 'Interesting move', color: '#C99A5B', category: 'move' },
+  { code: 6, glyph: '?!', label: 'Inaccuracy', color: '#D4A253', category: 'move' },
+  { code: 2, glyph: '?', label: 'Mistake', color: '#D27D56', category: 'move' },
+  { code: 4, glyph: '??', label: 'Blunder', color: '#C85A53', category: 'move' },
+  { code: 18, glyph: '+−', label: 'White is winning', color: '#ECE7DF', category: 'eval' },
+  { code: 16, glyph: '±', label: 'Clear advantage White', color: '#D5CEC3', category: 'eval' },
+  { code: 14, glyph: '⩲', label: 'Slight advantage White', color: '#BEB6A9', category: 'eval' },
+  { code: 10, glyph: '=', label: 'Equal position', color: '#9A938A', category: 'eval' },
+  { code: 13, glyph: '∞', label: 'Unclear / sharp', color: '#C99A5B', category: 'eval' },
+  { code: 15, glyph: '⩱', label: 'Slight advantage Black', color: '#BEB6A9', category: 'eval' },
+  { code: 17, glyph: '∓', label: 'Clear advantage Black', color: '#D5CEC3', category: 'eval' },
+  { code: 19, glyph: '−+', label: 'Black is winning', color: '#ECE7DF', category: 'eval' },
+];
+
+export const NAG_BY_CODE: Record<number, NagDefinition> = Object.fromEntries(
+  NAG_DEFINITIONS.map((d) => [d.code, d])
+);
+
+let nodeSeq = 1;
+function nextNodeId(): string {
+  nodeSeq += 1;
+  return `n_${Date.now().toString(36)}_${nodeSeq}`;
+}
+
+export function createDefaultHeaders(overrides?: Partial<GameHeaders>): GameHeaders {
+  const today = new Date().toISOString().slice(0, 10).replace(/-/g, '.');
+  return {
+    Event: 'Shamata Analysis Studio',
+    Site: 'Local',
+    Date: today,
+    Round: '-',
+    White: 'White',
+    Black: 'Black',
+    Result: '*',
+    ...overrides,
+  };
+}
+
+export function createEmptyGameTree(
+  startFen = INITIAL_FEN,
+  headers?: Partial<GameHeaders>
+): GameTree {
+  const validFen = isValidFen(startFen) ? startFen.trim() : INITIAL_FEN;
+  const rootNode: MoveNode = {
+    id: 'root',
+    parentId: null,
+    fen: validFen,
+    ply: 0,
+    san: '',
+    uci: '',
+    children: [],
+    nags: [],
+    comment: '',
+  };
+
+  const mergedHeaders = createDefaultHeaders(headers);
+  if (validFen !== INITIAL_FEN) {
+    mergedHeaders.SetUp = '1';
+    mergedHeaders.FEN = validFen;
+  }
+
+  return {
+    rootId: 'root',
+    currentNodeId: 'root',
+    nodes: { root: rootNode },
+    headers: mergedHeaders,
+  };
+}
+
+export function addMoveAtNode(
+  tree: GameTree,
+  targetNodeId: string,
+  from: string,
+  to: string,
+  promotion?: PieceRole
+): GameTree | null {
+  const target = tree.nodes[targetNodeId];
+  if (!target) return null;
+
+  const played = playMoveOnFen(target.fen, from, to, promotion);
+  if (!played) return null;
+
+  const existingChildId = target.children.find(
+    (cid) => tree.nodes[cid]?.san === played.san || tree.nodes[cid]?.uci === played.uci
+  );
+  if (existingChildId) {
+    return {
+      ...tree,
+      currentNodeId: existingChildId,
+    };
+  }
+
+  const newId = nextNodeId();
+  const newNode: MoveNode = {
+    id: newId,
+    parentId: target.id,
+    fen: played.fen,
+    ply: target.ply + 1,
+    san: played.san,
+    uci: played.uci,
+    from: played.from,
+    to: played.to,
+    turnBefore: played.turnBefore,
+    moveNumber: played.moveNumber,
+    children: [],
+    nags: [],
+    comment: '',
+  };
+
+  return {
+    ...tree,
+    currentNodeId: newId,
+    nodes: {
+      ...tree.nodes,
+      [target.id]: {
+        ...target,
+        children: [...target.children, newId],
+      },
+      [newId]: newNode,
+    },
+  };
+}
+
+export function addMoveToTree(
+  tree: GameTree,
+  from: string,
+  to: string,
+  promotion?: PieceRole
+): GameTree | null {
+  return addMoveAtNode(tree, tree.currentNodeId, from, to, promotion);
+}
+
+export function updateGameHeaders(
+  tree: GameTree,
+  patch: Partial<GameHeaders>
+): GameTree {
+  return {
+    ...tree,
+    headers: {
+      ...tree.headers,
+      ...patch,
+    },
+  };
+}
+
+export function appendUciLineToTree(
+  tree: GameTree,
+  fromNodeId: string,
+  uciMoves: string[],
+  commentOnFirst?: string
+): GameTree {
+  let cursorId = fromNodeId;
+  let nextNodes = { ...tree.nodes };
+  let firstCreatedId: string | null = null;
+
+  for (let i = 0; i < uciMoves.length; i++) {
+    const parent = nextNodes[cursorId];
+    if (!parent) break;
+
+    const played = playUciOnFen(parent.fen, uciMoves[i]);
+    if (!played) break;
+
+    const existingId = parent.children.find(
+      (cid) => nextNodes[cid]?.uci === played.uci || nextNodes[cid]?.san === played.san
+    );
+
+    if (existingId) {
+      cursorId = existingId;
+      continue;
+    }
+
+    const newId = nextNodeId();
+    if (!firstCreatedId) firstCreatedId = newId;
+
+    const newNode: MoveNode = {
+      id: newId,
+      parentId: parent.id,
+      fen: played.fen,
+      ply: parent.ply + 1,
+      san: played.san,
+      uci: played.uci,
+      from: played.from,
+      to: played.to,
+      turnBefore: played.turnBefore,
+      moveNumber: played.moveNumber,
+      children: [],
+      nags: [],
+      comment: firstCreatedId === newId && commentOnFirst ? commentOnFirst : '',
+    };
+
+    nextNodes = {
+      ...nextNodes,
+      [parent.id]: {
+        ...parent,
+        children: [...parent.children, newId],
+      },
+      [newId]: newNode,
+    };
+    cursorId = newId;
+  }
+
+  return {
+    ...tree,
+    currentNodeId: firstCreatedId ?? cursorId,
+    nodes: nextNodes,
+  };
+}
+
+export function navigateToNode(tree: GameTree, nodeId: string): GameTree {
+  if (!tree.nodes[nodeId]) return tree;
+  return { ...tree, currentNodeId: nodeId };
+}
+
+export function stepBackward(tree: GameTree): GameTree {
+  const cur = tree.nodes[tree.currentNodeId];
+  if (!cur || !cur.parentId) return tree;
+  return { ...tree, currentNodeId: cur.parentId };
+}
+
+export function stepForward(tree: GameTree, childIndex = 0): GameTree {
+  const cur = tree.nodes[tree.currentNodeId];
+  if (!cur || cur.children.length === 0) return tree;
+  const targetId = cur.children[Math.min(childIndex, cur.children.length - 1)];
+  return { ...tree, currentNodeId: targetId };
+}
+
+export function stepToStart(tree: GameTree): GameTree {
+  return { ...tree, currentNodeId: tree.rootId };
+}
+
+export function stepToEnd(tree: GameTree): GameTree {
+  let cursor = tree.currentNodeId;
+  while (tree.nodes[cursor] && tree.nodes[cursor].children.length > 0) {
+    cursor = tree.nodes[cursor].children[0];
+  }
+  return { ...tree, currentNodeId: cursor };
+}
+
+export function switchSiblingVariation(tree: GameTree, delta: -1 | 1): GameTree {
+  const cur = tree.nodes[tree.currentNodeId];
+  if (!cur || !cur.parentId) return tree;
+  const parent = tree.nodes[cur.parentId];
+  if (!parent || parent.children.length <= 1) return tree;
+
+  const idx = parent.children.indexOf(cur.id);
+  if (idx === -1) return tree;
+  const nextIdx = (idx + delta + parent.children.length) % parent.children.length;
+  return { ...tree, currentNodeId: parent.children[nextIdx] };
+}
+
+export function promoteVariation(tree: GameTree, nodeId: string): GameTree {
+  // Walk up until we find the fork where this branch is a non-zero child
+  let cursor: MoveNode | undefined = tree.nodes[nodeId];
+  while (cursor && cursor.parentId) {
+    const parent: MoveNode | undefined = tree.nodes[cursor.parentId];
+    if (!parent) break;
+    const idx = parent.children.indexOf(cursor.id);
+    if (idx > 0) {
+      const reordered = [
+        cursor.id,
+        ...parent.children.filter((cid) => cid !== cursor!.id),
+      ];
+      return {
+        ...tree,
+        nodes: {
+          ...tree.nodes,
+          [parent.id]: {
+            ...parent,
+            children: reordered,
+          },
+        },
+      };
+    }
+    cursor = parent;
+  }
+  return tree;
+}
+
+export function deleteSubtree(tree: GameTree, nodeId: string): GameTree {
+  if (nodeId === tree.rootId) return createEmptyGameTree(tree.nodes[tree.rootId].fen, tree.headers);
+  const target = tree.nodes[nodeId];
+  if (!target || !target.parentId) return tree;
+
+  const toRemove = new Set<string>();
+  const stack = [nodeId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    toRemove.add(id);
+    const n = tree.nodes[id];
+    if (n) {
+      for (const cid of n.children) stack.push(cid);
+    }
+  }
+
+  const nextNodes: Record<string, MoveNode> = {};
+  for (const [id, node] of Object.entries(tree.nodes)) {
+    if (toRemove.has(id)) continue;
+    if (id === target.parentId) {
+      nextNodes[id] = {
+        ...node,
+        children: node.children.filter((cid) => cid !== nodeId),
+      };
+    } else {
+      nextNodes[id] = node;
+    }
+  }
+
+  const nextCurrent = toRemove.has(tree.currentNodeId) ? target.parentId : tree.currentNodeId;
+  return {
+    ...tree,
+    currentNodeId: nextCurrent,
+    nodes: nextNodes,
+  };
+}
+
+export function setNodeComment(tree: GameTree, nodeId: string, comment: string): GameTree {
+  const node = tree.nodes[nodeId];
+  if (!node) return tree;
+  return {
+    ...tree,
+    nodes: {
+      ...tree.nodes,
+      [nodeId]: { ...node, comment },
+    },
+  };
+}
+
+export function toggleNodeNag(tree: GameTree, nodeId: string, nagCode: number): GameTree {
+  const node = tree.nodes[nodeId];
+  if (!node || nodeId === tree.rootId) return tree;
+
+  const def = NAG_BY_CODE[nagCode];
+  let nextNags: number[];
+
+  if (node.nags.includes(nagCode)) {
+    nextNags = node.nags.filter((c) => c !== nagCode);
+  } else if (def) {
+    // Replace other NAG of the same category (at most 1 move NAG + 1 eval NAG)
+    nextNags = [
+      ...node.nags.filter((c) => NAG_BY_CODE[c]?.category !== def.category),
+      nagCode,
+    ];
+  } else {
+    nextNags = [...node.nags, nagCode];
+  }
+
+  return {
+    ...tree,
+    nodes: {
+      ...tree.nodes,
+      [nodeId]: { ...node, nags: nextNags },
+    },
+  };
+}
+
+export function updateNodeUserShapes(
+  tree: GameTree,
+  nodeId: string,
+  arrows: BoardArrow[],
+  highlights: string[]
+): GameTree {
+  const node = tree.nodes[nodeId];
+  if (!node) return tree;
+  return {
+    ...tree,
+    nodes: {
+      ...tree.nodes,
+      [nodeId]: {
+        ...node,
+        userArrows: arrows,
+        userHighlights: highlights,
+      },
+    },
+  };
+}
+
+export function updateNodeEvaluation(
+  tree: GameTree,
+  nodeId: string,
+  evalCp: number | null,
+  evalMate: number | null,
+  wdl?: [number, number, number]
+): GameTree {
+  const node = tree.nodes[nodeId];
+  if (!node) return tree;
+  return {
+    ...tree,
+    nodes: {
+      ...tree.nodes,
+      [nodeId]: {
+        ...node,
+        evalCp,
+        evalMate,
+        wdl: wdl ?? node.wdl,
+      },
+    },
+  };
+}
+
+export function getPathNodes(tree: GameTree, targetNodeId = tree.currentNodeId): MoveNode[] {
+  const path: MoveNode[] = [];
+  let cursor: MoveNode | undefined = tree.nodes[targetNodeId];
+  while (cursor) {
+    path.push(cursor);
+    cursor = cursor.parentId ? tree.nodes[cursor.parentId] : undefined;
+  }
+  return path.reverse();
+}
+
+export function getMainlineNodes(tree: GameTree): MoveNode[] {
+  const list: MoveNode[] = [];
+  let cursor: MoveNode | undefined = tree.nodes[tree.rootId];
+  while (cursor) {
+    list.push(cursor);
+    const nextId: string | undefined = cursor.children[0];
+    cursor = nextId ? tree.nodes[nextId] : undefined;
+  }
+  return list;
+}
+
+export function importPgnToTree(inputText: string): GameTree | null {
+  const trimmed = inputText.trim();
+  if (!trimmed) return null;
+
+  // Allow direct FEN paste!
+  if (!trimmed.includes('[') && trimmed.split(/\s+/).length >= 4 && isValidFen(trimmed)) {
+    return createEmptyGameTree(trimmed);
+  }
+
+  const games = parsePgn(trimmed);
+  if (games.length === 0) return null;
+  const game = games[0];
+
+  const posRes = startingPosition(game.headers);
+  if (posRes.isErr) return null;
+  const startPos = posRes.unwrap();
+  const startFen = makeFen(startPos.toSetup());
+
+  const headersObj = createDefaultHeaders();
+  for (const [k, v] of game.headers.entries()) {
+    headersObj[k] = v;
+  }
+
+  const rootNode: MoveNode = {
+    id: 'root',
+    parentId: null,
+    fen: startFen,
+    ply: 0,
+    san: '',
+    uci: '',
+    children: [],
+    nags: [],
+    comment: game.comments ? game.comments.join(' ').trim() : '',
+  };
+
+  const nodes: Record<string, MoveNode> = { root: rootNode };
+
+  function buildBranch(pgnParent: PgnTreeNode<PgnNodeData>, parentNodeId: string): void {
+    const parentMoveNode = nodes[parentNodeId];
+    if (!parentMoveNode) return;
+
+    for (const child of pgnParent.children) {
+      const played = playSanOnFen(parentMoveNode.fen, child.data.san);
+      if (!played) continue;
+
+      const id = nextNodeId();
+      const commentParts = [
+        ...(child.data.startingComments ?? []),
+        ...(child.data.comments ?? []),
+      ]
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+      const moveNode: MoveNode = {
+        id,
+        parentId: parentNodeId,
+        fen: played.fen,
+        ply: parentMoveNode.ply + 1,
+        san: played.san,
+        uci: played.uci,
+        from: played.from,
+        to: played.to,
+        turnBefore: played.turnBefore,
+        moveNumber: played.moveNumber,
+        children: [],
+        nags: child.data.nags ? [...child.data.nags] : [],
+        comment: commentParts.join(' '),
+      };
+
+      nodes[id] = moveNode;
+      parentMoveNode.children.push(id);
+      buildBranch(child, id);
+    }
+  }
+
+  buildBranch(game.moves, 'root');
+
+  return {
+    rootId: 'root',
+    currentNodeId: 'root',
+    nodes,
+    headers: headersObj,
+  };
+}
+
+export function exportTreeToPgn(tree: GameTree): string {
+  const headersMap = new Map<string, string>();
+  const orderedKeys = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result'];
+  for (const k of orderedKeys) {
+    if (tree.headers[k]) headersMap.set(k, tree.headers[k]!);
+  }
+  for (const [k, v] of Object.entries(tree.headers)) {
+    if (v && !headersMap.has(k)) headersMap.set(k, v);
+  }
+
+  const root = tree.nodes[tree.rootId];
+  if (root && root.fen !== INITIAL_FEN) {
+    headersMap.set('SetUp', '1');
+    headersMap.set('FEN', root.fen);
+  }
+
+  const pgnRoot = new PgnTreeNode<PgnNodeData>();
+
+  function populate(sourceId: string, targetParent: PgnTreeNode<PgnNodeData>): void {
+    const src = tree.nodes[sourceId];
+    if (!src) return;
+    for (const cid of src.children) {
+      const child = tree.nodes[cid];
+      if (!child) continue;
+      const pgnChild = new ChildNode<PgnNodeData>({
+        san: child.san,
+        nags: child.nags.length > 0 ? [...child.nags] : undefined,
+        comments: child.comment.trim() ? [child.comment.trim()] : undefined,
+      });
+      targetParent.children.push(pgnChild);
+      populate(cid, pgnChild);
+    }
+  }
+
+  populate(tree.rootId, pgnRoot);
+
+  const game: Game<PgnNodeData> = {
+    headers: headersMap,
+    comments: root?.comment?.trim() ? [root.comment.trim()] : undefined,
+    moves: pgnRoot,
+  };
+
+  return makePgn(game);
+}
+
+function evalToWhiteWinPercent(scoreCp: number | null, scoreMate: number | null): number {
+  if (scoreMate !== null) {
+    return scoreMate > 0 ? 100 : 0;
+  }
+  const cp = Math.max(-1500, Math.min(1500, scoreCp ?? 0));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+}
+
+export interface GameReviewSummary {
+  tree: GameTree;
+  whiteAccuracy: number;
+  blackAccuracy: number;
+  counts: Record<PieceColor, Record<MoveClassification, number>>;
+}
+
+export function classifyGameEvaluations(
+  tree: GameTree,
+  evalItems: BatchEvalResultItem[]
+): GameReviewSummary {
+  const byNodeId = new Map<string, BatchEvalResultItem>();
+  for (const item of evalItems) byNodeId.set(item.nodeId, item);
+
+  const mainline = getMainlineNodes(tree);
+  const nextNodes = { ...tree.nodes };
+
+  const emptyCounts = (): Record<MoveClassification, number> => ({
+    brilliant: 0,
+    great: 0,
+    best: 0,
+    good: 0,
+    book: 0,
+    inaccuracy: 0,
+    mistake: 0,
+    blunder: 0,
+  });
+
+  const counts: Record<PieceColor, Record<MoveClassification, number>> = {
+    w: emptyCounts(),
+    b: emptyCounts(),
+  };
+
+  const whiteAccSamples: number[] = [];
+  const blackAccSamples: number[] = [];
+
+  for (let i = 0; i < mainline.length; i++) {
+    const node = mainline[i];
+    const ev = byNodeId.get(node.id);
+    if (!ev) continue;
+
+    let classification = node.classification;
+    let updatedNags = [...node.nags];
+
+    if (i > 0) {
+      const prevNode = mainline[i - 1];
+      const prevEv = byNodeId.get(prevNode.id);
+      const mover: PieceColor = node.turnBefore ?? (i % 2 === 1 ? 'w' : 'b');
+
+      if (prevEv) {
+        const winBeforeWhite = evalToWhiteWinPercent(prevEv.scoreCp, prevEv.scoreMate);
+        const winAfterWhite = evalToWhiteWinPercent(ev.scoreCp, ev.scoreMate);
+
+        const moverWinBefore = mover === 'w' ? winBeforeWhite : 100 - winBeforeWhite;
+        const moverWinAfter = mover === 'w' ? winAfterWhite : 100 - winAfterWhite;
+        const winLoss = Math.max(0, moverWinBefore - moverWinAfter);
+
+        // Move accuracy formula (103.1668 * exp(-0.04354 * winLoss) - 3.1669)
+        const moveAcc = Math.max(
+          0,
+          Math.min(100, 103.1668 * Math.exp(-0.04354 * winLoss) - 3.1669)
+        );
+        if (mover === 'w') whiteAccSamples.push(moveAcc);
+        else blackAccSamples.push(moveAcc);
+
+        const playedBest = prevEv.bestMoveUci && prevEv.bestMoveUci === node.uci;
+
+        if (node.ply <= 6 && winLoss < 3.5) {
+          classification = 'book';
+        } else if (playedBest && moverWinBefore >= 25 && moverWinBefore <= 75 && winLoss < 1) {
+          classification = 'best';
+        } else if (winLoss >= 20) {
+          classification = 'blunder';
+          updatedNags = [4];
+        } else if (winLoss >= 10) {
+          classification = 'mistake';
+          updatedNags = [2];
+        } else if (winLoss >= 5) {
+          classification = 'inaccuracy';
+          updatedNags = [6];
+        } else if (playedBest || winLoss <= 1.5) {
+          classification = 'best';
+        } else {
+          classification = 'good';
+        }
+
+        counts[mover][classification] += 1;
+      }
+    }
+
+    nextNodes[node.id] = {
+      ...node,
+      evalCp: ev.scoreCp,
+      evalMate: ev.scoreMate,
+      wdl: ev.wdl ?? node.wdl,
+      classification,
+      nags: updatedNags,
+    };
+  }
+
+  const avg = (arr: number[]) =>
+    arr.length === 0 ? 100 : Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10;
+
+  return {
+    tree: {
+      ...tree,
+      nodes: nextNodes,
+    },
+    whiteAccuracy: avg(whiteAccSamples),
+    blackAccuracy: avg(blackAccSamples),
+    counts,
+  };
+}

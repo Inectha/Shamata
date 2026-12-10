@@ -1,0 +1,132 @@
+import { Search } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../core/i18n';
+import type { LanguageId } from '../types/chess';
+
+export interface StudioCommand {
+  id: string;
+  label: string;
+  category: string;
+  shortcut?: string;
+  keywords?: string;
+  action: () => void;
+}
+
+interface CommandPaletteModalProps {
+  lang: LanguageId;
+  commands: StudioCommand[];
+  onClose: () => void;
+}
+
+export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
+  lang,
+  commands,
+  onClose,
+}) => {
+  const [query, setQuery] = useState('');
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return commands;
+    return commands.filter(
+      (c) =>
+        c.label.toLowerCase().includes(q) ||
+        c.category.toLowerCase().includes(q) ||
+        (c.keywords ?? '').toLowerCase().includes(q)
+    );
+  }, [commands, query]);
+
+  useEffect(() => {
+    setSelectedIdx(0);
+  }, [query]);
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSelectedIdx((i) => (filtered.length > 0 ? (i + 1) % filtered.length : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSelectedIdx((i) =>
+        filtered.length > 0 ? (i - 1 + filtered.length) % filtered.length : 0
+      );
+    } else if (e.key === 'Enter' && filtered[selectedIdx]) {
+      e.preventDefault();
+      const cmd = filtered[selectedIdx];
+      onClose();
+      cmd.action();
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[12vh] backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-lg overflow-hidden rounded-xl border border-[#3B352F] bg-[#1C1B19] text-[#ECE7DF] shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyDown}
+      >
+        <div className="flex items-center gap-2.5 border-b border-[#2C2824] px-3.5 py-2.5">
+          <Search className="h-4 w-4 text-[#C99A5B]" />
+          <input
+            ref={inputRef}
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t(lang, 'commandPalettePlaceholder')}
+            className="w-full bg-transparent text-sm text-[#F4EFE6] placeholder-[#7B746B] focus:outline-none"
+          />
+          <kbd className="rounded bg-[#282522] px-1.5 py-0.5 font-mono text-[10px] text-[#8E877E]">
+            Esc
+          </kbd>
+        </div>
+
+        <div className="max-h-80 overflow-y-auto p-1.5">
+          {filtered.length === 0 ? (
+            <div className="py-6 text-center text-xs text-[#7E776E]">
+              {t(lang, 'noCommandsFound')}
+            </div>
+          ) : (
+            filtered.map((cmd, idx) => (
+              <button
+                key={cmd.id}
+                onMouseEnter={() => setSelectedIdx(idx)}
+                onClick={() => {
+                  onClose();
+                  cmd.action();
+                }}
+                className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${
+                  idx === selectedIdx
+                    ? 'bg-[#2C261E] text-[#F5EFE6] ring-1 ring-[#C99A5B]/45'
+                    : 'text-[#CFC8BC] hover:bg-[#25221E]'
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className="rounded bg-[#25221F] px-1.5 py-0.5 text-[10px] font-medium text-[#C99A5B]">
+                    {cmd.category}
+                  </span>
+                  <span>{cmd.label}</span>
+                </div>
+                {cmd.shortcut && (
+                  <kbd className="rounded bg-[#171615] px-1.5 py-0.5 font-mono text-[10.5px] text-[#8E877E]">
+                    {cmd.shortcut}
+                  </kbd>
+                )}
+              </button>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

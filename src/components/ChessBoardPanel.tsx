@@ -1,0 +1,1241 @@
+import {
+  ChevronFirst,
+  ChevronLast,
+  ChevronLeft,
+  ChevronRight,
+  Crosshair,
+  Eye,
+  EyeOff,
+  Palette,
+  Pause,
+  Play,
+  PlayCircle,
+  Radar,
+  RotateCw,
+  StopCircle,
+  Swords,
+} from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  getBoardPieces,
+  getCheckedKingSquare,
+  getMaterialSummary,
+  getStandardLegalTargets,
+  getTurnFromFen,
+} from '../core/chessRules';
+import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
+import { t } from '../core/i18n';
+import type { StrategicTelemetry } from '../core/positionTelemetry';
+import type {
+  BoardArrow,
+  BoardTextureId,
+  BoardThemeId,
+  LanguageId,
+  OpeningInfo,
+  PieceColor,
+  PieceRole,
+  PieceSetId,
+  PlaySession,
+  UiThemeId,
+} from '../types/chess';
+import {
+  BOARD_THEMES,
+  ChessPieceSvg,
+  getSquareSurfaceStyle,
+  PIECE_SETS,
+} from './ChessPieces';
+
+interface ChessBoardPanelProps {
+  lang: LanguageId;
+  fen: string;
+  flipped: boolean;
+  pieceSet: PieceSetId;
+  boardTheme: BoardThemeId;
+  boardTexture?: BoardTextureId;
+  uiTheme: UiThemeId;
+  showEngineArrows: boolean;
+  showXRay: boolean;
+  blindCalcMode: boolean;
+  telemetry: StrategicTelemetry | null;
+  lastMove?: { from?: string; to?: string };
+  engineArrows: BoardArrow[];
+  threatArrow: BoardArrow | null;
+  hintArrow?: BoardArrow | null;
+  isThreatMode: boolean;
+  isAnalyzing: boolean;
+  isAutoPlaying: boolean;
+  showEvalBar?: boolean;
+  evalCp: number | null;
+  evalMate: number | null;
+  wdl?: [number, number, number];
+  whiteName: string;
+  blackName: string;
+  whiteElo?: string;
+  blackElo?: string;
+  opening: OpeningInfo | null;
+  userArrows: BoardArrow[];
+  userHighlights: string[];
+  playSession: PlaySession | null;
+  canInteractMove?: boolean;
+  onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
+  onUpdateUserShapes: (arrows: BoardArrow[], highlights: string[]) => void;
+  onStepStart: () => void;
+  onStepBack: () => void;
+  onStepForward: () => void;
+  onStepEnd: () => void;
+  onToggleAutoPlay: () => void;
+  onToggleXRay: () => void;
+  onToggleBlindCalc: () => void;
+  onFlipBoard: () => void;
+  onToggleThreat: () => void;
+  onToggleAnalysis: () => void;
+  onChangePieceSet: (set: PieceSetId) => void;
+  onChangeBoardTheme: (theme: BoardThemeId) => void;
+  onChangeUiTheme: (theme: UiThemeId) => void;
+  onToggleEngineArrows: () => void;
+  onSparFromCurrentPosition?: () => void;
+  onOpenThemeStudio?: () => void;
+}
+
+const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+function squareToVisualCoords(square: string, flipped: boolean): { col: number; row: number } | null {
+  if (!square || square.length !== 2) return null;
+  const file = FILES.indexOf(square[0]);
+  const rank = Number(square[1]) - 1;
+  if (file < 0 || file > 7 || rank < 0 || rank > 7) return null;
+  return {
+    col: flipped ? 7 - file : file,
+    row: flipped ? rank : 7 - rank,
+  };
+}
+
+function visualCoordsToSquare(col: number, row: number, flipped: boolean): string | null {
+  if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+  const file = flipped ? 7 - col : col;
+  const rank = flipped ? row : 7 - row;
+  return `${FILES[file]}${rank + 1}`;
+}
+
+function formatClockMs(ms: number): string {
+  const clamped = Math.max(0, ms);
+  const totalSec = Math.floor(clamped / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  if (mins === 0 && clamped < 20000) {
+    const tenths = Math.floor((clamped % 1000) / 100);
+    return `0:${secs.toString().padStart(2, '0')}.${tenths}`;
+  }
+  return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+}
+
+interface DragState {
+  square: string;
+  color: PieceColor;
+  role: PieceRole;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  moved: boolean;
+  hoverSquare: string | null;
+}
+
+export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
+  lang,
+  fen,
+  flipped,
+  pieceSet,
+  boardTheme,
+  boardTexture = 'none',
+  uiTheme,
+  showEngineArrows,
+  showXRay,
+  blindCalcMode,
+  telemetry,
+  lastMove,
+  engineArrows,
+  threatArrow,
+  hintArrow = null,
+  isThreatMode,
+  isAnalyzing,
+  isAutoPlaying,
+  showEvalBar = true,
+  evalCp,
+  evalMate,
+  wdl,
+  whiteName,
+  blackName,
+  whiteElo,
+  blackElo,
+  opening,
+  userArrows,
+  userHighlights,
+  playSession,
+  canInteractMove = true,
+  onPlayMove,
+  onUpdateUserShapes,
+  onStepStart,
+  onStepBack,
+  onStepForward,
+  onStepEnd,
+  onToggleAutoPlay,
+  onToggleXRay,
+  onToggleBlindCalc,
+  onFlipBoard,
+  onToggleThreat,
+  onToggleAnalysis,
+  onChangePieceSet,
+  onChangeBoardTheme,
+  onChangeUiTheme,
+  onToggleEngineArrows,
+  onSparFromCurrentPosition,
+  onOpenThemeStudio,
+}) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const [boardSize, setBoardSize] = useState(520);
+  const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<DragState | null>(null);
+  const [rightDragFrom, setRightDragFrom] = useState<string | null>(null);
+  const [rightDragCurrent, setRightDragCurrent] = useState<string | null>(null);
+  const [pendingPromotion, setPendingPromotion] = useState<{
+    from: string;
+    to: string;
+    color: PieceColor;
+  } | null>(null);
+  const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
+
+  const theme = BOARD_THEMES[boardTheme];
+  const turn = getTurnFromFen(fen);
+  const pieces = useMemo(() => getBoardPieces(fen), [fen]);
+  const pieceBySquare = useMemo(() => new Map(pieces.map((p) => [p.square, p])), [pieces]);
+  const checkedKingSquare = useMemo(() => getCheckedKingSquare(fen), [fen]);
+  const material = useMemo(() => getMaterialSummary(fen), [fen]);
+
+  const effectiveShowEvalBar = showEvalBar && !blindCalcMode;
+  const effectiveShowEngineArrows = showEngineArrows && !blindCalcMode;
+
+  useEffect(() => {
+    setSelectedSquare(null);
+    setPendingPromotion(null);
+    setDragging(null);
+  }, [fen]);
+
+  // Measure panel space to keep board perfectly square & centered
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        const availW = Math.max(260, width - 64);
+        const availH = Math.max(260, height - 128);
+        const size = Math.floor(Math.min(availW, availH) / 8) * 8;
+        setBoardSize(Math.max(248, size));
+      }
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const legalTargets = useMemo(() => {
+    const activeSq = dragging?.square ?? selectedSquare;
+    if (!activeSq || !canInteractMove) return [];
+    return getStandardLegalTargets(fen, activeSq);
+  }, [fen, dragging?.square, selectedSquare, canInteractMove]);
+
+  const legalTargetMap = useMemo(
+    () => new Map(legalTargets.map((t) => [t.to, t])),
+    [legalTargets]
+  );
+
+  const getSquareAtClientPoint = (clientX: number, clientY: number): string | null => {
+    const rect = boardRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return null;
+    if (
+      clientX < rect.left ||
+      clientX > rect.right ||
+      clientY < rect.top ||
+      clientY > rect.bottom
+    ) {
+      return null;
+    }
+    const col = Math.min(7, Math.max(0, Math.floor(((clientX - rect.left) / rect.width) * 8)));
+    const row = Math.min(7, Math.max(0, Math.floor(((clientY - rect.top) / rect.height) * 8)));
+    return visualCoordsToSquare(col, row, flipped);
+  };
+
+  const attemptMove = (from: string, to: string) => {
+    if (!canInteractMove || from === to) return false;
+    const targets = getStandardLegalTargets(fen, from);
+    const match = targets.find((t) => t.to === to);
+    if (!match) return false;
+
+    if (match.needsPromotion) {
+      const movingPiece = pieceBySquare.get(from);
+      setPendingPromotion({
+        from,
+        to,
+        color: movingPiece?.color ?? turn,
+      });
+      return true;
+    }
+
+    onPlayMove(from, to);
+    setSelectedSquare(null);
+    return true;
+  };
+
+  // Smooth global pointer tracking for centered, glitch-free piece dragging
+  useEffect(() => {
+    if (!dragging) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const dist = Math.hypot(e.clientX - dragging.startX, e.clientY - dragging.startY);
+      const hoverSq = getSquareAtClientPoint(e.clientX, e.clientY);
+      setDragging((prev) => {
+        if (!prev) return null;
+        return {
+          ...prev,
+          x: e.clientX,
+          y: e.clientY,
+          moved: prev.moved || dist >= 4,
+          hoverSquare: hoverSq,
+        };
+      });
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      const targetSq = getSquareAtClientPoint(e.clientX, e.clientY);
+      if (dragging.moved && targetSq && targetSq !== dragging.square) {
+        attemptMove(dragging.square, targetSq);
+      }
+      setDragging(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  });
+
+  // Smooth global pointer tracking for right-click arrows & square highlights
+  useEffect(() => {
+    if (!rightDragFrom) return;
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const hoverSq = getSquareAtClientPoint(e.clientX, e.clientY);
+      setRightDragCurrent(hoverSq);
+    };
+
+    const finishRightDrag = (e?: PointerEvent) => {
+      if (e && e.type === 'pointerup' && e.button !== 2) return;
+      const targetSq = e ? getSquareAtClientPoint(e.clientX, e.clientY) : null;
+      if (targetSq) {
+        if (rightDragFrom === targetSq) {
+          const exists = userHighlights.includes(targetSq);
+          const nextHighlights = exists
+            ? userHighlights.filter((s) => s !== targetSq)
+            : [...userHighlights, targetSq];
+          onUpdateUserShapes(userArrows, nextHighlights);
+        } else {
+          const existsIdx = userArrows.findIndex(
+            (a) => a.from === rightDragFrom && a.to === targetSq
+          );
+          const nextArrows =
+            existsIdx >= 0
+              ? userArrows.filter((_, idx) => idx !== existsIdx)
+              : [
+                  ...userArrows,
+                  {
+                    from: rightDragFrom,
+                    to: targetSq,
+                    color: '#D4A253',
+                    opacity: 0.82,
+                    width: 15,
+                  },
+                ];
+          onUpdateUserShapes(nextArrows, userHighlights);
+        }
+      }
+      setRightDragFrom(null);
+      setRightDragCurrent(null);
+    };
+
+    const handleCancel = () => {
+      setRightDragFrom(null);
+      setRightDragCurrent(null);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', finishRightDrag);
+    window.addEventListener('pointercancel', handleCancel);
+    window.addEventListener('blur', handleCancel);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', finishRightDrag);
+      window.removeEventListener('pointercancel', handleCancel);
+      window.removeEventListener('blur', handleCancel);
+    };
+  }, [rightDragFrom, userArrows, userHighlights, onUpdateUserShapes]);
+
+  const handleSquarePointerDown = (e: React.PointerEvent, square: string) => {
+    if (e.button === 2) {
+      e.preventDefault();
+      setRightDragFrom(square);
+      setRightDragCurrent(square);
+      return;
+    }
+
+    if (e.button !== 0) return;
+
+    // Click-to-move completion
+    if (selectedSquare && legalTargetMap.has(square)) {
+      attemptMove(selectedSquare, square);
+      return;
+    }
+
+    const piece = pieceBySquare.get(square);
+    if (piece && piece.color === turn && canInteractMove) {
+      e.preventDefault();
+      // Clicking the already selected square deselects on release if not dragged, or starts a drag
+      setSelectedSquare(square);
+      setDragging({
+        square,
+        color: piece.color,
+        role: piece.role,
+        startX: e.clientX,
+        startY: e.clientY,
+        x: e.clientX,
+        y: e.clientY,
+        moved: false,
+        hoverSquare: square,
+      });
+    } else {
+      setSelectedSquare(null);
+      if (userArrows.length > 0 || userHighlights.length > 0) {
+        onUpdateUserShapes([], []);
+      }
+    }
+  };
+
+  const allArrowsToRender = useMemo(() => {
+    const list: Array<BoardArrow & { offsetPx?: number }> = [];
+
+    if (effectiveShowEngineArrows) {
+      const pairCounts = new Map<string, number>();
+      for (const a of engineArrows) {
+        const key = `${a.from}-${a.to}`;
+        const seen = pairCounts.get(key) ?? 0;
+        pairCounts.set(key, seen + 1);
+        list.push({
+          ...a,
+          offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 7 : -7,
+        });
+      }
+    }
+
+    if (threatArrow && !blindCalcMode) {
+      list.push({ ...threatArrow, offsetPx: 0 });
+    }
+
+    if (hintArrow) {
+      list.push({ ...hintArrow, offsetPx: 0 });
+    }
+
+    for (const ua of userArrows) {
+      list.push({ ...ua, offsetPx: 0 });
+    }
+
+    if (rightDragFrom && rightDragCurrent && rightDragFrom !== rightDragCurrent) {
+      list.push({
+        from: rightDragFrom,
+        to: rightDragCurrent,
+        color: '#D4A253',
+        opacity: 0.55,
+        width: 14,
+      });
+    }
+
+    return list;
+  }, [
+    effectiveShowEngineArrows,
+    engineArrows,
+    threatArrow,
+    blindCalcMode,
+    hintArrow,
+    userArrows,
+    rightDragFrom,
+    rightDragCurrent,
+  ]);
+
+  const whiteBarPct = evalToWhiteBarPercent(evalCp, evalMate);
+  const evalText = formatEval(evalCp, evalMate);
+  const topColor: PieceColor = flipped ? 'w' : 'b';
+  const bottomColor: PieceColor = flipped ? 'b' : 'w';
+  const stripWidth = effectiveShowEvalBar ? boardSize + 36 : boardSize;
+
+  const renderPlayerStrip = (side: PieceColor) => {
+    const isWhite = side === 'w';
+    const name = isWhite ? whiteName : blackName;
+    const elo = isWhite ? whiteElo : blackElo;
+    const isTurn = turn === side;
+    const captured = isWhite ? material.capturedByWhite : material.capturedByBlack;
+    const adv = isWhite ? material.whiteDiff : -material.whiteDiff;
+    const clockMs = playSession
+      ? isWhite
+        ? playSession.whiteTimeMs
+        : playSession.blackTimeMs
+      : null;
+
+    return (
+      <div
+        className="flex items-center justify-between px-1 py-1.5"
+        style={{ width: stripWidth }}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-all ${
+              isWhite
+                ? 'border-[#C99A5B]/60 bg-[#F2ECE1]'
+                : 'border-[#787067] bg-[#282320]'
+            } ${isTurn ? 'ring-2 ring-[#C99A5B]/60' : 'opacity-70'}`}
+          />
+          <span className="truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]">
+            {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}
+          </span>
+          {elo && (
+            <span className="rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] text-[#9A938A]">
+              {elo}
+            </span>
+          )}
+          <div className="ml-1 flex items-center gap-0.5 opacity-80">
+            {captured.slice(0, 10).map((role, idx) => (
+              <div key={`${role}-${idx}`} className="-ml-1 first:ml-0 h-3.5 w-3.5">
+                <ChessPieceSvg
+                  color={isWhite ? 'b' : 'w'}
+                  role={role}
+                  set={pieceSet}
+                  className="h-full w-full"
+                />
+              </div>
+            ))}
+            {adv > 0 && (
+              <span className="ml-1 font-mono text-[11px] font-medium text-[#C99A5B]">
+                +{adv}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {playSession && playSession.timeControl && clockMs !== null && (
+            <div
+              className={`rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider transition-colors ${
+                isTurn && playSession.status === 'playing'
+                  ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
+                  : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+              }`}
+            >
+              {formatClockMs(clockMs)}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const squarePx = boardSize / 8;
+  const draggedPiecePx = Math.round(squarePx * 0.94);
+
+  return (
+    <div
+      ref={containerRef}
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative flex h-full w-full flex-col items-center justify-between bg-[#161514] px-3 py-2 select-none"
+    >
+      {/* Top Player Strip */}
+      <div className="flex w-full flex-col items-center">{renderPlayerStrip(topColor)}</div>
+
+      {/* Center Stage: Eval Bar + Board */}
+      <div className="flex items-center gap-2.5">
+        {effectiveShowEvalBar && (
+          <div
+            data-eval-bar="true"
+            className="relative flex w-[26px] flex-col overflow-hidden rounded-[4px] border border-[#2E2B28] bg-[#23201D] shadow-inner"
+            style={{ height: boardSize }}
+            title={`Evaluatie: ${evalText}${
+              wdl
+                ? ` | W ${(wdl[0] / 10).toFixed(0)}% · D ${(wdl[1] / 10).toFixed(0)}% · L ${(wdl[2] / 10).toFixed(0)}%`
+                : ''
+            }`}
+          >
+            <div
+              className="w-full transition-all duration-300 ease-out"
+              style={{
+                height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
+                backgroundColor: flipped ? '#E5DDD0' : '#23201D',
+              }}
+            />
+            <div
+              className="w-full flex-1 transition-all duration-300 ease-out"
+              style={{
+                backgroundColor: flipped ? '#23201D' : '#E5DDD0',
+              }}
+            />
+            <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-[1px] bg-[#C99A5B]/50" />
+            <div
+              className={`pointer-events-none absolute left-0 right-0 text-center font-mono text-[9px] font-semibold tracking-tighter ${
+                (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)
+                  ? flipped
+                    ? 'top-1 text-[#1E1B18]'
+                    : 'bottom-1 text-[#1E1B18]'
+                  : flipped
+                    ? 'bottom-1 text-[#E5DDD0]'
+                    : 'top-1 text-[#E5DDD0]'
+              }`}
+            >
+              {evalText.replace(/^\+/, '')}
+            </div>
+          </div>
+        )}
+
+        {/* Main Chessboard Frame */}
+        <div
+          ref={boardRef}
+          className="relative overflow-hidden rounded-[5px] shadow-[0_14px_38px_rgba(0,0,0,0.55)]"
+          style={{
+            width: boardSize,
+            height: boardSize,
+            border: `2px solid ${theme.border}`,
+          }}
+        >
+          <div className="grid h-full w-full grid-cols-8 grid-rows-8">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) =>
+              [0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => {
+                const file = flipped ? 7 - visualCol : visualCol;
+                const rank = flipped ? visualRow : 7 - visualRow;
+                const sq = `${FILES[file]}${rank + 1}`;
+                const isLight = (file + rank) % 2 === 1;
+                const piece = pieceBySquare.get(sq);
+                const isSelected = selectedSquare === sq;
+                const isLastMove = lastMove?.from === sq || lastMove?.to === sq;
+                const isCheckedKing = checkedKingSquare === sq;
+                const isUserHighlighted = userHighlights.includes(sq);
+                const target = legalTargetMap.get(sq);
+                const isHiddenDuringDrag =
+                  dragging && dragging.moved && dragging.square === sq;
+                const isDragHoverTarget =
+                  dragging && dragging.moved && dragging.hoverSquare === sq;
+
+                // X-Ray square control telemetry
+                const sqCtrl = showXRay && telemetry ? telemetry.squares[sq] : null;
+                let xRayBg: string | undefined;
+                if (sqCtrl && sqCtrl.balance !== 0) {
+                  const intensity = Math.min(0.36, 0.14 + Math.abs(sqCtrl.balance) * 0.08);
+                  xRayBg =
+                    sqCtrl.balance > 0
+                      ? `rgba(222, 182, 114, ${intensity})`
+                      : `rgba(104, 162, 188, ${intensity})`;
+                }
+
+                return (
+                  <div
+                    key={sq}
+                    onPointerDown={(e) => handleSquarePointerDown(e, sq)}
+                    className="relative flex items-center justify-center"
+                    style={getSquareSurfaceStyle(theme, isLight, boardTexture)}
+                  >
+                    {/* X-Ray Control Heatmap */}
+                    {xRayBg && (
+                      <div
+                        className="pointer-events-none absolute inset-0 transition-colors duration-200"
+                        style={{ backgroundColor: xRayBg }}
+                      />
+                    )}
+
+                    {/* X-Ray Hanging / Overloaded Piece Ring */}
+                    {sqCtrl?.isHanging && (
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          boxShadow: 'inset 0 0 0 2.5px rgba(217, 90, 84, 0.88)',
+                          backgroundColor: 'rgba(217, 90, 84, 0.14)',
+                        }}
+                      />
+                    )}
+
+                    {/* Last move highlight */}
+                    {isLastMove && (
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          backgroundColor: isLight ? theme.lastMoveLight : theme.lastMoveDark,
+                        }}
+                      />
+                    )}
+
+                    {/* Selected source square highlight */}
+                    {isSelected && (
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          backgroundColor: 'rgba(201, 154, 91, 0.45)',
+                          boxShadow: 'inset 0 0 0 2px rgba(245, 224, 188, 0.55)',
+                        }}
+                      />
+                    )}
+
+                    {/* Magnetic Drag Landing Ring (exact placement feedback!) */}
+                    {isDragHoverTarget && (
+                      <div
+                        className="pointer-events-none absolute inset-0 z-10"
+                        style={{
+                          backgroundColor: target
+                            ? 'rgba(201, 154, 91, 0.30)'
+                            : 'rgba(236, 231, 223, 0.14)',
+                          boxShadow: target
+                            ? 'inset 0 0 0 3px #E8BE82'
+                            : 'inset 0 0 0 2px rgba(236, 231, 223, 0.42)',
+                        }}
+                      />
+                    )}
+
+                    {/* User right-click square highlight */}
+                    {isUserHighlighted && (
+                      <div
+                        className="pointer-events-none absolute inset-[3px] rounded-full border-2 border-[#D4A253]/85"
+                        style={{ backgroundColor: 'rgba(212, 162, 83, 0.20)' }}
+                      />
+                    )}
+
+                    {/* Check radial crimson glow */}
+                    {isCheckedKing && (
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{
+                          background:
+                            'radial-gradient(circle, rgba(210, 68, 60, 0.82) 15%, rgba(210, 68, 60, 0.25) 62%, transparent 80%)',
+                        }}
+                      />
+                    )}
+
+                    {/* Edge Coordinates */}
+                    {visualCol === 0 && (
+                      <span
+                        className="pointer-events-none absolute top-0.5 left-1 font-mono text-[10px] font-semibold opacity-75"
+                        style={{ color: isLight ? theme.coordOnLight : theme.coordOnDark }}
+                      >
+                        {rank + 1}
+                      </span>
+                    )}
+                    {visualRow === 7 && (
+                      <span
+                        className="pointer-events-none absolute right-1 bottom-0.5 font-mono text-[10px] font-semibold opacity-75"
+                        style={{ color: isLight ? theme.coordOnLight : theme.coordOnDark }}
+                      >
+                        {FILES[file]}
+                      </span>
+                    )}
+
+                    {/* Piece SVG */}
+                    {piece && !isHiddenDuringDrag && (
+                      <div className="h-[87%] w-[87%] cursor-grab active:cursor-grabbing">
+                        <ChessPieceSvg
+                          color={piece.color}
+                          role={piece.role}
+                          set={pieceSet}
+                          className="h-full w-full"
+                        />
+                      </div>
+                    )}
+
+                    {/* Legal Move Indicator */}
+                    {target && !isDragHoverTarget && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                        {target.isCapture ? (
+                          <div className="h-[84%] w-[84%] rounded-full border-[3.5px] border-[#221E1A]/45" />
+                        ) : (
+                          <div className="h-[26%] w-[26%] rounded-full bg-[#221E1A]/38" />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Vector Arrow Overlay */}
+          <svg
+            viewBox="0 0 800 800"
+            className="pointer-events-none absolute inset-0 h-full w-full"
+          >
+            {allArrowsToRender.map((arrow, idx) => {
+              const fromCoord = squareToVisualCoords(arrow.from, flipped);
+              const toCoord = squareToVisualCoords(arrow.to, flipped);
+              if (!fromCoord || !toCoord) return null;
+
+              const x1 = fromCoord.col * 100 + 50;
+              const y1 = fromCoord.row * 100 + 50;
+              const x2 = toCoord.col * 100 + 50;
+              const y2 = toCoord.row * 100 + 50;
+
+              const dx = x2 - x1;
+              const dy = y2 - y1;
+              const len = Math.hypot(dx, dy);
+              if (len < 1) return null;
+
+              const ux = dx / len;
+              const uy = dy / len;
+              const px = -uy * (arrow.offsetPx ?? 0);
+              const py = ux * (arrow.offsetPx ?? 0);
+
+              const strokeW = arrow.width ?? 14;
+              const headLen = strokeW * 2.35;
+              const headWidth = strokeW * 2.25;
+              const startInset = 20;
+              const endInset = 14;
+
+              const sx = x1 + ux * startInset + px;
+              const sy = y1 + uy * startInset + py;
+              const tipX = x2 - ux * endInset + px;
+              const tipY = y2 - uy * endInset + py;
+              const shaftEndX = tipX - ux * headLen;
+              const shaftEndY = tipY - uy * headLen;
+
+              const leftX = shaftEndX - uy * (headWidth / 2);
+              const leftY = shaftEndY + ux * (headWidth / 2);
+              const rightX = shaftEndX + uy * (headWidth / 2);
+              const rightY = shaftEndY - ux * (headWidth / 2);
+
+              return (
+                <g
+                  key={`${arrow.from}-${arrow.to}-${arrow.color}-${idx}`}
+                  opacity={arrow.opacity ?? 0.78}
+                >
+                  <line
+                    x1={sx}
+                    y1={sy}
+                    x2={shaftEndX}
+                    y2={shaftEndY}
+                    stroke={arrow.color}
+                    strokeWidth={strokeW}
+                    strokeLinecap="round"
+                    strokeDasharray={arrow.dashed ? '18 12' : undefined}
+                  />
+                  <polygon
+                    points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
+                    fill={arrow.color}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {/* Promotion Chooser Overlay */}
+          {pendingPromotion && (
+            <div
+              className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px]"
+              onClick={() => setPendingPromotion(null)}
+            >
+              <div
+                className="flex items-center gap-2 rounded-lg border border-[#C99A5B]/60 bg-[#1E1D1B] p-2.5 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {(['queen', 'rook', 'knight', 'bishop'] as PieceRole[]).map((role) => (
+                  <button
+                    key={role}
+                    onClick={() => {
+                      onPlayMove(pendingPromotion.from, pendingPromotion.to, role);
+                      setPendingPromotion(null);
+                    }}
+                    className="flex h-14 w-14 items-center justify-center rounded-md border border-[#2E2B28] bg-[#262421] transition hover:border-[#C99A5B] hover:bg-[#312D28]"
+                  >
+                    <ChessPieceSvg
+                      color={pendingPromotion.color}
+                      role={role}
+                      set={pieceSet}
+                      className="h-11 w-11"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Player Strip + Compact Studio Transport Bar */}
+      <div className="flex w-full flex-col items-center gap-1">
+        {renderPlayerStrip(bottomColor)}
+
+        <div
+          className="relative flex items-center justify-between rounded-md border border-[#2A2724] bg-[#1C1B19] px-2.5 py-1"
+          style={{ width: stripWidth }}
+        >
+          {/* Opening ECO Display */}
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2">
+            {opening ? (
+              <>
+                <span className="shrink-0 rounded bg-[#2B2620] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C99A5B]">
+                  {opening.eco}
+                </span>
+                <span className="truncate text-[11.5px] text-[#B5AEA4]" title={opening.name}>
+                  {opening.name}
+                </span>
+              </>
+            ) : (
+              <span className="text-[11.5px] text-[#7A746C]">{t(lang, 'startPositionStudy')}</span>
+            )}
+          </div>
+
+          {/* Move Transport Controls */}
+          <div className="flex items-center gap-0.5">
+            <button
+              onClick={onStepStart}
+              title={lang === 'nl' ? 'Naar begin (Home)' : 'Go to start (Home)'}
+              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
+            >
+              <ChevronFirst className="h-4 w-4" />
+            </button>
+            <button
+              onClick={onStepBack}
+              title={lang === 'nl' ? 'Vorige zet (←)' : 'Previous move (←)'}
+              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              onClick={onToggleAutoPlay}
+              title={
+                isAutoPlaying
+                  ? lang === 'nl'
+                    ? 'Stop automatisch afspelen'
+                    : 'Stop auto-play'
+                  : lang === 'nl'
+                    ? 'Speel partij automatisch af'
+                    : 'Auto-play game moves'
+              }
+              className={`rounded p-1.5 transition ${
+                isAutoPlaying
+                  ? 'bg-[#C99A5B]/20 text-[#E8BC81]'
+                  : 'text-[#B5AEA4] hover:bg-[#2A2724] hover:text-[#F2ECE1]'
+              }`}
+            >
+              {isAutoPlaying ? (
+                <StopCircle className="h-4 w-4" />
+              ) : (
+                <PlayCircle className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              onClick={onStepForward}
+              title={lang === 'nl' ? 'Volgende zet (→)' : 'Next move (→)'}
+              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <button
+              onClick={onStepEnd}
+              title={lang === 'nl' ? 'Naar einde (End)' : 'Go to end (End)'}
+              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
+            >
+              <ChevronLast className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Focused Board Study Tools */}
+          <div className="flex flex-1 items-center justify-end gap-1">
+            <button
+              onClick={onToggleAnalysis}
+              title={
+                lang === 'nl'
+                  ? 'Engine-analyse starten / pauzeren (Spatie)'
+                  : 'Start / pause engine analysis (Space)'
+              }
+              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
+                isAnalyzing
+                  ? 'bg-[#C99A5B]/20 text-[#E5B879] ring-1 ring-[#C99A5B]/45'
+                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+              }`}
+            >
+              {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            </button>
+
+            <button
+              onClick={onToggleThreat}
+              title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
+              className={`rounded p-1.5 transition ${
+                isThreatMode
+                  ? 'bg-[#C85A53]/25 text-[#F09A94] ring-1 ring-[#C85A53]/50'
+                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+              }`}
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={onToggleXRay}
+              title={
+                lang === 'nl'
+                  ? 'Stelling-Röntgen: veldcontrole & hangende stukken (X)'
+                  : 'Position X-Ray: square control & hanging pieces (X)'
+              }
+              className={`rounded p-1.5 transition ${
+                showXRay
+                  ? 'bg-[#6FA3B8]/25 text-[#9FD0E4] ring-1 ring-[#6FA3B8]/50'
+                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+              }`}
+            >
+              <Radar className="h-3.5 w-3.5" />
+            </button>
+
+            <button
+              onClick={onToggleBlindCalc}
+              title={
+                blindCalcMode
+                  ? lang === 'nl'
+                    ? 'Rekenmodus actief (evaluaties verborgen) — klik om te onthullen (B)'
+                    : 'Calculation mode active (evals hidden) — click to reveal (B)'
+                  : lang === 'nl'
+                    ? 'Rekenmodus: verberg engine-spoilers tijdens zelf rekenen (B)'
+                    : 'Blind calculation mode: hide engine spoilers while calculating (B)'
+              }
+              className={`rounded p-1.5 transition ${
+                blindCalcMode
+                  ? 'bg-[#C99A5B]/25 text-[#ECC48B] ring-1 ring-[#C99A5B]/50'
+                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+              }`}
+            >
+              {blindCalcMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+            </button>
+
+            <button
+              onClick={onFlipBoard}
+              title={lang === 'nl' ? 'Bord draaien (F)' : 'Flip board (F)'}
+              className="rounded p-1.5 text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+            </button>
+
+            {onSparFromCurrentPosition && !playSession?.active && (
+              <button
+                onClick={onSparFromCurrentPosition}
+                title={
+                  lang === 'nl'
+                    ? 'Speel & Spar vanaf deze bordstelling'
+                    : 'Play & Spar from this board position'
+                }
+                className="flex items-center gap-1 rounded border border-[#C99A5B]/45 bg-[#252019] px-2 py-1 text-[11px] font-medium text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281E]"
+              >
+                <Swords className="h-3.5 w-3.5" />
+                <span>{lang === 'nl' ? 'Spar' : 'Spar'}</span>
+              </button>
+            )}
+
+            <div className="relative">
+              <button
+                onClick={() => setShowAppearanceMenu((v) => !v)}
+                title={
+                  lang === 'nl'
+                    ? 'Stukkenstijl & Bordthema kiezen'
+                    : 'Choose piece set & board theme'
+                }
+                className={`rounded p-1.5 transition ${
+                  showAppearanceMenu
+                    ? 'bg-[#2E2A25] text-[#C99A5B]'
+                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+                }`}
+              >
+                <Palette className="h-3.5 w-3.5" />
+              </button>
+
+              {showAppearanceMenu && (
+                <div className="absolute right-0 bottom-9 z-40 w-72 rounded-lg border border-[#38332E] bg-[#1E1D1B] p-3 shadow-2xl">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                      {t(lang, 'studioAppearance')}
+                    </span>
+                    <button
+                      onClick={() => setShowAppearanceMenu(false)}
+                      className="text-xs text-[#8A837A] hover:text-[#ECE7DF]"
+                    >
+                      {t(lang, 'close')}
+                    </button>
+                  </div>
+
+                  <div className="mb-2.5">
+                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                      {t(lang, 'interfaceTheme')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        onClick={() => onChangeUiTheme('dark')}
+                        className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
+                          uiTheme === 'dark'
+                            ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                            : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                        }`}
+                      >
+                        {lang === 'nl' ? 'Donker' : 'Dark Studio'}
+                      </button>
+                      <button
+                        onClick={() => onChangeUiTheme('light')}
+                        className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
+                          uiTheme === 'light'
+                            ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                            : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                        }`}
+                      >
+                        {lang === 'nl' ? 'Licht' : 'Light Studio'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mb-2.5">
+                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                      {t(lang, 'chessPieces')}
+                    </div>
+                    <div className="space-y-1">
+                      {PIECE_SETS.map((ps) => (
+                        <button
+                          key={ps.id}
+                          onClick={() => {
+                            onChangePieceSet(ps.id);
+                            if (ps.id === 'custom_tint' && onOpenThemeStudio) {
+                              setShowAppearanceMenu(false);
+                              onOpenThemeStudio();
+                            }
+                          }}
+                          className={`flex w-full items-center gap-2.5 rounded-md border px-2 py-1.5 text-left transition ${
+                            pieceSet === ps.id
+                              ? 'border-[#C99A5B]/60 bg-[#2A251F]'
+                              : 'border-[#2B2825] bg-[#181715] hover:border-[#3A3530]'
+                          }`}
+                        >
+                          <div className="flex shrink-0 items-center">
+                            <ChessPieceSvg
+                              color="w"
+                              role="knight"
+                              set={ps.id}
+                              className="h-6 w-6"
+                            />
+                            <ChessPieceSvg
+                              color="b"
+                              role="queen"
+                              set={ps.id}
+                              className="-ml-1.5 h-6 w-6"
+                            />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-[12px] font-medium text-[#ECE7DF]">
+                              {lang === 'nl' ? ps.nameNl : ps.name}
+                            </div>
+                            <div className="truncate text-[10px] text-[#8E877E]">
+                              {lang === 'nl' ? ps.subtitleNl : ps.subtitle}
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mb-2.5">
+                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                      {t(lang, 'boardTheme')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {Object.values(BOARD_THEMES).map((bt) => (
+                        <button
+                          key={bt.id}
+                          onClick={() => {
+                            onChangeBoardTheme(bt.id);
+                            if (bt.id === 'custom' && onOpenThemeStudio) {
+                              setShowAppearanceMenu(false);
+                              onOpenThemeStudio();
+                            }
+                          }}
+                          className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11.5px] transition ${
+                            boardTheme === bt.id
+                              ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                              : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                          }`}
+                        >
+                          <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded-[2px] border border-black/30">
+                            <span style={{ backgroundColor: bt.light }} />
+                            <span style={{ backgroundColor: bt.dark }} />
+                            <span style={{ backgroundColor: bt.dark }} />
+                            <span style={{ backgroundColor: bt.light }} />
+                          </span>
+                          <span className="truncate">{lang === 'nl' ? bt.nameNl : bt.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center justify-between border-t border-[#2B2825] pt-2 text-[11.5px] text-[#C8C1B6]">
+                    <span>{t(lang, 'showArrowsOnBoard')}</span>
+                    <input
+                      type="checkbox"
+                      checked={showEngineArrows}
+                      onChange={onToggleEngineArrows}
+                      className="accent-[#C99A5B]"
+                    />
+                  </label>
+                  {onOpenThemeStudio && (
+                    <button
+                      onClick={() => {
+                        setShowAppearanceMenu(false);
+                        onOpenThemeStudio();
+                      }}
+                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] py-1.5 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                    >
+                      <Palette className="h-3.5 w-3.5" />
+                      <span>
+                        {lang === 'nl'
+                          ? 'Eigen Thema & Kleuren Studio...'
+                          : 'Custom Theme & Color Studio...'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Viewport-Portal Dragged Piece: 100% immune to Dockview transform/contain offset! */}
+      {dragging &&
+        dragging.moved &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="pointer-events-none fixed top-0 left-0 z-[9999]"
+            style={{
+              width: draggedPiecePx,
+              height: draggedPiecePx,
+              transform: `translate3d(${dragging.x - draggedPiecePx / 2}px, ${dragging.y - draggedPiecePx / 2}px, 0) scale(1.12)`,
+              willChange: 'transform',
+            }}
+          >
+            <ChessPieceSvg
+              color={dragging.color}
+              role={dragging.role}
+              set={pieceSet}
+              elevated
+              className="h-full w-full"
+            />
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+};

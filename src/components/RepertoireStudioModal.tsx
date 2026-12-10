@@ -1,0 +1,601 @@
+import {
+  ArrowRight,
+  BookOpen,
+  Check,
+  FileDown,
+  FolderOpen,
+  GraduationCap,
+  Layers,
+  Loader2,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Shuffle,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { importPgnToTree, navigateToNode } from '../core/gameTree';
+import {
+  computeChapterSrsSummary,
+  extractChapterLineSummaries,
+  type SrsProgressStore,
+} from '../core/repertoireSrs';
+import type {
+  GameTree,
+  LanguageId,
+  PieceColor,
+  RepertoireChapter,
+  RepertoireNoveltyScanResponse,
+} from '../types/chess';
+
+interface RepertoireStudioModalProps {
+  lang: LanguageId;
+  repertoire: RepertoireChapter[];
+  srsStore: SrsProgressStore;
+  currentTree: GameTree;
+  onClose: () => void;
+  onSaveCurrentTreeAsChapter: (title: string, side: PieceColor, notes: string) => void;
+  onImportPgnChapter: () => void;
+  onUpdateChapterMeta: (
+    id: string,
+    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+  ) => void;
+  onUpdateChapterFromCurrentTree: (id: string) => void;
+  onDeleteChapter: (id: string) => void;
+  onOpenChapterTreeAtNode: (chapter: RepertoireChapter, nodeId?: string) => void;
+  onStartDrill: (chapter: RepertoireChapter, mode: 'srs' | 'random') => void;
+  onResetChapterSrs: (chapter: RepertoireChapter) => void;
+  onScanNovelties: (chapter: RepertoireChapter) => Promise<RepertoireNoveltyScanResponse | null>;
+  onLoadDatabaseGameById: (gameId: string) => void;
+  onExportPgn: (chapter: RepertoireChapter) => void;
+  onExportPdf: (chapter: RepertoireChapter) => void;
+}
+
+export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
+  lang,
+  repertoire,
+  srsStore,
+  onClose,
+  onSaveCurrentTreeAsChapter,
+  onImportPgnChapter,
+  onUpdateChapterMeta,
+  onUpdateChapterFromCurrentTree,
+  onDeleteChapter,
+  onOpenChapterTreeAtNode,
+  onStartDrill,
+  onResetChapterSrs,
+  onScanNovelties,
+  onLoadDatabaseGameById,
+  onExportPgn,
+  onExportPdf,
+}) => {
+  const isNl = lang === 'nl';
+  const [sideFilter, setSideFilter] = useState<'all' | 'w' | 'b'>('all');
+  const [selectedId, setSelectedId] = useState<string>(repertoire[0]?.id ?? '');
+  const [newTitleDraft, setNewTitleDraft] = useState('');
+  const [newSideDraft, setNewSideDraft] = useState<PieceColor>('w');
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [scanningId, setScanningId] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
+
+  const visibleChapters = useMemo(
+    () =>
+      repertoire.filter((c) => (sideFilter === 'all' ? true : c.side === sideFilter)),
+    [repertoire, sideFilter]
+  );
+
+  const selectedChapter = useMemo(
+    () =>
+      visibleChapters.find((c) => c.id === selectedId) ??
+      visibleChapters[0] ??
+      repertoire[0] ??
+      null,
+    [visibleChapters, selectedId, repertoire]
+  );
+
+  const selectedParsedTree = useMemo(
+    () => (selectedChapter ? importPgnToTree(selectedChapter.pgn) : null),
+    [selectedChapter]
+  );
+
+  const chapterLines = useMemo(
+    () => (selectedParsedTree ? extractChapterLineSummaries(selectedParsedTree, 60) : []),
+    [selectedParsedTree]
+  );
+
+  const selectedSrs = useMemo(
+    () =>
+      selectedChapter && selectedParsedTree
+        ? computeChapterSrsSummary(selectedChapter, selectedParsedTree, srsStore)
+        : null,
+    [selectedChapter, selectedParsedTree, srsStore]
+  );
+
+  const masteryPct =
+    selectedSrs && selectedSrs.totalCards > 0
+      ? Math.round((selectedSrs.masteredCount / selectedSrs.totalCards) * 100)
+      : 0;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      <div
+        className="flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Modal Header */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
+              <BookOpen className="h-4.5 w-4.5 text-[#C99A5B]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+                {isNl ? 'Grandmaster Repertoire Studio' : 'Grandmaster Repertoire Studio'}
+              </h2>
+              <p className="text-[11px] text-[#8E877E]">
+                {isNl
+                  ? 'Beheer openingsbomen, inspecteer alle zijvarianten, train met SRS en scan nieuwtjes.'
+                  : 'Organize opening trees, inspect every sideline, drill with SRS, and scan novelties.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onImportPgnChapter}
+              className="flex items-center gap-1.5 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+            >
+              <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <span>{isNl ? 'Importeer .PGN' : 'Import .PGN'}</span>
+            </button>
+            <button
+              onClick={() => setShowCreateForm((v) => !v)}
+              className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>{isNl ? 'Bewaar Huidige Boom' : 'Save Current Tree'}</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {showCreateForm && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#2C2824] bg-[#201C16] px-5 py-2.5 text-xs">
+            <input
+              type="text"
+              value={newTitleDraft}
+              onChange={(e) => setNewTitleDraft(e.target.value)}
+              placeholder={
+                isNl
+                  ? 'Naam van nieuw hoofdstuk (bijv. Zwart: Grunfeld 4.Bf4)...'
+                  : 'Chapter title (e.g. Black: Grunfeld 4.Bf4)...'
+              }
+              className="min-w-[240px] flex-1 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            />
+            <div className="flex rounded border border-[#2F2B27] bg-[#141312] p-0.5 text-[11px]">
+              {(['w', 'b'] as const).map((s) => (
+                <button
+                  key={s}
+                  onClick={() => setNewSideDraft(s)}
+                  className={`rounded px-2.5 py-1 ${
+                    newSideDraft === s
+                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      : 'text-[#9A938A]'
+                  }`}
+                >
+                  {s === 'w' ? (isNl ? 'Wit' : 'White') : isNl ? 'Zwart' : 'Black'}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => {
+                if (!newTitleDraft.trim()) return;
+                onSaveCurrentTreeAsChapter(newTitleDraft.trim(), newSideDraft, '');
+                setNewTitleDraft('');
+                setShowCreateForm(false);
+              }}
+              className="flex items-center gap-1 rounded bg-[#C99A5B] px-3 py-1.5 font-semibold text-[#161514]"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>{isNl ? 'Toevoegen' : 'Create'}</span>
+            </button>
+          </div>
+        )}
+
+        {/* Two-Pane Studio Body */}
+        <div className="grid min-h-0 flex-1 grid-cols-[310px_1fr]">
+          {/* Left Chapter Sidebar */}
+          <div className="flex flex-col border-r border-[#2C2824] bg-[#171614]">
+            <div className="flex items-center gap-1 border-b border-[#272420] p-2.5 text-[11px]">
+              {(
+                [
+                  { id: 'all' as const, label: isNl ? 'Alle' : 'All' },
+                  { id: 'w' as const, label: isNl ? 'Wit' : 'White' },
+                  { id: 'b' as const, label: isNl ? 'Zwart' : 'Black' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setSideFilter(tab.id)}
+                  className={`flex-1 rounded py-1 font-medium transition ${
+                    sideFilter === tab.id
+                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                      : 'bg-[#1F1D1B] text-[#9A938A] hover:text-[#ECE7DF]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
+              {visibleChapters.map((chap) => {
+                const parsed = importPgnToTree(chap.pgn);
+                const srs = parsed ? computeChapterSrsSummary(chap, parsed, srsStore) : null;
+                const pct =
+                  srs && srs.totalCards > 0
+                    ? Math.round((srs.masteredCount / srs.totalCards) * 100)
+                    : 0;
+                const active = selectedChapter?.id === chap.id;
+
+                return (
+                  <button
+                    key={chap.id}
+                    onClick={() => {
+                      setSelectedId(chap.id);
+                      setScanResult(null);
+                    }}
+                    className={`w-full rounded-lg border p-2.5 text-left transition ${
+                      active
+                        ? 'border-[#C99A5B] bg-[#252019]'
+                        : 'border-[#2A2622] bg-[#1B1A18] hover:border-[#3D3731]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
+                          chap.side === 'w'
+                            ? 'bg-[#F2ECE1]'
+                            : 'border border-[#8C847A] bg-[#26221F]'
+                        }`}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#ECE7DF]">
+                        {chap.title}
+                      </span>
+                      {chap.eco && (
+                        <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[9.5px] text-[#C99A5B]">
+                          {chap.eco}
+                        </span>
+                      )}
+                    </div>
+                    {srs && srs.totalCards > 0 && (
+                      <div className="mt-2 space-y-1">
+                        <div className="flex justify-between font-mono text-[10px] text-[#9A938A]">
+                          <span>
+                            {srs.dueCount} {isNl ? 'te doen' : 'due'}
+                          </span>
+                          <span>
+                            {srs.masteredCount}/{srs.totalCards} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2622]">
+                          <div
+                            className="h-full bg-[#6FA87C] transition-all"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Right Chapter Inspector, Editor & Branch Browser */}
+          <div className="flex min-h-0 flex-col overflow-y-auto p-5">
+            {!selectedChapter ? (
+              <div className="flex flex-1 items-center justify-center text-xs text-[#8E877E]">
+                {isNl
+                  ? 'Selecteer of maak een repertoire-hoofdstuk aan.'
+                  : 'Select or create a repertoire chapter.'}
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Chapter Metadata & Editing */}
+                <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-[260px] flex-1 space-y-2">
+                      <input
+                        type="text"
+                        value={selectedChapter.title}
+                        onChange={(e) =>
+                          onUpdateChapterMeta(selectedChapter.id, { title: e.target.value })
+                        }
+                        className="w-full rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1.5 text-sm font-semibold text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                      />
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <select
+                          value={selectedChapter.side}
+                          onChange={(e) =>
+                            onUpdateChapterMeta(selectedChapter.id, {
+                              side: e.target.value as PieceColor,
+                            })
+                          }
+                          className="rounded border border-[#322E2A] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                        >
+                          <option value="w">{isNl ? 'Wit-repertoire' : 'White Repertoire'}</option>
+                          <option value="b">{isNl ? 'Zwart-repertoire' : 'Black Repertoire'}</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={selectedChapter.eco ?? ''}
+                          onChange={(e) =>
+                            onUpdateChapterMeta(selectedChapter.id, { eco: e.target.value })
+                          }
+                          placeholder="ECO"
+                          className="w-20 rounded border border-[#322E2A] bg-[#141312] px-2 py-1 font-mono text-xs text-[#E8BF84] focus:border-[#C99A5B] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={selectedChapter.notes}
+                          onChange={(e) =>
+                            onUpdateChapterMeta(selectedChapter.id, { notes: e.target.value })
+                          }
+                          placeholder={isNl ? 'Plan / strategie-notities...' : 'Strategic notes...'}
+                          className="min-w-[200px] flex-1 rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 text-xs text-[#CFC8BC] focus:border-[#C99A5B] focus:outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => onDeleteChapter(selectedChapter.id)}
+                      className="rounded border border-[#492A27] bg-[#261817] p-2 text-[#EA8D87] hover:bg-[#351F1D]"
+                      title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  {/* Primary Repertoire Actions */}
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#262320] pt-3">
+                    <button
+                      onClick={() => {
+                        onOpenChapterTreeAtNode(selectedChapter);
+                        onClose();
+                      }}
+                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B]"
+                    >
+                      <ArrowRight className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <span>{isNl ? 'Open in Analyseboom' : 'Open in Move Tree'}</span>
+                    </button>
+
+                    <button
+                      onClick={() => onUpdateChapterFromCurrentTree(selectedChapter.id)}
+                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <span>
+                        {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        onStartDrill(selectedChapter, 'srs');
+                        onClose();
+                      }}
+                      className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B]"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5" />
+                      <span>SRS Drill</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        onStartDrill(selectedChapter, 'random');
+                        onClose();
+                      }}
+                      className="flex items-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                    >
+                      <Shuffle className="h-3.5 w-3.5" />
+                      <span>{isNl ? 'Train Alle Zijlijnen' : 'Branch Drill'}</span>
+                    </button>
+
+                    <button
+                      disabled={scanningId === selectedChapter.id}
+                      onClick={async () => {
+                        setScanningId(selectedChapter.id);
+                        try {
+                          const res = await onScanNovelties(selectedChapter);
+                          setScanResult(res);
+                        } finally {
+                          setScanningId(null);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                    >
+                      {scanningId === selectedChapter.id ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      )}
+                      <span>{isNl ? 'Scan Nieuwtjes' : 'Scan Novelties'}</span>
+                    </button>
+
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <button
+                        onClick={() => onResetChapterSrs(selectedChapter)}
+                        title={isNl ? 'Reset SRS geheugenscores' : 'Reset SRS progress'}
+                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#9A938A] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        <span>Reset SRS</span>
+                      </button>
+                      <button
+                        onClick={() => onExportPgn(selectedChapter)}
+                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2.5 py-1.5 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                      >
+                        <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>.PGN</span>
+                      </button>
+                      <button
+                        onClick={() => onExportPdf(selectedChapter)}
+                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2.5 py-1.5 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                      >
+                        <FileDown className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>.PDF</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mastery Stats Bar */}
+                {selectedSrs && (
+                  <div className="grid grid-cols-4 gap-2.5">
+                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
+                      <div className="text-[10px] text-[#8E877E] uppercase">
+                        {isNl ? 'Varianten / Knopen' : 'Lines / Positions'}
+                      </div>
+                      <div className="font-mono text-base font-bold text-[#F4EFE6]">
+                        {chapterLines.length} / {selectedSrs.totalCards}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
+                      <div className="text-[10px] text-[#8E877E] uppercase">
+                        {isNl ? 'Nu te Oefenen' : 'Due Now'}
+                      </div>
+                      <div className="font-mono text-base font-bold text-[#E8BF84]">
+                        {selectedSrs.dueCount}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
+                      <div className="text-[10px] text-[#8E877E] uppercase">
+                        {isNl ? 'Beheerst' : 'Mastered'}
+                      </div>
+                      <div className="font-mono text-base font-bold text-[#86C397]">
+                        {masteryPct}%
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
+                      <div className="text-[10px] text-[#8E877E] uppercase">
+                        {isNl ? 'Zwakke Plekken' : 'Lapsed Moves'}
+                      </div>
+                      <div className="font-mono text-base font-bold text-[#F09A94]">
+                        {selectedSrs.lapsedCount}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Novelty Scan Results (if triggered) */}
+                {scanResult && (
+                  <div className="rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <div className="flex items-center gap-1.5 font-semibold text-[#E8BF84]">
+                        <Sparkles className="h-4 w-4 text-[#C99A5B]" />
+                        <span>
+                          {isNl ? 'Nieuwtjes- & Database-scan' : 'Novelty & Database Scan'} (
+                          {scanResult.scannedPositions}{' '}
+                          {isNl ? 'stellingen' : 'positions'})
+                        </span>
+                      </div>
+                    </div>
+                    {scanResult.uncoveredDeviations.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        {scanResult.uncoveredDeviations.slice(0, 8).map((dev, i) => (
+                          <button
+                            key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
+                            onClick={() => {
+                              onLoadDatabaseGameById(dev.sampleGameId);
+                              onClose();
+                            }}
+                            className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
+                          >
+                            <span>
+                              <strong className="font-mono text-[#E8BF84]">{dev.dbMoveSan}</strong>{' '}
+                              <span className="text-[#9A938A]">
+                                {dev.samplePlayers} ({dev.pathSan || 'start'})
+                              </span>
+                            </span>
+                            <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                              {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Complete Variation Lines List inside Chapter */}
+                <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-3.5">
+                  <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                    <span className="flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <span>
+                        {isNl
+                          ? `Alle Variant-lijnen in dit Hoofdstuk (${chapterLines.length})`
+                          : `All Variation Lines in Chapter (${chapterLines.length})`}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {chapterLines.length === 0 ? (
+                      <p className="text-xs text-[#8E877E]">
+                        {isNl
+                          ? 'Nog geen zetten in dit hoofdstuk.'
+                          : 'No moves recorded in this chapter yet.'}
+                      </p>
+                    ) : (
+                      chapterLines.map((ln) => (
+                        <button
+                          key={ln.lineNumber}
+                          onClick={() => {
+                            if (selectedParsedTree) {
+                              navigateToNode(selectedParsedTree, ln.leafNodeId);
+                            }
+                            onOpenChapterTreeAtNode(selectedChapter, ln.leafNodeId);
+                            onClose();
+                          }}
+                          className="flex w-full items-start justify-between gap-3 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-[#C99A5B]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="mr-2 font-mono text-[10.5px] font-semibold text-[#C99A5B]">
+                              {ln.lineNumber === 1
+                                ? isNl
+                                  ? 'Hoofdlijn'
+                                  : 'Mainline'
+                                : `#${ln.lineNumber}`}
+                            </span>
+                            <span className="font-mono text-[11.5px] text-[#DCD5CA]">
+                              {ln.lineText}
+                            </span>
+                          </div>
+                          <span className="shrink-0 font-mono text-[10.5px] text-[#8E877E]">
+                            {Math.ceil(ln.plyCount / 2)}m
+                          </span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

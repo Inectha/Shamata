@@ -1,0 +1,186 @@
+/**
+ * Studio Chess Sound Engine using real recorded wooden Staunton piece audio samples (.ogg),
+ * decoded into Web Audio API buffers for zero-latency ChessBase / Fritz style playback.
+ */
+import captureAudioUri from '../assets/sounds/Capture.ogg?inline';
+import confirmAudioUri from '../assets/sounds/Confirmation.ogg?inline';
+import errorAudioUri from '../assets/sounds/Error.ogg?inline';
+import notifyAudioUri from '../assets/sounds/GenericNotify.ogg?inline';
+import moveAudioUri from '../assets/sounds/Move.ogg?inline';
+
+export type ChessSoundKind =
+  | 'move'
+  | 'capture'
+  | 'castle'
+  | 'check'
+  | 'promote'
+  | 'gameEnd'
+  | 'illegal';
+
+type SampleKey = 'move' | 'capture' | 'confirm' | 'notify' | 'error';
+
+const SAMPLE_URIS: Record<SampleKey, string> = {
+  move: moveAudioUri,
+  capture: captureAudioUri,
+  confirm: confirmAudioUri,
+  notify: notifyAudioUri,
+  error: errorAudioUri,
+};
+
+let audioCtx: AudioContext | null = null;
+const decodedBuffers = new Map<SampleKey, AudioBuffer>();
+const decodingPromises = new Map<SampleKey, Promise<AudioBuffer | null>>();
+
+function getAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return null;
+  if (!audioCtx) {
+    audioCtx = new Ctor();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+function dataUriToArrayBuffer(uri: string): ArrayBuffer | null {
+  const commaIdx = uri.indexOf(',');
+  if (commaIdx < 0) return null;
+  const b64 = uri.slice(commaIdx + 1);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function ensureSampleBuffer(
+  ctx: AudioContext,
+  key: SampleKey
+): Promise<AudioBuffer | null> {
+  const cached = decodedBuffers.get(key);
+  if (cached) return cached;
+
+  const existing = decodingPromises.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
+    try {
+      const uri = SAMPLE_URIS[key];
+      let arrayBuf: ArrayBuffer | null = null;
+      if (uri.startsWith('data:')) {
+        arrayBuf = dataUriToArrayBuffer(uri);
+      } else {
+        const resp = await fetch(uri);
+        arrayBuf = await resp.arrayBuffer();
+      }
+      if (!arrayBuf) return null;
+      const decoded = await ctx.decodeAudioData(arrayBuf);
+      decodedBuffers.set(key, decoded);
+      return decoded;
+    } catch {
+      return null;
+    }
+  })();
+
+  decodingPromises.set(key, promise);
+  return promise;
+}
+
+function playDecodedSample(
+  ctx: AudioContext,
+  key: SampleKey,
+  offsetSec = 0,
+  volume = 0.85
+): void {
+  const cached = decodedBuffers.get(key);
+  if (cached) {
+    const src = ctx.createBufferSource();
+    src.buffer = cached;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(ctx.currentTime + offsetSec);
+    return;
+  }
+
+  // First-time decode & play
+  void ensureSampleBuffer(ctx, key).then((buf) => {
+    if (!buf) {
+      // Fallback to HTMLAudioElement if Web Audio decode fails
+      try {
+        const audio = new Audio(SAMPLE_URIS[key]);
+        audio.volume = Math.min(1, volume);
+        if (offsetSec > 0) {
+          setTimeout(() => void audio.play().catch(() => {}), offsetSec * 1000);
+        } else {
+          void audio.play().catch(() => {});
+        }
+      } catch {
+        // Ignore in headless environments
+      }
+      return;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
+    src.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(ctx.currentTime + offsetSec);
+  });
+}
+
+// Pre-warm all 5 wooden chess samples on module load in browser
+if (typeof window !== 'undefined') {
+  const warm = () => {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    (['move', 'capture', 'confirm', 'notify', 'error'] as SampleKey[]).forEach((k) => {
+      void ensureSampleBuffer(ctx, k);
+    });
+  };
+  setTimeout(warm, 150);
+}
+
+export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
+  if (!enabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    switch (kind) {
+      case 'move':
+        playDecodedSample(ctx, 'move', 0, 0.88);
+        break;
+      case 'capture':
+        playDecodedSample(ctx, 'capture', 0, 0.92);
+        break;
+      case 'castle':
+        playDecodedSample(ctx, 'move', 0, 0.85);
+        playDecodedSample(ctx, 'move', 0.095, 0.82);
+        break;
+      case 'check':
+        playDecodedSample(ctx, 'move', 0, 0.9);
+        playDecodedSample(ctx, 'notify', 0.04, 0.34);
+        break;
+      case 'promote':
+        playDecodedSample(ctx, 'move', 0, 0.86);
+        playDecodedSample(ctx, 'confirm', 0.055, 0.45);
+        break;
+      case 'gameEnd':
+        playDecodedSample(ctx, 'confirm', 0, 0.72);
+        break;
+      case 'illegal':
+        playDecodedSample(ctx, 'error', 0, 0.55);
+        break;
+    }
+  } catch {
+    // Ignore Web Audio errors in headless environments
+  }
+}
