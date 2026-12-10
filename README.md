@@ -53,18 +53,20 @@
 
 ## Quick Start
 
-### End Users (Windows, No Coding Required)
-1. Download or clone this repository.
-2. Double-click **`Start Shamata.bat`** in the project folder.
+### End Users (Windows, No Coding or Node.js Required)
+1. Download **`Shamata-1.0.0-win-x64.zip`** from the [Releases](https://github.com/Inectha/Shamata/releases) page.
+2. Extract the ZIP archive anywhere and double-click **`Shamata.exe`**.
 3. Open **File → Open-Source Download Hub...** to fetch free engines (Stockfish, Lc0, etc.), Polyglot books, and TWIC / GM PGN databases in one click.
 
-### Developers
+### Running from Source (Developers)
 ```bash
 npm install
 npm start       # Build Electron + Vite bundle and launch desktop app
 npm run dev     # Launch Vite HMR dev server + Electron
+npm run dist:win # Package standalone Windows ZIP with Shamata.exe
 npm test        # Run the Vitest test suite (24 tests)
 ```
+*(Or double-click **`Start Shamata.bat`** if Node.js is installed — it installs dependencies and builds automatically on first run.)*
 
 ---
 

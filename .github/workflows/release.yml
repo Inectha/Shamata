@@ -39,14 +39,13 @@ jobs:
       - name: Run Tests
         run: npm test
 
-      - name: Package Release Bundle
+      - name: Package Standalone Windows Release
+        run: npm run dist:win
+
+      - name: Resolve Release Tag
         shell: pwsh
         run: |
           $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
-          $stage = "release-stage"
-          New-Item -ItemType Directory -Path $stage -Force | Out-Null
-          Copy-Item -Path "dist", "dist-electron", "package.json", "package-lock.json", "Start Shamata.bat", "README.md", "USER_GUIDE.md", "CHANGELOG.md", "LICENSE" -Destination $stage -Recurse -Force
-          Compress-Archive -Path "$stage\*" -DestinationPath "Shamata-$tag-prebuilt.zip" -Force
           Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
       - name: Create GitHub Release
@@ -55,4 +54,4 @@ jobs:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Shamata ${{ env.RELEASE_TAG }}
           generate_release_notes: true
-          files: Shamata-${{ env.RELEASE_TAG }}-prebuilt.zip
+          files: release/Shamata-*-win-x64.zip
