@@ -19,7 +19,12 @@
 ![Shamata Live Multi-Engine Analysis](docs/screenshots/shamata-multi-engine-analysis.png)
 
 **Database Browser, Position Search & Instant Sparring**
-![Shamata Database Browser and Preparation](docs/screenshots/shamata-database-browser.png)
+<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/5dc44380-2367-4144-803c-8c9143323510" />
+
+<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/c83950fb-4d0d-428e-a2c8-5671ad8f5d44" />
+
+**Custom Themes**
+<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/55056808-76f0-46dd-b8cb-cb0ffd9ed574" />
 
 ---
 
