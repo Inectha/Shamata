@@ -239,7 +239,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   <path
                     d={svgPaths.linePath}
                     fill="none"
-                    stroke="#C99A5B"
+                    stroke="var(--shamata-accent, #C99A5B)"
                     strokeWidth="2.2"
                     vectorEffect="non-scaling-stroke"
                   />
@@ -272,7 +272,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   y1="0"
                   x2={hoveredPoint.x}
                   y2="100"
-                  stroke="#C99A5B"
+                  stroke="var(--shamata-accent, #C99A5B)"
                   strokeOpacity="0.55"
                   strokeWidth="1"
                   vectorEffect="non-scaling-stroke"

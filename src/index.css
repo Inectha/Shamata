@@ -214,15 +214,22 @@ html[data-theme="dark"][data-tone="cool"] .bg-\[\#161514\] {
 }
 
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#181715\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#191816\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#1A1917\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#1B1A18\],
-html[data-theme="dark"][data-tone="cool"] .bg-\[\#1C1B19\] {
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1C1B19\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1D1C1A\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1D1B19\] {
   background-color: #141B25 !important;
 }
 
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#1E1D1B\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1F1D1B\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#1F1E1C\],
-html[data-theme="dark"][data-tone="cool"] .bg-\[\#211E1B\] {
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#201E1C\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#211E1A\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#211E1B\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#211F1D\] {
   background-color: #17202B !important;
 }
 
@@ -297,9 +304,16 @@ html[data-theme="dark"][data-tone="cool"] .bg-\[\#211C16\] {
 }
 
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#252320\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#25221E\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#25221F\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#24221F\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#24211D\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#24211E\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#23211E\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#23201D\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#22201E\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#262320\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#262421\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#272421\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2621\] {
   background-color: #1D2634 !important;
@@ -318,7 +332,9 @@ html[data-theme="dark"][data-tone="cool"] .border-\[\#2C2824\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2C2925\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2B2825\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#34302B\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#38332D\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#38332E\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#3A342E\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#3B352F\] {
   border-color: #283546 !important;
 }
