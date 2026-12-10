@@ -1,0 +1,58 @@
+name: Release Shamata
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Build
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+          npm run build
+
+      - name: Run Tests
+        run: npm test
+
+      - name: Package Release Bundle
+        shell: pwsh
+        run: |
+          $tag = if ("${{ github.event_name }}" -eq "workflow_dispatch") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          $stage = "release-stage"
+          New-Item -ItemType Directory -Path $stage -Force | Out-Null
+          Copy-Item -Path "dist", "dist-electron", "package.json", "package-lock.json", "Start Shamata.bat", "README.md", "USER_GUIDE.md", "CHANGELOG.md", "LICENSE" -Destination $stage -Recurse -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "Shamata-$tag-prebuilt.zip" -Force
+          Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Shamata ${{ env.RELEASE_TAG }}
+          generate_release_notes: true
+          files: Shamata-${{ env.RELEASE_TAG }}-prebuilt.zip
