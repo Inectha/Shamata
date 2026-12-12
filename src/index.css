@@ -278,6 +278,15 @@ html[data-tone="cool"] .text-\[\#DFB678\] {
   color: var(--shamata-accent, #5E9ED6) !important;
 }
 
+html[data-theme="light"][data-tone="cool"] .text-\[\#C99A5B\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#E8BF84\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#EBC288\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#F0CB90\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#F2DFC2\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#DFB678\] {
+  color: #235D96 !important;
+}
+
 html[data-tone="cool"] .bg-\[\#C99A5B\] {
   background-color: var(--shamata-accent, #5E9ED6) !important;
 }
@@ -349,7 +358,8 @@ html[data-theme="light"][data-tone="cool"] .bg-\[\#221E18\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#201C16\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#211C16\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#282016\],
-html[data-theme="light"][data-tone="cool"] .bg-\[\#241D15\] {
+html[data-theme="light"][data-tone="cool"] .bg-\[\#241D15\],
+html[data-theme="light"][data-tone="cool"] .bg-\[\#2A2218\] {
   background-color: #DCE8F6 !important;
 }
 
@@ -357,6 +367,7 @@ html[data-theme="light"][data-tone="cool"] .bg-\[\#131211\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#141312\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#151413\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#161514\],
+html[data-theme="light"][data-tone="cool"] .bg-\[\#171614\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#171615\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#181715\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#191816\],
@@ -388,10 +399,13 @@ html[data-theme="light"][data-tone="cool"] .bg-\[\#24221F\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#25221E\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#25221F\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#252320\],
+html[data-theme="light"][data-tone="cool"] .bg-\[\#26231F\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#262320\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#262421\],
 html[data-theme="light"][data-tone="cool"] .bg-\[\#272421\],
-html[data-theme="light"][data-tone="cool"] .bg-\[\#2A2621\] {
+html[data-theme="light"][data-tone="cool"] .bg-\[\#292622\],
+html[data-theme="light"][data-tone="cool"] .bg-\[\#2A2621\],
+html[data-theme="light"][data-tone="cool"] .bg-\[\#2A2622\] {
   background-color: #E2EAF3 !important;
 }
 
