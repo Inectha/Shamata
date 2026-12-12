@@ -1,6 +1,6 @@
 # Shamata — Chess Analysis & Preparation Studio
 
-![Version](https://img.shields.io/badge/version-1.0.0-C99A5B?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.5-C99A5B?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square)
 
