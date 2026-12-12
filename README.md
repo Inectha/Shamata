@@ -3,7 +3,7 @@
 ![Version](https://img.shields.io/badge/version-1.0.0-C99A5B?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square)
-![Tests](https://img.shields.io/badge/tests-24%20passing-4E7A5B?style=flat-square)
+![Tests](https://img.shields.io/badge/tests-25%20passing-4E7A5B?style=flat-square)
 
 **Shamata** (`v1.0.0`) is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring — designed in a calm **Warm Studio** aesthetic with flexible, dockable panels in both **Dark** and **Light** modes.
 
@@ -32,7 +32,8 @@
 ### 1. Multi-Engine UCI, Shamata Studio & Cloud Analysis
 - **Bundled Shamata Engine (`0.15.0`) + Multi-Engine UCI:** Ships ready to use with `shamata-0.15.0.exe` and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning** explaining why engines diverge.
 - **Dedicated `Broadcast Studio` Workspace & Move Story:** Built for analysts and tournament commentators — displays Sharpness, Objective vs. Human Practical WDL, Engine vs. Human Move, Top-3 Risk/Computer-Move badges, and translates live `SHAMATA_JSON` engine telemetry into readable human-language commentary in the **Move Story** panel.
-- **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
+- **Shamata `0.15.0` UCI Controls & Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
+- **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation (add, remove, or restore cloud engines in Engine Manager) plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
 - **Horizon Minimax:** Multi-layer interactive tree exploration with consensus scoring, swing detection, custom branch labels, and saved exploration projects.
 - **Tactical & Strategic Overlays:** Null-Move **Threat Analysis (`T`)**, **X-Ray Telemetry (`X`)** for hanging pieces, passed pawns, and open files, **Blindfold Calculation Mode (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
 
@@ -65,7 +66,7 @@ npm install
 npm start       # Build Electron + Vite bundle and launch desktop app
 npm run dev     # Launch Vite HMR dev server + Electron
 npm run dist:win # Package standalone Windows ZIP with Shamata.exe
-npm test        # Run the Vitest test suite (24 tests)
+npm test        # Run the Vitest test suite (25 tests)
 ```
 *(Or double-click **`Start Shamata.bat`** if Node.js is installed — it installs dependencies and builds automatically on first run.)*
 
