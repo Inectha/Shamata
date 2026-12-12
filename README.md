@@ -93,4 +93,5 @@ npm test        # Run the Vitest test suite (25 tests)
 ## Documentation & License
 - **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Full walkthrough of every studio module.
 - **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes for `v1.0.0`.
-- **[License (LICENSE)](LICENSE)** — Released under the **MIT License**.
+- **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
+- **Bundled Engine License:** The bundled `shamata-0.15.0.exe` engine is developed separately in Rust and released under the **GPLv3 License** — source code is available at [Inectha/Shamata-Chess-Engine](https://github.com/Inectha/Shamata-Chess-Engine).
