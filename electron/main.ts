@@ -31,6 +31,7 @@ let bookManager: PolyglotBookManager | null = null;
 
 const DEFAULT_ENGINE_DIRS = [
   path.join(process.resourcesPath || '', 'resources', 'engines'),
+  path.join(process.resourcesPath || '', 'engines'),
   path.join(app.getAppPath(), 'resources', 'engines'),
   path.join(process.cwd(), 'resources', 'engines'),
   'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release',
@@ -42,11 +43,11 @@ const DEFAULT_ENGINE_DIRS = [
 const SHAMATA_DEFAULT_BOOK =
   [
     path.join(process.resourcesPath || '', 'resources', 'engines', 'books', 'gm2001.bin'),
+    path.join(process.resourcesPath || '', 'engines', 'books', 'gm2001.bin'),
     path.join(app.getAppPath(), 'resources', 'engines', 'books', 'gm2001.bin'),
     path.join(process.cwd(), 'resources', 'engines', 'books', 'gm2001.bin'),
     'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin',
-  ].find((p) => fs.existsSync(p)) ??
-  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin';
+  ].find((p) => fs.existsSync(p)) ?? '';
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({

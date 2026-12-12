@@ -114,6 +114,9 @@ export function buildDefaultShamataEngineConfig(
   name = 'Shamata 0.15.0'
 ): EngineConfig {
   const studio = SHAMATA_PROFILES.find((p) => p.id === 'studio')!;
+  const sep = exePath.includes('\\') ? '\\' : '/';
+  const dir = exePath.slice(0, Math.max(0, exePath.lastIndexOf(sep)));
+  const siblingBook = dir ? `${dir}${sep}books${sep}gm2001.bin` : SHAMATA_DEFAULT_BOOK;
   return {
     id: 'eng_shamata_native',
     name,
@@ -123,8 +126,11 @@ export function buildDefaultShamataEngineConfig(
     threads: studio.patch.threads ?? 4,
     hash: studio.patch.hash ?? 256,
     multiPv: studio.patch.multiPv ?? 3,
-    syzygyPath: SHAMATA_DEFAULT_SYZYGY,
-    customOptions: { ...studio.patch.customOptions },
+    syzygyPath: exePath.toLowerCase().includes('shamata chess engine') ? SHAMATA_DEFAULT_SYZYGY : '',
+    customOptions: {
+      ...studio.patch.customOptions,
+      BookFile: siblingBook,
+    },
   };
 }
 

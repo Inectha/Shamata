@@ -545,6 +545,14 @@ class SingleUciProcess {
     if (this.config.customOptions) {
       for (const [optName, optVal] of Object.entries(this.config.customOptions)) {
         if (optVal === undefined || optVal === null) continue;
+        if (
+          optName.toLowerCase() === 'bookfile' &&
+          typeof optVal === 'string' &&
+          optVal.trim() &&
+          !fs.existsSync(optVal.trim())
+        ) {
+          continue;
+        }
         this.setOptionIfSupported(optName, typeof optVal === 'boolean' ? String(optVal) : optVal);
       }
     }
@@ -554,7 +562,10 @@ class SingleUciProcess {
     const showWdlOpt = this.config.customOptions?.UCI_ShowWDL;
     this.setOptionIfSupported('UCI_ShowWDL', showWdlOpt === false ? 'false' : 'true');
     if (this.config.syzygyPath && this.config.syzygyPath.trim()) {
-      this.setOptionIfSupported('SyzygyPath', this.config.syzygyPath.trim());
+      const syz = this.config.syzygyPath.trim();
+      if (fs.existsSync(syz)) {
+        this.setOptionIfSupported('SyzygyPath', syz);
+      }
     }
   }
 
