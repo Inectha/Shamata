@@ -1,0 +1,90 @@
+name: Sync Shamata Engine & Release
+
+on:
+  repository_dispatch:
+    types: [engine-updated]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Shamata-Chess-Engine branch, tag, or SHA'
+        required: false
+        default: 'main'
+
+permissions:
+  contents: write
+
+jobs:
+  sync-engine:
+    runs-on: windows-latest
+    outputs:
+      updated: ${{ steps.commit_tag.outputs.updated }}
+      tag: ${{ steps.commit_tag.outputs.tag }}
+
+    steps:
+      - name: Checkout Shamata App
+        uses: actions/checkout@v4
+        with:
+          path: shamata-app
+          fetch-depth: 0
+
+      - name: Checkout Shamata Chess Engine
+        uses: actions/checkout@v4
+        with:
+          repository: Inectha/Shamata-Chess-Engine
+          ref: ${{ github.event.client_payload.ref || inputs.ref || 'main' }}
+          path: shamata-engine
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build latest Shamata engine release binary
+        working-directory: shamata-engine
+        run: cargo build --release --bin shamata
+
+      - name: Copy engine binary & bump patch version if changed
+        id: commit_tag
+        working-directory: shamata-app
+        shell: pwsh
+        run: |
+          $newExe = "..\shamata-engine\target\release\shamata.exe"
+          $destExe = "resources\engines\shamata-0.15.0.exe"
+          Copy-Item $newExe $destExe -Force
+
+          $diff = git status --porcelain $destExe
+          if (-not $diff) {
+            Write-Output "Engine binary is already up to date."
+            "updated=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+            exit 0
+          }
+
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $parts = $pkg.version.Split('.')
+          $major = [int]$parts[0]
+          $minor = [int]$parts[1]
+          $patch = [int]$parts[2] + 1
+          $newVersion = "$major.$minor.$patch"
+          $newTag = "v$newVersion"
+
+          $pkgJson = Get-Content package.json -Raw
+          $pkgJson = $pkgJson -replace '"version":\s*"[^"]+"', "`"version`": `"$newVersion`""
+          Set-Content package.json $pkgJson -NoNewline -Encoding utf8
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add $destExe package.json
+          git commit -m "chore: sync Shamata engine ($newTag)"
+          git push origin main
+          git tag -a $newTag -m "Shamata $newTag — Auto-synced engine update"
+          git push origin $newTag
+
+          "updated=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "tag=$newTag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+  build-and-release:
+    needs: sync-engine
+    if: needs.sync-engine.outputs.updated == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.sync-engine.outputs.tag }}
+    permissions:
+      contents: write
