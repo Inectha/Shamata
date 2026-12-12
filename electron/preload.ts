@@ -85,6 +85,21 @@ const api = {
   windowMinimize: () => ipcRenderer.invoke('win:minimize'),
   windowMaximizeToggle: () => ipcRenderer.invoke('win:maximizeToggle'),
   windowClose: () => ipcRenderer.invoke('win:close'),
+  updaterGetVersion: () => ipcRenderer.invoke('updater:getVersion'),
+  updaterCheck: () => ipcRenderer.invoke('updater:check'),
+  updaterInstall: (payload: { downloadUrl: string; assetName: string }) =>
+    ipcRenderer.invoke('updater:install', payload),
+  updaterOpenReleasePage: (url: string) => ipcRenderer.invoke('updater:openReleasePage', url),
+  onUpdaterProgress: (
+    callback: (prog: { status: string; percent: number; message: string }) => void
+  ) => {
+    const handler = (
+      _event: Electron.IpcRendererEvent,
+      prog: { status: string; percent: number; message: string }
+    ) => callback(prog);
+    ipcRenderer.on('updater:progress', handler);
+    return () => ipcRenderer.removeListener('updater:progress', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('shamata', api);

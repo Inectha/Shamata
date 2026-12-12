@@ -32,6 +32,7 @@ import { DownloadHubModal } from './components/DownloadHubModal';
 import { EngineManagerModal } from './components/EngineManagerModal';
 import { EvalGraphPanel } from './components/EvalGraphPanel';
 import { HelpManualModal } from './components/HelpManualModal';
+import { UpdateModal, type UpdateInfo } from './components/UpdateModal';
 import { HorizonMinimaxModal } from './components/HorizonMinimaxModal';
 import { MoveTreePanel, type MultiPgnEntry } from './components/MoveTreePanel';
 import { MultiEnginePanel } from './components/MultiEnginePanel';
@@ -662,6 +663,8 @@ export const App: React.FC = () => {
   const [showCommandPalette, setShowCommandPalette] = useState(false);
   const [showEngineManagerModal, setShowEngineManagerModal] = useState(false);
   const [showHelpManualModal, setShowHelpManualModal] = useState(false);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [showDatabaseBrowser, setShowDatabaseBrowser] = useState(false);
   const [showOpponentPrepModal, setShowOpponentPrepModal] = useState(false);
   const [showRepertoireStudioModal, setShowRepertoireStudioModal] = useState(false);
@@ -943,6 +946,12 @@ export const App: React.FC = () => {
       if (books) setPolyglotBooks(books);
     });
 
+    const updateTimer = window.setTimeout(() => {
+      window.shamata?.updaterCheck?.().then((res) => {
+        if (res && !res.error) setUpdateInfo(res);
+      });
+    }, 3500);
+
     window.shamata.discoverEngines().then((found) => {
       setDiscoveredEngines(found);
       const shamataDiscovered = found.find((d) =>
@@ -987,6 +996,7 @@ export const App: React.FC = () => {
     });
 
     return () => {
+      window.clearTimeout(updateTimer);
       unsubUpdate();
       unsubBatch();
       unsubDbProgress();
@@ -4168,6 +4178,8 @@ export const App: React.FC = () => {
           onOpenEngineManager={() => setShowEngineManagerModal(true)}
           onOpenOpponentPrep={() => setShowOpponentPrepModal(true)}
           onOpenHelpManual={() => setShowHelpManualModal(true)}
+          onOpenUpdateModal={() => setShowUpdateModal(true)}
+          availableUpdateVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
           onNewGame={handleNewGame}
           onOpenPgnFile={handleOpenPgnFile}
           onSavePgnFile={handleSavePgnFile}
@@ -4309,6 +4321,14 @@ export const App: React.FC = () => {
             onClose={() => setShowHelpManualModal(false)}
           />
         )}
+
+        <UpdateModal
+          open={showUpdateModal}
+          lang={lang}
+          initialInfo={updateInfo}
+          onClose={() => setShowUpdateModal(false)}
+          onUpdateInfoChange={(next) => setUpdateInfo(next)}
+        />
 
         {/* ChessBase-style Full Database Browser Modal (Ctrl+D) */}
         {showDatabaseBrowser && (

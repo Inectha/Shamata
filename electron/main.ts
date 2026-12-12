@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -12,6 +12,7 @@ import {
   downloadAndInstallPgn,
   fetchOpenSourceCatalog,
 } from './downloadHub';
+import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 import { PolyglotBookManager } from './polyglotBook';
 import {
   parseUciInfoLine,
@@ -864,6 +865,31 @@ function registerIpcHandlers(): void {
       }
     }
   );
+
+  ipcMain.handle('updater:getVersion', () => app.getVersion());
+
+  ipcMain.handle('updater:check', async () => {
+    return checkForUpdates();
+  });
+
+  ipcMain.handle(
+    'updater:install',
+    async (_evt, payload: { downloadUrl: string; assetName: string }) => {
+      return downloadAndInstallUpdate(payload.downloadUrl, payload.assetName, (prog) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('updater:progress', prog);
+        }
+      });
+    }
+  );
+
+  ipcMain.handle('updater:openReleasePage', async (_evt, url: string) => {
+    if (typeof url === 'string' && url.startsWith('https://github.com/Inectha/Shamata')) {
+      await shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
 }
 
 app.whenReady().then(() => {

@@ -39,6 +39,8 @@ interface StudioTopBarProps {
   onOpenEngineManager: () => void;
   onOpenOpponentPrep: () => void;
   onOpenHelpManual: () => void;
+  onOpenUpdateModal: () => void;
+  availableUpdateVersion?: string | null;
   onNewGame: () => void;
   onOpenPgnFile: () => void;
   onSavePgnFile: () => void;
@@ -117,6 +119,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onOpenEngineManager,
   onOpenOpponentPrep,
   onOpenHelpManual,
+  onOpenUpdateModal,
+  availableUpdateVersion,
   onNewGame,
   onOpenPgnFile,
   onSavePgnFile,
@@ -462,6 +466,10 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           shortcut="Ctrl+K"
                           onSelect={() => runAction(onOpenCommandPalette)}
                         />
+                        <MenuItem
+                          label={t(lang, 'checkForUpdates')}
+                          onSelect={() => runAction(onOpenUpdateModal)}
+                        />
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'languageSection')} />
                         <MenuItem
@@ -498,8 +506,18 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         </span>
       </button>
 
-      {/* Right: Quick Light/Dark Toggle + Window Controls */}
+      {/* Right: Update Pill + Quick Light/Dark Toggle + Window Controls */}
       <div className="app-no-drag flex items-center gap-1">
+        {availableUpdateVersion && (
+          <button
+            onClick={onOpenUpdateModal}
+            className="mr-1 flex items-center gap-1 rounded-md border border-[#C99A5B]/60 bg-[#282016] px-2 py-1 text-[11px] font-semibold text-[#EBC288] transition hover:border-[#C99A5B]"
+            title={t(lang, 'checkForUpdates')}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#C99A5B]" />
+            <span>Update v{availableUpdateVersion}</span>
+          </button>
+        )}
         <button
           onClick={() => {
             const order: UiThemeId[] = ['dark', 'dark_cool', 'light', 'light_cool'];

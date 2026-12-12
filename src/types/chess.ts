@@ -656,4 +656,32 @@ export interface ShamataElectronAPI {
   windowMinimize: () => Promise<void>;
   windowMaximizeToggle: () => Promise<void>;
   windowClose: () => Promise<void>;
+  updaterGetVersion: () => Promise<string>;
+  updaterCheck: () => Promise<{
+    currentVersion: string;
+    latestVersion: string;
+    updateAvailable: boolean;
+    releaseName: string;
+    releaseNotes: string;
+    publishedAt: string;
+    downloadUrl: string | null;
+    assetName: string | null;
+    assetSize: number | null;
+    htmlUrl: string;
+    isPackaged: boolean;
+    platformSupported: boolean;
+    error?: string;
+  }>;
+  updaterInstall: (payload: {
+    downloadUrl: string;
+    assetName: string;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  updaterOpenReleasePage: (url: string) => Promise<boolean>;
+  onUpdaterProgress: (
+    callback: (prog: {
+      status: 'downloading' | 'extracting' | 'installing' | 'error';
+      percent: number;
+      message: string;
+    }) => void
+  ) => () => void;
 }
