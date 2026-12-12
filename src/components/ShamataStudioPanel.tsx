@@ -17,7 +17,6 @@ import { playUciOnFen } from '../core/chessRules';
 import {
   applyShamataProfile,
   isShamataEngineConfig,
-  SHAMATA_DEFAULT_SYZYGY,
   SHAMATA_PROFILES,
   SHAMATA_SPARRING_FOCUS_OPTIONS,
   SHAMATA_STYLE_OPTIONS,
@@ -321,7 +320,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             <span className="text-[#9A938A]">SyzygyPath</span>
             <input
               type="text"
-              value={shamataConfig.syzygyPath ?? SHAMATA_DEFAULT_SYZYGY}
+              value={shamataConfig.syzygyPath ?? ''}
+              placeholder="Path to Syzygy tablebases..."
               onChange={(e) =>
                 onUpdateEngineConfig({ ...shamataConfig, syzygyPath: e.target.value })
               }

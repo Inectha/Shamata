@@ -1,11 +1,8 @@
 import type { EngineConfig, ShamataProfileId } from '../types/chess';
 
-export const SHAMATA_DEFAULT_EXE =
-  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\shamata-0.15.0.exe';
-export const SHAMATA_DEFAULT_BOOK =
-  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin';
-export const SHAMATA_DEFAULT_SYZYGY =
-  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\syzygy';
+export const SHAMATA_DEFAULT_EXE = '';
+export const SHAMATA_DEFAULT_BOOK = '';
+export const SHAMATA_DEFAULT_SYZYGY = '';
 
 export const SHAMATA_STYLE_OPTIONS = ['Balanced', 'Attack', 'Defense', 'Practical'] as const;
 export const SHAMATA_SPARRING_FOCUS_OPTIONS = [
@@ -126,7 +123,7 @@ export function buildDefaultShamataEngineConfig(
     threads: studio.patch.threads ?? 4,
     hash: studio.patch.hash ?? 256,
     multiPv: studio.patch.multiPv ?? 3,
-    syzygyPath: exePath.toLowerCase().includes('shamata chess engine') ? SHAMATA_DEFAULT_SYZYGY : '',
+    syzygyPath: '',
     customOptions: {
       ...studio.patch.customOptions,
       BookFile: siblingBook,
@@ -140,15 +137,21 @@ export function applyShamataProfile(
 ): EngineConfig {
   const profile = SHAMATA_PROFILES.find((p) => p.id === profileId);
   if (!profile) return cfg;
+  const existingBook =
+    typeof cfg.customOptions?.BookFile === 'string' ? cfg.customOptions.BookFile : '';
+  const sep = cfg.path.includes('\\') ? '\\' : '/';
+  const dir = cfg.path.slice(0, Math.max(0, cfg.path.lastIndexOf(sep)));
+  const siblingBook = dir ? `${dir}${sep}books${sep}gm2001.bin` : '';
   return {
     ...cfg,
     threads: profile.patch.threads ?? cfg.threads,
     hash: profile.patch.hash ?? cfg.hash,
     multiPv: profile.patch.multiPv ?? cfg.multiPv,
-    syzygyPath: cfg.syzygyPath?.trim() ? cfg.syzygyPath : SHAMATA_DEFAULT_SYZYGY,
+    syzygyPath: cfg.syzygyPath?.trim() ? cfg.syzygyPath : '',
     customOptions: {
       ...(cfg.customOptions ?? {}),
       ...profile.patch.customOptions,
+      BookFile: existingBook || siblingBook,
     },
   };
 }

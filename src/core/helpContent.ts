@@ -130,7 +130,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Add Engine (.exe) & Scan Folder',
-              detail: 'Select any UCI-compliant executable manually or scan an entire local directory (e.g., C:\\Aquarium2021\\Data\\Engines) to auto-detect compatible 64-bit engines.',
+              detail: 'Select any UCI-compliant executable manually or scan an entire local directory (e.g., C:\\Chess\\Engines) to auto-detect compatible 64-bit engines.',
             },
             {
               lead: 'Dynamic UCI Option Extraction',
@@ -599,7 +599,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Engine Toevoegen (.exe) & Scan Map',
-              detail: 'Selecteer los een UCI-executable of scan in één keer een volledige map (bijv. C:\\Aquarium2021\\Data\\Engines) om alle compatibele 64-bit engines te detecteren.',
+              detail: 'Selecteer los een UCI-executable of scan in één keer een volledige map (bijv. C:\\Chess\\Engines) om alle compatibele 64-bit engines te detecteren.',
             },
             {
               lead: 'Alle Specifieke UCI-Opties',

@@ -34,9 +34,6 @@ const DEFAULT_ENGINE_DIRS = [
   path.join(process.resourcesPath || '', 'engines'),
   path.join(app.getAppPath(), 'resources', 'engines'),
   path.join(process.cwd(), 'resources', 'engines'),
-  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release',
-  'C:\\Aquarium2021\\Data\\Engines',
-  'C:\\Aquarium2021\\Data\\Engines\\stockfish',
   path.join(process.cwd(), 'engines'),
 ];
 
@@ -46,7 +43,6 @@ const SHAMATA_DEFAULT_BOOK =
     path.join(process.resourcesPath || '', 'engines', 'books', 'gm2001.bin'),
     path.join(app.getAppPath(), 'resources', 'engines', 'books', 'gm2001.bin'),
     path.join(process.cwd(), 'resources', 'engines', 'books', 'gm2001.bin'),
-    'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin',
   ].find((p) => fs.existsSync(p)) ?? '';
 
 function createMainWindow(): void {
@@ -207,13 +203,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('uci:selectExe', async (): Promise<DiscoveredEngine | null> => {
     if (!mainWindow) return null;
-    const defaultPath = fs.existsSync('C:\\Aquarium2021\\Data\\Engines')
-      ? 'C:\\Aquarium2021\\Data\\Engines'
-      : undefined;
 
     const res = await dialog.showOpenDialog(mainWindow, {
       title: 'Selecteer UCI Schaakengine (.exe)',
-      defaultPath,
       properties: ['openFile'],
       filters: [
         { name: 'UCI Executable', extensions: ['exe'] },
@@ -230,13 +222,9 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('uci:selectDir', async (): Promise<DiscoveredEngine[]> => {
     if (!mainWindow) return [];
-    const defaultPath = fs.existsSync('C:\\Aquarium2021\\Data\\Engines')
-      ? 'C:\\Aquarium2021\\Data\\Engines'
-      : undefined;
 
     const res = await dialog.showOpenDialog(mainWindow, {
       title: 'Scan Map op UCI Schaakengines',
-      defaultPath,
       properties: ['openDirectory'],
     });
     if (res.canceled || res.filePaths.length === 0) return [];
