@@ -1,5 +1,5 @@
 import { playUciOnFen } from './chessRules';
-import type { LanguageId, ShamataStudioCandidate, ShamataStudioReport } from '../types/chess';
+import type { LanguageId, PvLine, ShamataStudioCandidate, ShamataStudioReport } from '../types/chess';
 
 export interface TranslatedCandidateStory {
   moveSan: string;
@@ -60,7 +60,9 @@ function translateReason(reason: string | undefined, isNl: boolean): string {
 function describeCandidate(
   cand: ShamataStudioCandidate,
   fen: string,
-  isNl: boolean
+  isNl: boolean,
+  reportDepth?: number,
+  pvLine?: PvLine
 ): TranslatedCandidateStory {
   const moveSan = toSan(fen, cand.move);
   const riskLevel: 'low' | 'medium' | 'high' =
@@ -76,10 +78,24 @@ function describeCandidate(
     );
   }
   if (cand.depth_jump >= 40) {
+    const d = pvLine?.depth ?? reportDepth;
+    const plyCount = pvLine?.uciMoves.length ?? 0;
+    const moveCount = plyCount > 0 ? Math.ceil(plyCount / 2) : 0;
+    const depthLabel = d
+      ? moveCount >= 2
+        ? isNl
+          ? `diepte ${d} (~${moveCount} zetten diep)`
+          : `depth ${d} (~${moveCount} moves deep)`
+        : isNl
+          ? `diepte ${d}`
+          : `depth ${d}`
+      : isNl
+        ? 'grotere rekendiepte'
+        : 'deeper ply';
     extras.push(
       isNl
-        ? `wordt pas op grotere rekendiepte duidelijk (+${(cand.depth_jump / 100).toFixed(2)})`
-        : `only reveals its strength at deeper ply (+${(cand.depth_jump / 100).toFixed(2)})`
+        ? `wordt pas op ${depthLabel} duidelijk (+${(cand.depth_jump / 100).toFixed(2)})`
+        : `only reveals its strength at ${depthLabel} (+${(cand.depth_jump / 100).toFixed(2)})`
     );
   }
   if (cand.opp_gap >= 80) {
@@ -120,7 +136,8 @@ function describeCandidate(
 export function buildShamataMoveStory(
   report: ShamataStudioReport,
   fen: string,
-  lang: LanguageId
+  lang: LanguageId,
+  pvLines?: PvLine[]
 ): ShamataMoveStory {
   const isNl = lang === 'nl';
   const s = report.sharpness;
@@ -179,6 +196,9 @@ export function buildShamataMoveStory(
     choiceSummary,
     candidateStories: report.candidates
       .slice(0, 3)
-      .map((c) => describeCandidate(c, fen, isNl)),
+      .map((c) => {
+        const line = pvLines?.find((l) => l.uciMoves[0] === c.move);
+        return describeCandidate(c, fen, isNl, report.depth, line);
+      }),
   };
 }

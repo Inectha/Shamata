@@ -1329,6 +1329,7 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(storyNl.headline).toContain('Kritieke stelling');
     expect(storyNl.choiceSummary).toContain('Bxc6');
     expect(storyNl.choiceSummary).toContain('Ba4');
+    expect(storyNl.candidateStories[0].summary).toContain('diepte 6');
     expect(storyNl.candidateStories[0].summary).toContain('Hoog risico');
 
     const { computeEngineDisagreement } = await import('../gmMetrics');

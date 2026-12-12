@@ -38,8 +38,8 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
 
   const report = shamataState?.studioReport ?? null;
   const story = useMemo(
-    () => (report ? buildShamataMoveStory(report, fen, lang) : null),
-    [report, fen, lang]
+    () => (report ? buildShamataMoveStory(report, fen, lang, shamataState?.lines) : null),
+    [report, fen, lang, shamataState?.lines]
   );
 
   if (!story) {
