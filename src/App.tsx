@@ -959,20 +959,39 @@ export const App: React.FC = () => {
       );
       setEngineConfigs((prev) => {
         if (prev.length > 0) {
-          if (
-            shamataDiscovered &&
-            !prev.some(
-              (c) =>
-                c.path.toLowerCase() === shamataDiscovered.path.toLowerCase() ||
-                isShamataEngineConfig(c)
-            )
-          ) {
-            const next = [
-              buildDefaultShamataEngineConfig(shamataDiscovered.path, shamataDiscovered.name),
-              ...prev,
-            ];
-            localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
-            return next;
+          if (shamataDiscovered) {
+            const existingIdx = prev.findIndex((c) => isShamataEngineConfig(c));
+            if (existingIdx >= 0) {
+              const existing = prev[existingIdx];
+              const isBundledPath =
+                /[\\/]resources[\\/]engines[\\/]/i.test(existing.path) ||
+                /[\\/]Shamata-[^\\/]+[\\/]/i.test(existing.path);
+              if (
+                isBundledPath &&
+                existing.path.toLowerCase() !== shamataDiscovered.path.toLowerCase()
+              ) {
+                const next = prev.map((c, i) =>
+                  i === existingIdx
+                    ? { ...c, path: shamataDiscovered.path, name: shamataDiscovered.name }
+                    : c
+                );
+                localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
+                return next;
+              }
+              return prev;
+            }
+            if (
+              !prev.some(
+                (c) => c.path.toLowerCase() === shamataDiscovered.path.toLowerCase()
+              )
+            ) {
+              const next = [
+                buildDefaultShamataEngineConfig(shamataDiscovered.path, shamataDiscovered.name),
+                ...prev,
+              ];
+              localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
+              return next;
+            }
           }
           return prev;
         }
