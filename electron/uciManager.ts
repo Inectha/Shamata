@@ -545,8 +545,12 @@ class SingleUciProcess {
     if (this.config.customOptions) {
       for (const [optName, optVal] of Object.entries(this.config.customOptions)) {
         if (optVal === undefined || optVal === null) continue;
+        const lower = optName.toLowerCase();
+        if (lower === 'humanmode' || lower === 'broadcastjson' || lower === 'style') {
+          continue;
+        }
         if (
-          optName.toLowerCase() === 'bookfile' &&
+          lower === 'bookfile' &&
           typeof optVal === 'string' &&
           optVal.trim() &&
           !fs.existsSync(optVal.trim())
@@ -561,12 +565,20 @@ class SingleUciProcess {
     this.setOptionIfSupported('MultiPV', this.config.multiPv);
     const showWdlOpt = this.config.customOptions?.UCI_ShowWDL;
     this.setOptionIfSupported('UCI_ShowWDL', showWdlOpt === false ? 'false' : 'true');
+    this.applyStudioAnalysisOptions();
     if (this.config.syzygyPath && this.config.syzygyPath.trim()) {
       const syz = this.config.syzygyPath.trim();
       if (fs.existsSync(syz)) {
         this.setOptionIfSupported('SyzygyPath', syz);
       }
     }
+  }
+
+  private applyStudioAnalysisOptions(): void {
+    this.setOptionIfSupported('HumanMode', 'true');
+    this.setOptionIfSupported('BroadcastJson', 'true');
+    const styleVal = String(this.config.customOptions?.Style || 'Practical').trim() || 'Practical';
+    this.setOptionIfSupported('Style', styleVal);
   }
 
   private setOptionIfSupported(name: string, value: string | number | boolean): void {
@@ -725,6 +737,7 @@ class SingleUciProcess {
     this.isSearching = true;
     this.onDirty();
 
+    this.applyStudioAnalysisOptions();
     this.send(`position fen ${fen}`);
     this.send(`go depth ${maxDepth}`);
   }

@@ -1312,7 +1312,13 @@ export const App: React.FC = () => {
           if (!isShamataEngineConfig(c)) return c;
           const patched =
             c.customOptions?.HumanMode && c.customOptions?.BroadcastJson
-              ? c
+              ? {
+                  ...c,
+                  customOptions: {
+                    ...c.customOptions,
+                    Style: c.customOptions?.Style ?? 'Practical',
+                  },
+                }
               : applyShamataProfile(c, 'studio');
           return { ...patched, enabled: true };
         })

@@ -96,7 +96,7 @@ export const SHAMATA_PROFILES: ShamataProfileDef[] = [
         HumanMode: true,
         BroadcastJson: true,
         UCI_ShowWDL: true,
-        Style: 'Balanced',
+        Style: 'Practical',
         SparringFocus: 'Normal',
         TimePressure: 0,
       },

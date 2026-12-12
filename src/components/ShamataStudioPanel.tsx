@@ -149,7 +149,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   const ownBookOn = Boolean(opts.OwnBook);
   const showWdlOn = opts.UCI_ShowWDL !== false;
   const uciElo = Number(opts.UCI_Elo ?? 2000);
-  const styleVal = String(opts.Style ?? 'Balanced');
+  const styleVal = String(opts.Style ?? 'Practical');
   const sparringFocusVal = String(opts.SparringFocus ?? 'Normal');
   const timePressureVal = Number(opts.TimePressure ?? 0);
 
@@ -174,8 +174,16 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             {shamataConfig.name}
           </span>
           {report && (
-            <span className="rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
-              d{report.depth ?? shamataState?.depth ?? 0} · {report.style ?? styleVal}
+            <span className="flex items-center gap-1.5 rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+              {report.live && (
+                <span className="inline-flex items-center gap-1 rounded bg-[#6BA884]/20 px-1 py-0.2 font-sans text-[9px] font-bold tracking-wider text-[#8ED6AA] uppercase">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#6BA884]" />
+                  LIVE
+                </span>
+              )}
+              <span>
+                d{report.depth ?? shamataState?.depth ?? 0} · {report.style ?? styleVal}
+              </span>
             </span>
           )}
         </div>
@@ -437,41 +445,111 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
-                  className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2.5 text-left transition hover:border-[#C99A5B]/60"
-                >
-                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
-                    <Cpu className="h-3 w-3 text-[#C99A5B]" />
-                    <span>{isNl ? 'Objectief' : 'Engine Move'}</span>
-                  </span>
-                  <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
-                    {uciToSan(report.engine_move)}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#8E877E]">{report.engine_move}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
-                  className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition hover:border-[#C99A5B] ${
+              {(() => {
+                const movesDiverge = Boolean(
+                  report.engine_move &&
+                    report.human_move &&
                     report.human_move !== report.engine_move
-                      ? 'border-[#C99A5B]/60 bg-[#262018]'
-                      : 'border-[#2C2824] bg-[#181715]'
-                  }`}
-                >
-                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
-                    <User className="h-3 w-3" />
-                    <span>{isNl ? 'Praktisch' : 'Human Move'}</span>
-                  </span>
-                  <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
-                    {uciToSan(report.human_move)}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#8E877E]">{report.human_move}</span>
-                </button>
-              </div>
+                );
+                const engineCand = report.candidates.find((c) => c.move === report.engine_move);
+                const humanCand = report.candidates.find((c) => c.move === report.human_move);
+
+                return (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
+                        className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2.5 text-left transition hover:border-[#C99A5B]/60"
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="flex items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
+                            <Cpu className="h-3 w-3 text-[#C99A5B]" />
+                            <span>{isNl ? 'Objectief' : 'Engine Move'}</span>
+                          </span>
+                          {engineCand?.computer_move && (
+                            <span className="rounded border border-[#C99A5B]/50 bg-[#262018] px-1 py-0.5 text-[9px] font-semibold text-[#EBC288]">
+                              Computer
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                          {uciToSan(report.engine_move)}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#8E877E]">
+                          {report.engine_move}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
+                        className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition hover:border-[#C99A5B] ${
+                          movesDiverge
+                            ? 'border-[#C99A5B] bg-[#282016] shadow-[0_0_0_1px_rgba(201,154,91,0.25)]'
+                            : 'border-[#2C2824] bg-[#181715]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="flex items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
+                            <User className="h-3 w-3" />
+                            <span>{isNl ? 'Praktisch' : 'Human Move'}</span>
+                          </span>
+                          {movesDiverge && (
+                            <span className="rounded bg-[#C99A5B] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#161514] uppercase">
+                              {isNl ? 'Afwijkend' : 'Diverges'}
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                          {uciToSan(report.human_move)}
+                        </span>
+                        <span className="font-mono text-[10px] text-[#8E877E]">
+                          {report.human_move}
+                        </span>
+                      </button>
+                    </div>
+
+                    {movesDiverge && (
+                      <div className="rounded-lg border border-[#C99A5B]/55 bg-[#241D15] px-2.5 py-2 text-[11px] text-[#EBC288]">
+                        <div className="flex flex-wrap items-center gap-1.5 font-semibold">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                          <span>
+                            {isNl
+                              ? `Menselijke voorkeur (${uciToSan(report.human_move)}) wijkt af van computerzet (${uciToSan(report.engine_move)})`
+                              : `Human preference (${uciToSan(report.human_move)}) diverges from engine move (${uciToSan(report.engine_move)})`}
+                          </span>
+                          {engineCand?.computer_move && (
+                            <span className="ml-auto rounded border border-[#C99A5B]/60 bg-[#1B1712] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#F0C886]">
+                              Computer Move
+                            </span>
+                          )}
+                        </div>
+                        {(humanCand?.reason || engineCand?.reason) && (
+                          <div className="mt-1 space-y-0.5 text-[10.5px] text-[#D8D1C7]">
+                            {humanCand?.reason && (
+                              <div>
+                                <span className="font-mono font-semibold text-[#EBC288]">
+                                  {uciToSan(report.human_move)}:
+                                </span>{' '}
+                                {humanCand.reason}
+                              </div>
+                            )}
+                            {engineCand?.reason && (
+                              <div>
+                                <span className="font-mono font-semibold text-[#9A938A]">
+                                  {uciToSan(report.engine_move)}:
+                                </span>{' '}
+                                {engineCand.reason}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* ObjWDL vs HumanWDL */}
@@ -539,7 +617,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       </div>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#9A938A]">
-                      <span className="truncate">{cand.reason || '—'}</span>
+                      <span className="leading-snug">{cand.reason || '—'}</span>
                       <span className="shrink-0 font-mono text-[10px]">
                         ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
                         {cand.depth_jump}cp · OppGap {cand.opp_gap}cp

@@ -1371,15 +1371,25 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(fs.existsSync(bundledExe)).toBe(true);
 
     const baseCfg = buildDefaultShamataEngineConfig(SHAMATA_DEFAULT_EXE);
+    expect(baseCfg.customOptions?.HumanMode).toBe(true);
+    expect(baseCfg.customOptions?.BroadcastJson).toBe(true);
+    expect(baseCfg.customOptions?.Style).toBe('Practical');
+
+    const studioCfg = applyShamataProfile(baseCfg, 'studio');
+    expect(studioCfg.customOptions?.HumanMode).toBe(true);
+    expect(studioCfg.customOptions?.BroadcastJson).toBe(true);
+    expect(studioCfg.customOptions?.Style).toBe('Practical');
+
     const sparCfg = applyShamataProfile(baseCfg, 'sparring');
     expect(sparCfg.customOptions?.UCI_LimitStrength).toBe(true);
     expect(sparCfg.customOptions?.HumanMode).toBe(true);
     expect(sparCfg.customOptions?.BroadcastJson).toBe(true);
     expect(sparCfg.customOptions?.SparringFocus).toBe('TestTactics');
 
-    if (!fs.existsSync(SHAMATA_DEFAULT_EXE)) return;
+    const shamataExe = fs.existsSync(SHAMATA_DEFAULT_EXE) ? SHAMATA_DEFAULT_EXE : bundledExe;
+    if (!fs.existsSync(shamataExe)) return;
 
-    const probe = await probeUciEngine(SHAMATA_DEFAULT_EXE);
+    const probe = await probeUciEngine(shamataExe);
     expect(probe.ok).toBe(true);
     expect((probe.detectedName ?? '').toLowerCase()).toContain('shamata');
     const optNames = probe.options.map((o) => o.name);
@@ -1402,30 +1412,50 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
 
     let latestStates: Array<{
       engineId: string;
-      studioReport?: { sharpness: number; candidates: unknown[] } | null;
+      status?: string;
+      studioReport?: {
+        live?: boolean;
+        style?: string;
+        sharpness: number;
+        engine_move: string;
+        human_move: string;
+        candidates: unknown[];
+      } | null;
       infoStrings?: string[];
     }> = [];
+    let sawLiveReportBeforeBestmove = false;
     const manager = new UciMultiEngineManager((states) => {
       latestStates = states;
+      const s = states.find((x) => x.engineId === baseCfg.id);
+      if (s?.studioReport?.live) {
+        sawLiveReportBeforeBestmove = true;
+      }
     });
     try {
+      // Omit customOptions to verify analysis always enforces HumanMode, BroadcastJson, and Style=Practical
       manager.configureEngines([
         {
           ...baseCfg,
+          path: shamataExe,
           threads: 1,
           hash: 32,
           multiPv: 3,
+          customOptions: {},
         },
       ]);
       manager.startAnalysis(
         'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
         false,
-        8
+        12
       );
       await new Promise((r) => setTimeout(r, 1800));
       const st = latestStates.find((s) => s.engineId === baseCfg.id);
       expect(st).toBeDefined();
       expect(st?.studioReport).toBeTruthy();
+      expect(st?.studioReport?.style).toBe('Practical');
+      expect(st?.studioReport?.engine_move).toBeTruthy();
+      expect(st?.studioReport?.human_move).toBeTruthy();
+      expect(sawLiveReportBeforeBestmove).toBe(true);
       expect(st?.studioReport?.candidates.length).toBeGreaterThanOrEqual(1);
       expect((st?.infoStrings ?? []).length).toBeGreaterThanOrEqual(1);
     } finally {
