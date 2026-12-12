@@ -5,7 +5,11 @@ All notable changes to **Shamata** are documented in this file.
 ## [1.0.0] — 2026-12-10 (First Public Release)
 
 ### Highlights
-- **Flexible Dockable Grandmaster Workbench** (`dockview`) in Warm Studio Dark & Light UI themes, bilingual **English & Nederlands** (`EN / NL`), and persistent session resume.
+- **Bundled Shamata Engine (`0.15.0`) & Broadcast `Shamata Studio` Workspace**:
+  - Ships with `shamata-0.15.0.exe` and `gm2001.bin` bundled inside `resources/engines/` (including standalone Windows release packaging via `electron-builder`).
+  - Dedicated **`Workspace → Shamata Studio`** layout for analysts & commentators featuring **Sharpness**, **ObjWDL vs. HumanWDL**, **Engine vs. Human Move**, **Top-3 Candidates** (Risk, DepthJump, OppGap, Computer Move), and a **Move Story** (*Verhaal achter de Zet*) panel translating `SHAMATA_JSON` into readable commentary.
+  - **Top-3 Board Arrows** (`1`, `2`, `3`) for the primary engine and **Engine Disagreement Reasoning** explaining tactical vs. positional or neural divergences.
+- **Flexible Dockable Grandmaster Workbench** (`dockview`) in **4 Studio Environments** (**Dark Warm**, **Dark Cool**, **Light Warm**, **Light Cool**) with dynamic accent harmonization, bilingual **English & Nederlands** (`EN / NL`), and persistent session resume.
 - **Multi-Engine UCI & Cloud Analysis Studio**:
   - Run multiple local UCI engines (e.g., Stockfish, Leela Chess Zero, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) simultaneously with per-engine toggle switches, colored PV arrows, WDL bars, Sharpness / Only-Move pressure, and Engine Disagreement indicators.
   - Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation + **Syzygy 7-man Tablebase** with automatic local UCI fallback when offline.

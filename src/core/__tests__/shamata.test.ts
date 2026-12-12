@@ -1301,4 +1301,134 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(String(marbleLight.background)).toContain('linear-gradient(118deg');
     expect(BOARD_THEMES.nordic.recommendedAccent).toBe('#5E9ED6');
   });
+
+  it('parset SHAMATA_JSON, past Shamata-profielen toe en ontvangt live Studio-updates van shamata-0.15.0.exe', async () => {
+    const { parseShamataStudioJson } = await import('../../../electron/uciManager');
+    const {
+      applyShamataProfile,
+      buildDefaultShamataEngineConfig,
+      SHAMATA_DEFAULT_EXE,
+    } = await import('../shamataProfiles');
+    const { buildShamataMoveStory } = await import('../shamataStory');
+
+    const sampleLine =
+      'info string SHAMATA_JSON {"live":true,"depth":6,"sharpness":78,"sharpness_label":"Critical / Knife-Edge","obj_wdl":[410,490,100],"human_wdl":[560,280,160],"engine_move":"b5c6","human_move":"b5a4","style":"Attack","time_pressure":20,"candidates":[{"move":"b5c6","obj_cp":86,"practical_cp":60,"risk":72,"depth_jump":45,"opp_gap":120,"computer_move":true,"reason":"Deep tactical justification"}]}';
+    const parsed = parseShamataStudioJson(sampleLine);
+    expect(parsed).not.toBeNull();
+    expect(parsed!.sharpness).toBe(78);
+    expect(parsed!.sharpness_label).toBe('Critical / Knife-Edge');
+    expect(parsed!.engine_move).toBe('b5c6');
+    expect(parsed!.human_move).toBe('b5a4');
+    expect(parsed!.candidates[0].computer_move).toBe(true);
+
+    const storyNl = buildShamataMoveStory(
+      parsed!,
+      'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
+      'nl'
+    );
+    expect(storyNl.headline).toContain('Kritieke stelling');
+    expect(storyNl.choiceSummary).toContain('Bxc6');
+    expect(storyNl.choiceSummary).toContain('Ba4');
+    expect(storyNl.candidateStories[0].summary).toContain('Hoog risico');
+
+    const { computeEngineDisagreement } = await import('../gmMetrics');
+    const dis = computeEngineDisagreement(
+      [
+        {
+          engineId: 'e1',
+          name: 'Stockfish 19',
+          color: '#C99A5B',
+          status: 'analyzing',
+          fen: INITIAL_FEN,
+          depth: 22,
+          nodes: 1000,
+          nps: 1000,
+          lines: [
+            { multipv: 1, depth: 22, scoreCp: 85, scoreMate: null, nodes: 1000, nps: 1000, timeMs: 100, uciMoves: ['e2e4'], sanMoves: ['e4'] },
+          ],
+        },
+        {
+          engineId: 'e2',
+          name: 'Leela Chess Zero (Lc0)',
+          color: '#6FA3B8',
+          status: 'analyzing',
+          fen: INITIAL_FEN,
+          depth: 14,
+          nodes: 500,
+          nps: 500,
+          lines: [
+            { multipv: 1, depth: 14, scoreCp: 20, scoreMate: null, nodes: 500, nps: 500, timeMs: 100, uciMoves: ['d2d4'], sanMoves: ['d4'] },
+          ],
+        },
+      ],
+      'nl'
+    );
+    expect(dis.hasDisagreement).toBe(true);
+    expect(dis.reasoning).toBeTruthy();
+
+    const bundledExe = path.join(process.cwd(), 'resources', 'engines', 'shamata-0.15.0.exe');
+    expect(fs.existsSync(bundledExe)).toBe(true);
+
+    const baseCfg = buildDefaultShamataEngineConfig(SHAMATA_DEFAULT_EXE);
+    const sparCfg = applyShamataProfile(baseCfg, 'sparring');
+    expect(sparCfg.customOptions?.UCI_LimitStrength).toBe(true);
+    expect(sparCfg.customOptions?.HumanMode).toBe(true);
+    expect(sparCfg.customOptions?.BroadcastJson).toBe(true);
+    expect(sparCfg.customOptions?.SparringFocus).toBe('TestTactics');
+
+    if (!fs.existsSync(SHAMATA_DEFAULT_EXE)) return;
+
+    const probe = await probeUciEngine(SHAMATA_DEFAULT_EXE);
+    expect(probe.ok).toBe(true);
+    expect((probe.detectedName ?? '').toLowerCase()).toContain('shamata');
+    const optNames = probe.options.map((o) => o.name);
+    for (const reqOpt of [
+      'Threads',
+      'Hash',
+      'OwnBook',
+      'SyzygyPath',
+      'UCI_LimitStrength',
+      'UCI_Elo',
+      'HumanMode',
+      'BroadcastJson',
+      'UCI_ShowWDL',
+      'Style',
+      'SparringFocus',
+      'TimePressure',
+    ]) {
+      expect(optNames).toContain(reqOpt);
+    }
+
+    let latestStates: Array<{
+      engineId: string;
+      studioReport?: { sharpness: number; candidates: unknown[] } | null;
+      infoStrings?: string[];
+    }> = [];
+    const manager = new UciMultiEngineManager((states) => {
+      latestStates = states;
+    });
+    try {
+      manager.configureEngines([
+        {
+          ...baseCfg,
+          threads: 1,
+          hash: 32,
+          multiPv: 3,
+        },
+      ]);
+      manager.startAnalysis(
+        'r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 0 4',
+        false,
+        8
+      );
+      await new Promise((r) => setTimeout(r, 1800));
+      const st = latestStates.find((s) => s.engineId === baseCfg.id);
+      expect(st).toBeDefined();
+      expect(st?.studioReport).toBeTruthy();
+      expect(st?.studioReport?.candidates.length).toBeGreaterThanOrEqual(1);
+      expect((st?.infoStrings ?? []).length).toBeGreaterThanOrEqual(1);
+    } finally {
+      manager.disposeAll();
+    }
+  }, 20000);
 });

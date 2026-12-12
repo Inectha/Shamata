@@ -29,8 +29,9 @@
 
 ## Key Capabilities
 
-### 1. Multi-Engine UCI & Cloud Analysis Studio
-- **Simultaneous Local UCI Engines:** Run multiple engines side by side (e.g. Stockfish, Leela Chess Zero, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with individual toggle switches, distinct PV arrow colors, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement** detection.
+### 1. Multi-Engine UCI, Shamata Studio & Cloud Analysis
+- **Bundled Shamata Engine (`0.15.0`) + Multi-Engine UCI:** Ships ready to use with `shamata-0.15.0.exe` and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning** explaining why engines diverge.
+- **Dedicated `Broadcast Studio` Workspace & Move Story:** Built for analysts and tournament commentators — displays Sharpness, Objective vs. Human Practical WDL, Engine vs. Human Move, Top-3 Risk/Computer-Move badges, and translates live `SHAMATA_JSON` engine telemetry into readable human-language commentary in the **Move Story** panel.
 - **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
 - **Horizon Minimax:** Multi-layer interactive tree exploration with consensus scoring, swing detection, custom branch labels, and saved exploration projects.
 - **Tactical & Strategic Overlays:** Null-Move **Threat Analysis (`T`)**, **X-Ray Telemetry (`X`)** for hanging pieces, passed pawns, and open files, **Blindfold Calculation Mode (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.

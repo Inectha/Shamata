@@ -10,7 +10,7 @@ import type {
 } from '../types/chess';
 import { BOARD_THEMES, PIECE_SETS } from './ChessPieces';
 
-export type PanelId = 'board' | 'engines' | 'tree' | 'graph' | 'preparation' | 'play';
+export type PanelId = 'board' | 'engines' | 'studio' | 'story' | 'tree' | 'graph' | 'preparation' | 'play';
 
 interface StudioTopBarProps {
   lang: LanguageId;
@@ -141,6 +141,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
 
   const presetLabels: Record<WorkspacePresetId, string> = {
     analysis: t(lang, 'presetAnalysis'),
+    studio: t(lang, 'presetStudio'),
     focus: t(lang, 'presetFocus'),
     preparation: t(lang, 'presetPreparation'),
     play: t(lang, 'presetPlay'),
@@ -149,6 +150,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   const allPanels: Array<{ id: PanelId; label: string }> = [
     { id: 'board', label: t(lang, 'panelBoard') },
     { id: 'engines', label: t(lang, 'panelEngines') },
+    { id: 'studio', label: t(lang, 'panelStudio') },
+    { id: 'story', label: t(lang, 'panelStory') },
     { id: 'tree', label: t(lang, 'panelTree') },
     { id: 'graph', label: t(lang, 'panelGraph') },
     { id: 'preparation', label: t(lang, 'panelPreparation') },
@@ -413,7 +416,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                       <>
                         <MenuSectionLabel text={t(lang, 'workspacePresets')} />
                         {(
-                          ['analysis', 'focus', 'preparation', 'play'] as WorkspacePresetId[]
+                          ['analysis', 'studio', 'focus', 'preparation', 'play'] as WorkspacePresetId[]
                         ).map((pid) => (
                           <MenuItem
                             key={pid}

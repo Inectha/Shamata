@@ -40,7 +40,11 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Primary analytical cockpit: large board + vertical evaluation bar on the left, clickable Game Flow & Review graph below, Multi-Engine UCI studio top-right, and Variation Tree + Database bottom-right.',
             },
             {
-              lead: 'Focus Studio',
+              lead: 'Broadcast Studio',
+              detail: 'Dedicated analyst & tournament commentary layout pairing the chessboard and Evaluation Graph with Shamata Studio (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options) and the readable Move Story panel alongside Move Tree & Database.',
+            },
+            {
+              lead: 'Focus',
               detail: 'Quiet book-like study layout dedicating ~70% width to the chessboard alongside the Move Tree & Notation panel.',
             },
             {
@@ -52,8 +56,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Dedicated playing layout with live increment clocks, UCI Elo calibration, Hint, Takeback, Move Now, and 1-click Post-Mortem analysis.',
             },
             {
-              lead: 'Dark Studio vs. Light Studio',
-              detail: 'Click the sun/moon icon in the top-right titlebar (or choose Board → Interface Theme) to switch between low-glare Dark Studio and crisp high-legibility Light Studio for bright daylight.',
+              lead: '4 Studio Environments & Dynamic Accents',
+              detail: 'Switch between Dark Studio (Warm Slate), Dark Studio (Cool Midnight), Light Studio (Warm Parchment), and Light Studio (Cool Porcelain) via Board → Interface Theme or Theme Studio. Accent colors automatically harmonize with cool or warm boards.',
             },
             {
               lead: 'Engines Start Paused by Design',
@@ -163,8 +167,16 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Scores position volatility (0–100) and highlights narrow-path positions where the gap between #1 and #2 exceeds 1.15 pawns.',
             },
             {
-              lead: 'Engine Disagreement Banner',
-              detail: 'Alerts you immediately when your top two engines pick different best moves or diverge by >0.40 pawns — ideal moments to launch Horizon Minimax.',
+              lead: 'Bundled Shamata Engine (0.15.0) & Polyglot Book',
+              detail: 'Shamata ships ready to use with shamata-0.15.0.exe and gm2001.bin bundled inside resources/engines/. It supports HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure, and Syzygy tablebases.',
+            },
+            {
+              lead: 'Top-3 Board Arrows & Move Story Commentary',
+              detail: 'The primary active engine draws its Top 3 candidate moves directly on the chessboard (1, 2, 3). In the Shamata Studio workspace, live SHAMATA_JSON metrics are automatically translated into plain human-language commentary in the Move Story panel.',
+            },
+            {
+              lead: 'Engine Disagreement Banner & Reasoning',
+              detail: 'Alerts you when your top two engines pick different best moves or diverge by >0.40 pawns — and explains why (e.g. tactical calculation vs. neural positional evaluation, search depth difference, or high sharpness).',
             },
             {
               lead: 'Cloud & Remote Engines (Free & Secondant Servers)',
@@ -497,7 +509,11 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'De centrale grootmeester-werkbank: schaakbord + evaluatiebalk links, klikbare Partijverloop-grafiek onderaan, Multi-Engine UCI studio rechtsboven, en Zettenboom + Database rechtsonder.',
             },
             {
-              lead: 'Focus Studio',
+              lead: 'Broadcast Studio (Analisten & Toernooicommentaar)',
+              detail: 'Speciale commentaar- en analistenwerkruimte met het Schaakbord en de Evaluatiegrafiek links, Shamata Studio (Scherptemeter, ObjWDL vs. HumanWDL, Engine- vs. Praktische zet, Top-3 zetten en UCI-opties) rechtsboven, en het leesbare paneel Verhaal achter de Zet naast Zettenboom & Database rechtsonder.',
+            },
+            {
+              lead: 'Focus',
               detail: 'Rustige studie-indeling met ~70% schermbreedte voor het schaakbord en alleen de Zettenboom ernaast.',
             },
             {
@@ -509,8 +525,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Speelindeling met schaakklokken, UCI Elo-kalibratie, Hint, Zet terug, Zet nu! en 1-klik Post-Mortem.',
             },
             {
-              lead: 'Donker & Licht Studio-thema',
-              detail: 'Klik op het zon/maan-icoon rechtsboven (of via Bord → Interfacethema) om te wisselen tussen rustig Donker Studio en helder Licht Studio bij veel daglicht.',
+              lead: '4 Studio-omgevingen & Dynamische Accentkleuren',
+              detail: 'Wissel tussen Donker Studio (Warm), Donker Studio (Koel Nachtblauw), Licht Studio (Warm Perkament) en Licht Studio (Koel Porselein) via Bord → Interfacethema of de Thema Studio. Accentkleuren passen zich automatisch harmonieus aan.',
             },
             {
               lead: 'Engines Starten Gepauzeerd',
@@ -620,8 +636,16 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Berekent een Scherpte-score (0–100) en waarschuwt wanneer het verschil tussen zet #1 en #2 groter is dan 1.15 pion ("Smal pad").',
             },
             {
-              lead: 'Meningsverschil-banner',
-              detail: 'Zodra twee actieve engines een andere beste zet kiezen of meer dan 0.40 pion uiteenlopen, licht deze waarschuwing op — hét moment om Horizon Minimax te draaien.',
+              lead: 'Standaard meegeleverde Shamata Engine (0.15.0) & Openigsboek',
+              detail: 'Shamata wordt kant-en-klaar geleverd met shamata-0.15.0.exe en gm2001.bin in resources/engines/, inclusief HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure en Syzygy-ondersteuning.',
+            },
+            {
+              lead: 'Top-3 Pijlen op het Bord & Verhaal achter de Zet',
+              detail: 'De primaire engine tekent de Top 3 kandidaat-zetten (1, 2, 3) direct op het schaakbord. In de werkruimte Shamata Studio worden live SHAMATA_JSON-gegevens automatisch vertaald naar een helder, menselijk verhaal in het paneel Verhaal achter de Zet.',
+            },
+            {
+              lead: 'Meningsverschil-banner met Redenatie',
+              detail: 'Zodra twee actieve engines een andere beste zet kiezen of >0.40 pion uiteenlopen, zie je niet alleen het verschil maar ook de inhoudelijke redenatie (bijv. diepe tactiek vs. positioneel neuraal netwerk, diepteverschil of hoge stellingsscherpte).',
             },
             {
               lead: 'Cloud & Remote Engines (Gratis & Eigen Secondant Server)',

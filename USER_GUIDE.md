@@ -1,63 +1,53 @@
 # Shamata — Comprehensive User Guide (English / International)
 
-Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, and sparring workstation designed around a calm *Warm Studio* aesthetic and a modular docking workbench.
+Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation with a modular docking workbench and bundled **Shamata 0.15.0** UCI engine.
 
 *(Note: This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
 
 ---
 
 ## 1. Launching Shamata
-Double-click **`Start Shamata.bat`** in the Shamata folder on Windows (or run `npm start` from a terminal).
+- **Standalone Windows Release:** Download **`Shamata-1.0.0-win-x64.zip`** from GitHub Releases, extract it, and double-click **`Shamata.exe`** (includes **`shamata-0.15.0.exe`** and **`gm2001.bin`** out of the box — no Node.js required).
+- **From Source:** Double-click **`Start Shamata.bat`** (auto-installs dependencies & builds on first run) or run `npm start`.
 
 ## 2. The Modular Workbench & Presets
 Every tool in Shamata lives in a dockable panel. Drag any tab to split panels side-by-side, stack them into tabbed groups, or resize edges freely.
-- **Deep Analysis:** Central chessboard + evaluation bar, clickable evaluation graph below, Multi-Engine UCI Studio top-right, Variation Tree & Database bottom-right.
-- **Focus Studio:** Maximized chessboard with only the Move Tree alongside.
+- **Deep Analysis:** Central chessboard + evaluation bar, clickable evaluation graph below, Multi-Engine UCI studio top-right, Variation Tree & Database bottom-right.
+- **Broadcast Studio:** Built for analysts and tournament commentators: Chessboard & Evaluation Graph on the left, **Shamata Studio** (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options) + **Multi-Engine UCI** top-right, and **Move Story** (*Verhaal achter de Zet*) alongside Move Tree & Database bottom-right.
+- **Focus:** Maximized chessboard with only the Move Tree alongside.
 - **Openings & DB:** Local PGN Database, Pawn Structure Explorer, Live FIDE Masters Book, My Games Library, and Repertoire Drills.
-- **Play & Spar:** Live chess clocks, calibrated UCI sparring opponent, Hint, Move Now, and 1-click Post-Mortem.
+- **Play & Spar:** Live chess clocks, calibrated UCI or Cloud sparring opponent, Hint, Move Now, and 1-click Post-Mortem.
 - **Save Custom Layout:** Arrange panels however you like, then click **`Workspace → Save Current Layout`**.
 - **Command Palette (`Ctrl+K`):** Search and trigger any action, preset, theme, or analysis mode without touching the mouse.
 
-## 3. Chessboard, Sculpted Pieces & Visual Annotations
-- **Move pieces** by smooth centered drag-and-drop (with a golden target landing ring) or click-to-move.
-- **Right-click a square** to toggle a golden highlight ring; **right-click drag** from square A to B to draw custom analysis arrows (saved per move node).
-- **Piece Sets & Board Themes:** Switch via **`Board`** menu or the palette icon below the board between *Staunty Atelier* (warm ivory & ebony), *Staunty Studio*, and *Classic Parchment*, paired with *Warm Walnut*, *Warm Slate*, *Classic Olive*, or *Obsidian Night*.
-- **Auto-Play (`▶`):** Replay any game move by move automatically.
-- **Studio Sound:** Subtle wooden move, capture, castle, check, promotion, and game-end sounds (toggle via **`Board → Studio Sound`**).
+## 3. Chessboard, Themes, Textures & Visual Annotations
+- **Move pieces** by smooth centered drag-and-drop (with a golden landing ring) or click-to-move.
+- **Top-3 Engine Arrows:** The primary active engine draws its **Top 3 candidate moves** (`1`, `2`, `3`) directly on the board.
+- **Right-click** a square to highlight it; **right-click drag** from square A to B to draw custom analysis arrows (saved per move node).
+- **4 Studio Environments & Dynamic Accents:** Choose between **Dark Warm**, **Dark Cool (Midnight)**, **Light Warm (Parchment)**, and **Light Cool (Porcelain)** — accent colors harmonize automatically with your board and studio environment.
+- **10 Board Themes, 5 Piece Sets & Square Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Newspaper Print* (B&W hatching), *DGT Rosewood*, *Warm Walnut*, *Nordic Ice*, **Woodgrain & Relief**, **Polished Marble**, and custom color pickers.
+- **Studio Sound:** ChessBase-style move, capture, castle, check, promotion, and game-end sounds (toggle via **`Board → Studio Sound`**).
 
-## 4. Multi-Engine UCI Studio & Dynamic UCI Engine Manager
-Open **`Analysis → Manage UCI Engines & Options...`** (or click **`Manage Engines`** in the Multi-Engine panel):
-- **Add Engine (`.exe`):** Select any local UCI executable. Shamata automatically probes it (`uci`) to discover its official `id name`, `id author`, and **every supported UCI option**.
-- **Scan Folder:** Automatically scan an entire engines directory (e.g., `C:\Chess\Engines`) and add engines with 1 click.
-- **Remove, Rename & Color-Code:** Customize each engine's display name, active status, and arrow color on the board.
-- **Core & Advanced UCI Parameters:** Configure `Threads`, `Hash` (MB), `MultiPV` (1–5), `SyzygyPath` (with folder picker), plus every dynamic `spin`, `check`, `combo`, and `string` option (such as Stockfish `Move Overhead` / `EvalFile` or Leela `WeightsFile` / `Backend` / `NNCacheSize` / `CPuct`), with a 1-click **Reset Defaults** button.
-- **Multi-Engine Disagreement & Practical Chances:** Run Stockfish and Leela Chess Zero simultaneously on one board. Shamata highlights disagreements, displays Win/Draw/Loss (`UCI_ShowWDL`) bars, computes position **Sharpness (0–100)**, and detects **Only Moves**.
-- **Hover Preview:** Hover over any move in an engine PV line to see a floating mini-board of that future position; click to insert the variation directly into your Move Tree.
+## 4. Shamata Engine (0.15.0), Move Story & Multi-Engine UCI
+Shamata comes bundled with **`shamata-0.15.0.exe`** and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
+- **Shamata Studio & Move Story:** Enable **`HumanMode`** and **`BroadcastJson`** (enabled automatically in **`Workspace → Shamata Studio`**) to view live **Sharpness (0–100)**, **Objective WDL vs. Human Practical WDL**, **Engine Move vs. Human Move**, **Top-3 Candidate Moves** (with Risk, DepthJump, OppGap, and *Computer Move* badges), plus a plain-language explanation in the **Move Story** panel.
+- **Shamata UCI Options & Quick Presets:** Inside the collapsible **UCI Options** drawer in Shamata Studio, adjust `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, `TimePressure` (0–100%), or apply the **Tournament / Sparring / Studio Analysis** presets.
+- **Engine Disagreement & Reasoning:** When two active engines disagree on the best move or diverge by ≥0.40 pawns, Shamata highlights the disagreement and explains *why* (e.g., classical calculation vs. neural positional evaluation, search depth difference, or high sharpness).
+- **Open-Source Download Hub (`File → Open-Source Download Hub...`):** 1-click download and auto-install for free TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, 9 Polyglot `.bin` books, and 9 free open-source UCI engines.
 
 ## 5. Shamata Horizon Minimax (Auto-Tree Explorer)
-Click **`Horizon Minimax`** (or **`Analysis → Horizon Minimax`**) to automatically expand the top candidate moves from the current position, analyze the opponent's sharpest replies to each candidate, back-propagate evaluations via **Minimax**, and insert the explored tree directly into your Move Tree.
+Click **`Horizon Minimax`** (or **`Analysis → Horizon Minimax`**) to expand top candidate moves, analyze sharpest opponent replies across multiple layers, detect evaluation swings, back-propagate evaluations via **Minimax**, and insert the explored tree directly into your Move Tree.
 
 ## 6. Position X-Ray (`X`), Blind Calculation (`B`) & Threat (`T`)
-- **Position X-Ray (`X`):** Zero-latency bitboard telemetry showing a square-control heatmap (White warm gold vs. Black slate blue), crimson alerts around hanging/overloaded pieces, and a strategic summary card (center control, space, bishop pair, open files, passed/isolated/doubled pawns).
-- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, and engine scores while engines keep thinking silently so you can calculate without spoilers, then reveal the verdict with one keystroke.
+- **Position X-Ray (`X`):** Zero-latency bitboard telemetry showing square control, hanging/overloaded pieces, and strategic summary.
+- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, and engine scores while engines keep thinking silently.
 - **Threat Analysis (`T`):** Null-move search revealing the opponent's immediate threat with a dashed crimson arrow.
 
-## 7. Move Tree, 2-Column Scoresheet, Multi-PGN & Game Review
-- Play alternative moves from any node to create unlimited nested variations; promote side lines to main lines or prune branches.
-- Toggle between **Variation Tree** and **2-Column Grandmaster Scoresheet** (showing per-move evaluations).
-- Annotate moves with NAG glyphs (`!!`, `!`, `!?`, `?!`, `?`, `??`, `+−`, `±`, `=`, `∞`, `∓`, `−+`) and text comments; edit player headers inline.
-- Open multi-game `.pgn` tournament collections and step through every game via the automatic game selector bar.
-- Run **Quick Review** or **Deep Review** in the Evaluation Graph panel for White/Black Accuracy (%), hover tooltips per move, and 1-click **Critical Moment** navigation.
+## 7. Move Tree, Persistent SHDB v3 Database, Scouting & Repertoire
+- Create unlimited nested variations, annotate with NAG glyphs (`!!`, `!`, `!?`, `?!`, `?`, `??`, etc.), toggle 2-column Grandmaster Scoresheet, and run **Quick / Deep Review** in the Evaluation Graph.
+- **SHDB v3 Disk-Backed Database:** Import large PGN collections in background workers, browse with infinite scroll in **DB Browser**, search by exact position or **Pawn Structure**, generate **Opponent Scouting Profiles**, and export printable **PDF Dossiers**.
+- **Repertoire Studio & SRS Drill:** Manage White/Black chapters, drill lines with full prefix context, train random opponent sidelines from move 1, and scan databases for novelties.
 
-## 8. Database, Pawn Structures, FIDE Masters, My Games & Repertoire
-- **Local PGN DB:** Index any `.pgn` collection by exact transposition-aware position (EPD) or by **exact Pawn Structure**.
-- **FIDE Masters Book:** Query live 2200+ OTB statistics and top GM games right inside the Database panel.
-- **My Games:** Automatic local archive of completed sparring games and manually saved analyses.
-- **Repertoire & Drill:** Save variation trees as White/Black repertoire chapters and practice them interactively on the board.
-
-## 9. Play & Thematic Sparring + Board Setup
-- Play against any UCI engine with **UCI Elo calibration (1350–2850)** or full strength, selectable engine pace, live clocks, **Move Now!**, **Hint**, **Takeback**, **Draw**, **Resign**, and automatic FIDE end detection (checkmate, stalemate, insufficient material, threefold repetition, 50-move rule).
-- Start from the opening position or **from the current board position** (or any custom position created in **`Board → Position Editor (Board Setup)`**), and switch to **Post-Mortem Analysis** with one click.
-
-## 10. Language Switching (`EN / NL`)
-Switch the entire interface and in-app User Guide instantaneously between **English** and **Nederlands** via **`Help → Language / Taal`** (or **`Ctrl+K`**).
+## 8. Play & Sparring + Language Switching (`EN / NL`)
+- Play against any local UCI engine (or **Cloud Engine** with local fallback) with Elo limits, clocks, Hint, Takeback, Move Now, **Spar from Current Position**, and 1-click **Post-Mortem**.
+- Switch instantaneously between **English** and **Nederlands** via **`Help → Language / Taal`** (or **`Ctrl+K`**).

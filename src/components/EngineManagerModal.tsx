@@ -15,8 +15,14 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { queryCloudEngine } from '../core/cloudEngine';
+import { DEFAULT_CLOUD_ENGINES } from '../core/cloudEngine';
 import { INITIAL_FEN } from '../core/chessRules';
 import { t } from '../core/i18n';
+import {
+  applyShamataProfile,
+  isShamataEngineConfig,
+  SHAMATA_PROFILES,
+} from '../core/shamataProfiles';
 import type {
   CloudEngineConfig,
   DiscoveredEngine,
@@ -304,16 +310,15 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         <span>{lang === 'nl' ? 'Test' : 'Test'}</span>
                       </button>
 
-                      {ce.provider === 'custom' && (
-                        <button
-                          onClick={() =>
-                            onUpdateCloudEngines(cloudEngines.filter((x) => x.id !== ce.id))
-                          }
-                          className="rounded border border-[#462926] bg-[#241817] p-1 text-[#E59790] hover:border-[#E59790]"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
+                      <button
+                        onClick={() =>
+                          onUpdateCloudEngines(cloudEngines.filter((x) => x.id !== ce.id))
+                        }
+                        title={lang === 'nl' ? 'Cloud engine verwijderen' : 'Remove cloud engine'}
+                        className="rounded border border-[#462926] bg-[#241817] p-1 text-[#E59790] hover:border-[#E59790]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
 
@@ -329,6 +334,28 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                   )}
                 </div>
               ))}
+              {cloudEngines.length < DEFAULT_CLOUD_ENGINES.length && (
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => {
+                      const existingIds = new Set(cloudEngines.map((c) => c.id));
+                      const restored = [
+                        ...cloudEngines,
+                        ...DEFAULT_CLOUD_ENGINES.filter((d) => !existingIds.has(d.id)),
+                      ];
+                      onUpdateCloudEngines(restored);
+                    }}
+                    className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#22201E] px-2.5 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B]"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>
+                      {lang === 'nl'
+                        ? 'Standaard Cloud Engines herstellen'
+                        : 'Restore Default Cloud Engines'}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Add Custom Remote / Secondant Cloud Engine */}
@@ -530,6 +557,24 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         {selected.path}
                         {selected.detectedAuthor ? ` · ${selected.detectedAuthor}` : ''}
                       </div>
+                      {isShamataEngineConfig(selected) && (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10.5px] font-medium text-[#9A938A]">
+                            {lang === 'nl' ? 'Shamata Profiel:' : 'Shamata Profile:'}
+                          </span>
+                          {SHAMATA_PROFILES.map((prof) => (
+                            <button
+                              key={prof.id}
+                              type="button"
+                              onClick={() => updateSelected(applyShamataProfile(selected, prof.id))}
+                              title={lang === 'nl' ? prof.descriptionNl : prof.descriptionEn}
+                              className="rounded border border-[#C99A5B]/50 bg-[#262018] px-2 py-0.5 text-[10.5px] font-medium text-[#EBC288] transition hover:border-[#C99A5B] hover:bg-[#31281D]"
+                            >
+                              {lang === 'nl' ? prof.labelNl : prof.labelEn}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex shrink-0 flex-wrap items-center gap-1.5">

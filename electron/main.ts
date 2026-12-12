@@ -30,10 +30,23 @@ let dbEngine: PersistentDatabaseEngine | null = null;
 let bookManager: PolyglotBookManager | null = null;
 
 const DEFAULT_ENGINE_DIRS = [
+  path.join(process.resourcesPath || '', 'resources', 'engines'),
+  path.join(app.getAppPath(), 'resources', 'engines'),
+  path.join(process.cwd(), 'resources', 'engines'),
+  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release',
   'C:\\Aquarium2021\\Data\\Engines',
   'C:\\Aquarium2021\\Data\\Engines\\stockfish',
   path.join(process.cwd(), 'engines'),
 ];
+
+const SHAMATA_DEFAULT_BOOK =
+  [
+    path.join(process.resourcesPath || '', 'resources', 'engines', 'books', 'gm2001.bin'),
+    path.join(app.getAppPath(), 'resources', 'engines', 'books', 'gm2001.bin'),
+    path.join(process.cwd(), 'resources', 'engines', 'books', 'gm2001.bin'),
+    'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin',
+  ].find((p) => fs.existsSync(p)) ??
+  'C:\\Users\\arjan\\OneDrive\\Github\\Shamata Chess Engine\\release\\books\\gm2001.bin';
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
@@ -157,6 +170,18 @@ function getOrCreateBookManager(): PolyglotBookManager {
   if (!bookManager) {
     const dbDir = path.join(os.homedir(), '.shamata-databases');
     bookManager = new PolyglotBookManager(dbDir);
+    if (
+      fs.existsSync(SHAMATA_DEFAULT_BOOK) &&
+      !bookManager
+        .listBooks()
+        .some((b) => b.filePath.toLowerCase() === SHAMATA_DEFAULT_BOOK.toLowerCase())
+    ) {
+      try {
+        bookManager.addBook(SHAMATA_DEFAULT_BOOK);
+      } catch {
+        // ignore invalid book
+      }
+    }
   }
   return bookManager;
 }

@@ -125,6 +125,7 @@ export interface EngineDisagreement {
   bestMoveDiffers: boolean;
   evalDeltaCp: number;
   summary: string;
+  reasoning?: string;
 }
 
 export function computeEngineDisagreement(
@@ -183,11 +184,41 @@ export function computeEngineDisagreement(
       ? `Zelfde topzet (${san1}), maar ${deltaStr} verschil in waardering.`
       : `Same top move (${san1}), but ${deltaStr} evaluation gap.`;
 
+  let reasoning: string;
+  const e1Lower = e1.name.toLowerCase();
+  const e2Lower = e2.name.toLowerCase();
+  const involvesLc0 = e1Lower.includes('leela') || e1Lower.includes('lc0') || e2Lower.includes('leela') || e2Lower.includes('lc0');
+  const depthDiff = Math.abs(l1.depth - l2.depth);
+  const studioReport = e1.studioReport ?? e2.studioReport;
+
+  if (bestMoveDiffers && evalDeltaCp < 40) {
+    reasoning = isNl
+      ? `Beide zetten (${san1} en ${san2}) worden nagenoeg gelijk gewaardeerd (verschil ${deltaStr}): het zijn gelijkwaardige alternatieven met een ander stellingstype.`
+      : `Both moves (${san1} and ${san2}) are rated almost equally (${deltaStr} gap): they represent comparable plans with different pawn/piece dynamics.`;
+  } else if (involvesLc0) {
+    reasoning = isNl
+      ? `Klassieke reken-engine vs. neuraal netwerk (Lc0): het verschil van ${deltaStr} duidt op een spanning tussen directe tactische varianten (${san1}) en langetermijn-compensatie of koningsveiligheid (${san2}).`
+      : `Classical search vs. neural network (Lc0): the ${deltaStr} gap points to tension between concrete tactical lines (${san1}) and long-term positional compensation (${san2}).`;
+  } else if (studioReport && studioReport.sharpness >= 55) {
+    reasoning = isNl
+      ? `In deze scherpe stelling (Sharpness ${studioReport.sharpness}/100) ziet één engine waarschijnlijk een diepe tactische rechtvaardiging of weerlegging op een andere rekendiepte.`
+      : `In this sharp position (Sharpness ${studioReport.sharpness}/100), one engine likely spots a deep tactical justification or refutation at a different search horizon.`;
+  } else if (depthDiff >= 6) {
+    reasoning = isNl
+      ? `Het diepteverschil (d${l1.depth} vs. d${l2.depth}) verklaart het meningsverschil: één engine heeft een tactische wending verder doorgerekend.`
+      : `The search depth difference (d${l1.depth} vs. d${l2.depth}) explains the divergence: one engine has calculated a forcing sequence deeper.`;
+  } else {
+    reasoning = isNl
+      ? `Het waarderingsverschil van ${deltaStr} wijst op een strategisch keerpunt: laat beide engines iets dieper rekenen of start Horizon Minimax om de doorslaggevende variant te vinden.`
+      : `The ${deltaStr} evaluation gap marks a critical turning point: let both engines search deeper or run Horizon Minimax to resolve the key line.`;
+  }
+
   return {
     hasDisagreement: true,
     severity,
     bestMoveDiffers,
     evalDeltaCp,
     summary,
+    reasoning,
   };
 }

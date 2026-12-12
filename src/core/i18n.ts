@@ -46,11 +46,14 @@ export const TRANSLATIONS = {
 
     // Presets & Panel Titles
     presetAnalysis: 'Deep Analysis',
-    presetFocus: 'Focus Studio',
+    presetStudio: 'Broadcast Studio',
+    presetFocus: 'Focus',
     presetPreparation: 'Openings & DB',
     presetPlay: 'Play & Spar',
     panelBoard: 'Chessboard',
     panelEngines: 'Multi-Engine UCI',
+    panelStudio: 'Shamata Studio',
+    panelStory: 'Move Story',
     panelTree: 'Move Tree & Notation',
     panelGraph: 'Evaluation Graph',
     panelPreparation: 'Database & Repertoire',
@@ -330,11 +333,14 @@ export const TRANSLATIONS = {
 
     // Presets & Panel Titles
     presetAnalysis: 'Diepe Analyse',
-    presetFocus: 'Focus Studio',
+    presetStudio: 'Broadcast Studio',
+    presetFocus: 'Focus',
     presetPreparation: 'Openingen & DB',
     presetPlay: 'Spelen & Sparren',
     panelBoard: 'Schaakbord',
     panelEngines: 'Multi-Engine UCI',
+    panelStudio: 'Studio & Commentaar',
+    panelStory: 'Verhaal achter de Zet',
     panelTree: 'Zettenboom & Notatie',
     panelGraph: 'Evaluatiegrafiek',
     panelPreparation: 'Database & Repertoire',

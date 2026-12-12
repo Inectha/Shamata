@@ -257,10 +257,17 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
       {/* Multi-Engine Disagreement Banner */}
       {!blindCalcMode && disagreement.hasDisagreement && (
-        <div className="flex items-center gap-2 border-b border-[#C99A5B]/30 bg-[#272119] px-3 py-1.5 text-[11.5px] text-[#E8C594]">
-          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
-          <span className="font-medium">{t(lang, 'disagreementLabel')}</span>
-          <span className="truncate text-[#D8CFC2]">{disagreement.summary}</span>
+        <div className="border-b border-[#C99A5B]/30 bg-[#272119] px-3 py-2 text-[11.5px] text-[#E8C594]">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+            <span className="font-medium">{t(lang, 'disagreementLabel')}</span>
+            <span className="text-[#D8CFC2]">{disagreement.summary}</span>
+          </div>
+          {disagreement.reasoning && (
+            <p className="mt-1 pl-5.5 text-[11px] leading-snug text-[#CFC6B8]">
+              {disagreement.reasoning}
+            </p>
+          )}
         </div>
       )}
 

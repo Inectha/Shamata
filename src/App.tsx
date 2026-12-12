@@ -39,6 +39,8 @@ import { OpponentPrepModal } from './components/OpponentPrepModal';
 import { PlaySparPanel } from './components/PlaySparPanel';
 import { PreparationPanel } from './components/PreparationPanel';
 import { RepertoireStudioModal } from './components/RepertoireStudioModal';
+import { ShamataStoryPanel } from './components/ShamataStoryPanel';
+import { ShamataStudioPanel } from './components/ShamataStudioPanel';
 import { StudioTopBar, type PanelId } from './components/StudioTopBar';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import {
@@ -117,6 +119,11 @@ import {
   FEATURED_STUDY_PGN,
 } from './core/sampleGames';
 import { playChessSound } from './core/soundEffects';
+import {
+  applyShamataProfile,
+  buildDefaultShamataEngineConfig,
+  isShamataEngineConfig,
+} from './core/shamataProfiles';
 import type {
   BoardArrow,
   BoardTextureId,
@@ -274,6 +281,8 @@ interface StudioContextValue {
   handleToggleThreat: () => void;
   handleToggleAnalysis: () => void;
   handleToggleEngineEnabled: (engineId: string, isCloud: boolean) => void;
+  handleUpdateEngineConfig: (updated: EngineConfig) => void;
+  handlePlayUciMoveFromStudio: (uci: string) => void;
   handleSparFromCurrentPosition: () => void;
   handleRunHorizonExplore: () => void;
   handleChangePieceSet: (set: PieceSetId) => void;
@@ -558,9 +567,40 @@ const DockPlayPanel: React.FC = () => {
   );
 };
 
+const DockStudioPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <ShamataStudioPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      engineConfigs={s.engineConfigs}
+      engineStates={s.engineStates}
+      isAnalyzing={s.isAnalyzing}
+      onToggleAnalysis={s.handleToggleAnalysis}
+      onUpdateEngineConfig={s.handleUpdateEngineConfig}
+      onPlayUciMove={s.handlePlayUciMoveFromStudio}
+    />
+  );
+};
+
+const DockStoryPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <ShamataStoryPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      engineConfigs={s.engineConfigs}
+      engineStates={s.engineStates}
+      onPlayUciMove={s.handlePlayUciMoveFromStudio}
+    />
+  );
+};
+
 const DOCK_COMPONENTS = {
   board: DockBoardPanel,
   engines: DockEnginesPanel,
+  studio: DockStudioPanel,
+  story: DockStoryPanel,
   tree: DockTreePanel,
   graph: DockGraphPanel,
   preparation: DockPreparationPanel,
@@ -573,6 +613,10 @@ function getPanelTitle(lang: LanguageId, id: PanelId): string {
       return t(lang, 'panelBoard');
     case 'engines':
       return t(lang, 'panelEngines');
+    case 'studio':
+      return t(lang, 'panelStudio');
+    case 'story':
+      return t(lang, 'panelStory');
     case 'tree':
       return t(lang, 'panelTree');
     case 'graph':
@@ -901,18 +945,42 @@ export const App: React.FC = () => {
 
     window.shamata.discoverEngines().then((found) => {
       setDiscoveredEngines(found);
+      const shamataDiscovered = found.find((d) =>
+        isShamataEngineConfig({ name: d.name, path: d.path })
+      );
       setEngineConfigs((prev) => {
-        if (prev.length > 0) return prev;
-        const initial: EngineConfig[] = found.slice(0, 2).map((d, idx) => ({
-          id: `eng_auto_${idx + 1}`,
-          name: d.name,
-          path: d.path,
-          enabled: true,
-          color: ENGINE_COLORS[idx % ENGINE_COLORS.length],
-          threads: 2,
-          hash: 256,
-          multiPv: 3,
-        }));
+        if (prev.length > 0) {
+          if (
+            shamataDiscovered &&
+            !prev.some(
+              (c) =>
+                c.path.toLowerCase() === shamataDiscovered.path.toLowerCase() ||
+                isShamataEngineConfig(c)
+            )
+          ) {
+            const next = [
+              buildDefaultShamataEngineConfig(shamataDiscovered.path, shamataDiscovered.name),
+              ...prev,
+            ];
+            localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
+            return next;
+          }
+          return prev;
+        }
+        const initial: EngineConfig[] = found.slice(0, 2).map((d, idx) =>
+          isShamataEngineConfig({ name: d.name, path: d.path })
+            ? buildDefaultShamataEngineConfig(d.path, d.name)
+            : {
+                id: `eng_auto_${idx + 1}`,
+                name: d.name,
+                path: d.path,
+                enabled: true,
+                color: ENGINE_COLORS[idx % ENGINE_COLORS.length],
+                threads: 2,
+                hash: 256,
+                multiPv: 3,
+              }
+        );
         localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(initial));
         return initial;
       });
@@ -1108,7 +1176,7 @@ export const App: React.FC = () => {
           return;
         }
 
-        const maxArrows = engineIdx === 0 ? Math.min(2, st.lines.length) : 1;
+        const maxArrows = engineIdx === 0 ? Math.min(3, st.lines.length) : 1;
         for (let i = 0; i < maxArrows; i++) {
           const line = st.lines[i];
           const uci = line.uciMoves[0];
@@ -1117,8 +1185,9 @@ export const App: React.FC = () => {
             from: uci.slice(0, 2),
             to: uci.slice(2, 4),
             color: src.color,
-            opacity: i === 0 ? 0.8 : 0.36,
-            width: i === 0 ? 14 : 9,
+            opacity: i === 0 ? 0.85 : i === 1 ? 0.5 : 0.3,
+            width: i === 0 ? 14 : i === 1 ? 10 : 7,
+            label: engineIdx === 0 && maxArrows > 1 ? String(i + 1) : undefined,
           });
         }
       });
@@ -1178,7 +1247,16 @@ export const App: React.FC = () => {
   useEffect(() => {
     const api = dockApiRef.current;
     if (!api) return;
-    const allIds: PanelId[] = ['board', 'engines', 'tree', 'graph', 'preparation', 'play'];
+    const allIds: PanelId[] = [
+      'board',
+      'engines',
+      'studio',
+      'story',
+      'tree',
+      'graph',
+      'preparation',
+      'play',
+    ];
     for (const id of allIds) {
       const panel = api.getPanel(id);
       if (panel) {
@@ -1227,6 +1305,62 @@ export const App: React.FC = () => {
         position: { referencePanel: boardP, direction: 'below' },
       });
       boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.54) });
+      graphP.group.api.setSize({ height: 156 });
+    } else if (preset === 'studio') {
+      setEngineConfigs((prev) =>
+        prev.map((c) => {
+          if (!isShamataEngineConfig(c)) return c;
+          const patched =
+            c.customOptions?.HumanMode && c.customOptions?.BroadcastJson
+              ? c
+              : applyShamataProfile(c, 'studio');
+          return { ...patched, enabled: true };
+        })
+      );
+      const boardP = api.addPanel({
+        id: 'board',
+        component: 'board',
+        title: getPanelTitle(curLang, 'board'),
+      });
+      const studioP = api.addPanel({
+        id: 'studio',
+        component: 'studio',
+        title: getPanelTitle(curLang, 'studio'),
+        position: { referencePanel: boardP, direction: 'right' },
+      });
+      api.addPanel({
+        id: 'engines',
+        component: 'engines',
+        title: getPanelTitle(curLang, 'engines'),
+        position: { referencePanel: studioP, direction: 'within' },
+      });
+      studioP.api.setActive();
+      const storyP = api.addPanel({
+        id: 'story',
+        component: 'story',
+        title: getPanelTitle(curLang, 'story'),
+        position: { referencePanel: studioP, direction: 'below' },
+      });
+      api.addPanel({
+        id: 'tree',
+        component: 'tree',
+        title: getPanelTitle(curLang, 'tree'),
+        position: { referencePanel: storyP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'preparation',
+        component: 'preparation',
+        title: getPanelTitle(curLang, 'preparation'),
+        position: { referencePanel: storyP, direction: 'within' },
+      });
+      storyP.api.setActive();
+      const graphP = api.addPanel({
+        id: 'graph',
+        component: 'graph',
+        title: getPanelTitle(curLang, 'graph'),
+        position: { referencePanel: boardP, direction: 'below' },
+      });
+      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.5) });
       graphP.group.api.setSize({ height: 156 });
     } else if (preset === 'focus') {
       const boardP = api.addPanel({
@@ -1338,7 +1472,16 @@ export const App: React.FC = () => {
     if (!api || !raw) return;
     try {
       api.fromJSON(JSON.parse(raw));
-      const allIds: PanelId[] = ['board', 'engines', 'tree', 'graph', 'preparation', 'play'];
+      const allIds: PanelId[] = [
+      'board',
+      'engines',
+      'studio',
+      'story',
+      'tree',
+      'graph',
+      'preparation',
+      'play',
+    ];
       for (const id of allIds) {
         api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
       }
@@ -3530,6 +3673,13 @@ export const App: React.FC = () => {
         action: () => applyWorkspacePreset('analysis'),
       },
       {
+        id: 'preset_studio',
+        label: t(lang, 'presetStudio'),
+        category: catWorkspace,
+        keywords: 'shamata studio broadcast commentaar story sharpness',
+        action: () => applyWorkspacePreset('studio'),
+      },
+      {
         id: 'preset_focus',
         label: isNl
           ? 'Werkbank: Focus Studio (Groot Bord)'
@@ -3864,6 +4014,16 @@ export const App: React.FC = () => {
     },
     handleToggleAnalysis: () => setIsAnalyzing((v) => !v),
     handleToggleEngineEnabled,
+    handleUpdateEngineConfig: (updated: EngineConfig) => {
+      setEngineConfigs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    },
+    handlePlayUciMoveFromStudio: (uci: string) => {
+      if (uci.length < 4) return;
+      const from = uci.slice(0, 2);
+      const to = uci.slice(2, 4);
+      const promoMap: Record<string, PieceRole> = { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' };
+      handleBoardMove(from, to, promoMap[uci[4]?.toLowerCase() ?? '']);
+    },
     handleSparFromCurrentPosition,
     handleRunHorizonExplore,
     handleChangePieceSet,

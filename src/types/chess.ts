@@ -28,7 +28,7 @@ export interface CustomThemeConfig {
   accentColor: string;
   texture?: BoardTextureId;
 }
-export type WorkspacePresetId = 'analysis' | 'focus' | 'preparation' | 'play';
+export type WorkspacePresetId = 'analysis' | 'studio' | 'focus' | 'preparation' | 'play';
 export type EnginePaceId = 'fast' | 'normal' | 'deep' | 'clock';
 
 export interface UciOptionDescriptor {
@@ -94,6 +94,33 @@ export interface PvLine {
   sanMoves?: string[];
 }
 
+export type ShamataProfileId = 'tournament' | 'sparring' | 'studio';
+
+export interface ShamataStudioCandidate {
+  move: string;
+  obj_cp: number;
+  practical_cp: number;
+  risk: number;
+  depth_jump: number;
+  opp_gap: number;
+  computer_move: boolean;
+  reason?: string;
+}
+
+export interface ShamataStudioReport {
+  live?: boolean;
+  depth?: number;
+  sharpness: number;
+  sharpness_label: string;
+  obj_wdl: [number, number, number];
+  human_wdl: [number, number, number];
+  engine_move: string;
+  human_move: string;
+  style?: string;
+  time_pressure?: number;
+  candidates: ShamataStudioCandidate[];
+}
+
 export interface EngineLiveState {
   engineId: string;
   name: string;
@@ -109,6 +136,8 @@ export interface EngineLiveState {
   lines: PvLine[];
   detectedName?: string;
   detectedAuthor?: string;
+  studioReport?: ShamataStudioReport | null;
+  infoStrings?: string[];
 }
 
 export type MoveClassification =

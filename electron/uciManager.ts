@@ -48,6 +48,31 @@ export interface PvLine {
   uciMoves: string[];
 }
 
+export interface ShamataStudioCandidate {
+  move: string;
+  obj_cp: number;
+  practical_cp: number;
+  risk: number;
+  depth_jump: number;
+  opp_gap: number;
+  computer_move: boolean;
+  reason?: string;
+}
+
+export interface ShamataStudioReport {
+  live?: boolean;
+  depth?: number;
+  sharpness: number;
+  sharpness_label: string;
+  obj_wdl: [number, number, number];
+  human_wdl: [number, number, number];
+  engine_move: string;
+  human_move: string;
+  style?: string;
+  time_pressure?: number;
+  candidates: ShamataStudioCandidate[];
+}
+
 export interface EngineLiveState {
   engineId: string;
   name: string;
@@ -63,6 +88,60 @@ export interface EngineLiveState {
   lines: PvLine[];
   detectedName?: string;
   detectedAuthor?: string;
+  studioReport?: ShamataStudioReport | null;
+  infoStrings?: string[];
+}
+
+const SHAMATA_JSON_PREFIX = 'info string SHAMATA_JSON ';
+
+export function parseShamataStudioJson(line: string): ShamataStudioReport | null {
+  if (!line.startsWith(SHAMATA_JSON_PREFIX)) return null;
+  const raw = line.slice(SHAMATA_JSON_PREFIX.length).trim();
+  if (!raw.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<ShamataStudioReport>;
+    if (
+      typeof parsed.sharpness !== 'number' ||
+      !Array.isArray(parsed.obj_wdl) ||
+      !Array.isArray(parsed.human_wdl)
+    ) {
+      return null;
+    }
+    return {
+      live: Boolean(parsed.live),
+      depth: typeof parsed.depth === 'number' ? parsed.depth : undefined,
+      sharpness: Math.max(0, Math.min(100, Math.round(parsed.sharpness))),
+      sharpness_label: String(parsed.sharpness_label || 'Balanced'),
+      obj_wdl: [
+        Number(parsed.obj_wdl[0] ?? 0),
+        Number(parsed.obj_wdl[1] ?? 0),
+        Number(parsed.obj_wdl[2] ?? 0),
+      ],
+      human_wdl: [
+        Number(parsed.human_wdl[0] ?? 0),
+        Number(parsed.human_wdl[1] ?? 0),
+        Number(parsed.human_wdl[2] ?? 0),
+      ],
+      engine_move: String(parsed.engine_move || ''),
+      human_move: String(parsed.human_move || ''),
+      style: parsed.style ? String(parsed.style) : undefined,
+      time_pressure: typeof parsed.time_pressure === 'number' ? parsed.time_pressure : undefined,
+      candidates: Array.isArray(parsed.candidates)
+        ? parsed.candidates.slice(0, 5).map((c) => ({
+            move: String(c.move || ''),
+            obj_cp: Number(c.obj_cp ?? 0),
+            practical_cp: Number(c.practical_cp ?? 0),
+            risk: Math.max(0, Math.min(100, Number(c.risk ?? 0))),
+            depth_jump: Number(c.depth_jump ?? 0),
+            opp_gap: Number(c.opp_gap ?? 0),
+            computer_move: Boolean(c.computer_move),
+            reason: c.reason ? String(c.reason) : undefined,
+          }))
+        : [],
+    };
+  } catch {
+    return null;
+  }
 }
 
 export interface DiscoveredEngine {
@@ -330,15 +409,23 @@ class SingleUciProcess {
     }
 
     if (optsChanged && this.proc && this.isUciInitialized) {
-      const resumeFen = this.activeFen;
-      const resumeThreat = this.activeIsThreat;
-      if (this.isSearching) {
-        this.send('stop');
+      const resumeJob = this.pendingSearch ??
+        (this.isSearching && this.activeFen
+          ? { fen: this.activeFen, isThreatSearch: this.activeIsThreat, maxDepth: 40 }
+          : null);
+      this.killProcess();
+      this.state.status = next.enabled ? 'starting' : 'idle';
+      this.lineMap.clear();
+      this.state.studioReport = null;
+      this.state.infoStrings = [];
+      if (next.enabled) {
+        if (resumeJob) {
+          this.pendingSearch = resumeJob;
+        }
+        this.startIfNeeded();
       }
-      this.applyEngineOptions();
-      if (resumeFen) {
-        this.requestSearch(resumeFen, resumeThreat, 40);
-      }
+      this.onDirty();
+      return;
     }
     this.onDirty();
   }
@@ -356,15 +443,19 @@ class SingleUciProcess {
       return;
     }
 
-    // Already waiting for 'stop' + 'isready' -> simply let pendingSearch hold the latest FEN!
-    // Never send duplicate 'stop' / 'isready' commands which can desync fast engines like Stockfish.
+    // Already waiting for 'bestmove' (stop) or 'readyok' (isready) -> update pendingSearch and ensure watchdog is armed!
     if (this.isStopping || this.awaitingReadyForSearch) {
+      if (!this.readyWatchdog) {
+        this.armReadyWatchdog();
+      }
       return;
     }
 
     if (this.isSearching) {
       this.isStopping = true;
       this.send('stop');
+      this.armReadyWatchdog();
+      return;
     }
 
     this.awaitingReadyForSearch = true;
@@ -374,6 +465,7 @@ class SingleUciProcess {
 
   public stopSearch(): void {
     this.pendingSearch = null;
+    this.awaitingReadyForSearch = false;
     this.clearReadyWatchdog();
     if (this.proc && this.isSearching && !this.isStopping) {
       this.isStopping = true;
@@ -390,7 +482,7 @@ class SingleUciProcess {
     this.readyWatchdog = setTimeout(() => {
       this.readyWatchdog = null;
       if (this.disposed || !this.proc || !this.config.enabled) return;
-      if (this.awaitingReadyForSearch && this.pendingSearch) {
+      if ((this.awaitingReadyForSearch || this.isStopping) && this.pendingSearch) {
         this.isStopping = false;
         this.isSearching = false;
         this.awaitingReadyForSearch = false;
@@ -398,7 +490,7 @@ class SingleUciProcess {
         this.pendingSearch = null;
         this.launchSearchNow(job.fen, job.isThreatSearch, job.maxDepth);
       }
-    }, 1800);
+    }, 1500);
   }
 
   private clearReadyWatchdog(): void {
@@ -459,7 +551,8 @@ class SingleUciProcess {
     this.setOptionIfSupported('Threads', this.config.threads);
     this.setOptionIfSupported('Hash', this.config.hash);
     this.setOptionIfSupported('MultiPV', this.config.multiPv);
-    this.setOptionIfSupported('UCI_ShowWDL', 'true');
+    const showWdlOpt = this.config.customOptions?.UCI_ShowWDL;
+    this.setOptionIfSupported('UCI_ShowWDL', showWdlOpt === false ? 'false' : 'true');
     if (this.config.syzygyPath && this.config.syzygyPath.trim()) {
       this.setOptionIfSupported('SyzygyPath', this.config.syzygyPath.trim());
     }
@@ -524,15 +617,16 @@ class SingleUciProcess {
     }
 
     if (line.startsWith('bestmove ')) {
+      this.clearReadyWatchdog();
       this.isSearching = false;
       this.isStopping = false;
-      if (this.pendingSearch && !this.awaitingReadyForSearch) {
-        const job = this.pendingSearch;
-        this.pendingSearch = null;
-        this.launchSearchNow(job.fen, job.isThreatSearch, job.maxDepth);
+      if (this.pendingSearch) {
+        this.awaitingReadyForSearch = true;
+        this.send('isready');
+        this.armReadyWatchdog();
         return;
       }
-      if (!this.pendingSearch && !this.awaitingReadyForSearch) {
+      if (!this.awaitingReadyForSearch) {
         this.state.status = 'ready';
       }
       this.onDirty();
@@ -540,8 +634,29 @@ class SingleUciProcess {
     }
 
     if (line.startsWith('info ')) {
-      // Ignore stale info output if another search is already queued
-      if (this.awaitingReadyForSearch || this.pendingSearch) return;
+      // Ignore stale info output if another search is stopping or queued
+      if (this.isStopping || this.awaitingReadyForSearch || this.pendingSearch) return;
+
+      if (line.startsWith(SHAMATA_JSON_PREFIX)) {
+        const report = parseShamataStudioJson(line);
+        if (report) {
+          this.state.studioReport = report;
+          this.onDirty();
+        }
+        return;
+      }
+
+      if (line.startsWith('info string ')) {
+        const msg = line.slice('info string '.length).trim();
+        if (msg) {
+          const prevList = this.state.infoStrings ?? [];
+          if (prevList[prevList.length - 1] !== msg) {
+            this.state.infoStrings = [...prevList.slice(-11), msg];
+            this.onDirty();
+          }
+        }
+        return;
+      }
 
       const parsed = parseUciInfoLine(line, this.activeTurn);
       if (!parsed) return;
@@ -593,6 +708,8 @@ class SingleUciProcess {
     this.state.depth = 0;
     this.state.nodes = 0;
     this.state.nps = 0;
+    this.state.studioReport = null;
+    this.state.infoStrings = [];
     this.state.status = 'analyzing';
     this.isSearching = true;
     this.onDirty();
@@ -1050,7 +1167,15 @@ export class UciMultiEngineManager {
     for (const cfg of configs) {
       const existing = this.engines.get(cfg.id);
       if (existing) {
+        const wasEnabled = existing.getState().status !== 'idle';
         existing.updateConfig(cfg);
+        if (cfg.enabled && !wasEnabled && this.lastSearchRequest) {
+          existing.requestSearch(
+            this.lastSearchRequest.fen,
+            this.lastSearchRequest.isThreatSearch,
+            this.lastSearchRequest.maxDepth
+          );
+        }
       } else {
         const proc = new SingleUciProcess(cfg, () => this.scheduleBroadcast());
         this.engines.set(cfg.id, proc);

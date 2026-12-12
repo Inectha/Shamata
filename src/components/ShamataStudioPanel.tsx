@@ -1,0 +1,591 @@
+import {
+  Activity,
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  Flame,
+  MessageSquareText,
+  Pause,
+  Play,
+  SlidersHorizontal,
+  Sparkles,
+  User,
+} from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { playUciOnFen } from '../core/chessRules';
+import {
+  applyShamataProfile,
+  isShamataEngineConfig,
+  SHAMATA_DEFAULT_SYZYGY,
+  SHAMATA_PROFILES,
+  SHAMATA_SPARRING_FOCUS_OPTIONS,
+  SHAMATA_STYLE_OPTIONS,
+} from '../core/shamataProfiles';
+import type {
+  EngineConfig,
+  EngineLiveState,
+  LanguageId,
+  ShamataProfileId,
+} from '../types/chess';
+
+interface ShamataStudioPanelProps {
+  lang: LanguageId;
+  fen: string;
+  engineConfigs: EngineConfig[];
+  engineStates: EngineLiveState[];
+  isAnalyzing: boolean;
+  onToggleAnalysis: () => void;
+  onUpdateEngineConfig: (updated: EngineConfig) => void;
+  onPlayUciMove?: (uci: string) => void;
+}
+
+function formatCp(cp: number): string {
+  const pawns = cp / 100;
+  return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
+}
+
+function formatWdlPct(wdl: [number, number, number]): [string, string, string] {
+  const total = Math.max(1, wdl[0] + wdl[1] + wdl[2]);
+  return [
+    ((wdl[0] / total) * 100).toFixed(1),
+    ((wdl[1] / total) * 100).toFixed(1),
+    ((wdl[2] / total) * 100).toFixed(1),
+  ];
+}
+
+function sharpnessColor(sharpness: number): string {
+  if (sharpness >= 75) return '#D96B63';
+  if (sharpness >= 55) return '#E0A24F';
+  if (sharpness >= 30) return '#C99A5B';
+  return '#6BA884';
+}
+
+function riskBadgeStyle(risk: number): string {
+  if (risk >= 65) return 'border-[#8C3F3A] bg-[#2D1A19] text-[#F2A49E]';
+  if (risk >= 35) return 'border-[#8C6B34] bg-[#2B2316] text-[#F0C886]';
+  return 'border-[#3B6B4F] bg-[#192A20] text-[#9BE0B6]';
+}
+
+export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
+  lang,
+  fen,
+  engineConfigs,
+  engineStates,
+  isAnalyzing,
+  onToggleAnalysis,
+  onUpdateEngineConfig,
+  onPlayUciMove,
+}) => {
+  const isNl = lang === 'nl';
+  const [showOptions, setShowOptions] = useState(false);
+  const [showRawLog, setShowRawLog] = useState(false);
+
+  const shamataConfig = useMemo(
+    () => engineConfigs.find((c) => isShamataEngineConfig(c)) ?? null,
+    [engineConfigs]
+  );
+
+  const shamataState = useMemo(() => {
+    if (!shamataConfig) return null;
+    return engineStates.find((s) => s.engineId === shamataConfig.id) ?? null;
+  }, [engineStates, shamataConfig]);
+
+  const report = shamataState?.studioReport ?? null;
+  const infoStrings = shamataState?.infoStrings ?? [];
+  const opts = shamataConfig?.customOptions ?? {};
+
+  const uciToSan = (uci: string): string => {
+    if (!uci) return '—';
+    return playUciOnFen(fen, uci)?.san ?? uci;
+  };
+
+  const setOpt = (key: string, value: string | number | boolean) => {
+    if (!shamataConfig) return;
+    onUpdateEngineConfig({
+      ...shamataConfig,
+      enabled: true,
+      customOptions: {
+        ...(shamataConfig.customOptions ?? {}),
+        [key]: value,
+      },
+    });
+  };
+
+  const handleProfile = (profileId: ShamataProfileId) => {
+    if (!shamataConfig) return;
+    onUpdateEngineConfig({
+      ...applyShamataProfile(shamataConfig, profileId),
+      enabled: true,
+    });
+  };
+
+  const handleStartPause = () => {
+    if (shamataConfig && !shamataConfig.enabled && !isAnalyzing) {
+      onUpdateEngineConfig({ ...shamataConfig, enabled: true });
+    }
+    onToggleAnalysis();
+  };
+
+  if (!shamataConfig) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center bg-[#1E1D1B] p-6 text-center text-xs text-[#9A938A]">
+        <Sparkles className="mb-2 h-6 w-6 text-[#C99A5B]" />
+        <p className="font-medium text-[#ECE7DF]">
+          {isNl ? 'Shamata Engine niet gevonden' : 'Shamata Engine not found'}
+        </p>
+        <p className="mt-1 max-w-xs text-[11px]">
+          {isNl
+            ? 'Voeg shamata-0.15.0.exe toe via Enginebeheer om live Studio-commentaar en HumanMode te gebruiken.'
+            : 'Add shamata-0.15.0.exe in Engine Manager to enable live Studio commentary and HumanMode.'}
+        </p>
+      </div>
+    );
+  }
+
+  const humanModeOn = Boolean(opts.HumanMode);
+  const broadcastJsonOn = Boolean(opts.BroadcastJson);
+  const limitStrengthOn = Boolean(opts.UCI_LimitStrength);
+  const ownBookOn = Boolean(opts.OwnBook);
+  const showWdlOn = opts.UCI_ShowWDL !== false;
+  const uciElo = Number(opts.UCI_Elo ?? 2000);
+  const styleVal = String(opts.Style ?? 'Balanced');
+  const sparringFocusVal = String(opts.SparringFocus ?? 'Normal');
+  const timePressureVal = Number(opts.TimePressure ?? 0);
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden bg-[#1E1D1B] text-[#ECE7DF]">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleStartPause}
+            className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
+              isAnalyzing
+                ? 'bg-[#C99A5B] text-[#161514]'
+                : 'border border-[#38332E] bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+            }`}
+          >
+            {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <span>{isAnalyzing ? (isNl ? 'Pauze' : 'Pause') : 'Start'}</span>
+          </button>
+
+          <span className="text-[11px] font-medium text-[#9A938A]">
+            {shamataConfig.name}
+          </span>
+          {report && (
+            <span className="rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+              d{report.depth ?? shamataState?.depth ?? 0} · {report.style ?? styleVal}
+            </span>
+          )}
+        </div>
+
+        <button
+          onClick={() => setShowOptions((v) => !v)}
+          className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition ${
+            showOptions
+              ? 'border-[#C99A5B] bg-[#262018] text-[#EBC288]'
+              : 'border-[#38332E] bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+          }`}
+        >
+          <SlidersHorizontal className="h-3 w-3" />
+          <span>{isNl ? 'UCI Opties' : 'UCI Options'}</span>
+        </button>
+      </div>
+
+      {/* Collapsible Shamata UCI Options Drawer */}
+      {showOptions && (
+        <div className="space-y-2.5 border-b border-[#2E2B28] bg-[#171615] px-3 py-2.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262320] pb-2">
+            <span className="text-[10.5px] font-medium text-[#9A938A]">
+              {isNl ? 'Snelle UCI-presets:' : 'Quick UCI Presets:'}
+            </span>
+            <div className="flex items-center gap-1">
+              {SHAMATA_PROFILES.map((prof) => (
+                <button
+                  key={prof.id}
+                  onClick={() => handleProfile(prof.id)}
+                  title={isNl ? prof.descriptionNl : prof.descriptionEn}
+                  className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-0.5 text-[10.5px] text-[#D8D1C7] transition hover:border-[#C99A5B]/60 hover:text-[#F4EFE6]"
+                >
+                  {isNl ? prof.labelNl : prof.labelEn}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <label className="flex flex-col gap-1">
+              <span className="text-[#9A938A]">Threads (1-64)</span>
+              <input
+                type="number"
+                min={1}
+                max={64}
+                value={shamataConfig.threads}
+                onChange={(e) =>
+                  onUpdateEngineConfig({
+                    ...shamataConfig,
+                    threads: Math.max(1, Math.min(64, Number(e.target.value) || 1)),
+                  })
+                }
+                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[#ECE7DF]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[#9A938A]">Hash (MB)</span>
+              <input
+                type="number"
+                min={1}
+                max={2048}
+                value={shamataConfig.hash}
+                onChange={(e) =>
+                  onUpdateEngineConfig({
+                    ...shamataConfig,
+                    hash: Math.max(1, Math.min(2048, Number(e.target.value) || 64)),
+                  })
+                }
+                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[#ECE7DF]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[#9A938A]">Style</span>
+              <select
+                value={styleVal}
+                onChange={(e) => setOpt('Style', e.target.value)}
+                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 text-[#ECE7DF]"
+              >
+                {SHAMATA_STYLE_OPTIONS.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[#9A938A]">SparringFocus</span>
+              <select
+                value={sparringFocusVal}
+                onChange={(e) => setOpt('SparringFocus', e.target.value)}
+                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 text-[#ECE7DF]"
+              >
+                {SHAMATA_SPARRING_FOCUS_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="flex flex-col gap-1">
+              <span className="flex justify-between text-[#9A938A]">
+                <span>UCI_Elo (800-3000)</span>
+                <span className="font-mono text-[#EBC288]">{uciElo}</span>
+              </span>
+              <input
+                type="range"
+                min={800}
+                max={3000}
+                step={25}
+                value={uciElo}
+                onChange={(e) => setOpt('UCI_Elo', Number(e.target.value))}
+                className="accent-[#C99A5B]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="flex justify-between text-[#9A938A]">
+                <span>TimePressure (0-100%)</span>
+                <span className="font-mono text-[#EBC288]">{timePressureVal}%</span>
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={timePressureVal}
+                onChange={(e) => setOpt('TimePressure', Number(e.target.value))}
+                className="accent-[#C99A5B]"
+              />
+            </label>
+          </div>
+
+          <label className="flex flex-col gap-1">
+            <span className="text-[#9A938A]">SyzygyPath</span>
+            <input
+              type="text"
+              value={shamataConfig.syzygyPath ?? SHAMATA_DEFAULT_SYZYGY}
+              onChange={(e) =>
+                onUpdateEngineConfig({ ...shamataConfig, syzygyPath: e.target.value })
+              }
+              className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[10.5px] text-[#ECE7DF]"
+            />
+          </label>
+
+          <div className="flex flex-wrap gap-3 pt-0.5">
+            {(
+              [
+                ['HumanMode', humanModeOn],
+                ['BroadcastJson', broadcastJsonOn],
+                ['UCI_ShowWDL', showWdlOn],
+                ['OwnBook', ownBookOn],
+                ['UCI_LimitStrength', limitStrengthOn],
+              ] as const
+            ).map(([label, checked]) => (
+              <label key={label} className="flex cursor-pointer items-center gap-1.5 text-[#D8D1C7]">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => setOpt(label, e.target.checked)}
+                  className="accent-[#C99A5B]"
+                />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Main Live Studio Body */}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+        {!shamataConfig.enabled && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C99A5B]/45 bg-[#262018] px-3 py-2 text-[11px] text-[#EBC288]">
+            <span>
+              {isNl
+                ? `${shamataConfig.name} staat momenteel uit in Multi-Engine UCI.`
+                : `${shamataConfig.name} is currently turned off in Multi-Engine UCI.`}
+            </span>
+            <button
+              onClick={() => onUpdateEngineConfig({ ...shamataConfig, enabled: true })}
+              className="shrink-0 rounded bg-[#C99A5B] px-2 py-0.5 font-semibold text-[#161514]"
+            >
+              {isNl ? 'Inschakelen' : 'Enable Engine'}
+            </button>
+          </div>
+        )}
+
+        {shamataState?.status === 'error' && shamataState.error && (
+          <div className="rounded-lg border border-[#8C3F3A] bg-[#2D1A19] px-3 py-2 text-[11px] text-[#F2A49E]">
+            {shamataState.error}
+          </div>
+        )}
+
+        {(!humanModeOn || !broadcastJsonOn) && (
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C99A5B]/40 bg-[#262018] px-3 py-2 text-[11px] text-[#EBC288]">
+            <span>
+              {isNl
+                ? 'Zet HumanMode & BroadcastJson aan (of kies "Studio Analyse") voor live JSON-commentaar.'
+                : 'Enable HumanMode & BroadcastJson (or pick "Studio Analysis") for live JSON commentary.'}
+            </span>
+            <button
+              onClick={() => handleProfile('studio')}
+              className="shrink-0 rounded bg-[#C99A5B] px-2 py-0.5 font-semibold text-[#161514]"
+            >
+              {isNl ? 'Activeren' : 'Enable'}
+            </button>
+          </div>
+        )}
+
+        {!report ? (
+          <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-4 text-center text-xs text-[#9A938A]">
+            <Activity className="mx-auto mb-1.5 h-5 w-5 text-[#C99A5B]" />
+            <p className="text-[#ECE7DF]">
+              {isAnalyzing
+                ? isNl
+                  ? 'Wachten op live SHAMATA_JSON-update van Shamata Engine...'
+                  : 'Waiting for live SHAMATA_JSON update from Shamata Engine...'
+                : isNl
+                  ? 'Druk op Start (of Spatie) om live Studio-analyse & commentaar te zien.'
+                  : 'Press Start (or Space) to view live Studio analysis & commentary.'}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Sharpness Meter & Engine vs Human Move */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-2.5">
+                <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                  <span className="flex items-center gap-1 font-semibold text-[#9A938A] uppercase">
+                    <Flame className="h-3.5 w-3.5 text-[#C99A5B]" />
+                    <span>Sharpness</span>
+                  </span>
+                  <span
+                    className="rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
+                    style={{
+                      color: sharpnessColor(report.sharpness),
+                      backgroundColor: 'rgba(201,154,91,0.12)',
+                    }}
+                  >
+                    {report.sharpness_label} ({report.sharpness}/100)
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-[#262320]">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${report.sharpness}%`,
+                      backgroundColor: sharpnessColor(report.sharpness),
+                    }}
+                  />
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#8E877E]">
+                  <span>
+                    Style: <strong className="text-[#D8D1C7]">{report.style ?? styleVal}</strong>
+                  </span>
+                  <span>
+                    Depth: <strong className="font-mono text-[#D8D1C7]">{report.depth ?? shamataState?.depth ?? 0}</strong>
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
+                  className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2.5 text-left transition hover:border-[#C99A5B]/60"
+                >
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
+                    <Cpu className="h-3 w-3 text-[#C99A5B]" />
+                    <span>{isNl ? 'Objectief' : 'Engine Move'}</span>
+                  </span>
+                  <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                    {uciToSan(report.engine_move)}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#8E877E]">{report.engine_move}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
+                  className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition hover:border-[#C99A5B] ${
+                    report.human_move !== report.engine_move
+                      ? 'border-[#C99A5B]/60 bg-[#262018]'
+                      : 'border-[#2C2824] bg-[#181715]'
+                  }`}
+                >
+                  <span className="flex items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
+                    <User className="h-3 w-3" />
+                    <span>{isNl ? 'Praktisch' : 'Human Move'}</span>
+                  </span>
+                  <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                    {uciToSan(report.human_move)}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#8E877E]">{report.human_move}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* ObjWDL vs HumanWDL */}
+            <div className="space-y-2 rounded-lg border border-[#2C2824] bg-[#181715] p-2.5">
+              {(
+                [
+                  { label: isNl ? 'Objectief WDL' : 'Objective WDL', wdl: report.obj_wdl },
+                  { label: isNl ? 'Praktisch HumanWDL' : 'Human Practical WDL', wdl: report.human_wdl },
+                ] as const
+              ).map(({ label, wdl }) => {
+                const [wPct, dPct, lPct] = formatWdlPct(wdl);
+                return (
+                  <div key={label} className="space-y-1">
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span className="font-medium text-[#D8D1C7]">{label}</span>
+                      <span className="font-mono text-[#9A938A]">
+                        W {wPct}% · D {dPct}% · L {lPct}%
+                      </span>
+                    </div>
+                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#262320]">
+                      <div style={{ width: `${wPct}%` }} className="bg-[#ECE7DF]" />
+                      <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
+                      <div style={{ width: `${lPct}%` }} className="bg-[#34302B]" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Top 3 Candidates */}
+            {report.candidates.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  {isNl ? 'Top-3 Kandidaat-zetten' : 'Top 3 Candidate Moves'}
+                </div>
+                {report.candidates.slice(0, 3).map((cand, idx) => (
+                  <div
+                    key={`${cand.move}-${idx}`}
+                    onClick={() => cand.move && onPlayUciMove?.(cand.move)}
+                    className="cursor-pointer rounded-lg border border-[#2C2824] bg-[#181715] px-2.5 py-2 transition hover:border-[#C99A5B]/55"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-xs font-bold text-[#F4EFE6]">
+                          {idx + 1}. {uciToSan(cand.move)}
+                        </span>
+                        <span className="font-mono text-[10.5px] text-[#9A938A]">
+                          Obj {formatCp(cand.obj_cp)} · Prac {formatCp(cand.practical_cp)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${riskBadgeStyle(
+                            cand.risk
+                          )}`}
+                        >
+                          Risk {cand.risk}
+                        </span>
+                        {cand.computer_move && (
+                          <span className="flex items-center gap-1 rounded border border-[#C99A5B]/60 bg-[#262018] px-1.5 py-0.5 text-[10px] font-semibold text-[#EBC288]">
+                            <AlertTriangle className="h-3 w-3" />
+                            <span>Computer Move</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#9A938A]">
+                      <span className="truncate">{cand.reason || '—'}</span>
+                      <span className="shrink-0 font-mono text-[10px]">
+                        ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
+                        {cand.depth_jump}cp · OppGap {cand.opp_gap}cp
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Collapsible Raw info string Log (collapsed by default to keep Studio clean) */}
+        {infoStrings.length > 0 && (
+          <div className="rounded-lg border border-[#2C2824] bg-[#161514]">
+            <button
+              type="button"
+              onClick={() => setShowRawLog((v) => !v)}
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-medium text-[#8E877E] transition hover:text-[#D8D1C7]"
+            >
+              <span className="flex items-center gap-1.5">
+                <MessageSquareText className="h-3 w-3 text-[#C99A5B]" />
+                <span>
+                  {isNl
+                    ? `Ruwe engine-log (${infoStrings.length})`
+                    : `Raw engine log (${infoStrings.length})`}
+                </span>
+              </span>
+              {showRawLog ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
+              )}
+            </button>
+            {showRawLog && (
+              <div className="max-h-28 space-y-1 overflow-y-auto border-t border-[#262320] px-2.5 py-2 font-mono text-[10px] text-[#9A938A]">
+                {infoStrings.map((line, i) => (
+                  <div key={i} className="leading-snug">
+                    {line}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
