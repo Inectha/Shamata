@@ -31,9 +31,9 @@
 ## Key Capabilities
 
 ### 1. Multi-Engine UCI, Shamata Studio & Cloud Analysis
-- **Bundled Shamata Engine (`0.15.0`) + Multi-Engine UCI:** Ships ready to use with `shamata-0.15.0.exe` and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning** explaining why engines diverge.
+- **Bundled Shamata Engine + Multi-Engine UCI:** Ships ready to use with the bundled **Shamata** UCI engine (`shamata-0.15.0.exe`) and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning** explaining why engines diverge.
 - **Dedicated `Broadcast Studio` Workspace & Move Story:** Built for analysts and tournament commentators — displays Sharpness, Objective vs. Human Practical WDL, Engine vs. Human Move, Top-3 Risk/Computer-Move badges, and translates live `SHAMATA_JSON` engine telemetry into readable human-language commentary in the **Move Story** panel.
-- **Shamata `0.15.0` UCI Controls & Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
+- **Shamata UCI Controls & Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
 - **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation (add, remove, or restore cloud engines in Engine Manager) plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
 - **Horizon Minimax:** Multi-layer interactive tree exploration with consensus scoring, swing detection, custom branch labels, and saved exploration projects.
 - **Tactical & Strategic Overlays:** Null-Move **Threat Analysis (`T`)**, **X-Ray Telemetry (`X`)** for hanging pieces, passed pawns, and open files, **Blindfold Calculation Mode (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
@@ -57,7 +57,7 @@
 ## Quick Start
 
 ### End Users (Windows, No Coding or Node.js Required)
-1. Download **`Shamata-1.0.0-win-x64.zip`** from the [Releases](https://github.com/Inectha/Shamata/releases) page.
+1. Download the latest **`Shamata-*-win-x64.zip`** from the [Releases](https://github.com/Inectha/Shamata/releases) page.
 2. Extract the ZIP archive anywhere and double-click **`Shamata.exe`**.
 3. Open **File → Open-Source Download Hub...** to fetch free engines (Stockfish, Lc0, etc.), Polyglot books, and TWIC / GM PGN databases in one click.
 
@@ -91,6 +91,6 @@ npm test        # Run the Vitest test suite (25 tests)
 
 ## Documentation & License
 - **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Full walkthrough of every studio module.
-- **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes for `v1.0.0`.
+- **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes and version history.
 - **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
-- **Bundled Engine License:** The bundled `shamata-0.15.0.exe` engine is developed separately in Rust and released under the **GPLv3 License** — source code is available at [Inectha/Shamata-Chess-Engine](https://github.com/Inectha/Shamata-Chess-Engine).
+- **Bundled Engine License:** The bundled Shamata UCI engine is developed separately in Rust and released under the **GPLv3 License** — source code is available at [Inectha/Shamata-Chess-Engine](https://github.com/Inectha/Shamata-Chess-Engine).

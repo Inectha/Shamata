@@ -1,13 +1,13 @@
 # Shamata — Comprehensive User Guide (English / International)
 
-Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation with a modular docking workbench and bundled **Shamata 0.15.0** UCI engine.
+Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation with a modular docking workbench and bundled **Shamata** UCI engine.
 
 *(Note: This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
 
 ---
 
 ## 1. Launching Shamata
-- **Standalone Windows Release:** Download **`Shamata-1.0.0-win-x64.zip`** from GitHub Releases, extract it, and double-click **`Shamata.exe`** (includes **`shamata-0.15.0.exe`** and **`gm2001.bin`** out of the box — no Node.js required).
+- **Standalone Windows Release:** Download the latest **`Shamata-*-win-x64.zip`** from GitHub Releases, extract it, and double-click **`Shamata.exe`** (includes the bundled Shamata UCI engine and **`gm2001.bin`** out of the box — no Node.js required).
 - **From Source:** Double-click **`Start Shamata.bat`** (auto-installs dependencies & builds on first run) or run `npm start`.
 
 ## 2. The Modular Workbench & Presets
@@ -28,8 +28,8 @@ Every tool in Shamata lives in a dockable panel. Drag any tab to split panels si
 - **10 Board Themes, 5 Piece Sets & Square Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Newspaper Print* (B&W hatching), *DGT Rosewood*, *Warm Walnut*, *Nordic Ice*, **Woodgrain & Relief**, **Polished Marble**, and custom color pickers.
 - **Studio Sound:** ChessBase-style move, capture, castle, check, promotion, and game-end sounds (toggle via **`Board → Studio Sound`**).
 
-## 4. Shamata Engine (0.15.0), Move Story & Multi-Engine UCI
-Shamata comes bundled with **`shamata-0.15.0.exe`** and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
+## 4. Shamata Engine, Move Story & Multi-Engine UCI
+Shamata comes bundled with the **Shamata** UCI engine (`shamata-0.15.0.exe`) and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
 - **Shamata Studio & Move Story:** Enable **`HumanMode`** and **`BroadcastJson`** (enabled automatically in **`Workspace → Shamata Studio`**) to view live **Sharpness (0–100)**, **Objective WDL vs. Human Practical WDL**, **Engine Move vs. Human Move**, **Top-3 Candidate Moves** (with Risk, DepthJump, OppGap, and *Computer Move* badges), plus a plain-language explanation in the **Move Story** panel.
 - **Shamata UCI Options & Quick Presets:** Inside the collapsible **UCI Options** drawer in Shamata Studio, adjust `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, `TimePressure` (0–100%), or apply the **Tournament / Sparring / Studio Analysis** presets.
 - **Engine Disagreement & Reasoning:** When two active engines disagree on the best move or diverge by ≥0.40 pawns, Shamata highlights the disagreement and explains *why* (e.g., classical calculation vs. neural positional evaluation, search depth difference, or high sharpness).
