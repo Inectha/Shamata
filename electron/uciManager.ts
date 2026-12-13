@@ -1683,6 +1683,9 @@ export function scanDirectoryForUciEngines(rootDir: string): DiscoveredEngine[] 
 export function prettifyEngineName(fileName: string): string {
   const base = fileName.replace(/\.exe$/i, '');
   const lower = base.toLowerCase();
+  if (lower === 'shamata' || lower.startsWith('shamata-') || lower.startsWith('shamata_')) {
+    return 'Shamata';
+  }
   if (lower.startsWith('stockfish')) {
     return 'Stockfish (x64 NNUE)';
   }

@@ -9,12 +9,18 @@ import {
   writeShdbV3File,
 } from '../../../electron/binaryDbCodec';
 import { PersistentDatabaseEngine } from '../../../electron/databaseEngine';
-import { CURATED_FREE_BOOKS, CURATED_FREE_ENGINES, extractZipEntries } from '../../../electron/downloadHub';
+import {
+  CURATED_FREE_BOOKS,
+  CURATED_FREE_ENGINES,
+  extractZipEntries,
+  selectWindowsEngineAsset,
+} from '../../../electron/downloadHub';
 import { MATERIAL_PATTERN_FLAGS } from '../../../electron/pgnFastIndexer';
 import { BOARD_THEMES, PIECE_SETS } from '../../components/ChessPieces';
 import {
   parseUciInfoLine,
   parseUciOptionLine,
+  prettifyEngineName,
   probeUciEngine,
   scanDirectoryForUciEngines,
   UciMultiEngineManager,
@@ -1510,4 +1516,26 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
       manager.disposeAll();
     }
   }, 20000);
+
+  it('selecteert de juiste Windows-architectuur in Download Hub en geeft Shamata een hoofdletter', () => {
+    const sfAssets = [
+      { name: 'stockfish-windows-arm64-universal.zip' },
+      { name: 'stockfish-windows-x86-64-universal.zip' },
+      { name: 'stockfish-ubuntu-x86-64-avx2.tar' },
+    ];
+    const sfConfig = CURATED_FREE_ENGINES.find((e) => e.id === 'eng_stockfish');
+    expect(sfConfig).toBeDefined();
+
+    const pickedX64 = selectWindowsEngineAsset(sfAssets, sfConfig!.assetKeyword, 'x64');
+    expect(pickedX64?.name).toBe('stockfish-windows-x86-64-universal.zip');
+
+    const pickedArm64 = selectWindowsEngineAsset(sfAssets, sfConfig!.assetKeyword, 'arm64');
+    expect(pickedArm64?.name).toBe('stockfish-windows-arm64-universal.zip');
+
+    // Ook zonder keyword-match mag x64 nooit een arm64-binary kiezen (vanwege '64' in 'arm64')
+    const pickedFallbackX64 = selectWindowsEngineAsset(sfAssets, 'nonexistent-keyword', 'x64');
+    expect(pickedFallbackX64?.name).toBe('stockfish-windows-x86-64-universal.zip');
+
+    expect(prettifyEngineName('shamata.exe')).toBe('Shamata');
+  });
 });

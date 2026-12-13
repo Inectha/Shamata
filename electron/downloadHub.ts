@@ -226,7 +226,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     description: 'World #1 classical NNUE chess engine (official GitHub Release).',
     repo: 'official-stockfish/Stockfish',
     homepage: 'https://stockfishchess.org',
-    assetKeyword: 'windows-x86-64-avx2',
+    assetKeyword: 'windows-x86-64',
   },
   {
     id: 'eng_lc0',
@@ -436,6 +436,66 @@ export async function downloadAndInstallBook(params: {
   };
 }
 
+export function selectWindowsEngineAsset<T extends { name: string }>(
+  assets: T[],
+  assetKeyword: string,
+  arch: string = process.arch
+): T | undefined {
+  const isArm64 = arch === 'arm64';
+  const isCompatibleArchiveOrExe = (lowerName: string) =>
+    lowerName.endsWith('.zip') || lowerName.endsWith('.exe');
+  const isNotOtherOs = (lowerName: string) =>
+    !lowerName.includes('src') &&
+    !lowerName.includes('source') &&
+    !lowerName.includes('linux') &&
+    !lowerName.includes('mac') &&
+    !lowerName.includes('darwin') &&
+    !lowerName.includes('android');
+  const isCompatibleArch = (lowerName: string) => {
+    const looksArm =
+      lowerName.includes('arm64') ||
+      lowerName.includes('aarch64') ||
+      /(?:^|[-_])arm(?:v[78])?(?:[-_.]|$)/.test(lowerName);
+    return isArm64 ? looksArm : !looksArm;
+  };
+
+  const winAssets = assets.filter((a) => {
+    const n = a.name.toLowerCase();
+    return (
+      (n.includes('win') || n.endsWith('.exe')) &&
+      isCompatibleArchiveOrExe(n) &&
+      isNotOtherOs(n) &&
+      isCompatibleArch(n)
+    );
+  });
+
+  const zipFallbackAssets =
+    winAssets.length > 0
+      ? winAssets
+      : assets.filter((a) => {
+          const n = a.name.toLowerCase();
+          return n.endsWith('.zip') && isNotOtherOs(n) && isCompatibleArch(n);
+        });
+
+  if (zipFallbackAssets.length === 0) return undefined;
+
+  const kw = assetKeyword.toLowerCase();
+  const archMatch = (lowerName: string) =>
+    isArm64
+      ? lowerName.includes('arm64') || lowerName.includes('aarch64')
+      : lowerName.includes('x86-64') ||
+        lowerName.includes('x86_64') ||
+        lowerName.includes('x64') ||
+        lowerName.includes('amd64') ||
+        lowerName.includes('win64');
+
+  return (
+    zipFallbackAssets.find((a) => a.name.toLowerCase().includes(kw)) ??
+    zipFallbackAssets.find((a) => archMatch(a.name.toLowerCase())) ??
+    zipFallbackAssets[0]
+  );
+}
+
 export async function downloadAndInstallEngine(params: {
   id: string;
   name: string;
@@ -456,39 +516,7 @@ export async function downloadAndInstallEngine(params: {
   };
 
   const assets = release.assets ?? [];
-  const winAssets = assets.filter((a) => {
-    const n = a.name.toLowerCase();
-    return (
-      (n.includes('win') || n.includes('.exe')) &&
-      !n.includes('src') &&
-      !n.includes('source') &&
-      !n.includes('linux') &&
-      !n.includes('mac') &&
-      !n.includes('android')
-    );
-  });
-
-  const zipFallbackAssets =
-    winAssets.length > 0
-      ? winAssets
-      : assets.filter((a) => {
-          const n = a.name.toLowerCase();
-          return (
-            n.endsWith('.zip') &&
-            !n.includes('src') &&
-            !n.includes('source') &&
-            !n.includes('linux') &&
-            !n.includes('mac') &&
-            !n.includes('android')
-          );
-        });
-
-  const preferred =
-    zipFallbackAssets.find((a) => a.name.toLowerCase().includes(assetKeyword.toLowerCase())) ??
-    zipFallbackAssets.find(
-      (a) => a.name.toLowerCase().includes('x86-64') || a.name.toLowerCase().includes('64')
-    ) ??
-    zipFallbackAssets[0];
+  const preferred = selectWindowsEngineAsset(assets, assetKeyword);
 
   if (!preferred) {
     return {
@@ -498,6 +526,7 @@ export async function downloadAndInstallEngine(params: {
   }
 
   const engDir = path.join(getHubStorageRoot(), 'engines', id.replace(/[^a-z0-9_-]/gi, '_'));
+  fs.rmSync(engDir, { recursive: true, force: true });
   fs.mkdirSync(engDir, { recursive: true });
 
   onProgress?.(35, `Downloading ${preferred.name}...`);
@@ -527,6 +556,14 @@ export async function downloadAndInstallEngine(params: {
 
   onProgress?.(90, 'Verifying UCI handshake...');
   const probed = await probeUciEngine(exePath);
+  if (!probed.ok) {
+    return {
+      ok: false,
+      error: probed.error
+        ? `Downloaded engine failed UCI verification: ${probed.error}`
+        : 'Downloaded engine failed UCI verification.',
+    };
+  }
   const prettyName = probed.detectedName || prettifyEngineName(path.basename(exePath)) || name;
   onProgress?.(100, 'Ready');
 

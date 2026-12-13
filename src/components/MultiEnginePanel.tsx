@@ -391,7 +391,11 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                     />
                     {config.isCloud && <Cloud className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />}
                     <span className="truncate text-[12.5px] font-semibold text-[#ECE7DF]">
-                      {config.name}
+                      {!config.isCloud && state.detectedName
+                        ? state.detectedName
+                        : config.name === 'shamata'
+                          ? 'Shamata'
+                          : config.name}
                     </span>
                     {config.enabled && state.status === 'analyzing' && (
                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C99A5B]" />
