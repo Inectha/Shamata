@@ -181,12 +181,12 @@ function downloadFile(
   });
 }
 
-function execPowerShell(command: string): Promise<void> {
+function execPowerShell(command: string, timeoutMs = 300000): Promise<void> {
   return new Promise((resolve, reject) => {
     execFile(
       'powershell.exe',
       ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command],
-      { windowsHide: true, timeout: 120000 },
+      { windowsHide: true, timeout: timeoutMs },
       (err, _stdout, stderr) => {
         if (err) {
           reject(new Error(stderr?.trim() || err.message));
@@ -316,7 +316,7 @@ export async function downloadAndInstallUpdate(
     const escapedZip = zipPath.replace(/'/g, "''");
     const escapedExtract = extractDir.replace(/'/g, "''");
     await execPowerShell(
-      `Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedExtract}' -Force`
+      `try { Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${escapedZip}', '${escapedExtract}') } catch { Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedExtract}' -Force }`
     );
 
     const exeName = path.basename(process.execPath);
@@ -330,20 +330,52 @@ export async function downloadAndInstallUpdate(
     const installDir = path.dirname(process.execPath);
     const targetExe = process.execPath;
     const scriptPath = path.join(stagingRoot, 'apply-update.ps1');
+    const startedMarker = path.join(stagingRoot, 'updater-started.flag');
+    const logPath = path.join(os.tmpdir(), 'shamata-update-last.log');
 
     const psLines = [
-      `$ErrorActionPreference = 'SilentlyContinue'`,
+      `$ErrorActionPreference = 'Continue'`,
+      `$log = '${logPath.replace(/'/g, "''")}'`,
+      `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
+      `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] Updater started") -ErrorAction SilentlyContinue`,
+      `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
       `$parentPid = ${process.pid}`,
-      `for ($i = 0; $i -lt 60; $i++) {`,
+      `for ($i = 0; $i -lt 120; $i++) {`,
       `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+      `  Start-Sleep -Milliseconds 250`,
+      `}`,
+      `$dst = '${installDir.replace(/'/g, "''")}'`,
+      `$dstNorm = $dst.TrimEnd('\\') + '\\'`,
+      `for ($w = 0; $w -lt 12; $w++) {`,
+      `  $locks = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dstNorm, [System.StringComparison]::OrdinalIgnoreCase) }`,
+      `  if (-not $locks) { break }`,
+      `  if ($w -ge 6) {`,
+      `    foreach ($p in $locks) {`,
+      `      Write-Log "Stopping lingering process $($p.Name) ($($p.ProcessId))"`,
+      `      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue`,
+      `    }`,
+      `  }`,
       `  Start-Sleep -Milliseconds 250`,
       `}`,
       `Start-Sleep -Milliseconds 400`,
       `$src = '${sourceRoot.replace(/'/g, "''")}'`,
-      `$dst = '${installDir.replace(/'/g, "''")}'`,
-      `& robocopy $src $dst /E /IS /IT /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
-      `Start-Process -FilePath '${targetExe.replace(/'/g, "''")}'`,
-      `Start-Sleep -Milliseconds 500`,
+      `Write-Log "Copying from $src to $dst"`,
+      `& robocopy $src $dst /E /IS /IT /MT:8 /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
+      `$rc = $LASTEXITCODE`,
+      `Write-Log "Robocopy exit code: $rc"`,
+      `if ($rc -ge 8) {`,
+      `  Start-Sleep -Seconds 2`,
+      `  & robocopy $src $dst /E /IS /IT /R:6 /W:2 /NP /NFL /NDL | Out-Null`,
+      `  $rc = $LASTEXITCODE`,
+      `  Write-Log "Robocopy retry exit code: $rc"`,
+      `}`,
+      `if ($rc -lt 8) {`,
+      `  Write-Log "Launching updated app: ${targetExe.replace(/'/g, "''")}"`,
+      `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
+      `} else {`,
+      `  Write-Log "Update copy failed with robocopy code $rc"`,
+      `}`,
+      `Start-Sleep -Milliseconds 600`,
       `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
     ];
     fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
@@ -359,9 +391,23 @@ export async function downloadAndInstallUpdate(
     );
     child.unref();
 
+    // Wait up to 4 seconds for PowerShell updater script to confirm it started before quitting
+    let confirmed = false;
+    for (let i = 0; i < 40; i++) {
+      if (fs.existsSync(startedMarker)) {
+        confirmed = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    if (!confirmed) {
+      throw new Error('Updater script did not start in time. Check %TEMP%\\shamata-update-last.log.');
+    }
+
     setTimeout(() => {
       app.quit();
-    }, 300);
+    }, 150);
 
     return { ok: true };
   } catch (err) {

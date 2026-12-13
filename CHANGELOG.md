@@ -2,6 +2,13 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.1.6] — 2026-12-13
+
+### Fixes
+- **Reliable In-App Windows Updater**:
+  - Replaced slow `Expand-Archive` extraction with `.NET ZipFile.ExtractToDirectory` (~7x faster on `asar: false` packages, with `Expand-Archive` fallback).
+  - Verified updater script startup (`updater-started.flag`) before quitting, added cleanup of lingering child/engine processes in the install directory, added `robocopy` exit code checking with retry, and added diagnostic logging at `%TEMP%\shamata-update-last.log`.
+
 ## [1.1.5] — 2026-12-13
 
 ### Fixes
