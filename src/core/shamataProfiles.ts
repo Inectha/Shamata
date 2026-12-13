@@ -108,7 +108,7 @@ export function isShamataEngineConfig(cfg: Pick<EngineConfig, 'name' | 'path'>):
 
 export function buildDefaultShamataEngineConfig(
   exePath: string = SHAMATA_DEFAULT_EXE,
-  name = 'Shamata 0.15.0'
+  name = 'Shamata'
 ): EngineConfig {
   const studio = SHAMATA_PROFILES.find((p) => p.id === 'studio')!;
   const sep = exePath.includes('\\') ? '\\' : '/';
