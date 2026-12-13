@@ -47,7 +47,7 @@ jobs:
         shell: pwsh
         run: |
           $newExe = "..\shamata-engine\target\release\shamata.exe"
-          $destExe = "resources\engines\shamata-0.15.0.exe"
+          $destExe = "resources\engines\shamata.exe"
           Copy-Item $newExe $destExe -Force
 
           $diff = git status --porcelain $destExe

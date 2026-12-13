@@ -1415,7 +1415,7 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(dis.hasDisagreement).toBe(true);
     expect(dis.reasoning).toBeTruthy();
 
-    const bundledExe = path.join(process.cwd(), 'resources', 'engines', 'shamata-0.15.0.exe');
+    const bundledExe = path.join(process.cwd(), 'resources', 'engines', 'shamata.exe');
     expect(fs.existsSync(bundledExe)).toBe(true);
 
     const baseCfg = buildDefaultShamataEngineConfig(SHAMATA_DEFAULT_EXE);

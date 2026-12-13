@@ -29,7 +29,7 @@ Every tool in Shamata lives in a dockable panel. Drag any tab to split panels si
 - **Studio Sound:** ChessBase-style move, capture, castle, check, promotion, and game-end sounds (toggle via **`Board → Studio Sound`**).
 
 ## 4. Shamata Engine, Move Story & Multi-Engine UCI
-Shamata comes bundled with the **Shamata** UCI engine (`shamata-0.15.0.exe`) and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
+Shamata comes bundled with the **Shamata** UCI engine (`shamata.exe`) and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
 - **Shamata Studio & Move Story:** Enable **`HumanMode`** and **`BroadcastJson`** (enabled automatically in **`Workspace → Shamata Studio`**) to view live **Sharpness (0–100)**, **Objective WDL vs. Human Practical WDL**, **Engine Move vs. Human Move**, **Top-3 Candidate Moves** (with Risk, DepthJump, OppGap, and *Computer Move* badges), plus a plain-language explanation in the **Move Story** panel.
 - **Shamata UCI Options & Quick Presets:** Inside the collapsible **UCI Options** drawer in Shamata Studio, adjust `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, `TimePressure` (0–100%), or apply the **Tournament / Sparring / Studio Analysis** presets.
 - **Engine Disagreement & Reasoning:** When two active engines disagree on the best move or diverge by ≥0.40 pawns, Shamata highlights the disagreement and explains *why* (e.g., classical calculation vs. neural positional evaluation, search depth difference, or high sharpness).

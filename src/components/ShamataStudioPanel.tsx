@@ -135,8 +135,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         </p>
         <p className="mt-1 max-w-xs text-[11px]">
           {isNl
-            ? 'Voeg shamata-0.15.0.exe toe via Enginebeheer om live Studio-commentaar en HumanMode te gebruiken.'
-            : 'Add shamata-0.15.0.exe in Engine Manager to enable live Studio commentary and HumanMode.'}
+            ? 'Voeg shamata.exe toe via Enginebeheer om live Studio-commentaar en HumanMode te gebruiken.'
+            : 'Add shamata.exe in Engine Manager to enable live Studio commentary and HumanMode.'}
         </p>
       </div>
     );

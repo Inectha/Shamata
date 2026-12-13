@@ -167,8 +167,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Scores position volatility (0–100) and highlights narrow-path positions where the gap between #1 and #2 exceeds 1.15 pawns.',
             },
             {
-              lead: 'Bundled Shamata Engine (0.15.0) & Polyglot Book',
-              detail: 'Shamata ships ready to use with shamata-0.15.0.exe and gm2001.bin bundled inside resources/engines/. It supports HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure, and Syzygy tablebases.',
+              lead: 'Bundled Shamata Engine & Polyglot Book',
+              detail: 'Shamata ships ready to use with shamata.exe and gm2001.bin bundled inside resources/engines/. It supports HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure, and Syzygy tablebases.',
             },
             {
               lead: 'Top-3 Board Arrows & Move Story Commentary',
@@ -636,8 +636,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Berekent een Scherpte-score (0–100) en waarschuwt wanneer het verschil tussen zet #1 en #2 groter is dan 1.15 pion ("Smal pad").',
             },
             {
-              lead: 'Standaard meegeleverde Shamata Engine (0.15.0) & Openigsboek',
-              detail: 'Shamata wordt kant-en-klaar geleverd met shamata-0.15.0.exe en gm2001.bin in resources/engines/, inclusief HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure en Syzygy-ondersteuning.',
+              lead: 'Standaard meegeleverde Shamata Engine & Openingsboek',
+              detail: 'Shamata wordt kant-en-klaar geleverd met shamata.exe en gm2001.bin in resources/engines/, inclusief HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure en Syzygy-ondersteuning.',
             },
             {
               lead: 'Top-3 Pijlen op het Bord & Verhaal achter de Zet',
