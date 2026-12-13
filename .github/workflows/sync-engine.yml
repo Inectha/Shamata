@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Shamata-Chess-Engine branch, tag, or SHA'
+        description: 'Shamata-Chess-Engine branch, tag (e.g. v0.17.0), or SHA'
         required: false
         default: 'main'
 
