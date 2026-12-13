@@ -2,6 +2,13 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.1.5] — 2026-12-13
+
+### Fixes
+- **Horizon Minimax Project Save & Load**:
+  - Loading a saved `.shamata-horizon.json` project now displays all explored Horizon branches immediately on the first load (fixed the `currentFen` reset effect clearing loaded branches right after opening).
+  - Saving a Horizon Minimax project now preserves the full underlying game (`pgn` and `rootNodeUciPath`) so loading a project restores the complete original game/move list and navigates directly to the explored position.
+
 ## [1.0.0] — 2026-12-10 (First Public Release)
 
 ### Highlights

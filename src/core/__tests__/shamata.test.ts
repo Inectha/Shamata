@@ -35,6 +35,7 @@ import {
   addMoveToTree,
   createEmptyGameTree,
   exportTreeToPgn,
+  getMainlineNodes,
   importPgnToTree,
   promoteVariation,
   stepBackward,
@@ -49,6 +50,7 @@ import { HELP_MANUAL_CHAPTERS } from '../helpContent';
 import {
   mergeHorizonBranches,
   parseHorizonProject,
+  restoreHorizonProjectTree,
   runHorizonTreeExploration,
   serializeHorizonProject,
 } from '../horizonExplorer';
@@ -1178,6 +1180,52 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(merged[0].minimaxCp).toBe(38);
     expect(merged[0].tag).toBe('forced');
     expect(merged[0].note).toBe('Main tournament weapon');
+  });
+
+  it('herstelt de originele partij (PGN) en exacte zetpositie bij het laden van een Horizon-project', () => {
+    const gmPgn = `[Event "Tata Steel"]
+[White "Carlsen, M"]
+[Black "Giri, A"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 *`;
+    const gmTree = importPgnToTree(gmPgn)!;
+    // Navigate to 2... Nc6
+    const afterE4 = gmTree.nodes[gmTree.rootId].children[0];
+    const afterE5 = gmTree.nodes[afterE4].children[0];
+    const afterNf3 = gmTree.nodes[afterE5].children[0];
+    const afterNc6 = gmTree.nodes[afterNf3].children[0];
+    const rootFen = gmTree.nodes[afterNc6].fen;
+
+    const projectJson = serializeHorizonProject({
+      format: 'shamata-horizon-v1',
+      savedAt: 1700000000000,
+      title: 'Ruy Lopez Prep',
+      rootFen,
+      pgn: exportTreeToPgn(gmTree),
+      rootNodeUciPath: ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
+      config: {
+        engineIds: ['sf'],
+        topCandidates: 3,
+        repliesPerCandidate: 2,
+        treeDepth: 3,
+        movetimeMs: 280,
+        autoInsertToTree: false,
+        consensusMode: 'average',
+      },
+      nodesEvaluated: 12,
+      branches: [],
+    });
+
+    const parsed = parseHorizonProject(projectJson)!;
+    expect(parsed.pgn).toContain('Carlsen, M');
+    expect(parsed.rootNodeUciPath).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6']);
+
+    const restored = restoreHorizonProjectTree(parsed);
+    expect(restored.headers.White).toBe('Carlsen, M');
+    expect(restored.nodes[restored.currentNodeId].fen).toBe(rootFen);
+    // Original full mainline (including moves after 2... Nc6) is preserved
+    const mainlineSans = getMainlineNodes(restored).slice(1).map((n) => n.san);
+    expect(mainlineSans).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6']);
   });
 
   it('bouwt Repertoire prefix-context, offline Syzygy fallback en PDF-dossier HTML', () => {

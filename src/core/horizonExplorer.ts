@@ -1,6 +1,12 @@
 import type { GameTree, HorizonCandidateLine, LanguageId } from '../types/chess';
 import { getTurnFromFen, playUciOnFen } from './chessRules';
-import { appendUciLineToTree, updateNodeEvaluation } from './gameTree';
+import {
+  appendUciLineToTree,
+  createEmptyGameTree,
+  importPgnToTree,
+  navigateToNode,
+  updateNodeEvaluation,
+} from './gameTree';
 import { formatEval } from './gmMetrics';
 
 export function evalToNumericScore(scoreCp: number | null, scoreMate: number | null): number {
@@ -75,6 +81,8 @@ export interface HorizonProjectFile {
   savedAt: number;
   title: string;
   rootFen: string;
+  pgn?: string;
+  rootNodeUciPath?: string[];
   config: HorizonConfig;
   nodesEvaluated: number;
   branches: HorizonBranchResult[];
@@ -501,11 +509,16 @@ export function parseHorizonProject(rawJson: string): HorizonProjectFile | null 
     ) {
       return null;
     }
+    const rootNodeUciPath = Array.isArray(parsed.rootNodeUciPath)
+      ? parsed.rootNodeUciPath.filter((u): u is string => typeof u === 'string' && u.length > 0)
+      : undefined;
     return {
       format: 'shamata-horizon-v1',
       savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : Date.now(),
       title: typeof parsed.title === 'string' ? parsed.title : 'Horizon Minimax Project',
       rootFen: parsed.rootFen,
+      pgn: typeof parsed.pgn === 'string' && parsed.pgn.trim() ? parsed.pgn : undefined,
+      rootNodeUciPath: rootNodeUciPath && rootNodeUciPath.length > 0 ? rootNodeUciPath : undefined,
       config: { ...DEFAULT_HORIZON_CONFIG, ...(parsed.config ?? {}) },
       nodesEvaluated: typeof parsed.nodesEvaluated === 'number' ? parsed.nodesEvaluated : 0,
       branches: parsed.branches,
@@ -513,6 +526,71 @@ export function parseHorizonProject(rawJson: string): HorizonProjectFile | null 
   } catch {
     return null;
   }
+}
+
+function findNodeIdInTreeForHorizon(
+  tree: GameTree,
+  rootFen: string,
+  uciPath?: string[]
+): string | null {
+  if (uciPath && uciPath.length > 0) {
+    let cursorId = tree.rootId;
+    let matchedAll = true;
+    for (const uci of uciPath) {
+      const node = tree.nodes[cursorId];
+      if (!node) {
+        matchedAll = false;
+        break;
+      }
+      const nextId = node.children.find((cid) => tree.nodes[cid]?.uci === uci);
+      if (!nextId) {
+        matchedAll = false;
+        break;
+      }
+      cursorId = nextId;
+    }
+    if (matchedAll && tree.nodes[cursorId]?.fen === rootFen) {
+      return cursorId;
+    }
+  }
+  const byFen = Object.values(tree.nodes).find((n) => n.fen === rootFen);
+  return byFen ? byFen.id : null;
+}
+
+/**
+ * Restores the underlying GameTree for a loaded Horizon project, preserving the
+ * original PGN and navigating to the exact explored position when available.
+ */
+export function restoreHorizonProjectTree(
+  project: HorizonProjectFile,
+  currentTree?: GameTree
+): GameTree {
+  if (project.pgn) {
+    const imported = importPgnToTree(project.pgn);
+    if (imported) {
+      const targetId = findNodeIdInTreeForHorizon(
+        imported,
+        project.rootFen,
+        project.rootNodeUciPath
+      );
+      if (targetId) {
+        return navigateToNode(imported, targetId);
+      }
+    }
+  }
+
+  if (currentTree) {
+    const existingId = findNodeIdInTreeForHorizon(
+      currentTree,
+      project.rootFen,
+      project.rootNodeUciPath
+    );
+    if (existingId) {
+      return navigateToNode(currentTree, existingId);
+    }
+  }
+
+  return createEmptyGameTree(project.rootFen, { Event: project.title });
 }
 
 /**

@@ -87,6 +87,7 @@ import {
   DEFAULT_HORIZON_CONFIG,
   mergeHorizonBranches,
   parseHorizonProject,
+  restoreHorizonProjectTree,
   runHorizonTreeExploration,
   serializeHorizonProject,
   type HorizonBranchResult,
@@ -803,6 +804,7 @@ export const App: React.FC = () => {
   });
   const [horizonNodesEvaluated, setHorizonNodesEvaluated] = useState(0);
   const [horizonBranches, setHorizonBranches] = useState<HorizonBranchResult[]>([]);
+  const [horizonRootFen, setHorizonRootFen] = useState<string | null>(null);
   const horizonCancelRef = useRef(false);
 
   // Batch Review state
@@ -886,7 +888,6 @@ export const App: React.FC = () => {
   // Reset transient per-position overlays when FEN changes
   useEffect(() => {
     setHintArrow(null);
-    setHorizonBranches([]);
   }, [currentFen]);
 
   // Auto-play timer
@@ -2266,10 +2267,15 @@ export const App: React.FC = () => {
       setHorizonStatus(
         lang === 'nl' ? 'Horizon start boomverkenning...' : 'Horizon starting tree exploration...'
       );
+      const exploreNodeId =
+        mergeExisting && horizonRootFen
+          ? Object.values(tree.nodes).find((n) => n.fen === horizonRootFen)?.id ??
+            tree.currentNodeId
+          : tree.currentNodeId;
       try {
         const result = await runHorizonTreeExploration({
           tree,
-          nodeId: tree.currentNodeId,
+          nodeId: exploreNodeId,
           engines: activeEngines.map((e) => ({
             id: e.id,
             name: e.name,
@@ -2302,7 +2308,9 @@ export const App: React.FC = () => {
           if (horizonConfig.autoInsertToTree) {
             setTree(result.updatedTree);
           }
-          const rootTurn = getTurnFromFen(tree.nodes[tree.currentNodeId]?.fen ?? INITIAL_FEN);
+          const rootFenUsed = tree.nodes[exploreNodeId]?.fen ?? currentFen;
+          setHorizonRootFen(rootFenUsed);
+          const rootTurn = getTurnFromFen(rootFenUsed);
           setHorizonBranches((prev) =>
             mergeExisting ? mergeHorizonBranches(prev, result.branches, rootTurn) : result.branches
           );
@@ -2326,7 +2334,18 @@ export const App: React.FC = () => {
         setHorizonStatus(null);
       }
     },
-    [engineConfigs, horizonConfig, horizonRunning, tree, lang, showToast]
+    [engineConfigs, horizonConfig, horizonRunning, horizonRootFen, currentFen, tree, lang, showToast]
+  );
+
+  const resolveHorizonRootNodeId = useCallback(
+    (curTree: GameTree, rootFen: string | null): string => {
+      if (rootFen) {
+        const match = Object.values(curTree.nodes).find((n) => n.fen === rootFen);
+        if (match) return match.id;
+      }
+      return curTree.currentNodeId;
+    },
+    []
   );
 
   const handleUpdateHorizonBranchMeta = useCallback(
@@ -2334,17 +2353,36 @@ export const App: React.FC = () => {
       setHorizonBranches((prev) =>
         prev.map((b) => (b.candidateUci === candidateUci ? { ...b, ...patch } : b))
       );
+      if (patch.note !== undefined) {
+        const nextNote = patch.note;
+        setTree((cur) => {
+          const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
+          const rootNode = cur.nodes[rootId];
+          if (!rootNode) return cur;
+          const childId = rootNode.children.find((cid) => cur.nodes[cid]?.uci === candidateUci);
+          if (!childId) return cur;
+          return setNodeComment(cur, childId, nextNote);
+        });
+      }
     },
-    []
+    [horizonRootFen, resolveHorizonRootNodeId]
   );
 
   const handleSaveHorizonProject = useCallback(async () => {
     if (!window.shamata?.horizonSaveProject || horizonBranches.length === 0) return;
+    const rootId = resolveHorizonRootNodeId(tree, horizonRootFen);
+    const effectiveRootFen = tree.nodes[rootId]?.fen ?? horizonRootFen ?? currentFen;
+    const rootNodeUciPath = getPathNodes(tree, rootId)
+      .slice(1)
+      .map((n) => n.uci)
+      .filter((u): u is string => Boolean(u));
     const content = serializeHorizonProject({
       format: 'shamata-horizon-v1',
       savedAt: Date.now(),
       title: opening?.name || 'Horizon Minimax Prep',
-      rootFen: currentFen,
+      rootFen: effectiveRootFen,
+      pgn: exportTreeToPgn(tree),
+      rootNodeUciPath,
       config: horizonConfig,
       nodesEvaluated: horizonNodesEvaluated,
       branches: horizonBranches,
@@ -2361,7 +2399,7 @@ export const App: React.FC = () => {
         'success'
       );
     }
-  }, [horizonBranches, horizonConfig, horizonNodesEvaluated, currentFen, opening, lang, showToast]);
+  }, [horizonBranches, horizonConfig, horizonNodesEvaluated, horizonRootFen, currentFen, opening, tree, resolveHorizonRootNodeId, lang, showToast]);
 
   const handleOpenHorizonProject = useCallback(async () => {
     if (!window.shamata?.horizonOpenProject) return;
@@ -2375,7 +2413,23 @@ export const App: React.FC = () => {
       );
       return;
     }
-    setTree(createEmptyGameTree(parsed.rootFen, { Event: parsed.title }));
+    setHorizonRootFen(parsed.rootFen);
+    setTree((cur) => {
+      let restored = restoreHorizonProjectTree(parsed, cur);
+      const rootNode = restored.nodes[restored.currentNodeId];
+      if (rootNode) {
+        for (const br of parsed.branches) {
+          if (!br.note?.trim()) continue;
+          const childId = rootNode.children.find(
+            (cid) => restored.nodes[cid]?.uci === br.candidateUci
+          );
+          if (childId && !restored.nodes[childId]?.comment?.trim()) {
+            restored = setNodeComment(restored, childId, br.note);
+          }
+        }
+      }
+      return restored;
+    });
     setHorizonConfig(parsed.config);
     setHorizonBranches(parsed.branches);
     setHorizonNodesEvaluated(parsed.nodesEvaluated);
@@ -2393,25 +2447,50 @@ export const App: React.FC = () => {
 
   const handleJumpToHorizonBranch = useCallback(
     (uciMoves: string[]) => {
+      const candidateNote = uciMoves[0]
+        ? horizonBranches.find((b) => b.candidateUci === uciMoves[0])?.note
+        : undefined;
       setTree((cur) => {
-        const nextTree = appendUciLineToTree(cur, cur.currentNodeId, uciMoves, 'Horizon Minimax');
-        let targetId = cur.currentNodeId;
-        for (const uci of uciMoves) {
+        const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
+        let nextTree = appendUciLineToTree(cur, rootId, uciMoves, 'Horizon Minimax');
+        let targetId = rootId;
+        for (let i = 0; i < uciMoves.length; i += 1) {
+          const uci = uciMoves[i];
           const node = nextTree.nodes[targetId];
           if (!node) break;
           const childId = node.children.find((cid) => nextTree.nodes[cid]?.uci === uci);
           if (!childId) break;
+          if (i === 0 && candidateNote?.trim() && !nextTree.nodes[childId]?.comment?.trim()) {
+            nextTree = setNodeComment(nextTree, childId, candidateNote);
+          }
           targetId = childId;
         }
         return navigateToNode(nextTree, targetId);
       });
     },
-    []
+    [horizonBranches, horizonRootFen, resolveHorizonRootNodeId]
   );
 
-  const handleInsertHorizonBranch = useCallback((uciMoves: string[], label: string) => {
-    setTree((cur) => appendUciLineToTree(cur, cur.currentNodeId, uciMoves, label));
-  }, []);
+  const handleInsertHorizonBranch = useCallback(
+    (uciMoves: string[], label: string) => {
+      const candidateNote = uciMoves[0]
+        ? horizonBranches.find((b) => b.candidateUci === uciMoves[0])?.note
+        : undefined;
+      setTree((cur) => {
+        const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
+        let nextTree = appendUciLineToTree(cur, rootId, uciMoves, label);
+        const rootNode = nextTree.nodes[rootId];
+        if (rootNode && uciMoves[0] && candidateNote?.trim()) {
+          const childId = rootNode.children.find((cid) => nextTree.nodes[cid]?.uci === uciMoves[0]);
+          if (childId && !nextTree.nodes[childId]?.comment?.trim()) {
+            nextTree = setNodeComment(nextTree, childId, candidateNote);
+          }
+        }
+        return nextTree;
+      });
+    },
+    [horizonBranches, horizonRootFen, resolveHorizonRootNodeId]
+  );
 
   /* Global Keyboard-First Shortcuts */
   useEffect(() => {
@@ -3619,6 +3698,8 @@ export const App: React.FC = () => {
     setReviewSummary(null);
     setMultiPgnList([]);
     setIsAutoPlaying(false);
+    setHorizonBranches([]);
+    setHorizonRootFen(null);
     setTree(createEmptyGameTree());
     showToast(
       lang === 'nl' ? 'Nieuw leeg bord geopend.' : 'New empty board opened.',
@@ -4242,7 +4323,7 @@ export const App: React.FC = () => {
         {showHorizonModal && (
           <HorizonMinimaxModal
             lang={lang}
-            currentFen={currentFen}
+            currentFen={horizonRootFen ?? currentFen}
             pieceSet={pieceSet}
             boardTheme={boardTheme}
             engines={engineConfigs}

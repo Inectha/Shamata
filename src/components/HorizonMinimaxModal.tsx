@@ -661,8 +661,8 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
             {branches.length > 0 && (
               <div className="mt-3 w-full space-y-2">
                 {selectedBranch && (
-                  <input
-                    type="text"
+                  <textarea
+                    rows={4}
                     value={selectedBranch.note ?? ''}
                     onChange={(e) =>
                       onUpdateBranchMeta(selectedBranch.candidateUci, { note: e.target.value })
@@ -672,7 +672,7 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                         ? `Secondant-notitie bij ${selectedBranch.candidateSan}...`
                         : `Secondant note for ${selectedBranch.candidateSan}...`
                     }
-                    className="w-full rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#6E675F] focus:border-[#C99A5B] focus:outline-none"
+                    className="min-h-[76px] max-h-[160px] w-full resize-y overflow-y-auto rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-[11px] leading-relaxed text-[#ECE7DF] placeholder-[#6E675F] focus:border-[#C99A5B] focus:outline-none"
                   />
                 )}
                 <button
