@@ -69,9 +69,15 @@ jobs:
           $pkgJson = $pkgJson -replace '"version":\s*"[^"]+"', "`"version`": `"$newVersion`""
           Set-Content package.json $pkgJson -NoNewline -Encoding utf8
 
+          if (Test-Path README.md) {
+            $readme = Get-Content README.md -Raw
+            $readme = $readme -replace 'img\.shields\.io/badge/version-[0-9]+\.[0-9]+\.[0-9]+-', "img.shields.io/badge/version-$newVersion-"
+            Set-Content README.md $readme -NoNewline -Encoding utf8
+          }
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add $destExe package.json
+          git add $destExe package.json README.md
           git commit -m "chore: sync Shamata engine ($newTag)"
           git push origin main
           git tag -a $newTag -m "Shamata $newTag — Auto-synced engine update"
