@@ -380,20 +380,39 @@ export async function downloadAndInstallUpdate(
     ];
     fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
 
+    const psExe = path.join(
+      process.env.SystemRoot || 'C:\\Windows',
+      'System32',
+      'WindowsPowerShell',
+      'v1.0',
+      'powershell.exe'
+    );
+    let spawnError: Error | null = null;
     const child = spawn(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', scriptPath],
+      'cmd.exe',
+      [
+        '/d',
+        '/s',
+        '/c',
+        `start "" /MIN "${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`,
+      ],
       {
         detached: true,
         stdio: 'ignore',
         windowsHide: true,
       }
     );
+    child.on('error', (err) => {
+      spawnError = err;
+    });
     child.unref();
 
-    // Wait up to 4 seconds for PowerShell updater script to confirm it started before quitting
+    // Wait up to 12 seconds for PowerShell updater script to confirm it started before quitting
     let confirmed = false;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 120; i++) {
+      if (spawnError) {
+        throw spawnError;
+      }
       if (fs.existsSync(startedMarker)) {
         confirmed = true;
         break;
