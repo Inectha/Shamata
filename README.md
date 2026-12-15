@@ -46,17 +46,23 @@
       <br />
       <strong>Light Studio (Warm Parchment) & X-Ray</strong> — Clean daylight workspace with Strategic X-Ray overlay (<code>X</code>).
     </td>
+  <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" />
+      <img src="docs/screenshots/horizon-minimax.png" alt="Horizon Minimax Studio" />
       <br />
-      <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN collections, Polyglot <code>.bin</code> books, and free UCI engines.
+      <strong>Horizon Minimax Studio</strong> — Recursive multi-ply tree explorer with consensus scoring, Must-Play/Idea/Avoid tags, and leaf preview.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/database-repertoire.png" alt="Database Browser & Repertoire" />
+      <br />
+      <strong>SHDB v3 Database Browser</strong> — Search 8,700+ games by position, pawn structure, ECO, or player with instant move preview.
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <img src="docs/screenshots/database-repertoire.png" alt="Database & Repertoire Studio" width="72%" />
+      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" width="72%" />
       <br />
-      <strong>Database & Repertoire Studio</strong> — Disk-backed SHDB v3 search (position, pawn structure, .BIN books, Syzygy 7-man), Opponent Scouting, and Repertoire SRS drill.
+      <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN collections, Polyglot <code>.bin</code> books, and free UCI engines.
     </td>
   </tr>
 </table>
