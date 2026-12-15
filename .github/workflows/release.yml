@@ -53,11 +53,13 @@ jobs:
       - name: Resolve Release Tag
         shell: pwsh
         run: |
-          if ("${{ github.event_name }}" -eq "workflow_dispatch" -or "${{ github.event_name }}" -eq "workflow_call") {
-            $tag = "${{ inputs.tag }}"
+          $inputTag = "${{ inputs.tag }}".Trim()
+          if ($inputTag) {
+            $tag = $inputTag
           } else {
             $tag = "${{ github.ref_name }}"
           }
+          Write-Output "Resolved release tag: $tag"
           Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
       - name: Create GitHub Release

@@ -46,6 +46,17 @@ const SHAMATA_DEFAULT_BOOK =
     path.join(process.cwd(), 'resources', 'engines', 'books', 'gm2001.bin'),
   ].find((p) => fs.existsSync(p)) ?? '';
 
+const SHAMATA_APP_ICON =
+  [
+    path.join(process.resourcesPath || '', 'resources', 'icon.ico'),
+    path.join(process.resourcesPath || '', 'icon.ico'),
+    path.join(app.getAppPath(), 'resources', 'icon.ico'),
+    path.join(process.cwd(), 'resources', 'icon.ico'),
+    path.join(process.resourcesPath || '', 'resources', 'icon.png'),
+    path.join(app.getAppPath(), 'resources', 'icon.png'),
+    path.join(process.cwd(), 'resources', 'icon.png'),
+  ].find((p) => fs.existsSync(p)) || undefined;
+
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1520,
@@ -55,6 +66,7 @@ function createMainWindow(): void {
     frame: false,
     backgroundColor: '#161514',
     title: 'Shamata',
+    icon: SHAMATA_APP_ICON,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

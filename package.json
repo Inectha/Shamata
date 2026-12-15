@@ -16,6 +16,7 @@
   "build": {
     "appId": "com.shamata.studio",
     "productName": "Shamata",
+    "icon": "resources/icon.png",
     "asar": false,
     "directories": {
       "output": "release"
@@ -32,10 +33,10 @@
       }
     ],
     "win": {
+      "icon": "resources/icon.ico",
       "target": [
         "zip"
       ],
-      "signAndEditExecutable": false,
       "artifactName": "${productName}-${version}-win-x64.${ext}"
     }
   },
