@@ -52,6 +52,13 @@
       <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN collections, Polyglot <code>.bin</code> books, and free UCI engines.
     </td>
   </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/screenshots/database-repertoire.png" alt="Database & Repertoire Studio" width="72%" />
+      <br />
+      <strong>Database & Repertoire Studio</strong> — Disk-backed SHDB v3 search (position, pawn structure, .BIN books, Syzygy 7-man), Opponent Scouting, and Repertoire SRS drill.
+    </td>
+  </tr>
 </table>
 
 ---
