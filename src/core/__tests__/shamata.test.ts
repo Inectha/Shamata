@@ -1502,8 +1502,14 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
         false,
         12
       );
-      await new Promise((r) => setTimeout(r, 1800));
-      const st = latestStates.find((s) => s.engineId === baseCfg.id);
+      let st = latestStates.find((s) => s.engineId === baseCfg.id);
+      for (let i = 0; i < 55; i++) {
+        st = latestStates.find((s) => s.engineId === baseCfg.id);
+        if (st?.studioReport && sawLiveReportBeforeBestmove && st.studioReport.candidates.length >= 1) {
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 150));
+      }
       expect(st).toBeDefined();
       expect(st?.studioReport).toBeTruthy();
       expect(st?.studioReport?.style).toBe('Practical');
