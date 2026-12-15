@@ -1,75 +1,97 @@
-﻿# Shamata â€” Chess Analysis & Preparation Studio
+﻿<div align="center">
+  <img src="resources/icon.png" alt="Shamata Logo" width="110" />
+  <h1>Shamata — Chess Analysis & Preparation Studio</h1>
+  <p>
+    <a href="https://github.com/Inectha/Shamata/releases/latest">
+      <img src="https://img.shields.io/badge/version-1.1.10-C99A5B?style=flat-square" alt="Version" />
+    </a>
+    <img src="https://img.shields.io/badge/engine-Shamata%20UCI-8B6F47?style=flat-square" alt="Shamata Engine" />
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square" alt="License" />
+    </a>
+    <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square" alt="Platform" />
+  </p>
+  <p>
+    A free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and human-like sparring — crafted in a calm <strong>Warm Studio</strong> aesthetic with dockable panels in both <strong>Dark</strong> and <strong>Light</strong> modes.
+  </p>
+  <p>
+    <a href="https://github.com/Inectha/Shamata/releases/latest"><strong>⬇ Download Latest Windows Release</strong></a>
+    &nbsp;·&nbsp;
+    <a href="USER_GUIDE.md">User Guide</a>
+    &nbsp;·&nbsp;
+    <a href="CHANGELOG.md">Changelog</a>
+  </p>
+</div>
 
-![Version](https://img.shields.io/badge/version-1.1.10-C99A5B?style=flat-square)
-![License](https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square)
-![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Electron-2C2824?style=flat-square)
+---
 
-**Shamata** is a free, open-source desktop chess workbench built for serious tournament preparation, deep multi-engine analysis, repertoire training, and engine sparring â€” designed in a calm **Warm Studio** aesthetic with flexible, dockable panels in both **Dark** and **Light** modes.
+## Showcase
 
-### Showcase 
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/c3465bcc-c524-46a1-8a10-da1091a6354f" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/da237318-3f05-4e96-8b77-fb65370f0525" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/73f13bd8-7242-429b-984d-d887cc8a6d0a" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/feffe3ce-6650-4d19-9b78-b06d71545f20" />
-
-<img width="2280" height="1392" alt="image" src="https://github.com/user-attachments/assets/5e31a0ae-c08f-4522-985f-09b10fa8df09" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/50726967-4a92-4c36-a024-32caa731bbc6" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/d5b6dd29-f4d3-4cb9-961a-3d7d47d4f217" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/0911daf0-115c-4d2e-9994-6f5ab89f0790" />
-
-<img width="2293" height="1392" alt="image" src="https://github.com/user-attachments/assets/df6264c1-277a-4597-9ae9-95f3b1ad2d9f" />
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio & Multi-Engine Analysis" />
+      <br />
+      <strong>Dark Studio & Multi-Engine UCI</strong> — Bundled Shamata engine, Top-3 board arrows, WDL bars, move tree, and evaluation graph.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/broadcast-studio.png" alt="Broadcast Studio & Move Story" />
+      <br />
+      <strong>Broadcast Studio & Move Story</strong> — Live <code>SHAMATA_JSON</code> telemetry comparing Objective vs. Human Practical WDL with Risk badges.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio & Strategic X-Ray" />
+      <br />
+      <strong>Light Studio (Warm Parchment) & X-Ray</strong> — Clean daylight workspace with Strategic X-Ray overlay (<code>X</code>).
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" />
+      <br />
+      <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN collections, Polyglot <code>.bin</code> books, and free UCI engines.
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Key Capabilities
 
-### 1. Multi-Engine UCI, Shamata Studio & Cloud Analysis
-- **Bundled Shamata Engine + Multi-Engine UCI:** Ships ready to use with the bundled **Shamata** UCI engine (`shamata.exe`) and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning** explaining why engines diverge.
-- **Dedicated `Broadcast Studio` Workspace & Move Story:** Built for analysts and tournament commentators â€” displays Sharpness, Objective vs. Human Practical WDL, Engine vs. Human Move, Top-3 Risk/Computer-Move badges, and translates live `SHAMATA_JSON` engine telemetry into readable human-language commentary in the **Move Story** panel.
-- **Shamata UCI Controls & Presets:** Configure `Threads` (1â€“64), `Hash` (1â€“2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800â€“3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0â€“100%), or apply **Tournament / Sparring / Studio Analysis** presets.
-- **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation (add, remove, or restore cloud engines in Engine Manager) plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
-- **Horizon Minimax:** Multi-layer interactive tree exploration with consensus scoring, swing detection, custom branch labels, and saved exploration projects.
-- **Tactical & Strategic Overlays:** Null-Move **Threat Analysis (`T`)**, **X-Ray Telemetry (`X`)** for hanging pieces, passed pawns, and open files, **Blindfold Calculation Mode (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
+### Multi-Engine UCI, Broadcast Studio & Cloud Analysis
+- **Bundled Shamata Engine + Multi-Engine UCI:** Ships ready to use with the bundled **Shamata** UCI engine (`shamata.exe`) and `gm2001.bin`, and runs multiple engines side by side (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
+- **Broadcast Studio & Move Story:** Built for analysts and commentators — displays Sharpness, Objective vs. Human Practical WDL, Engine vs. Human Move, Top-3 Risk badges, and translates live `SHAMATA_JSON` telemetry into readable commentary in **Move Story**.
+- **Full UCI Controls & Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or switch between **Tournament / Sparring / Studio Analysis** presets.
+- **Cloud Engines & Tablebases:** Integrated **Lichess Cloud** & **ChessDB Opening/Endgame Cloud** evaluation plus **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
+- **Horizon Minimax & Tactical Overlays:** Multi-layer tree exploration with consensus scoring and swing detection, **Null-Move Threat (`T`)**, **Strategic X-Ray (`X`)**, **Blindfold Calculation (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
 
-### 2. Persistent Database, Scouting & Repertoire Studio
+### Persistent Database, Scouting & Repertoire Studio
 - **SHDB v3 Disk-Backed Database:** Import large PGN archives in background workers without UI freezes, browse with infinite scroll, and search by **exact position**, **pawn structure**, material patterns, or player/Elo/ECO filters.
 - **Opponent Scouting & PDF Dossiers:** Generate opening profiles and export printable **PDF Dossiers** with board diagrams and statistics.
-- **Repertoire Studio & SRS Drill:** Organize White/Black repertoire chapters, import/merge PGNs, drill lines with full prefix move-tree context, train random opponent sidelines from move 1, and scan databases for novelties and deviations.
+- **Repertoire Studio & SRS Drill:** Organize White/Black repertoire chapters, merge PGNs, drill lines with full prefix move-tree context, train random opponent sidelines from move 1, and scan databases for novelties and deviations.
 
-### 3. Play & Spar Mode
-- **Play vs. Local UCI or Cloud Engines:** Configure time controls, Elo limits, and Polyglot `.bin` opening books, or click **Spar** right beneath the board to play out any analysis position immediately â€” followed by 1-click **Post-Mortem**.
-
-### 4. Theme Studio & Open-Source Download Hub
-- **4 Studio Environments & Dynamic Accents:** Choose between **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Light Studio (Warm Parchment)**, and **Light Studio (Cool Porcelain)** â€” with accent colors that dynamically harmonize with your chosen board theme or custom palette.
-- **10 Board Themes & 5 Piece Sets:** Includes **Newspaper Print** (B&W diagonal hatching), **DGT Rosewood**, **Warm Walnut**, **Nordic Ice**, and custom color pickers with **Woodgrain & Relief**, **Polished Marble**, and **Newspaper** textures.
-- **1-Click Open-Source Download Hub (`File â†’ Open-Source Download Hub`):** Automatically download and install **This Week in Chess (TWIC)**, **PGN Mentor GM Collections**, **Lichess Broadcasts**, **9 Polyglot `.bin` opening books**, and **9 free open-source UCI engines**.
-- **Bilingual UI & Session Resume:** Switch seamlessly between **English** and **Nederlands**, across all four Warm & Cool Studio themes, and resume right where you left off.
+### Play, Spar & Theme Studio
+- **Play & 1-Click Spar Mode:** Play against local UCI or Cloud engines with custom time controls, Elo limits, and Polyglot `.bin` books, or click **Spar** beneath the board to play out any analysis position and run a 1-click **Post-Mortem**.
+- **4 Studio Environments & Dynamic Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Light Studio (Warm Parchment)**, and **Light Studio (Cool Porcelain)** — paired with 10 board themes, 5 piece sets, custom textures, and bilingual **English / Nederlands** UI.
 
 ---
 
 ## Quick Start
 
-### End Users (Windows, No Coding or Node.js Required)
-1. Download the latest **`Shamata-*-win-x64.zip`** from the [Releases](https://github.com/Inectha/Shamata/releases) page.
-2. Extract the ZIP archive anywhere and double-click **`Shamata.exe`**.
-3. Open **File â†’ Open-Source Download Hub...** to fetch free engines (Stockfish, Lc0, etc.), Polyglot books, and TWIC / GM PGN databases in one click.
+### End Users (Windows, No Coding Required)
+1. Download the latest **`Shamata-*-win-x64.zip`** from [Releases](https://github.com/Inectha/Shamata/releases/latest).
+2. Extract the archive anywhere and double-click **`Shamata.exe`** (includes built-in **in-app Auto-Updater** for future releases).
+3. Open **File → Open-Source Download Hub...** to fetch free engines (Stockfish, Lc0, etc.), Polyglot books, and TWIC / GM PGN databases in one click.
 
 ### Running from Source (Developers)
 ```bash
 npm install
-npm start       # Build Electron + Vite bundle and launch desktop app
-npm run dev     # Launch Vite HMR dev server + Electron
+npm start        # Build Electron + Vite bundle and launch desktop app
+npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package standalone Windows ZIP with Shamata.exe
-npm test        # Run the Vitest test suite (25 tests)
+npm test         # Run the Vitest test suite (27 tests)
 ```
-*(Or double-click **`Start Shamata.bat`** if Node.js is installed â€” it installs dependencies and builds automatically on first run.)*
+*(Or double-click **`Start Shamata.bat`** if Node.js is installed — it installs dependencies and builds automatically on first run.)*
 
 ---
 
@@ -77,8 +99,8 @@ npm test        # Run the Vitest test suite (25 tests)
 
 | Key | Action |
 | --- | --- |
-| `â†` / `â†’` | Step backward / forward |
-| `â†‘` / `â†“` | Switch variations |
+| `←` / `→` | Step backward / forward |
+| `↑` / `↓` | Switch variations |
 | `Space` | Start / pause engine analysis |
 | `T` | Toggle Null-Move Threat arrow |
 | `X` | Toggle Strategic X-Ray overlay |
@@ -90,7 +112,7 @@ npm test        # Run the Vitest test suite (25 tests)
 ---
 
 ## Documentation & License
-- **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** â€” Full walkthrough of every studio module.
-- **[Changelog (CHANGELOG.md)](CHANGELOG.md)** â€” Release notes and version history.
-- **[License (LICENSE)](LICENSE)** â€” The **Shamata** desktop application is released under the **MIT License**.
-- **Bundled Engine License:** The bundled Shamata UCI engine is developed separately in Rust and released under the **GPLv3 License** â€” source code is available at [Inectha/Shamata-Chess-Engine](https://github.com/Inectha/Shamata-Chess-Engine).
+- **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Full walkthrough of every studio module.
+- **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes and version history.
+- **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
+- **Bundled Engine License:** The bundled Shamata UCI engine is developed separately in Rust and released under the **GPLv3 License** — source code is available at [Inectha/Shamata-Chess-Engine](https://github.com/Inectha/Shamata-Chess-Engine).
