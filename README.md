@@ -3,7 +3,7 @@
   <h1>Shamata — Chess Analysis & Preparation Studio</h1>
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.1.13-C99A5B?style=flat-square" alt="Version" />
+      <img src="https://img.shields.io/badge/version-1.1.14-C99A5B?style=flat-square" alt="Version" />
     </a>
     <img src="https://img.shields.io/badge/engine-Shamata%20UCI-8B6F47?style=flat-square" alt="Shamata Engine" />
     <a href="LICENSE">
