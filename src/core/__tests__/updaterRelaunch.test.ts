@@ -1,0 +1,497 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('electron', () => ({
+  app: {
+    isPackaged: false,
+    getVersion: () => '1.3.1',
+  },
+}));
+
+import {
+  buildNsisUpdateScript,
+  buildPortableUpdateScript,
+  buildWin32DetachedLaunchCommand,
+  buildWin32RelaunchCommand,
+} from '../../../electron/updater';
+import {
+  createWindowRevealCoordinator,
+  revealMainWindowOnReady,
+  revealMainWindowOnSecondInstance,
+  type MainWindowLike,
+  type RevealTimers,
+  type WindowDisplayMode,
+} from '../../../electron/windowVisibility';
+
+interface MockWindowOptions {
+  destroyed?: boolean;
+  visible?: boolean;
+  minimized?: boolean;
+  /** Number of `show()` calls required before `isVisible()` flips to `true` (default 1). */
+  showsNeededToReveal?: number;
+}
+
+function createMockWindow(opts: MockWindowOptions = {}) {
+  let destroyed = opts.destroyed ?? false;
+  let visible = opts.visible ?? false;
+  let minimized = opts.minimized ?? false;
+  const showsNeeded = opts.showsNeededToReveal ?? 1;
+  let showCalls = 0;
+
+  const win: MainWindowLike & {
+    show: ReturnType<typeof vi.fn>;
+    showInactive: ReturnType<typeof vi.fn>;
+    restore: ReturnType<typeof vi.fn>;
+    focus: ReturnType<typeof vi.fn>;
+    setDestroyed: (value: boolean) => void;
+    setVisible: (value: boolean) => void;
+  } = {
+    isDestroyed: () => destroyed,
+    isVisible: () => visible,
+    isMinimized: () => minimized,
+    show: vi.fn(() => {
+      showCalls += 1;
+      if (!destroyed && showCalls >= showsNeeded) {
+        visible = true;
+      }
+    }),
+    showInactive: vi.fn(),
+    restore: vi.fn(() => {
+      if (!destroyed) {
+        minimized = false;
+      }
+    }),
+    focus: vi.fn(),
+    setDestroyed: (value: boolean) => {
+      destroyed = value;
+    },
+    setVisible: (value: boolean) => {
+      visible = value;
+    },
+  };
+
+  return win;
+}
+
+function createFakeTimers() {
+  let nextId = 1;
+  let now = 0;
+  const active = new Map<number, { fn: () => void; runAt: number; delay: number }>();
+
+  const timers: RevealTimers = {
+    setTimeout: (fn, ms) => {
+      const id = nextId++;
+      active.set(id, { fn, runAt: now + ms, delay: ms });
+      return id;
+    },
+    clearTimeout: (id) => {
+      active.delete(id as number);
+    },
+  };
+
+  function advanceBy(ms: number) {
+    const target = now + ms;
+    while (true) {
+      let nextEntry: [number, { fn: () => void; runAt: number; delay: number }] | null = null;
+      for (const entry of active.entries()) {
+        if (entry[1].runAt <= target && (!nextEntry || entry[1].runAt < nextEntry[1].runAt)) {
+          nextEntry = entry;
+        }
+      }
+      if (!nextEntry) break;
+      const [id, task] = nextEntry;
+      active.delete(id);
+      now = task.runAt;
+      task.fn();
+    }
+    now = target;
+  }
+
+  function activeDelays(): number[] {
+    return Array.from(active.values()).map((t) => t.delay);
+  }
+
+  return {
+    timers,
+    advanceBy,
+    activeDelays,
+    activeCount: () => active.size,
+  };
+}
+
+describe('Win32 updater relaunch & window visibility recovery', () => {
+  describe('buildWin32RelaunchCommand & buildWin32DetachedLaunchCommand', () => {
+    it('emits Start-Process with -WindowStyle Normal and escapes single quotes', () => {
+      expect(buildWin32RelaunchCommand('C:\\Path\\Shamata.exe')).toBe(
+        "Start-Process -FilePath 'C:\\Path\\Shamata.exe' -WorkingDirectory $dst -WindowStyle Normal"
+      );
+
+      expect(
+        buildWin32RelaunchCommand("C:\\Users\\O'Brien\\AppData\\Local\\Shamata.exe", "'C:\\Custom'")
+      ).toBe(
+        "Start-Process -FilePath 'C:\\Users\\O''Brien\\AppData\\Local\\Shamata.exe' -WorkingDirectory 'C:\\Custom' -WindowStyle Normal"
+      );
+    });
+
+    it('preserves Win32_ProcessStartup ShowWindow = [uint16]0 on the detached PowerShell host', () => {
+      const cmd = buildWin32DetachedLaunchCommand(
+        'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+        "C:\\Temp\\O'Brien\\shamata-update\\apply-nsis-update.ps1"
+      );
+
+      expect(cmd).toContain('Win32_ProcessStartup');
+      expect(cmd).toContain('ShowWindow = [uint16]0');
+      expect(cmd).toContain('-WindowStyle Hidden');
+      expect(cmd).toContain('Win32_Process');
+      expect(cmd).toContain("O''Brien");
+    });
+  });
+
+  describe('buildNsisUpdateScript & buildPortableUpdateScript', () => {
+    it('emits -WindowStyle Normal relaunch and preserves updater contract in NSIS script', () => {
+      const script = buildNsisUpdateScript({
+        logPath: "C:\\Temp\\O'Brien\\shamata-update-last.log",
+        startedMarker: 'C:\\Temp\\shamata-update\\updater-started.flag',
+        parentPid: 12345,
+        installerPath: 'C:\\Temp\\shamata-update\\Shamata-Setup-1.3.1-win-x64.exe',
+        installDir: 'C:\\Users\\arjan\\AppData\\Local\\Programs\\Shamata',
+        targetExe: "C:\\Users\\O'Brien\\AppData\\Local\\Programs\\Shamata\\Shamata.exe",
+        stagingRoot: 'C:\\Temp\\shamata-update',
+      });
+
+      expect(script).toContain('\r\n');
+      expect(script).toContain('System.Windows.Forms');
+      expect(script).toContain('exit 0');
+      expect(script).toContain("O''Brien");
+      expect(script).toContain(
+        "Start-Process -FilePath 'C:\\Users\\O''Brien\\AppData\\Local\\Programs\\Shamata\\Shamata.exe' -WorkingDirectory $dst -WindowStyle Normal"
+      );
+    });
+
+    it('emits -WindowStyle Normal relaunch and preserves updater contract in Portable script', () => {
+      const script = buildPortableUpdateScript({
+        logPath: 'C:\\Temp\\shamata-update-last.log',
+        startedMarker: 'C:\\Temp\\shamata-update\\updater-started.flag',
+        parentPid: 23456,
+        installDir: 'C:\\Portable\\Shamata',
+        sourceRoot: 'C:\\Temp\\shamata-update\\extracted\\Shamata',
+        targetExe: "C:\\Portable\\O'Brien\\Shamata.exe",
+        stagingRoot: 'C:\\Temp\\shamata-update',
+      });
+
+      expect(script).toContain('\r\n');
+      expect(script).toContain('System.Windows.Forms');
+      expect(script).toContain('exit 0');
+      expect(script).toContain('robocopy');
+      expect(script).toContain(
+        "Start-Process -FilePath 'C:\\Portable\\O''Brien\\Shamata.exe' -WorkingDirectory $dst -WindowStyle Normal"
+      );
+    });
+  });
+
+  describe('revealMainWindowOnReady', () => {
+    it.each<[string, MainWindowLike | null, WindowDisplayMode]>([
+      ['null window in normal mode', null, 'normal'],
+      ['destroyed window in normal mode', createMockWindow({ destroyed: true }), 'normal'],
+      ['silent mode', createMockWindow({ visible: false }), 'silent'],
+    ])('no-ops safely for %s', (_label, win, mode) => {
+      const deferred: Array<() => void> = [];
+      revealMainWindowOnReady(win, mode, (fn) => deferred.push(fn));
+
+      if (win) {
+        const mock = win as ReturnType<typeof createMockWindow>;
+        expect(mock.show).not.toHaveBeenCalled();
+        expect(mock.showInactive).not.toHaveBeenCalled();
+        expect(mock.focus).not.toHaveBeenCalled();
+      }
+      expect(deferred).toHaveLength(0);
+    });
+
+    it('calls showInactive() only when mode is inactive', () => {
+      const win = createMockWindow({ visible: false });
+      const deferred: Array<() => void> = [];
+
+      revealMainWindowOnReady(win, 'inactive', (fn) => deferred.push(fn));
+
+      expect(win.showInactive).toHaveBeenCalledTimes(1);
+      expect(win.show).not.toHaveBeenCalled();
+      expect(win.focus).not.toHaveBeenCalled();
+      expect(deferred).toHaveLength(0);
+    });
+
+    it('reveals window cleanly in normal mode and skips extra show when already visible', () => {
+      const win = createMockWindow({ visible: false, showsNeededToReveal: 1 });
+      const deferred: Array<() => void> = [];
+
+      revealMainWindowOnReady(win, 'normal', (fn) => deferred.push(fn));
+
+      expect(win.show).toHaveBeenCalledTimes(1);
+      expect(win.isVisible()).toBe(true);
+      expect(deferred).toHaveLength(1);
+
+      deferred[0]();
+      expect(win.show).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers when SW_HIDE swallows the first show() call (immediate and deferred)', () => {
+      const win = createMockWindow({ visible: false, showsNeededToReveal: 2 });
+      const deferred: Array<() => void> = [];
+
+      revealMainWindowOnReady(win, 'normal', (fn) => deferred.push(fn));
+
+      expect(win.show).toHaveBeenCalledTimes(2);
+      expect(win.focus).toHaveBeenCalledTimes(1);
+      expect(win.isVisible()).toBe(true);
+      expect(deferred).toHaveLength(1);
+
+      // Simulate window still becoming hidden before deferred check runs
+      win.setVisible(false);
+      deferred[0]();
+      expect(win.show).toHaveBeenCalledTimes(3);
+      expect(win.focus).toHaveBeenCalledTimes(2);
+    });
+
+    it('recovers via default setImmediate deferred check if window stays hidden after ready-to-show', async () => {
+      const win = createMockWindow({ visible: false, showsNeededToReveal: 3 });
+
+      revealMainWindowOnReady(win, 'normal');
+      expect(win.show).toHaveBeenCalledTimes(2);
+      expect(win.isVisible()).toBe(false);
+
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect(win.show).toHaveBeenCalledTimes(3);
+      expect(win.focus).toHaveBeenCalledTimes(2);
+      expect(win.isVisible()).toBe(true);
+    });
+
+    it('does not call show() in deferred check if window was destroyed beforehand', () => {
+      const win = createMockWindow({ visible: false, showsNeededToReveal: 99 });
+      const deferred: Array<() => void> = [];
+
+      revealMainWindowOnReady(win, 'normal', (fn) => deferred.push(fn));
+      expect(deferred).toHaveLength(1);
+
+      win.setDestroyed(true);
+      deferred[0]();
+      expect(win.show).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('revealMainWindowOnSecondInstance', () => {
+    it.each<[string, MainWindowLike | null, WindowDisplayMode]>([
+      ['null window', null, 'normal'],
+      ['destroyed window', createMockWindow({ destroyed: true }), 'normal'],
+      ['inactive mode', createMockWindow({ visible: false, minimized: true }), 'inactive'],
+      ['silent mode', createMockWindow({ visible: false, minimized: true }), 'silent'],
+    ])('no-ops safely for %s', (_label, win, mode) => {
+      revealMainWindowOnSecondInstance(win, mode);
+
+      if (win) {
+        const mock = win as ReturnType<typeof createMockWindow>;
+        expect(mock.restore).not.toHaveBeenCalled();
+        expect(mock.show).not.toHaveBeenCalled();
+        expect(mock.focus).not.toHaveBeenCalled();
+      }
+    });
+
+    it('shows hidden window and focuses it on second-instance in normal mode', () => {
+      const win = createMockWindow({ visible: false, minimized: false });
+
+      revealMainWindowOnSecondInstance(win, 'normal');
+
+      expect(win.restore).not.toHaveBeenCalled();
+      expect(win.show).toHaveBeenCalledTimes(1);
+      expect(win.focus).toHaveBeenCalledTimes(1);
+      expect(win.isVisible()).toBe(true);
+    });
+
+    it('restores minimized window, reveals if hidden, and focuses on second-instance', () => {
+      const win = createMockWindow({ visible: false, minimized: true });
+
+      revealMainWindowOnSecondInstance(win, 'normal');
+
+      expect(win.restore).toHaveBeenCalledTimes(1);
+      expect(win.show).toHaveBeenCalledTimes(1);
+      expect(win.focus).toHaveBeenCalledTimes(1);
+      expect(win.isMinimized()).toBe(false);
+      expect(win.isVisible()).toBe(true);
+    });
+
+    it('focuses without extra show() when already visible and not minimized', () => {
+      const win = createMockWindow({ visible: true, minimized: false });
+
+      revealMainWindowOnSecondInstance(win, 'normal');
+
+      expect(win.restore).not.toHaveBeenCalled();
+      expect(win.show).not.toHaveBeenCalled();
+      expect(win.focus).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('createWindowRevealCoordinator', () => {
+    it('reveals once on onReadyToShow() and cancels pending didFinishLoad and safety timers', () => {
+      const win = createMockWindow({ visible: false });
+      const fake = createFakeTimers();
+      const deferred: Array<() => void> = [];
+
+      const coordinator = createWindowRevealCoordinator(win, 'normal', {
+        timers: fake.timers,
+        scheduleDeferred: (fn) => deferred.push(fn),
+      });
+
+      expect(fake.activeDelays()).toEqual([3000]);
+
+      coordinator.onReadyToShow();
+      expect(win.show).toHaveBeenCalledTimes(1);
+      expect(fake.activeCount()).toBe(0);
+
+      // Subsequent onDidFinishLoad() and advancing past both fallback delays must not double-reveal
+      coordinator.onDidFinishLoad();
+      expect(fake.activeCount()).toBe(0);
+      fake.advanceBy(5000);
+      expect(win.show).toHaveBeenCalledTimes(1);
+
+      // Also verify when onDidFinishLoad() fires before onReadyToShow()
+      const win2 = createMockWindow({ visible: false });
+      const fake2 = createFakeTimers();
+      const coord2 = createWindowRevealCoordinator(win2, 'normal', {
+        timers: fake2.timers,
+        scheduleDeferred: () => {},
+      });
+      coord2.onDidFinishLoad();
+      expect(fake2.activeDelays().sort((a, b) => a - b)).toEqual([250, 3000]);
+      fake2.advanceBy(100);
+      coord2.onReadyToShow();
+      expect(win2.show).toHaveBeenCalledTimes(1);
+      expect(fake2.activeCount()).toBe(0);
+      fake2.advanceBy(5000);
+      expect(win2.show).toHaveBeenCalledTimes(1);
+    });
+
+    it('falls back to didFinishLoad (default 250ms) when ready-to-show never fires and cancels safety timer', () => {
+      const win = createMockWindow({ visible: false, showsNeededToReveal: 2 });
+      const fake = createFakeTimers();
+      const deferred: Array<() => void> = [];
+
+      const coordinator = createWindowRevealCoordinator(win, 'normal', {
+        timers: fake.timers,
+        scheduleDeferred: (fn) => deferred.push(fn),
+      });
+
+      coordinator.onDidFinishLoad();
+      // Calling onDidFinishLoad twice before timer fires stays one-shot
+      coordinator.onDidFinishLoad();
+      expect(fake.activeDelays()).toContain(250);
+      expect(fake.activeDelays()).toContain(3000);
+
+      fake.advanceBy(249);
+      expect(win.show).not.toHaveBeenCalled();
+
+      fake.advanceBy(1);
+      // SW_HIDE recovery: 2 immediate show() calls + deferred check scheduled
+      expect(win.show).toHaveBeenCalledTimes(2);
+      expect(win.isVisible()).toBe(true);
+      expect(deferred).toHaveLength(1);
+      expect(fake.activeCount()).toBe(0);
+
+      // Advancing past 3000ms safety window does not double-reveal
+      fake.advanceBy(4000);
+      expect(win.show).toHaveBeenCalledTimes(2);
+    });
+
+    it('falls back to safetyFallbackMs (default 3000ms) when neither ready-to-show nor did-finish-load fires', () => {
+      const win = createMockWindow({ visible: false });
+      const fake = createFakeTimers();
+
+      const coordinator = createWindowRevealCoordinator(win, 'normal', {
+        timers: fake.timers,
+        scheduleDeferred: () => {},
+      });
+
+      expect(fake.activeDelays()).toEqual([3000]);
+
+      fake.advanceBy(2999);
+      expect(win.show).not.toHaveBeenCalled();
+
+      fake.advanceBy(1);
+      expect(win.show).toHaveBeenCalledTimes(1);
+      expect(win.isVisible()).toBe(true);
+      expect(fake.activeCount()).toBe(0);
+
+      // Late events after safety reveal must not double-reveal
+      coordinator.onDidFinishLoad();
+      coordinator.onReadyToShow();
+      expect(win.show).toHaveBeenCalledTimes(1);
+    });
+
+    it('clears all timers on onClosed() and prevents any subsequent reveal', () => {
+      const win = createMockWindow({ visible: false });
+      const fake = createFakeTimers();
+
+      const coordinator = createWindowRevealCoordinator(win, 'normal', {
+        timers: fake.timers,
+        scheduleDeferred: () => {},
+      });
+
+      coordinator.onDidFinishLoad();
+      expect(fake.activeCount()).toBe(2);
+
+      coordinator.onClosed();
+      expect(fake.activeCount()).toBe(0);
+
+      fake.advanceBy(5000);
+      coordinator.onReadyToShow();
+      coordinator.onDidFinishLoad();
+      expect(win.show).not.toHaveBeenCalled();
+      expect(win.showInactive).not.toHaveBeenCalled();
+      expect(win.focus).not.toHaveBeenCalled();
+    });
+
+    it('respects inactive, silent, null, and destroyed windows across fallback timers', () => {
+      // inactive mode
+      const inactiveWin = createMockWindow({ visible: false });
+      const fakeInactive = createFakeTimers();
+      const coordInactive = createWindowRevealCoordinator(inactiveWin, 'inactive', {
+        timers: fakeInactive.timers,
+        scheduleDeferred: () => {},
+      });
+      coordInactive.onDidFinishLoad();
+      fakeInactive.advanceBy(250);
+      expect(inactiveWin.showInactive).toHaveBeenCalledTimes(1);
+      expect(inactiveWin.show).not.toHaveBeenCalled();
+      expect(fakeInactive.activeCount()).toBe(0);
+
+      // silent mode
+      const silentWin = createMockWindow({ visible: false });
+      const fakeSilent = createFakeTimers();
+      const coordSilent = createWindowRevealCoordinator(silentWin, 'silent', {
+        timers: fakeSilent.timers,
+        scheduleDeferred: () => {},
+      });
+      fakeSilent.advanceBy(3000);
+      expect(silentWin.show).not.toHaveBeenCalled();
+      expect(silentWin.showInactive).not.toHaveBeenCalled();
+      expect(fakeSilent.activeCount()).toBe(0);
+
+      // destroyed window
+      const destroyedWin = createMockWindow({ destroyed: true, visible: false });
+      const fakeDestroyed = createFakeTimers();
+      createWindowRevealCoordinator(destroyedWin, 'normal', {
+        timers: fakeDestroyed.timers,
+        scheduleDeferred: () => {},
+      });
+      fakeDestroyed.advanceBy(3000);
+      expect(destroyedWin.show).not.toHaveBeenCalled();
+
+      // null window
+      const fakeNull = createFakeTimers();
+      const coordNull = createWindowRevealCoordinator(null, 'normal', {
+        timers: fakeNull.timers,
+        scheduleDeferred: () => {},
+      });
+      coordNull.onDidFinishLoad();
+      fakeNull.advanceBy(3000);
+      expect(fakeNull.activeCount()).toBe(0);
+    });
+  });
+});

@@ -22,6 +22,7 @@ import {
   removeHubItem,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
+import { createWindowRevealCoordinator, revealMainWindowOnSecondInstance } from './windowVisibility';
 import {
   LichessBotService,
   type LichessBotConfig,
@@ -241,13 +242,12 @@ function createMainWindow(): void {
     },
   });
 
+  const revealCoordinator = createWindowRevealCoordinator(mainWindow, getE2eWindowDisplayMode());
   mainWindow.once('ready-to-show', () => {
-    const mode = getE2eWindowDisplayMode();
-    if (mode === 'normal') {
-      mainWindow?.show();
-    } else if (mode === 'inactive') {
-      mainWindow?.showInactive();
-    }
+    revealCoordinator.onReadyToShow();
+  });
+  mainWindow.webContents.once('did-finish-load', () => {
+    revealCoordinator.onDidFinishLoad();
   });
 
   // Enterprise hardening: block arbitrary popups and external window navigations
@@ -342,6 +342,7 @@ function createMainWindow(): void {
   });
 
   mainWindow.on('closed', () => {
+    revealCoordinator.onClosed();
     mainWindow = null;
   });
 }
@@ -1491,10 +1492,7 @@ if (!gotSingleInstanceLock) {
         pendingOpenPgnPath = incomingPgn;
       }
     }
-    if (mainWindow && getE2eWindowDisplayMode() === 'normal') {
-      if (mainWindow.isMinimized()) mainWindow.restore();
-      mainWindow.focus();
-    }
+    revealMainWindowOnSecondInstance(mainWindow, getE2eWindowDisplayMode());
   });
 
   app.whenReady().then(() => {

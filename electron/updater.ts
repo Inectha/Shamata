@@ -213,6 +213,118 @@ export function buildWin32DetachedLaunchCommand(psExe: string, scriptPath: strin
   return `$si = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly; Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${cmdLine.replace(/'/g, "''")}'; ProcessStartupInformation = $si } | Select-Object -ExpandProperty ReturnValue`;
 }
 
+export function buildWin32RelaunchCommand(targetExe: string, workingDirExpr = '$dst'): string {
+  return `Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory ${workingDirExpr} -WindowStyle Normal`;
+}
+
+export function buildNsisUpdateScript(opts: {
+  logPath: string;
+  startedMarker: string;
+  parentPid: number;
+  installerPath: string;
+  installDir: string;
+  targetExe: string;
+  stagingRoot: string;
+}): string {
+  const psLines = [
+    `$ErrorActionPreference = 'Continue'`,
+    `$log = '${opts.logPath.replace(/'/g, "''")}'`,
+    `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
+    `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] NSIS updater started") -ErrorAction SilentlyContinue`,
+    `Set-Content -LiteralPath '${opts.startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
+    ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
+    `$parentPid = ${opts.parentPid}`,
+    `for ($i = 0; $i -lt 120; $i++) {`,
+    `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+    `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
+    `  Start-Sleep -Milliseconds 250`,
+    `}`,
+    `Start-Sleep -Milliseconds 300`,
+    `$installer = '${opts.installerPath.replace(/'/g, "''")}'`,
+    `$dst = '${opts.installDir.replace(/'/g, "''")}'`,
+    `Set-ProgressText 'Nieuwe versie installeren...'`,
+    `Write-Log "Running installer $installer /S /D=$dst"`,
+    `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -PassThru`,
+    `while (-not $p.HasExited) {`,
+    `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
+    `  Start-Sleep -Milliseconds 150`,
+    `}`,
+    `Write-Log "Installer exit code: $($p.ExitCode)"`,
+    `Close-ProgressUi`,
+    `if ($p.ExitCode -eq 0 -and (Test-Path -LiteralPath '${opts.targetExe.replace(/'/g, "''")}')) {`,
+    `  Write-Log "Relaunching updated app"`,
+    `  ${buildWin32RelaunchCommand(opts.targetExe, '$dst')}`,
+    `}`,
+    `Start-Sleep -Milliseconds 600`,
+    `Remove-Item -LiteralPath '${opts.stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
+    `exit 0`,
+  ];
+  return psLines.join('\r\n');
+}
+
+export function buildPortableUpdateScript(opts: {
+  logPath: string;
+  startedMarker: string;
+  parentPid: number;
+  installDir: string;
+  sourceRoot: string;
+  targetExe: string;
+  stagingRoot: string;
+}): string {
+  const psLines = [
+    `$ErrorActionPreference = 'Continue'`,
+    `$log = '${opts.logPath.replace(/'/g, "''")}'`,
+    `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
+    `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] Updater started") -ErrorAction SilentlyContinue`,
+    `Set-Content -LiteralPath '${opts.startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
+    ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
+    `$parentPid = ${opts.parentPid}`,
+    `for ($i = 0; $i -lt 120; $i++) {`,
+    `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+    `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
+    `  Start-Sleep -Milliseconds 250`,
+    `}`,
+    `$dst = '${opts.installDir.replace(/'/g, "''")}'`,
+    `$dstNorm = $dst.TrimEnd('\\') + '\\'`,
+    `for ($w = 0; $w -lt 12; $w++) {`,
+    `  $locks = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dstNorm, [System.StringComparison]::OrdinalIgnoreCase) }`,
+    `  if (-not $locks) { break }`,
+    `  if ($w -ge 6) {`,
+    `    foreach ($p in $locks) {`,
+    `      Write-Log "Stopping lingering process $($p.Name) ($($p.ProcessId))"`,
+    `      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue`,
+    `    }`,
+    `  }`,
+    `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
+    `  Start-Sleep -Milliseconds 250`,
+    `}`,
+    `Start-Sleep -Milliseconds 400`,
+    `$src = '${opts.sourceRoot.replace(/'/g, "''")}'`,
+    `Set-ProgressText 'Bestanden bijwerken...'`,
+    `Write-Log "Copying from $src to $dst"`,
+    `& robocopy $src $dst /E /IS /IT /MT:8 /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
+    `$rc = $LASTEXITCODE`,
+    `Write-Log "Robocopy exit code: $rc"`,
+    `if ($rc -ge 8) {`,
+    `  Start-Sleep -Seconds 2`,
+    `  & robocopy $src $dst /E /IS /IT /R:6 /W:2 /NP /NFL /NDL | Out-Null`,
+    `  $rc = $LASTEXITCODE`,
+    `  Write-Log "Robocopy retry exit code: $rc"`,
+    `}`,
+    `Close-ProgressUi`,
+    `if ($rc -lt 8) {`,
+    `  Write-Log "Launching updated app: ${opts.targetExe.replace(/'/g, "''")}"`,
+    `  ${buildWin32RelaunchCommand(opts.targetExe, '$dst')}`,
+    `} else {`,
+    `  Write-Log "Update copy failed with robocopy code $rc"`,
+    `}`,
+    `Start-Sleep -Milliseconds 600`,
+    `Remove-Item -LiteralPath '${opts.stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
+    `exit 0`,
+  ];
+  return psLines.join('\r\n');
+}
+
 function buildUpdaterProgressUiLines(initialText: string): string[] {
   return [
     `$script:progressForm = $null`,
@@ -447,40 +559,16 @@ export async function downloadAndInstallUpdate(
       const targetExe = process.execPath;
       const scriptPath = path.join(stagingRoot, 'apply-nsis-update.ps1');
       const startedMarker = path.join(stagingRoot, 'updater-started.flag');
-      const psLines = [
-        `$ErrorActionPreference = 'Continue'`,
-        `$log = '${logPath.replace(/'/g, "''")}'`,
-        `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
-        `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] NSIS updater started") -ErrorAction SilentlyContinue`,
-        `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
-        ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
-        `$parentPid = ${process.pid}`,
-        `for ($i = 0; $i -lt 120; $i++) {`,
-        `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
-        `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
-        `  Start-Sleep -Milliseconds 250`,
-        `}`,
-        `Start-Sleep -Milliseconds 300`,
-        `$installer = '${downloadPath.replace(/'/g, "''")}'`,
-        `$dst = '${installDir.replace(/'/g, "''")}'`,
-        `Set-ProgressText 'Nieuwe versie installeren...'`,
-        `Write-Log "Running installer $installer /S /D=$dst"`,
-        `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -PassThru`,
-        `while (-not $p.HasExited) {`,
-        `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
-        `  Start-Sleep -Milliseconds 150`,
-        `}`,
-        `Write-Log "Installer exit code: $($p.ExitCode)"`,
-        `Close-ProgressUi`,
-        `if ($p.ExitCode -eq 0 -and (Test-Path -LiteralPath '${targetExe.replace(/'/g, "''")}')) {`,
-        `  Write-Log "Relaunching updated app"`,
-        `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
-        `}`,
-        `Start-Sleep -Milliseconds 600`,
-        `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
-        `exit 0`,
-      ];
-      fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
+      const scriptContent = buildNsisUpdateScript({
+        logPath,
+        startedMarker,
+        parentPid: process.pid,
+        installerPath: downloadPath,
+        installDir,
+        targetExe,
+        stagingRoot,
+      });
+      fs.writeFileSync(scriptPath, scriptContent, 'utf8');
 
       const psExe = path.join(
         process.env.SystemRoot || 'C:\\Windows',
@@ -527,59 +615,16 @@ export async function downloadAndInstallUpdate(
     const targetExe = process.execPath;
     const scriptPath = path.join(stagingRoot, 'apply-update.ps1');
     const startedMarker = path.join(stagingRoot, 'updater-started.flag');
-
-    const psLines = [
-      `$ErrorActionPreference = 'Continue'`,
-      `$log = '${logPath.replace(/'/g, "''")}'`,
-      `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
-      `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] Updater started") -ErrorAction SilentlyContinue`,
-      `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
-      ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
-      `$parentPid = ${process.pid}`,
-      `for ($i = 0; $i -lt 120; $i++) {`,
-      `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
-      `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
-      `  Start-Sleep -Milliseconds 250`,
-      `}`,
-      `$dst = '${installDir.replace(/'/g, "''")}'`,
-      `$dstNorm = $dst.TrimEnd('\\') + '\\'`,
-      `for ($w = 0; $w -lt 12; $w++) {`,
-      `  $locks = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith($dstNorm, [System.StringComparison]::OrdinalIgnoreCase) }`,
-      `  if (-not $locks) { break }`,
-      `  if ($w -ge 6) {`,
-      `    foreach ($p in $locks) {`,
-      `      Write-Log "Stopping lingering process $($p.Name) ($($p.ProcessId))"`,
-      `      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue`,
-      `    }`,
-      `  }`,
-      `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
-      `  Start-Sleep -Milliseconds 250`,
-      `}`,
-      `Start-Sleep -Milliseconds 400`,
-      `$src = '${sourceRoot.replace(/'/g, "''")}'`,
-      `Set-ProgressText 'Bestanden bijwerken...'`,
-      `Write-Log "Copying from $src to $dst"`,
-      `& robocopy $src $dst /E /IS /IT /MT:8 /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
-      `$rc = $LASTEXITCODE`,
-      `Write-Log "Robocopy exit code: $rc"`,
-      `if ($rc -ge 8) {`,
-      `  Start-Sleep -Seconds 2`,
-      `  & robocopy $src $dst /E /IS /IT /R:6 /W:2 /NP /NFL /NDL | Out-Null`,
-      `  $rc = $LASTEXITCODE`,
-      `  Write-Log "Robocopy retry exit code: $rc"`,
-      `}`,
-      `Close-ProgressUi`,
-      `if ($rc -lt 8) {`,
-      `  Write-Log "Launching updated app: ${targetExe.replace(/'/g, "''")}"`,
-      `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
-      `} else {`,
-      `  Write-Log "Update copy failed with robocopy code $rc"`,
-      `}`,
-      `Start-Sleep -Milliseconds 600`,
-      `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
-      `exit 0`,
-    ];
-    fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
+    const scriptContent = buildPortableUpdateScript({
+      logPath,
+      startedMarker,
+      parentPid: process.pid,
+      installDir,
+      sourceRoot,
+      targetExe,
+      stagingRoot,
+    });
+    fs.writeFileSync(scriptPath, scriptContent, 'utf8');
 
     const psExe = path.join(
       process.env.SystemRoot || 'C:\\Windows',

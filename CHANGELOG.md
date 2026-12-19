@@ -2,6 +2,13 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.3.2] — 2026-12-19
+
+### Shamata NNUE 0.2.0 & Startup / Updater Reliability
+- **Bundled Engine Update (`0.2.0`)**: Updated `resources/engines/shamata.exe` to **Shamata NNUE 0.2.0** and `resources/engines/nets/gen11_c768.nnue` (`gen11-c768-20m`), verified against all UCI options and live `SHAMATA_JSON` output.
+- **Windows Startup & Relaunch Fix**: Added `electron/windowVisibility.ts` (`createWindowRevealCoordinator`, `revealMainWindowOnReady`, `revealMainWindowOnSecondInstance`) to prevent Electron `ready-to-show` stalls and ensure hidden windows are revealed on second-instance launches.
+- **Updater `SW_HIDE` Fix**: Updated `electron/updater.ts` (`buildWin32RelaunchCommand`, `buildNsisUpdateScript`, `buildPortableUpdateScript`) to launch `Shamata.exe` with `-WindowStyle Normal` after hidden PowerShell updates.
+
 ## [1.3.1] — 2026-12-19
 
 ### Aesthetics Overhaul, Native Windows Chrome & Theme Studio

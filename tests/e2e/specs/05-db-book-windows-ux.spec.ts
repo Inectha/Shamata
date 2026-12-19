@@ -66,6 +66,34 @@ test.describe('05 — Database, PGN CLI/Dialog, PDF Export & Auto-Updater', () =
       expect(updaterSrc).toContain('System.Windows.Forms');
       expect(updaterSrc).toContain('exit 0');
       expect(updaterSrc).toContain('shamata-update-last.log');
+      expect(updaterSrc).toContain('-WindowStyle Normal');
+      expect(updaterSrc).toContain('buildWin32RelaunchCommand');
+
+      // 5. Verify SW_HIDE relaunch recovery, coordinator fallback & second-instance reveal wiring
+      const windowVisibilitySrc = fs.readFileSync(
+        path.resolve(__dirname, '../../../electron/windowVisibility.ts'),
+        'utf-8'
+      );
+      expect(windowVisibilitySrc).toContain('!win.isDestroyed()');
+      expect(windowVisibilitySrc).toContain('!win.isVisible()');
+      expect(windowVisibilitySrc).toContain('revealMainWindowOnReady');
+      expect(windowVisibilitySrc).toContain('revealMainWindowOnSecondInstance');
+      expect(windowVisibilitySrc).toContain('createWindowRevealCoordinator');
+      expect(windowVisibilitySrc).toContain('didFinishLoadFallbackMs');
+      expect(windowVisibilitySrc).toContain('safetyFallbackMs');
+      expect(windowVisibilitySrc).toContain('onDidFinishLoad');
+      expect(windowVisibilitySrc).toContain('onReadyToShow');
+      expect(windowVisibilitySrc).toContain('onClosed');
+
+      const mainSrc = fs.readFileSync(
+        path.resolve(__dirname, '../../../electron/main.ts'),
+        'utf-8'
+      );
+      expect(mainSrc).toContain('createWindowRevealCoordinator');
+      expect(mainSrc).toContain('onDidFinishLoad');
+      expect(mainSrc).toContain('onReadyToShow');
+      expect(mainSrc).toContain('onClosed');
+      expect(mainSrc).toContain('revealMainWindowOnSecondInstance');
 
       session.assertNoRuntimeErrors();
     } finally {
