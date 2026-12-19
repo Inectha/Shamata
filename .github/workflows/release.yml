@@ -76,7 +76,7 @@ jobs:
           Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
       - name: Create / Update GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Shamata ${{ env.RELEASE_TAG }}
