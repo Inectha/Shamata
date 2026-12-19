@@ -2,6 +2,25 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.3.1] — 2026-12-19
+
+### Aesthetics Overhaul, Native Windows Chrome & Theme Studio
+- **Native Windows Chrome**: Switched Windows builds from `frame: false` to `titleBarStyle: 'hidden'` + native `titleBarOverlay` (real Windows 11 Snap Layouts & caption button animations) with live theme color synchronization via `win:setTitleBarOverlay`.
+- **8 App Environments & Universal Custom Accents**: Added *Forest Study*, *Burgundy Salon*, *Obsidian Pure*, and *Botanical Linen* alongside Warm/Cool Dark & Light. Added a high-specificity `data-custom-accent` override layer using `color-mix(...)` so custom accent colors apply across every dark and light theme.
+- **Organic Procedural Board Textures & 8 Piece Sets**: Upgraded board surfaces with offline SVG `feTurbulence` woodgrain, marble, and slate textures plus linen and print hatching, adjustable texture intensity, 5 frame styles, 8 piece sets, dynamic luminance-based coordinate contrast, and custom local SVG/PNG piece-set folder & board image import (`theme:importPieceSetFolder`, `theme:importBoardImage`).
+- **Redesigned Theme & Style Studio**: Moved Live Preview into a sticky header card, added 4 clean tabs (*Presets*, *Board*, *Pieces*, *App Theme*), 8 one-click Studio Bundles, JSON profile export/import, and fixed Light-theme readability across the drawer.
+
+### Shamata Broadcast Analysis & GM Ergonomics
+- **Broadcast Analysis Modal**: Replaced opaque `Quick Review (160ms)` / `Deep Review (450ms)` triggers with a configurable **Shamata Broadcast Analysis** studio (`Fast 200ms`, `Standard 600ms`, `Deep/GM 1500ms`, or `Custom 100–4000ms`), side filtering, non-destructive comment preservation, transparent active engine role & 4-step pipeline summary, ACPL & Accuracy %, Top 3 clickable turning points, and bilingual narrative commentary.
+- **GameTree Undo/Redo & NAG Shortcuts**: Added bounded Undo/Redo history (`Ctrl+Z`, `Ctrl+Y`, `Ctrl+Shift+Z`) protecting against accidental subtree deletes, plus `Alt+1..6` NAG annotation shortcuts (`!`, `?`, `!?`, `?!`, `!!`, `??`).
+- **User Manual Sync**: Updated EN/NL help documentation (`helpContent.ts`, `HelpManualModal.tsx`) for all new themes, Broadcast Analysis, and keyboard shortcuts.
+
+### Live Broadcasts, Player PGN Import & Bot Hardening
+- **Live Tournaments (Broadcasts) MVP**: Added Lichess Broadcast NDJSON parser, round PGN splitter, 10s auto-refresh with *Follow live / Pause* toggle, and 1-click loading onto the main board for live Shamata-NNUE analysis.
+- **Lichess / Chess.com Player PGN Import**: Added paginated importer core (`50–1000` games) with time-control/color filters, `AbortSignal`, and HTTP `429` rate-limit handling.
+- **Lichess Bot Studio Hardening**: Centralized `getLichessBase()`, canceled in-flight play searches before worker disposal on disconnect, tracked and cleared the 3s `autoMatchBootTimer`, tightened `isBotLiveOnBoard` with regex-boundary matching, localized bot sub-tab titles, and added `429` cooldown/backoff + JSON bot config export/import helpers.
+- **Repertoire & Download Hub**: Added hierarchical folder grouping (`groupChaptersByFolder`), `minElo`/`minYear` Novelty Scanner filters (`filterNoveltyDeviations`), transposition-shared SRS key foundation (`buildTranspositionSrsKey`), and curated CCRL strength hints for Download Hub engines.
+
 ## [1.3.0] — 2026-12-19
 
 ### Opening Repertoire Studio & Reliability Overhaul
