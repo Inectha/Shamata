@@ -178,4 +178,45 @@ describe('moveTreeOverhaul', () => {
       expect(classified.classification).toBe('book');
     }
   });
+
+  it('preserves positional/eval NAGs (e.g. $14, $132) while replacing or clearing move-quality NAGs in classifyGameEvaluations', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveToTree(t0, 'e2', 'e4')!;
+    const t2 = addMoveToTree(t1, 'e7', 'e5')!;
+    const t3 = addMoveToTree(t2, 'g1', 'f3')!;
+    const t4 = addMoveToTree(t3, 'b8', 'c6')!;
+    const t5 = addMoveToTree(t4, 'f1', 'b5')!;
+    const t6 = addMoveToTree(t5, 'a7', 'a6')!;
+    const t7 = addMoveToTree(t6, 'b5', 'a4')!; // ply 7: blunder (with $14 + $1)
+    const t8 = addMoveToTree(t7, 'g8', 'f6')!; // ply 8: re-classified as best (with $14 + $4)
+
+    const line = getMainlineNodes(t8);
+    // Annotate ply 7 with $1 (strong move) and $14 (⩲)
+    line[7].nags = [1, 14];
+    // Annotate ply 8 with $4 (stale blunder) and $14 (⩲) and $132 (⇆)
+    line[8].nags = [4, 14, 132];
+
+    const evals = [
+      { nodeId: line[0].id, fen: line[0].fen, bestMoveUci: 'e2e4', scoreCp: 30, scoreMate: null },
+      { nodeId: line[1].id, fen: line[1].fen, bestMoveUci: 'e7e5', scoreCp: 30, scoreMate: null },
+      { nodeId: line[2].id, fen: line[2].fen, bestMoveUci: 'g1f3', scoreCp: 30, scoreMate: null },
+      { nodeId: line[3].id, fen: line[3].fen, bestMoveUci: 'b8c6', scoreCp: 30, scoreMate: null },
+      { nodeId: line[4].id, fen: line[4].fen, bestMoveUci: 'f1b5', scoreCp: 30, scoreMate: null },
+      { nodeId: line[5].id, fen: line[5].fen, bestMoveUci: 'a7a6', scoreCp: 30, scoreMate: null },
+      { nodeId: line[6].id, fen: line[6].fen, bestMoveUci: 'b5a4', scoreCp: 100, scoreMate: null },
+      // White drops from +100cp (~59% win) to -300cp (~25% win) => winLoss >= 20 -> blunder ($4)
+      { nodeId: line[7].id, fen: line[7].fen, bestMoveUci: 'g8f6', scoreCp: -300, scoreMate: null },
+      // Black plays best move, eval stays -300cp => best (stale $4 cleared, $14 & $132 kept)
+      { nodeId: line[8].id, fen: line[8].fen, bestMoveUci: 'd2d3', scoreCp: -300, scoreMate: null },
+    ];
+
+    const summary = classifyGameEvaluations(t8, evals);
+    const classifiedPly7 = summary.tree.nodes[line[7].id];
+    expect(classifiedPly7.classification).toBe('blunder');
+    expect(classifiedPly7.nags).toEqual([14, 4]);
+
+    const classifiedPly8 = summary.tree.nodes[line[8].id];
+    expect(classifiedPly8.classification).toBe('best');
+    expect(classifiedPly8.nags).toEqual([14, 132]);
+  });
 });

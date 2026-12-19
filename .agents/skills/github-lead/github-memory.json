@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "lastUpdated": "2026-12-19",
+  "repo": "Inectha/Shamata",
+  "companionEngineRepo": "Inectha/Shamata-NNUE",
+  "communityStandards": {
+    "license": true,
+    "readme": true,
+    "contributing": true,
+    "security": true,
+    "codeOfConduct": true,
+    "issueTemplates": true,
+    "prTemplate": true,
+    "dependabot": true,
+    "funding": false
+  },
+  "workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/engine-push-build.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/sync-engine.yml"
+  ],
+  "lessons": [
+    {
+      "id": "gh-flag-without-git-path",
+      "area": "tooling",
+      "summary": "Pass -R Inectha/Shamata to gh CLI when git.exe is not in PATH"
+    },
+    {
+      "id": "actions-node20-deprecation",
+      "area": ".github/workflows/*.yml",
+      "summary": "v1.3.2/v1.3.3 runs logged Node 20 deprecation warnings on checkout@v4, setup-node@v4, action-gh-release@v2"
+    },
+    {
+      "id": "dependabot-electron-major",
+      "area": ".github/dependabot.yml",
+      "summary": "Never auto-merge major Electron bumps without dist:win + ready-to-show/titleBarOverlay verification"
+    }
+  ],
+  "openLeads": [
+    "Replace stale screenshots in README.md with fresh v1.4.0 Dark & Light captures",
+    "Add curated release notes template to release.yml for future releases",
+    "Triage open Dependabot PRs (#1-#8) and add concurrency groups to workflows",
+    "Enable GitHub Discussions and align .github/ISSUE_TEMPLATE/config.yml"
+  ]
+}

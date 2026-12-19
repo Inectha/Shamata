@@ -885,24 +885,30 @@ export function classifyGameEvaluations(
         else blackAccSamples.push(moveAcc);
 
         const playedBest = prevEv.bestMoveUci && prevEv.bestMoveUci === node.uci;
+        const nonMoveQualityNags = node.nags.filter((c) => c < 1 || c > 6);
+        const withoutErrorNags = () => node.nags.filter((c) => c !== 2 && c !== 4 && c !== 6);
 
         if (winLoss >= 20) {
           classification = 'blunder';
-          updatedNags = [4];
+          updatedNags = [...nonMoveQualityNags, 4];
         } else if (winLoss >= 10 && (node.ply > 6 || moverWinAfter < 42 || winLoss >= 14)) {
           classification = 'mistake';
-          updatedNags = [2];
+          updatedNags = [...nonMoveQualityNags, 2];
         } else if (node.ply <= 6 && moverWinAfter >= 42 && winLoss < 14) {
           classification = 'book';
+          updatedNags = withoutErrorNags();
         } else if (playedBest && moverWinBefore >= 25 && moverWinBefore <= 75 && winLoss < 1) {
           classification = 'best';
+          updatedNags = withoutErrorNags();
         } else if (winLoss >= 6) {
           classification = 'inaccuracy';
-          updatedNags = [6];
+          updatedNags = [...nonMoveQualityNags, 6];
         } else if (playedBest || winLoss <= 1.5) {
           classification = 'best';
+          updatedNags = withoutErrorNags();
         } else {
           classification = 'good';
+          updatedNags = withoutErrorNags();
         }
 
         counts[mover][classification] += 1;

@@ -23,7 +23,7 @@
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v120">What's New</a>
+    <a href="#whats-new-in-v133">What's New</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -123,7 +123,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.3.3 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 4 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.3.3 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>

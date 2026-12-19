@@ -114,6 +114,17 @@ export function normalizeTablebaseCategory(cat?: string): TablebaseCategory {
   }
 }
 
+function applyFiftyMoveRuleCategory(
+  category: TablebaseCategory,
+  dtz: number | null
+): TablebaseCategory {
+  if (dtz !== null && Math.abs(dtz) > 100) {
+    if (category === 'win') return 'cursed-win';
+    if (category === 'loss') return 'blessed-loss';
+  }
+  return category;
+}
+
 export function parseLichessTablebaseResponse(
   fen: string,
   json: RawLichessTbResponse
@@ -122,22 +133,26 @@ export function parseLichessTablebaseResponse(
   const rawMoves = Array.isArray(json.moves) ? json.moves : [];
   const moves: TablebaseMoveEntry[] = rawMoves
     .filter((m) => Boolean(m.uci && m.san))
-    .map((m) => ({
-      uci: m.uci!,
-      san: m.san!,
-      category: invertTablebaseCategory(m.category),
-      dtz: typeof m.dtz === 'number' ? Math.abs(m.dtz) : null,
-      dtm: typeof m.dtm === 'number' ? Math.abs(m.dtm) : null,
-      zeroing: Boolean(m.zeroing),
-      insufficientMaterial: Boolean(m.insufficient_material),
-    }));
+    .map((m) => {
+      const moveDtz = typeof m.dtz === 'number' ? Math.abs(m.dtz) : null;
+      return {
+        uci: m.uci!,
+        san: m.san!,
+        category: applyFiftyMoveRuleCategory(invertTablebaseCategory(m.category), moveDtz),
+        dtz: moveDtz,
+        dtm: typeof m.dtm === 'number' ? Math.abs(m.dtm) : null,
+        zeroing: Boolean(m.zeroing),
+        insufficientMaterial: Boolean(m.insufficient_material),
+      };
+    });
 
+  const dtz = typeof json.dtz === 'number' ? Math.abs(json.dtz) : null;
   return {
     fen,
     pieceCount,
     source: 'lichess',
-    category: normalizeTablebaseCategory(json.category),
-    dtz: typeof json.dtz === 'number' ? Math.abs(json.dtz) : null,
+    category: applyFiftyMoveRuleCategory(normalizeTablebaseCategory(json.category), dtz),
+    dtz,
     dtm: typeof json.dtm === 'number' ? Math.abs(json.dtm) : null,
     checkmate: Boolean(json.checkmate),
     stalemate: Boolean(json.stalemate),
@@ -164,11 +179,11 @@ export function buildOfflineTablebaseFallback(
     }
     if (typeof scoreCp === 'number') {
       const moverCp = scoreCp * sign;
-      if (moverCp >= 85) return 'win';
-      if (moverCp <= -85) return 'loss';
-      return 'draw';
+      if (moverCp >= 400) return 'win';
+      if (moverCp <= -400) return 'loss';
+      return 'unknown';
     }
-    return 'draw';
+    return 'unknown';
   };
 
   const moves: TablebaseMoveEntry[] = [];
