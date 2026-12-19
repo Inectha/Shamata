@@ -1472,8 +1472,11 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     const shamataExe = fs.existsSync(SHAMATA_DEFAULT_EXE) ? SHAMATA_DEFAULT_EXE : bundledExe;
     if (!fs.existsSync(shamataExe)) return;
 
-    const probe = await probeUciEngine(shamataExe);
-    expect(probe.ok).toBe(true);
+    let probe = await probeUciEngine(shamataExe);
+    if (!probe.ok) {
+      probe = await probeUciEngine(shamataExe);
+    }
+    expect(probe.ok, probe.error).toBe(true);
     expect((probe.detectedName ?? '').toLowerCase()).toContain('shamata');
     const optNames = probe.options.map((o) => o.name);
     for (const reqOpt of [

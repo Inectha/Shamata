@@ -12,6 +12,15 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          dockview: ['dockview', 'dockview-core'],
+          'chess-core': ['chessops', 'cm-chessboard'],
+          icons: ['lucide-react'],
+        },
+      },
+    },
   },
   test: {
     exclude: ['**/node_modules/**', '**/tests/e2e/**'],

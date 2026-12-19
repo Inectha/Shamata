@@ -1,10 +1,18 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.0`**).
+Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.3`**).
 
 ---
 
 ## Afgerond & Gepusht
+
+- **`v1.3.3` (`6720696`):** Move Tree & Notation Overhaul, Download Hub Dynamic Catalogs & Design Team:
+  - **Move Tree & Notation:** Standaard 2-koloms GM-scoresheet (met `tree`-wisselknop), on-demand toggles (`±0.0 Eval`, `Comments`, `Clocks`, `Collapse/Expand variations`), `extractPgnCommentMeta` + `formatDisplayComment` (ruwe `[%eval]`/`[%clk]`/`[%cal]`/`[%csl]` tags verborgen in UI & PDF, volledig behouden in `.PGN`-export).
+  - **Download Hub:** Dynamische `pgnmentor.com/files.html`-catalogus + bron-dropdown + eigen PGN/ZIP URL-import; dynamische Polyglot-boeken + categoriefilter; Engine stijl-/CPU-filters + eigen `owner/repo`-installer (`14` PGNs, `16` boeken, `12` engines).
+  - **Live Broadcasts, PDF & Bot:** Bredere toernooi-ontdekking & filters, 2-koloms `min-w-0` layoutfix, opening-`?!`-fix (`ply <= 6`), organische SVG-bordreliëfs, Theme Studio volledige `Reset`, schone `.move-note`-PDF-export, en Lichess Bot live geluiden, eval-balk & Engelse chatdefaults.
+  - **Top Team: Schaakapp Design:** 10 specialisten + `shamata-visual-designer` geïntegreerd in `AGENTS.md` en `project-manager`.
+- **`v1.3.2` (`ade9126`):** **Shamata NNUE 0.2.0** (`gen11_c768.nnue`) & Windows startup/updater visibility fix (`windowVisibility.ts`, `-WindowStyle Normal`).
+- **`v1.3.1` (`fdb8916`):** Aesthetics Overhaul, Native Windows 11 Chrome, Broadcast Analysis, Live Broadcasts MVP & Lichess Bot Hardening.
 
 - **`v1.2.4`:** Post-sparring bord-unlock (`canMove`), `transitionStudioMode` guards, `isBotLiveOnBoard` `gameId`-precisie, Windows 11 stille updater (`ShowWindow = 0`).
 - **`v1.2.5` (`02b0768`):** Download Hub overhaul:

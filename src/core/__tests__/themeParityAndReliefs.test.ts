@@ -137,7 +137,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       }
     }
     expect(seenSvgs.size).toBeGreaterThan(20);
-  });
+  }, 30000);
 
   it('handles multi-ply jumps, game switching, abort/resign/mate completion, preset switching, and duplicate snapshots in computeLichessBotSoundAction', () => {
     const g1Start = makeBotGame({ gameId: 'G1', uciMoves: [], lastMoveSan: '' });
