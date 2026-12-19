@@ -55,7 +55,7 @@ Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande fea
 
 ---
 
-## Openstaand — `v1.4.0` (P0/P1/P2 met tick boxes)
+## Openstaand — `v1.5.0` (doorgeschoven na `v1.4.0` release-besluit)
 
 - [x] `Shamata NNUE 0.2.0` + `gen11_c768.nnue` gebundeld & geverifieerd (`v1.3.2`)
 - [x] Move Tree 2-koloms GM-scoresheet + Download Hub dynamische bronnen + Live Broadcasts layoutfix (`v1.3.3`)

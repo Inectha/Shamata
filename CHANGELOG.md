@@ -2,6 +2,21 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.4.0] — 2026-12-19
+
+### Performance, Security & Release Integrity
+- **Code-Splitting & Lazy Modals (`-38.5%` Entry Chunk):** Split `dockview`, `chess-core`, and `icons` via Vite `manualChunks` and converted 12 heavy modals to `React.lazy` with local per-modal/per-panel `<Suspense>` wrappers (`index-*.js` reduced from `1,421 kB` → `879 kB`).
+- **Auto-Updater SHA-512 Verification:** Verified downloaded Windows NSIS installers against sibling `latest.yml` (`parseLatestYmlSha512`, `verifyFileSha512`).
+- **Stricter CI & Audit Gates:** `pm_status.ps1` now exits `1` on warnings and checks for stale engine/net documentation references (`Doc Hygiene`); `sync-engine.yml` auto-updates `CHANGELOG.md`; added `tsconfig.e2e.json` and Trademark Compliance checks across workflows.
+- **GitHub Community Standards:** Added `SECURITY.md`, `CONTRIBUTING.md`, and `CODE_OF_CONDUCT.md`.
+
+### Studio, Dataviz, Accessibility & Chess Domain
+- **Shamata Studio & Engine Match Arena:** Displayed active `eval_net` badge (`gen11-c768-20m`), `ObjWDL ↔ HumanWDL` delta shift (`ΔW/ΔD/ΔL`), proportional Match W/D/L bar, `LOS %` meter with 95% threshold marker, and mate-safe `formatEval` display.
+- **EvalGraph & Multi-Theme Contrast:** Added y-axis reference ticks (`+3`/`0`/`−3`), non-distorting colorblind-safe classification markers, Light-theme WDL/area/tooltip contrast fixes, `light_sage` & `data-custom-accent` overrides, and exact `titleBarOverlay` color/height (`36px`) sync.
+- **Chessboard & Modal Fixes:** Fixed click-deselection (`wasAlreadySelected`), stale drag closures via refs, `ResizeObserver` eval-bar/outside-coord sizing, promotion keyboard shortcuts (`Escape`, `Q/R/N/B`), Broadcast modal `Escape`/`Ctrl+V`/hotkey guards, and hidden dead `X` close buttons in embedded Dockview tabs.
+- **Chess Domain Accuracy:** Preserved positional/eval NAGs (`$10..$19`, `$132`) during `classifyGameEvaluations`, implemented `insertRefutations`/`refutationThreshold` in `broadcastAnalysis.ts`, preserved NAGs/comments in `mergePgnIntoTree`, filtered negative NAGs from SRS drills, fixed `N...san` for Black custom-FEN starts, added `obj_wdl[1]` draw% to `shamataStory.ts`, added `assisted?: boolean` support in `eloRating.ts`, and fixed `tablebase.ts` `±400 cp` fortress & `|dtz| > 100` (`cursed-win`/`blessed-loss`) handling.
+- **Tests & Docs:** Added `horizonAndMatch.test.ts` (13) and `i18nParity.test.ts` (3) — **138/138 Vitest tests** and **14/14 Playwright E2E specs** passing; synced `USER_GUIDE.md`, `README.md`, `ROADMAP.md`, and `helpContent.ts`.
+
 ## [1.3.3] — 2026-12-19
 
 ### Polish, Exhaustive Catalogs & Studio UX

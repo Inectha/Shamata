@@ -1,4 +1,4 @@
-# Shamata — Comprehensive User Guide (v1.3.3)
+# Shamata — Comprehensive User Guide (v1.4.0)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 
@@ -11,7 +11,7 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 - **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the logo, **What’s New in v1.3.3**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the logo, **What’s New in v1.4.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.

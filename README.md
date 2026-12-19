@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.3.3-C99A5B?style=flat-square&logo=github" alt="Version 1.3.3" />
+      <img src="https://img.shields.io/badge/version-1.4.0-C99A5B?style=flat-square&logo=github" alt="Version 1.4.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -23,7 +23,7 @@
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v133">What's New</a>
+    <a href="#whats-new-in-v140">What's New</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -48,7 +48,7 @@
 
 ---
 
-## What's New in v1.3.3
+## What's New in v1.4.0
 
 <table>
   <tr>
@@ -123,7 +123,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.3.3 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 8 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.4.0 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>
@@ -202,7 +202,7 @@ npm install
 npm start        # Build Electron + Vite bundle and launch desktop app
 npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package Windows NSIS Setup + portable ZIP + latest.yml
-npm test         # Run the Vitest test suite (137 tests)
+npm test         # Run the Vitest test suite (138 tests)
 ```
 *(Or double-click **`Start Shamata.bat`** on Windows to install dependencies and launch automatically.)*
 
