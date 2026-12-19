@@ -1366,15 +1366,22 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(BOARD_THEMES.newspaper).toBeDefined();
 
     const newsDark = getSquareSurfaceStyle(BOARD_THEMES.newspaper, false, 'newspaper');
-    expect(String(newsDark.background)).toContain('repeating-linear-gradient(-45deg');
+    expect(String(newsDark.backgroundImage ?? newsDark.background)).toContain(
+      'repeating-linear-gradient(-45deg'
+    );
 
-    const woodDark = getSquareSurfaceStyle(BOARD_THEMES.mahogany, false, 'wood');
-    expect(String(woodDark.background)).toContain('feTurbulence');
+    const woodDark = getSquareSurfaceStyle(BOARD_THEMES.mahogany, false, 'wood', 65, 1);
+    expect(String(woodDark.backgroundImage ?? woodDark.background)).toContain('feTurbulence');
+    expect(String(woodDark.backgroundImage ?? woodDark.background)).toContain('feDisplacementMap');
     expect(woodDark.boxShadow).toContain('inset');
 
-    const marbleLight = getSquareSurfaceStyle(BOARD_THEMES.slate, true, 'marble');
-    expect(String(marbleLight.background)).toContain('feTurbulence');
-    expect(String(marbleLight.background)).toContain('linear-gradient(118deg');
+    const marbleLightA = getSquareSurfaceStyle(BOARD_THEMES.slate, true, 'marble', 65, 1);
+    const marbleLightB = getSquareSurfaceStyle(BOARD_THEMES.slate, true, 'marble', 65, 9);
+    expect(String(marbleLightA.backgroundImage ?? marbleLightA.background)).toContain('feTurbulence');
+    expect(String(marbleLightA.backgroundImage ?? marbleLightA.background)).toContain(
+      'feDisplacementMap'
+    );
+    expect(marbleLightA.backgroundPosition).not.toBe(marbleLightB.backgroundPosition);
     expect(BOARD_THEMES.nordic.recommendedAccent).toBe('#5E9ED6');
   });
 

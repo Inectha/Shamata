@@ -1,3 +1,4 @@
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -5,6 +6,15 @@ import * as zlib from 'zlib';
 import type { PersistentDatabaseEngine } from './databaseEngine';
 import type { PolyglotBookManager } from './polyglotBook';
 import { prettifyEngineName, probeUciEngine, type DiscoveredEngine } from './uciManager';
+
+export interface PgnMentorEntry {
+  id: string;
+  title: string;
+  description: string;
+  sizeLabel: string;
+  url: string;
+  section: 'players' | 'openings' | 'tournaments';
+}
 
 export interface HubCatalog {
   twicIssues: Array<{
@@ -22,6 +32,11 @@ export interface HubCatalog {
     sizeLabel: string;
     url: string;
   }>;
+  pgnMentorPlayers?: PgnMentorEntry[];
+  pgnMentorOpenings?: PgnMentorEntry[];
+  pgnMentorTournaments?: PgnMentorEntry[];
+  pgnMentorIsFallback?: boolean;
+  booksSource?: 'github' | 'fallback';
   books: Array<{
     id: string;
     name: string;
@@ -39,6 +54,8 @@ export interface HubCatalog {
     homepage: string;
     assetKeyword: string;
     cpuHint?: string;
+    style?: 'nnue' | 'gpu-neural' | 'classical';
+    cpuArch?: 'avx2' | 'x86-64' | 'gpu';
     requiresWeights?: boolean;
     aliases?: string[];
   }>;
@@ -430,6 +447,76 @@ export const CURATED_CLASSIC_COLLECTIONS: HubCatalog['classicCollections'] = [
     sizeLabel: '0.4 MB (ZIP)',
     url: 'https://www.pgnmentor.com/players/Tal.zip',
   },
+  {
+    id: 'pgn_anand',
+    title: 'Viswanathan Anand — Complete Games',
+    description: 'Complete tournament & World Championship archive of the 15th World Champion.',
+    sizeLabel: '0.9 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Anand.zip',
+  },
+  {
+    id: 'pgn_nakamura',
+    title: 'Hikaru Nakamura — Complete Games',
+    description: 'Rich modern repertoire & sharp practical games from Hikaru Nakamura.',
+    sizeLabel: '2.5 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Nakamura.zip',
+  },
+  {
+    id: 'pgn_caruana',
+    title: 'Fabiano Caruana — Complete Games',
+    description: 'Deep theoretical preparation and elite classical games of Fabiano Caruana.',
+    sizeLabel: '1.6 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Caruana.zip',
+  },
+  {
+    id: 'pgn_ding',
+    title: 'Ding Liren — Complete Games',
+    description: 'Classical & World Championship games of the 17th World Champion.',
+    sizeLabel: '0.5 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Ding.zip',
+  },
+  {
+    id: 'pgn_firouzja',
+    title: 'Alireza Firouzja — Complete Games',
+    description: 'Dynamic modern attacking games from Alireza Firouzja via PGN Mentor.',
+    sizeLabel: '1.2 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Firouzja.zip',
+  },
+  {
+    id: 'pgn_karpov',
+    title: 'Anatoly Karpov — Complete Games',
+    description: 'Positional prophylaxis & endgame masterclasses of the 12th World Champion.',
+    sizeLabel: '0.7 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Karpov.zip',
+  },
+  {
+    id: 'pgn_polgar',
+    title: 'Judit Polgar — Complete Games',
+    description: 'Aggressive tactical games by the strongest female player in history.',
+    sizeLabel: '0.4 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/PolgarJ.zip',
+  },
+  {
+    id: 'pgn_botvinnik',
+    title: 'Mikhail Botvinnik — Complete Games',
+    description: 'Strategic deep-preparation games of the Patriarch of the Soviet Chess School.',
+    sizeLabel: '0.2 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Botvinnik.zip',
+  },
+  {
+    id: 'pgn_alekhine',
+    title: 'Alexander Alekhine — Complete Games',
+    description: 'Iconic combinational attacks of the 4th World Chess Champion.',
+    sizeLabel: '0.3 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Alekhine.zip',
+  },
+  {
+    id: 'pgn_capablanca',
+    title: 'Jose Raul Capablanca — Complete Games',
+    description: 'Crystal-clear positional play and endgames by the 3rd World Champion.',
+    sizeLabel: '0.1 MB (ZIP)',
+    url: 'https://www.pgnmentor.com/players/Capablanca.zip',
+  },
 ];
 
 export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
@@ -514,6 +601,69 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     fileName: 'KomodoVariety.bin',
     category: 'variety',
   },
+  {
+    id: 'book_uho_pohl',
+    name: 'UHO Stefan Pohl Match Suite (uho-pohl.bin)',
+    description: 'Unbiased Human Openings (UHO) suite widely used for engine testing & matches.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/uho-pohl.zip',
+    fileName: 'uho-pohl.bin',
+    category: 'tournament',
+  },
+  {
+    id: 'book_daring',
+    name: 'Daring Gambit Book (Daring.bin)',
+    description: 'Sharp, aggressive gambit lines and tactical imbalances for sparring & fun matches.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Daring.zip',
+    fileName: 'Daring.bin',
+    category: 'variety',
+  },
+  {
+    id: 'book_maverick',
+    name: 'Maverick Creative Book (Maverick.bin)',
+    description: 'Offbeat and creative opening lines to avoid repetitive mainstream theory.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Maverick.zip',
+    fileName: 'Maverick.bin',
+    category: 'variety',
+  },
+  {
+    id: 'book_rebel',
+    name: 'Rebel Classic Book (Rebel.bin)',
+    description: 'Classic tournament Polyglot book from Ed Schröder’s Rebel computer-chess project.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Rebel.zip',
+    fileName: 'Rebel.bin',
+    category: 'tournament',
+  },
+  {
+    id: 'book_fruit',
+    name: 'Fruit Tournament Book (fruit.bin)',
+    description: 'Classic balanced Polyglot repertoire from Fabien Letouzey’s Fruit engine.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/fruit.zip',
+    fileName: 'fruit.bin',
+    category: 'club',
+  },
+  {
+    id: 'book_gavibook',
+    name: 'GaviBook Master Repertoire (gavibook.bin)',
+    description: 'Clean, solid tournament Polyglot book for classical and rapid preparation.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/gavibook.zip',
+    fileName: 'gavibook.bin',
+    category: 'gm-theory',
+  },
+  {
+    id: 'book_varied',
+    name: 'Varied Polyglot Book (varied.bin)',
+    description: 'Wide-spectrum opening book sampling diverse ECO codes for engine matches.',
+    sizeLabel: 'ZIP (.bin)',
+    url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/varied.zip',
+    fileName: 'varied.bin',
+    category: 'variety',
+  },
 ];
 
 export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
@@ -525,6 +675,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://stockfishchess.org',
     assetKeyword: 'windows-x86-64',
     cpuHint: 'x86-64 / AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['stockfish'],
   },
   {
@@ -535,6 +687,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://lczero.org',
     assetKeyword: 'windows',
     cpuHint: 'GPU / CPU',
+    style: 'gpu-neural',
+    cpuArch: 'gpu',
     requiresWeights: true,
     aliases: ['lc0', 'leela'],
   },
@@ -546,6 +700,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/gab8192/Obsidian',
     assetKeyword: 'avx2',
     cpuHint: 'AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['obsidian'],
   },
   {
@@ -556,6 +712,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/jhonnold/berserk',
     assetKeyword: 'avx2',
     cpuHint: 'AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['berserk'],
   },
   {
@@ -566,6 +724,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/Matthies/RubiChess',
     assetKeyword: 'rubichess',
     cpuHint: 'x86-64',
+    style: 'nnue',
+    cpuArch: 'x86-64',
     aliases: ['rubichess'],
   },
   {
@@ -576,6 +736,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/PGG106/Alexandria',
     assetKeyword: 'avx2',
     cpuHint: 'AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['alexandria'],
   },
   {
@@ -586,6 +748,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/lucametehau/CloverEngine',
     assetKeyword: 'avx2',
     cpuHint: 'AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['clover'],
   },
   {
@@ -596,6 +760,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/Ciekce/Stormphrax',
     assetKeyword: 'avx2',
     cpuHint: 'AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
     aliases: ['stormphrax'],
   },
   {
@@ -606,13 +772,394 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     homepage: 'https://github.com/TerjeKir/weiss',
     assetKeyword: 'windows',
     cpuHint: 'x86-64',
+    style: 'classical',
+    cpuArch: 'x86-64',
     aliases: ['weiss'],
   },
+  {
+    id: 'eng_viridithas',
+    name: 'Viridithas (Rust NNUE)',
+    description: 'Top-tier Rust NNUE chess engine with aggressive search & high CCRL rating (~3590+).',
+    repo: 'cosmobobak/viridithas',
+    homepage: 'https://github.com/cosmobobak/viridithas',
+    assetKeyword: 'win-x86-64-v3',
+    cpuHint: 'x86-64 AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
+    aliases: ['viridithas'],
+  },
+  {
+    id: 'eng_seer',
+    name: 'Seer (NNUE)',
+    description: 'Original C++ NNUE engine with distinctive positional understanding (CCRL ~3530+).',
+    repo: 'connormcmonigle/seer-nnue',
+    homepage: 'https://github.com/connormcmonigle/seer-nnue',
+    assetKeyword: 'avx2_popcnt',
+    cpuHint: 'x86-64 AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
+    aliases: ['seer'],
+  },
+  {
+    id: 'eng_akimbo',
+    name: 'Akimbo (Rust NNUE)',
+    description: 'Fast, clean open-source Rust NNUE engine (CCRL ~3450+).',
+    repo: 'jw1912/akimbo',
+    homepage: 'https://github.com/jw1912/akimbo',
+    assetKeyword: 'avx2.exe',
+    cpuHint: 'x86-64 AVX2',
+    style: 'nnue',
+    cpuArch: 'avx2',
+    aliases: ['akimbo'],
+  },
 ];
+
+export function validateCustomGithubRepo(
+  raw: string
+): { ok: true; repo: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'GitHub repository cannot be empty (expected owner/repo).' };
+  }
+  const cleaned = trimmed
+    .replace(/^https?:\/\/(?:www\.)?github\.com\//i, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '');
+
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)) {
+    return {
+      ok: false,
+      error: 'Invalid GitHub repository format. Use owner/repo (e.g. official-stockfish/Stockfish).',
+    };
+  }
+  const [owner, repo] = cleaned.split('/');
+  if (
+    !owner ||
+    !repo ||
+    owner === '.' ||
+    repo === '.' ||
+    owner === '..' ||
+    repo === '..' ||
+    owner.includes('..') ||
+    repo.includes('..')
+  ) {
+    return {
+      ok: false,
+      error: 'Invalid GitHub repository path segments.',
+    };
+  }
+  return { ok: true, repo: `${owner}/${repo}` };
+}
+
+export function validateCustomPgnUrl(
+  raw: string
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'Please enter a PGN or ZIP URL.' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Invalid URL. Enter a valid http:// or https:// URL.' };
+  }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+    return { ok: false, error: 'Only http:// and https:// URLs are supported.' };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+export function deriveCustomPgnTitleFromUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./i, '') || 'custom';
+    const rawSeg = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() || '')
+      .replace(/\.(?:pgn|zip)$/i, '')
+      .trim();
+    const queryHint = parsed.search
+      ? `_${parsed.search.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 16)}`
+      : '';
+    const stem = rawSeg || 'archive';
+    return `${host}_${stem}${queryHint}`.replace(/^_+|_+$/g, '') || 'custom_pgn';
+  } catch {
+    return 'custom_pgn';
+  }
+}
+
+function safeCodePoint(code: number): string {
+  return Number.isFinite(code) && code >= 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff)
+    ? String.fromCodePoint(code)
+    : '';
+}
+
+function decodeHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_m, dec) => safeCodePoint(Number(dec)))
+    .replace(/&#x([0-9a-f]+);/gi, (_m, hex) => safeCodePoint(Number.parseInt(hex, 16)));
+}
+
+function formatPgnMentorStem(stem: string): string {
+  return stem
+    .replace(/[_-]+/g, ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function parsePgnMentorHtml(html: string): {
+  players: PgnMentorEntry[];
+  openings: PgnMentorEntry[];
+  tournaments: PgnMentorEntry[];
+} {
+  const players: PgnMentorEntry[] = [];
+  const openings: PgnMentorEntry[] = [];
+  const tournaments: PgnMentorEntry[] = [];
+  const seenUrls = new Set<string>();
+  const seenIds = new Set<string>();
+
+  const anchorRe = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>((?:(?!<a\b)[\s\S])*?)<\/a>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = anchorRe.exec(html)) !== null) {
+    const rawHref = (match[1] ?? '').trim();
+    if (!rawHref) continue;
+
+    let resolved: URL;
+    try {
+      resolved = new URL(rawHref, 'https://www.pgnmentor.com/');
+    } catch {
+      continue;
+    }
+
+    if (
+      resolved.protocol !== 'https:' &&
+      resolved.protocol !== 'http:'
+    ) {
+      continue;
+    }
+    if (!/(?:^|\.)pgnmentor\.com$/i.test(resolved.hostname)) {
+      continue;
+    }
+
+    const pathMatch = resolved.pathname.match(
+      /\/(players|openings|events|tournaments)\/([^/]+\.(zip|pgn))$/i
+    );
+    if (!pathMatch) continue;
+
+    const rawSection = pathMatch[1].toLowerCase();
+    let fileName = pathMatch[2];
+    try {
+      fileName = decodeURIComponent(pathMatch[2]);
+    } catch {
+      fileName = pathMatch[2];
+    }
+    const ext = pathMatch[3].toUpperCase();
+    const section: PgnMentorEntry['section'] =
+      rawSection === 'players'
+        ? 'players'
+        : rawSection === 'openings'
+          ? 'openings'
+          : 'tournaments';
+
+    const resolvedUrl = resolved.toString();
+    const urlKey = resolvedUrl.toLowerCase();
+    if (seenUrls.has(urlKey)) continue;
+    seenUrls.add(urlKey);
+
+    const rawLinkText = decodeHtmlEntities((match[2] ?? '').replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    const fileStem = fileName.replace(/\.(?:zip|pgn)$/i, '');
+    const isGenericText =
+      !rawLinkText || /^(?:download|pgn|zip|file|games?)$/i.test(rawLinkText);
+    const title = isGenericText ? formatPgnMentorStem(fileStem) || fileStem : rawLinkText;
+
+    // Look ahead slightly for nearby size/game count hints
+    const afterStart = match.index + match[0].length;
+    const afterChunk = html.slice(afterStart, afterStart + 180);
+    const boundedChunk = afterChunk.split(/<(?:a\b|\/tr\b|\/li\b|\/p\b|\/div\b)/i)[0] ?? '';
+    const cleanAfter = decodeHtmlEntities(boundedChunk.replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
+    const hintMatch = cleanAfter.match(
+      /(\d[\d,]*\s+games?|\d+(?:\.\d+)?\s*(?:KB|MB|GB))/i
+    );
+    const sizeLabel = hintMatch ? `${hintMatch[1]} (${ext})` : ext;
+
+    const sectionLabel =
+      section === 'players'
+        ? 'Player'
+        : section === 'openings'
+          ? 'Opening'
+          : 'Tournament';
+
+    const baseId = `pgnmentor_${section}_${fileStem.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    let entryId = baseId;
+    let suffix = 2;
+    while (seenIds.has(entryId)) {
+      entryId = `${baseId}_${suffix++}`;
+    }
+    seenIds.add(entryId);
+
+    const entry: PgnMentorEntry = {
+      id: entryId,
+      title,
+      description: `PGN Mentor ${sectionLabel} archive (${fileName})`,
+      sizeLabel,
+      url: resolvedUrl,
+      section,
+    };
+
+    if (section === 'players') players.push(entry);
+    else if (section === 'openings') openings.push(entry);
+    else tournaments.push(entry);
+  }
+
+  return { players, openings, tournaments };
+}
+
+export function inferPolyglotBookCategory(
+  name: string
+): 'gm-theory' | 'tournament' | 'club' | 'variety' {
+  const lower = name.toLowerCase();
+  if (/(?:gm\s*2\d{3}|gm2\d{3}|super|elite|gavibook|theory|2600|2700|2530)/.test(lower)) {
+    return 'gm-theory';
+  }
+  if (/(?:variet|daring|gambit|maverick|offbeat|creative|sparring|fun|weird)/.test(lower)) {
+    return 'variety';
+  }
+  if (/(?:club|2400|elo2400|rodent|fruit|starter|basic|human|practical)/.test(lower)) {
+    return 'club';
+  }
+  return 'tournament';
+}
+
+export function parseDonnaBooksTree(json: unknown): HubCatalog['books'] {
+  if (!json || typeof json !== 'object') return [];
+  const tree = (json as { tree?: unknown }).tree;
+  if (!Array.isArray(tree)) return [];
+
+  const books: HubCatalog['books'] = [];
+  for (const item of tree) {
+    if (!item || typeof item !== 'object') continue;
+    const entry = item as { path?: unknown; type?: unknown; size?: unknown };
+    if (typeof entry.path !== 'string') continue;
+    if (typeof entry.type === 'string' && entry.type !== 'blob') continue;
+    if (!/\.bin$/i.test(entry.path)) continue;
+
+    const fileName = path.posix.basename(entry.path);
+    const stem = fileName.replace(/\.bin$/i, '');
+    const encodedPath = entry.path
+      .split('/')
+      .filter(Boolean)
+      .map((seg) => encodeURIComponent(seg))
+      .join('/');
+    const sizeLabel =
+      typeof entry.size === 'number' && entry.size > 0
+        ? `${formatBytesCompact(entry.size)} (.bin)`
+        : '.bin';
+
+    books.push({
+      id: `book_donna_${fileName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+      name: `${stem} (${fileName})`,
+      description: `Polyglot opening book from michaeldv/donna_opening_books (${fileName}).`,
+      sizeLabel,
+      url: `https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/${encodedPath}`,
+      fileName,
+      category: inferPolyglotBookCategory(fileName),
+    });
+  }
+  return books;
+}
+
+export function parsePolyglotReleaseAssets(json: unknown): HubCatalog['books'] {
+  if (!json || typeof json !== 'object') return [];
+  const releases = Array.isArray(json) ? json : [json];
+  const books: HubCatalog['books'] = [];
+  const seenFiles = new Set<string>();
+
+  for (const rel of releases) {
+    if (!rel || typeof rel !== 'object') continue;
+    const assets = (rel as { assets?: unknown }).assets;
+    if (!Array.isArray(assets)) continue;
+
+    for (const rawAsset of assets) {
+      if (!rawAsset || typeof rawAsset !== 'object') continue;
+      const asset = rawAsset as {
+        name?: unknown;
+        browser_download_url?: unknown;
+        size?: unknown;
+      };
+      if (typeof asset.name !== 'string' || typeof asset.browser_download_url !== 'string') {
+        continue;
+      }
+      if (!/\.(?:zip|bin)$/i.test(asset.name)) continue;
+
+      const isZip = /\.zip$/i.test(asset.name);
+      const fileName = asset.name.replace(/\.zip$/i, '.bin');
+      const key = fileName.toLowerCase();
+      if (seenFiles.has(key)) continue;
+      seenFiles.add(key);
+
+      const stem = fileName.replace(/\.bin$/i, '');
+      const sizeLabel =
+        typeof asset.size === 'number' && asset.size > 0
+          ? `${formatBytesCompact(asset.size)} (${isZip ? 'ZIP' : '.bin'})`
+          : isZip
+            ? 'ZIP (.bin)'
+            : '.bin';
+
+      books.push({
+        id: `book_cw_${fileName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`,
+        name: `${stem} (${fileName})`,
+        description: `Polyglot opening book from ChrisWhittington/polyglot-books (${asset.name}).`,
+        sizeLabel,
+        url: asset.browser_download_url,
+        fileName,
+        category: inferPolyglotBookCategory(fileName),
+      });
+    }
+  }
+  return books;
+}
+
+export function mergeDynamicPolyglotBooks(
+  curated: HubCatalog['books'],
+  discovered: HubCatalog['books']
+): HubCatalog['books'] {
+  const result: HubCatalog['books'] = [];
+  const seen = new Set<string>();
+
+  for (const book of curated) {
+    const key = book.fileName.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(book);
+  }
+  for (const book of discovered) {
+    const key = book.fileName.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(book);
+  }
+  return result;
+}
 
 export async function fetchOpenSourceCatalog(): Promise<HubCatalog> {
   const twicIssues: HubCatalog['twicIssues'] = [];
   const broadcasts: HubCatalog['broadcasts'] = [];
+  let pgnMentorPlayers: PgnMentorEntry[] = [];
+  let pgnMentorOpenings: PgnMentorEntry[] = [];
+  let pgnMentorTournaments: PgnMentorEntry[] = [];
+  let pgnMentorIsFallback = false;
 
   // 1. Discover latest TWIC issues dynamically (non-blocking fallback if unreachable)
   try {
@@ -639,7 +1186,7 @@ export async function fetchOpenSourceCatalog(): Promise<HubCatalog> {
 
   // 2. Discover recent official Lichess Elite Broadcast tournaments
   try {
-    const bBuf = await fetchBufferWithTimeout('https://lichess.org/api/broadcast?nb=8', 7000);
+    const bBuf = await fetchBufferWithTimeout('https://lichess.org/api/broadcast?nb=25', 7000);
     const lines = bBuf
       .toString('utf-8')
       .split(/\r?\n/)
@@ -663,11 +1210,77 @@ export async function fetchOpenSourceCatalog(): Promise<HubCatalog> {
     // ignore offline broadcast fetch
   }
 
+  // 3. Dynamically parse PGN Mentor exhaustive catalog + GitHub Polyglot book repos in parallel
+  const [pgnMentorRes, donnaRes, cwRes] = await Promise.allSettled([
+    fetchBufferWithTimeout('https://www.pgnmentor.com/files.html', 9000),
+    fetchBufferWithTimeout(
+      'https://api.github.com/repos/michaeldv/donna_opening_books/git/trees/master?recursive=1',
+      6000
+    ),
+    fetchBufferWithTimeout(
+      'https://api.github.com/repos/ChrisWhittington/polyglot-books/releases/latest',
+      6000
+    ),
+  ]);
+
+  if (pgnMentorRes.status === 'fulfilled') {
+    try {
+      const parsed = parsePgnMentorHtml(pgnMentorRes.value.toString('utf-8'));
+      if (parsed.players.length + parsed.openings.length + parsed.tournaments.length > 0) {
+        pgnMentorPlayers = parsed.players;
+        pgnMentorOpenings = parsed.openings;
+        pgnMentorTournaments = parsed.tournaments;
+      } else {
+        pgnMentorIsFallback = true;
+      }
+    } catch {
+      pgnMentorIsFallback = true;
+    }
+  } else {
+    pgnMentorIsFallback = true;
+  }
+
+  if (pgnMentorIsFallback) {
+    pgnMentorPlayers = CURATED_CLASSIC_COLLECTIONS.map((col) => ({
+      ...col,
+      section: 'players' as const,
+    }));
+  }
+
+  const discoveredBooks: HubCatalog['books'] = [];
+  if (donnaRes.status === 'fulfilled') {
+    try {
+      const json = JSON.parse(donnaRes.value.toString('utf-8'));
+      discoveredBooks.push(...parseDonnaBooksTree(json));
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  if (cwRes.status === 'fulfilled') {
+    try {
+      const json = JSON.parse(cwRes.value.toString('utf-8'));
+      discoveredBooks.push(...parsePolyglotReleaseAssets(json));
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+
+  const books =
+    discoveredBooks.length > 0
+      ? mergeDynamicPolyglotBooks(CURATED_FREE_BOOKS, discoveredBooks)
+      : CURATED_FREE_BOOKS;
+  const booksSource: 'github' | 'fallback' = discoveredBooks.length > 0 ? 'github' : 'fallback';
+
   return {
     twicIssues,
     broadcasts,
     classicCollections: CURATED_CLASSIC_COLLECTIONS,
-    books: CURATED_FREE_BOOKS,
+    pgnMentorPlayers,
+    pgnMentorOpenings,
+    pgnMentorTournaments,
+    pgnMentorIsFallback,
+    booksSource,
+    books,
     engines: CURATED_FREE_ENGINES,
   };
 }
@@ -680,26 +1293,44 @@ export async function downloadAndInstallPgn(params: {
   onProgress?: (percent: number, status: string) => void;
 }) {
   const { url, title, dbEngine, signal, onProgress } = params;
+  const urlValidation = validateCustomPgnUrl(url);
+  if (!urlValidation.ok) {
+    return { ok: false, error: urlValidation.error };
+  }
+  const validatedUrl = urlValidation.url;
+  const effectiveTitle = title.trim() || deriveCustomPgnTitleFromUrl(validatedUrl);
+
   const pgnDir = path.join(getHubStorageRoot(), 'pgn');
   fs.mkdirSync(pgnDir, { recursive: true });
 
-  const safeBase = title.replace(/[^a-z0-9._-]+/gi, '_').slice(0, 60) || 'downloaded';
-  const pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
+  let safeBase = effectiveTitle.replace(/[^a-z0-9._-]+/gi, '_').slice(0, 60) || 'downloaded';
+  let pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
+  const existingOwner = loadHubManifest().find(
+    (m) => m.kind === 'pgn' && m.filePath && path.resolve(m.filePath) === path.resolve(pgnFilePath)
+  );
+  if (
+    (existingOwner && existingOwner.id !== validatedUrl) ||
+    (!existingOwner && fs.existsSync(pgnFilePath))
+  ) {
+    const urlHash = crypto.createHash('sha1').update(validatedUrl).digest('hex').slice(0, 6);
+    safeBase = `${safeBase.slice(0, 53)}_${urlHash}`;
+    pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
+  }
 
-  const ownController = signal ? null : registerHubController(url);
+  const ownController = signal ? null : registerHubController(validatedUrl);
   const activeSignal = signal ?? ownController!.signal;
 
   try {
-    onProgress?.(5, `Downloading ${title}...`);
-    const data = await fetchBufferWithTimeout(url, 60000, {
+    onProgress?.(5, `Downloading ${effectiveTitle}...`);
+    const data = await fetchBufferWithTimeout(validatedUrl, 60000, {
       signal: activeSignal,
       onBytes: (received, total) => {
         const pct = total
           ? 5 + Math.min(45, Math.round((received / total) * 45))
           : Math.min(48, 5 + Math.round(received / (256 * 1024)));
         const label = total
-          ? `Downloading ${title}... (${formatBytesCompact(received)} / ${formatBytesCompact(total)})`
-          : `Downloading ${title}... (${formatBytesCompact(received)})`;
+          ? `Downloading ${effectiveTitle}... (${formatBytesCompact(received)} / ${formatBytesCompact(total)})`
+          : `Downloading ${effectiveTitle}... (${formatBytesCompact(received)})`;
         onProgress?.(pct, label);
       },
     });
@@ -708,7 +1339,7 @@ export async function downloadAndInstallPgn(params: {
       return { ok: false, canceled: true, error: 'Download cancelled.' };
     }
 
-    if (url.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
+    if (validatedUrl.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
       onProgress?.(55, 'Extracting PGN archive...');
       const entries = extractZipEntries(data);
       const pgnEntry = entries.find((e) => e.fileName.toLowerCase().endsWith('.pgn'));
@@ -724,10 +1355,10 @@ export async function downloadAndInstallPgn(params: {
     const imported = await dbEngine.importPgnFile(pgnFilePath);
     if (imported.ok) {
       upsertHubManifestEntry({
-        id: url,
+        id: validatedUrl,
         kind: 'pgn',
-        title,
-        url,
+        title: effectiveTitle,
+        url: validatedUrl,
         filePath: pgnFilePath,
         sizeBytes: getPathSizeBytes(pgnFilePath),
         installedAt: Date.now(),
@@ -748,7 +1379,7 @@ export async function downloadAndInstallPgn(params: {
     }
     throw err;
   } finally {
-    if (ownController) clearHubController(url, ownController);
+    if (ownController) clearHubController(validatedUrl, ownController);
   }
 }
 
@@ -911,6 +1542,12 @@ export async function downloadAndInstallEngine(params: {
   versionTag?: string;
 }> {
   const { id, name, repo, assetKeyword, signal, onProgress } = params;
+  const repoValidation = validateCustomGithubRepo(repo);
+  if (!repoValidation.ok) {
+    return { ok: false, error: repoValidation.error };
+  }
+  const validatedRepo = repoValidation.repo;
+
   const engDir = path.join(getHubStorageRoot(), 'engines', id.replace(/[^a-z0-9_-]/gi, '_'));
   const ownController = signal ? null : registerHubController(id);
   const activeSignal = signal ?? ownController!.signal;
@@ -919,7 +1556,7 @@ export async function downloadAndInstallEngine(params: {
     onProgress?.(5, `Checking latest release for ${name}...`);
 
     const releaseBuf = await fetchBufferWithTimeout(
-      `https://api.github.com/repos/${repo}/releases/latest`,
+      `https://api.github.com/repos/${validatedRepo}/releases/latest`,
       15000,
       { signal: activeSignal }
     );
@@ -934,7 +1571,7 @@ export async function downloadAndInstallEngine(params: {
     if (!preferred) {
       return {
         ok: false,
-        error: `No compatible Windows binary asset found in ${repo} (${release.tag_name ?? 'latest'}).`,
+        error: `No compatible Windows binary asset found in ${validatedRepo} (${release.tag_name ?? 'latest'}).`,
       };
     }
 

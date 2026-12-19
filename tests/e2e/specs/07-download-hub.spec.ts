@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { launchShamata } from '../fixtures/electronApp';
 
 test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
-  test('verifies canonical book matching, search filter, busy modal lock, cancel flow, and Lc0 warning', async () => {
+  test('verifies canonical book matching, search filter, busy modal lock, cancel flow, Lc0 warning, and dynamic filters/custom forms', async () => {
     const session = await launchShamata({
       hudLabel: 'Download Hub Audit',
       viewport: { width: 1280, height: 720 },
@@ -16,9 +16,13 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
         const g = globalThis as unknown as {
           __hubCancelCount: number;
           __hubResolveDownload: ((val: unknown) => void) | null;
+          __hubPgnCalls: Array<{ url: string; title: string }>;
+          __hubEngineCalls: Array<{ id: string; name: string; repo: string; assetKeyword: string }>;
         };
         g.__hubCancelCount = 0;
         g.__hubResolveDownload = null;
+        g.__hubPgnCalls = [];
+        g.__hubEngineCalls = [];
 
         ipcMain.removeHandler('hub:fetchCatalog');
         ipcMain.handle('hub:fetchCatalog', async () => ({
@@ -31,8 +35,45 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
               isFallback: true,
             },
           ],
-          broadcasts: [],
+          broadcasts: [
+            {
+              id: 'tata-2026',
+              name: 'Tata Steel Masters 2026',
+              slug: 'tata-steel-2026',
+              url: 'https://lichess.org/api/broadcast/tata-2026.pgn',
+            },
+          ],
           classicCollections: [],
+          pgnMentorPlayers: [
+            {
+              id: 'pm_carlsen',
+              title: 'Magnus Carlsen (Mentor)',
+              description: 'PGN Mentor Player archive (Carlsen.zip)',
+              sizeLabel: '1.8 MB (ZIP)',
+              url: 'https://www.pgnmentor.com/players/Carlsen.zip',
+              section: 'players',
+            },
+          ],
+          pgnMentorOpenings: [
+            {
+              id: 'pm_najdorf',
+              title: 'Sicilian Najdorf (Mentor)',
+              description: 'PGN Mentor Opening archive (SicilianNajdorf.pgn)',
+              sizeLabel: '850 games (PGN)',
+              url: 'https://www.pgnmentor.com/openings/SicilianNajdorf.pgn',
+              section: 'openings',
+            },
+          ],
+          pgnMentorTournaments: [
+            {
+              id: 'pm_candidates',
+              title: 'Candidates 2024 (Mentor)',
+              description: 'PGN Mentor Tournament archive (Candidates2024.pgn)',
+              sizeLabel: '56 games (PGN)',
+              url: 'https://www.pgnmentor.com/tournaments/Candidates2024.pgn',
+              section: 'tournaments',
+            },
+          ],
           books: [
             {
               id: 'book_alpha_master',
@@ -52,8 +93,29 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
               fileName: 'AlphaVariety.bin',
               category: 'variety',
             },
+            {
+              id: 'book_gm_elite',
+              name: 'GM2600 Super-Elite Book (gm2600.bin)',
+              description: 'Super-grandmaster opening theory book.',
+              sizeLabel: '0.2 MB (ZIP)',
+              url: 'https://example.test/gm2600.zip',
+              fileName: 'gm2600.bin',
+              category: 'gm-theory',
+            },
           ],
           engines: [
+            {
+              id: 'eng_stockfish',
+              name: 'Stockfish (Latest Open-Source)',
+              description: 'World #1 classical NNUE chess engine.',
+              repo: 'official-stockfish/Stockfish',
+              homepage: 'https://stockfishchess.org',
+              assetKeyword: 'windows-x86-64',
+              cpuHint: 'x86-64 / AVX2',
+              style: 'nnue',
+              cpuArch: 'avx2',
+              aliases: ['stockfish'],
+            },
             {
               id: 'eng_lc0',
               name: 'Leela Chess Zero (Lc0)',
@@ -62,8 +124,22 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
               homepage: 'https://lczero.org',
               assetKeyword: 'windows',
               cpuHint: 'GPU / CPU',
+              style: 'gpu-neural',
+              cpuArch: 'gpu',
               requiresWeights: true,
               aliases: ['lc0', 'leela'],
+            },
+            {
+              id: 'eng_weiss',
+              name: 'Weiss (UCI)',
+              description: 'Lightweight classical UCI engine.',
+              repo: 'TerjeKir/weiss',
+              homepage: 'https://github.com/TerjeKir/weiss',
+              assetKeyword: 'windows',
+              cpuHint: 'x86-64',
+              style: 'classical',
+              cpuArch: 'x86-64',
+              aliases: ['weiss'],
             },
           ],
         }));
@@ -85,6 +161,12 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
           ],
         }));
 
+        ipcMain.removeHandler('hub:downloadPgn');
+        ipcMain.handle('hub:downloadPgn', async (_evt, payload: { url: string; title: string }) => {
+          g.__hubPgnCalls.push(payload);
+          return { ok: true, sources: [], totalAll: 0 };
+        });
+
         ipcMain.removeHandler('hub:downloadBook');
         ipcMain.handle('hub:downloadBook', async () => {
           return new Promise((resolve) => {
@@ -96,6 +178,27 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
             }, 5000);
           });
         });
+
+        ipcMain.removeHandler('hub:downloadEngine');
+        ipcMain.handle(
+          'hub:downloadEngine',
+          async (
+            _evt,
+            payload: { id: string; name: string; repo: string; assetKeyword: string }
+          ) => {
+            g.__hubEngineCalls.push(payload);
+            return {
+              ok: true,
+              engine: {
+                id: payload.id,
+                name: payload.name,
+                path: `C:\\mock\\.shamata-downloads\\engines\\${payload.id}\\engine.exe`,
+                author: 'Mock',
+                uciOptions: [],
+              },
+            };
+          }
+        );
 
         ipcMain.removeHandler('hub:cancel');
         ipcMain.handle('hub:cancel', async () => {
@@ -117,8 +220,46 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
       const dialog = page.getByRole('dialog', { name: /Download Hub/i });
       await expect(dialog).toBeVisible();
 
+      // PGN Tab: verify PGN source dropdown filtering
+      const pgnSourceSelect = dialog.getByTestId('hub-pgn-source-select');
+      await expect(pgnSourceSelect).toBeVisible();
+      await pgnSourceSelect.selectOption('pgn-mentor-openings');
+      await expect(dialog.getByText('Sicilian Najdorf (Mentor)')).toBeVisible();
+      await expect(dialog.getByText('This Week in Chess #1650 (PGN)')).toHaveCount(0);
+
+      await pgnSourceSelect.selectOption('pgn-mentor-tournaments');
+      await expect(dialog.getByText('Candidates 2024 (Mentor)')).toBeVisible();
+      await expect(dialog.getByText('Sicilian Najdorf (Mentor)')).toHaveCount(0);
+
+      await pgnSourceSelect.selectOption('broadcasts');
+      await expect(dialog.getByText('Tata Steel Masters 2026')).toBeVisible();
+
+      await pgnSourceSelect.selectOption('all');
+      await expect(dialog.getByText('Magnus Carlsen (Mentor)')).toBeVisible();
+
+      // PGN Tab: verify custom PGN/ZIP URL form
+      const customPgnForm = dialog.getByTestId('hub-custom-pgn-form');
+      await customPgnForm.locator('input').nth(0).fill('https://example.org/events/zurich1953.pgn');
+      await customPgnForm.locator('button[type="submit"]').click();
+      await expect(customPgnForm.locator('input').nth(0)).toHaveValue('');
+      const pgnCalls = await electronApp.evaluate(
+        () => (globalThis as unknown as { __hubPgnCalls: Array<{ url: string; title: string }> }).__hubPgnCalls
+      );
+      expect(pgnCalls).toHaveLength(1);
+      expect(pgnCalls[0]).toEqual({
+        url: 'https://example.org/events/zurich1953.pgn',
+        title: 'example.org_zurich1953',
+      });
+
       // Switch to Opening Books tab
       await dialog.getByRole('button', { name: /Openingsboeken|Opening Books/i }).click();
+
+      // Verify Book category dropdown
+      const bookCatSelect = dialog.getByTestId('hub-book-category-select');
+      await bookCatSelect.selectOption('gm-theory');
+      await expect(dialog.getByText('GM2600 Super-Elite Book (gm2600.bin)')).toBeVisible();
+      await expect(dialog.getByText('Alpha Master Book (alpha.bin)')).toHaveCount(0);
+      await bookCatSelect.selectOption('all');
 
       // Verify canonical matching: Alpha Master is installed, Alpha Variety is NOT (same first word!)
       await expect(dialog.getByText('Alpha Master Book (alpha.bin)')).toBeVisible();
@@ -149,12 +290,50 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
       );
       expect(cancelCount).toBe(1);
 
-      // Verify Lc0 weights badge is visible on Engines tab
+      // Engines tab: verify style & CPU dropdowns, Lc0 weights badge, and custom owner/repo form
       await searchInput.fill('');
       await dialog.getByRole('button', { name: /UCI Engines/i }).click();
       await expect(dialog.getByText(/Weights \(\.pb\.gz\)/i)).toBeVisible();
 
-      // Escape should close modal cleanly now that nothing is busy
+      const styleSelect = dialog.getByTestId('hub-engine-style-select');
+      const cpuSelect = dialog.getByTestId('hub-engine-cpu-select');
+
+      await styleSelect.selectOption('nnue');
+      await expect(dialog.getByText('Stockfish (Latest Open-Source)')).toBeVisible();
+      await expect(dialog.getByText('Weiss (UCI)')).toHaveCount(0);
+
+      await styleSelect.selectOption('all');
+      await cpuSelect.selectOption('x86-64');
+      await expect(dialog.getByText('Stockfish (Latest Open-Source)')).toBeVisible();
+      await expect(dialog.getByText('Weiss (UCI)')).toBeVisible();
+      await expect(dialog.getByText('Leela Chess Zero (Lc0)')).toHaveCount(0);
+
+      await cpuSelect.selectOption('gpu');
+      await expect(dialog.getByText('Leela Chess Zero (Lc0)')).toBeVisible();
+
+      const customEngineForm = dialog.getByTestId('hub-custom-engine-form');
+      await customEngineForm.locator('input').nth(0).fill('https://github.com/gab8192/Obsidian.git');
+      await customEngineForm.locator('input').nth(1).fill('avx2');
+      await customEngineForm.locator('button[type="submit"]').click();
+      await expect(dialog.getByText(/ready to use|klaar voor gebruik/i)).toBeVisible();
+      const engCalls = await electronApp.evaluate(
+        () =>
+          (
+            globalThis as unknown as {
+              __hubEngineCalls: Array<{ id: string; name: string; repo: string; assetKeyword: string }>;
+            }
+          ).__hubEngineCalls
+      );
+      expect(engCalls).toHaveLength(1);
+      expect(engCalls[0]).toMatchObject({
+        id: 'custom_gab8192_obsidian',
+        repo: 'gab8192/Obsidian',
+        assetKeyword: 'avx2',
+      });
+
+      // Wait for busy state to clear and focus dialog before pressing Escape
+      await expect(dialog.getByRole('button', { name: /^(Annuleren|Cancel)$/i })).toHaveCount(0);
+      await dialog.getByRole('button', { name: /UCI Engines/i }).click();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
     } finally {

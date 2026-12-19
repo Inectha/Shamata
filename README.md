@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.3.2-C99A5B?style=flat-square&logo=github" alt="Version 1.3.2" />
+      <img src="https://img.shields.io/badge/version-1.3.3-C99A5B?style=flat-square&logo=github" alt="Version 1.3.3" />
     </a>
     <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -13,7 +13,7 @@
     <a href="https://github.com/Inectha/Shamata/releases">
       <img src="https://img.shields.io/github/downloads/Inectha/Shamata/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
     </a>
-    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.1.0-8B6F47?style=flat-square" alt="Shamata NNUE Engine" />
+    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.0-8B6F47?style=flat-square" alt="Shamata NNUE Engine" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square" alt="MIT License" />
     </a>
@@ -39,12 +39,12 @@
 
 ## Why Shamata?
 
-**Shamata** ships ready to analyze out of the box with the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen9_p26.nnue`) and `gm2001.bin` opening book — wrapped in a calm, dockable **Warm Studio** workspace available in **Dark**, **Midnight**, **Light (Warm Parchment)**, and **Porcelain** themes, with full **English / Nederlands** bilingual support.
+**Shamata** ships ready to analyze out of the box with the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`) and `gm2001.bin` opening book — wrapped in a calm, dockable **Warm Studio** workspace available in **Dark**, **Midnight**, **Light (Warm Parchment)**, and **Porcelain** themes, with full **English / Nederlands** bilingual support.
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.2.4-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.2.4-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.3.3-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.3.3-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
 
@@ -82,7 +82,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio & Multi-Engine Analysis" />
       <br />
-      <strong>Dark Studio (Warm Default) &amp; Live Engine</strong> — Bundled Shamata NNUE 0.1.0, Top-3 board arrows, WDL bars &amp; nested <code>[A]/[A1]</code> variations.
+      <strong>Dark Studio (Warm Default) &amp; Live Engine</strong> — Bundled Shamata NNUE 0.2.0, Top-3 board arrows, WDL bars &amp; nested <code>[A]/[A1]</code> variations.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio (Warm Parchment) & Variation Picker" />
@@ -145,7 +145,7 @@
 ## Key Capabilities
 
 ### Multi-Engine UCI, Broadcast Studio &amp; Cloud Analysis
-- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.1.0**, Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
+- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.0**, Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
 - **Broadcast Studio &amp; Move Story:** Translates live `SHAMATA_JSON` telemetry into human commentary comparing Objective vs. Human Practical WDL with Top-3 Risk badges.
 - **Hardware-Aware Auto-Tune:** Automatically detects CPU cores, RAM, and engine type (`CPU/NNUE` vs. `GPU/Neural`) to configure optimal `Threads`, `Hash`, and online `Move Overhead` in one click.
 - **Cloud Engines &amp; Tablebases:** Integrated **Lichess Cloud**, **ChessDB Opening/Endgame Cloud**, and **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
@@ -192,7 +192,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.2.0-win-x64.exe`** (recommended) or **`Shamata-1.2.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata/releases/latest)**.
+1. Download **`Shamata-Setup-1.3.3-win-x64.exe`** (recommended) or **`Shamata-1.3.3-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata/releases/latest)**.
 2. Run the installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

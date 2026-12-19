@@ -21,7 +21,8 @@ Het script rapporteert `Audit Warnings (0) - CLEAN` wanneer alle basiscontroles,
 4. **Auto-Updater:** `electron/updater.ts` ondersteunt zowel NSIS `.exe` als portable `.zip`, met pre-check op schrijfrechten en foutlogging in `%TEMP%\shamata-update-last.log` (zowel vanuit PowerShell als Node `catch`).
 5. **Windows `.pgn`:** `package.json` bevat `fileAssociations` (`.pgn`) + `nsis`-target; `electron/main.ts` bevat single-instance lock + CLI/IPC `.pgn` handling (met `workingDirectory` en zonder achtergebleven `pendingOpenPgnPath`); `src/App.tsx` bevat drag-and-drop overlay.
 6. **Encoding, Docs & Hygiëne:** `package.json` is clean UTF-8 (geen BOM, geen mojibake); `README.md` badge & engine-repo-link en `CHANGELOG.md` matchen met `package.json` `version`; `release/` bevat geen verouderde artifacts van eerdere versies.
-7. **Kwaliteitspoort:** `tsc --noEmit`, `tsc -p tsconfig.electron.json --noEmit`, `npm run build`, `npm test`, en `npm run dist:win`.
+7. **Design Team / Design QA Gate:** `shamata-design-lead` en `shamata-design-qa` (`.agents/skills/schaakapp-design-team/SKILL.md`) hebben bevestigd dat `src/lightTheme.css` volledige token-pariteit heeft over alle 8 thema's + `data-custom-accent`, dat `auditLayoutOverflow()` op `1280×720` en `1400×900` 0 overflow geeft en dat Playwright PNG-screenshots visueel gecontroleerd zijn zonder clipping of Light-theme defecten.
+8. **Kwaliteitspoort:** `tsc --noEmit`, `tsc -p tsconfig.electron.json --noEmit`, `npm run build`, `npm test`, en `npm run dist:win`.
 
 ## 3. Zelfverbeteringsregel
 Voeg elke nieuw gevonden release-regressie direct toe als automatische check in `.agents/skills/project-manager/scripts/pm_status.ps1` en documenteer de check hierboven zodat dezelfde fout nooit een tweede keer door de audit glipt.

@@ -740,6 +740,92 @@ export interface GameReviewSummary {
   counts: Record<PieceColor, Record<MoveClassification, number>>;
 }
 
+export interface ExtractedCommentMeta {
+  cleanText: string;
+  evalText?: string;
+  clockText?: string;
+}
+
+const PGN_COMMENT_TAG_RE = /\[\s*%(?:eval|clk|cal|csl|emt|mct)\s+[^\]]*\]/gi;
+const MATE_EVAL_TOKEN_SRC = '#(?:[+-]?M\\d+|M[+-]?\\d+|-?\\d+)';
+const INLINE_EVAL_BOUNDARY_RE = new RegExp(
+  `(?:^|\\|)\\s*\\[([+-]?\\d+(?:\\.\\d+)?|${MATE_EVAL_TOKEN_SRC})\\]`,
+  'i'
+);
+const INLINE_EVAL_ANYWHERE_RE = new RegExp(
+  `\\[([+-]\\d+(?:\\.\\d+)?|\\d+\\.\\d+|${MATE_EVAL_TOKEN_SRC})\\]`,
+  'i'
+);
+const STRIP_INLINE_EVAL_BOUNDARY_RE = new RegExp(
+  `(?:^|\\|)\\s*\\[(?:[+-]?\\d+(?:\\.\\d+)?|${MATE_EVAL_TOKEN_SRC})\\]\\s*`,
+  'gi'
+);
+const STRIP_INLINE_EVAL_ANYWHERE_RE = new RegExp(
+  `\\[(?:[+-]\\d+(?:\\.\\d+)?|\\d+\\.\\d+|${MATE_EVAL_TOKEN_SRC})\\]`,
+  'gi'
+);
+
+function normalizeEvalToken(rawToken: string): string | undefined {
+  const token = rawToken.split(',')[0]?.trim();
+  if (!token) return undefined;
+  if (/^#(?:[+-]?M\d+|M[+-]?\d+|-?\d+)$/i.test(token)) {
+    return token.replace(/m/i, 'M');
+  }
+  if (/^[+-]?\d+(?:\.\d+)?$/.test(token)) {
+    const val = Number(token);
+    if (!Number.isFinite(val)) return undefined;
+    if (Math.abs(val) < 0.005) return '0.00';
+    return `${val > 0 ? '+' : ''}${val.toFixed(2)}`;
+  }
+  return token;
+}
+
+export function extractPgnCommentMeta(raw: string | undefined): ExtractedCommentMeta {
+  const cleanText = formatDisplayComment(raw);
+  if (!raw) return { cleanText };
+
+  let evalText: string | undefined;
+  const evalTagMatch = raw.match(/\[\s*%eval\s+([^\]]+)\]/i);
+  if (evalTagMatch?.[1]) {
+    evalText = normalizeEvalToken(evalTagMatch[1]);
+  } else {
+    const withoutPgnTags = raw.replace(PGN_COMMENT_TAG_RE, '');
+    const inlineEvalMatch =
+      withoutPgnTags.match(INLINE_EVAL_BOUNDARY_RE) ??
+      withoutPgnTags.match(INLINE_EVAL_ANYWHERE_RE);
+    if (inlineEvalMatch?.[1]) {
+      evalText = normalizeEvalToken(inlineEvalMatch[1]);
+    }
+  }
+
+  let clockText: string | undefined;
+  const clkMatch = raw.match(/\[\s*%clk\s+([^\]]+)\]/i);
+  if (clkMatch?.[1]) {
+    const trimmed = clkMatch[1].trim();
+    if (trimmed) clockText = trimmed;
+  }
+
+  return {
+    cleanText,
+    ...(evalText ? { evalText } : {}),
+    ...(clockText ? { clockText } : {}),
+  };
+}
+
+export function formatDisplayComment(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(PGN_COMMENT_TAG_RE, '')
+    .replace(STRIP_INLINE_EVAL_BOUNDARY_RE, (match) =>
+      match.trimStart().startsWith('|') ? '|' : ''
+    )
+    .replace(STRIP_INLINE_EVAL_ANYWHERE_RE, '')
+    .replace(/\s*\|\s*(?:\|\s*)+/g, ' | ')
+    .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function classifyGameEvaluations(
   tree: GameTree,
   evalItems: BatchEvalResultItem[]
@@ -800,17 +886,17 @@ export function classifyGameEvaluations(
 
         const playedBest = prevEv.bestMoveUci && prevEv.bestMoveUci === node.uci;
 
-        if (node.ply <= 6 && winLoss < 3.5) {
+        if (winLoss >= 20) {
+          classification = 'blunder';
+          updatedNags = [4];
+        } else if (winLoss >= 10 && (node.ply > 6 || moverWinAfter < 42 || winLoss >= 14)) {
+          classification = 'mistake';
+          updatedNags = [2];
+        } else if (node.ply <= 6 && moverWinAfter >= 42 && winLoss < 14) {
           classification = 'book';
         } else if (playedBest && moverWinBefore >= 25 && moverWinBefore <= 75 && winLoss < 1) {
           classification = 'best';
-        } else if (winLoss >= 20) {
-          classification = 'blunder';
-          updatedNags = [4];
-        } else if (winLoss >= 10) {
-          classification = 'mistake';
-          updatedNags = [2];
-        } else if (winLoss >= 5) {
+        } else if (winLoss >= 6) {
           classification = 'inaccuracy';
           updatedNags = [6];
         } else if (playedBest || winLoss <= 1.5) {

@@ -820,6 +820,15 @@ export interface HardwareProfile {
   freeRamMb: number;
 }
 
+export interface PgnMentorEntry {
+  id: string;
+  title: string;
+  description: string;
+  sizeLabel: string;
+  url: string;
+  section: 'players' | 'openings' | 'tournaments';
+}
+
 export interface ShamataElectronAPI {
   discoverEngines: (customDir?: string) => Promise<DiscoveredEngine[]>;
   selectEngineExecutable: () => Promise<DiscoveredEngine | null>;
@@ -917,6 +926,11 @@ export interface ShamataElectronAPI {
       sizeLabel: string;
       url: string;
     }>;
+    pgnMentorPlayers?: PgnMentorEntry[];
+    pgnMentorOpenings?: PgnMentorEntry[];
+    pgnMentorTournaments?: PgnMentorEntry[];
+    pgnMentorIsFallback?: boolean;
+    booksSource?: 'github' | 'fallback';
     books: Array<{
       id: string;
       name: string;
@@ -934,6 +948,8 @@ export interface ShamataElectronAPI {
       homepage: string;
       assetKeyword: string;
       cpuHint?: string;
+      style?: 'nnue' | 'gpu-neural' | 'classical';
+      cpuArch?: 'avx2' | 'x86-64' | 'gpu';
       requiresWeights?: boolean;
       aliases?: string[];
     }>;

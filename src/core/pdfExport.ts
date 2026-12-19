@@ -5,6 +5,7 @@ import {
   type EngineMatchState,
 } from './engineMatch';
 import {
+  formatDisplayComment,
   formatVariationCode,
   getMainlineNodes,
   importPgnToTree,
@@ -261,10 +262,11 @@ function wrapDossierDocument(
   th { text-align: left; border-bottom: 1.5px solid #C99A5B; padding: 5px 6px; color: #5C554D; font-size: 10px; text-transform: uppercase; }
   td { border-bottom: 1px solid #ECE4D8; padding: 5px 6px; vertical-align: top; }
   .vuln { background: #FFF1EF; color: #96261E; font-weight: 600; }
-  .moves { font-family: Georgia, serif; font-size: 12.5px; background: #FAF7F2; border: 1px solid #E5DCCF; border-radius: 6px; padding: 12px 14px; }
+  .moves { font-family: Georgia, serif; font-size: 12.5px; line-height: 1.75; background: #FAF7F2; border: 1px solid #E5DCCF; border-radius: 6px; padding: 12px 14px; }
   .side-var { margin: 5px 0 6px 14px; padding: 4px 10px; border-left: 2.5px solid #C99A5B; background: #F4EFE6; font-size: 11.5px; border-radius: 0 4px 4px 0; }
   .var-badge { font-family: Consolas, monospace; font-size: 10px; font-weight: 700; color: #7A5826; background: #E9DEC9; padding: 1px 5px; border-radius: 3px; margin-right: 5px; }
   .comment { color: #5B5146; font-style: italic; }
+  .move-note { margin: 4px 0 8px 12px; padding: 4px 10px; border-left: 2px solid #D7C7AE; color: #4E453B; font-family: 'Segoe UI', sans-serif; font-size: 11px; line-height: 1.45; }
   .eval { font-family: Consolas, monospace; font-size: 10px; color: #876331; background: #EFE7DA; padding: 0 4px; border-radius: 3px; }
   .diagram-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
   .diagram-card { border: 1px solid #E3D9C8; background: #FAF7F2; border-radius: 6px; padding: 8px; text-align: center; break-inside: avoid; }
@@ -355,14 +357,17 @@ function renderTreeBranchHtml(
       typeof cursor.evalCp === 'number' || typeof cursor.evalMate === 'number'
         ? ` <span class="eval">${escHtml(formatEval(cursor.evalCp ?? null, cursor.evalMate ?? null))}</span>`
         : '';
-    const comStr = cursor.comment
-      ? ` <span class="comment">{${escHtml(cursor.comment)}}</span>`
+    const cleanedComment = formatDisplayComment(cursor.comment);
+    const comStr = cleanedComment
+      ? depth === 0
+        ? `<div class="move-note">${escHtml(cleanedComment)}</div>`
+        : ` <span class="comment">— ${escHtml(cleanedComment)}</span>`
       : '';
 
     parts.push(
       `${depth === 0 ? '<strong>' : ''}${escHtml(prefix)}${escHtml(cursor.san)}${escHtml(nags)}${depth === 0 ? '</strong>' : ''}${evalStr}${comStr}`
     );
-    forceNum = Boolean(cursor.comment);
+    forceNum = Boolean(cleanedComment);
 
     const parent = cursor.parentId ? tree.nodes[cursor.parentId] : undefined;
     if (
@@ -536,7 +541,7 @@ export function buildGameAnalysisPdfHtml(
                   })}
                 </div>
                 <div class="diagram-caption">${escHtml(badge)}</div>
-                ${node.comment ? `<div class="diagram-sub">${escHtml(node.comment.slice(0, 70))}</div>` : ''}
+                ${formatDisplayComment(node.comment) ? `<div class="diagram-sub">${escHtml(formatDisplayComment(node.comment).slice(0, 70))}</div>` : ''}
               </div>
             `
             )
@@ -576,7 +581,7 @@ export function buildGameAnalysisPdfHtml(
           <div class="stat-label">${isNl ? 'Geselecteerde Stelling (FEN)' : 'Featured Position (FEN)'}</div>
           <div style="font-family:Consolas,monospace;font-size:10px;word-break:break-all;">${escHtml(currentFen)}</div>
         </div>
-        ${tree.nodes[tree.rootId]?.comment ? `<div class="comment">${escHtml(tree.nodes[tree.rootId].comment!)}</div>` : ''}
+        ${formatDisplayComment(tree.nodes[tree.rootId]?.comment) ? `<div class="comment">${escHtml(formatDisplayComment(tree.nodes[tree.rootId]?.comment))}</div>` : ''}
       </div>
     </div>
 

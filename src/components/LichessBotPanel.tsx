@@ -31,7 +31,11 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { computeEngineAutotune, fetchHardwareProfile } from '../core/engineAutotune';
-import { getLichessBotPresetPatch } from '../core/lichessBotConfig';
+import {
+  ENGLISH_DEFAULT_GOODBYE_CHAT,
+  ENGLISH_DEFAULT_GREETING_CHAT,
+  getLichessBotPresetPatch,
+} from '../core/lichessBotConfig';
 import type {
   EngineConfig,
   LanguageId,
@@ -1813,6 +1817,24 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     onChange={(e) => void onUpdateConfig({ goodbyeChat: e.target.value })}
                     className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs"
                   />
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    data-testid="lichess-chat-reset-english"
+                    onClick={() =>
+                      void onUpdateConfig({
+                        greetingChat: ENGLISH_DEFAULT_GREETING_CHAT,
+                        goodbyeChat: ENGLISH_DEFAULT_GOODBYE_CHAT,
+                      })
+                    }
+                    className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[10.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>
+                      {isNl ? 'Herstel Engelse standaard' : 'Reset to English defaults'}
+                    </span>
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5">
                   <div>

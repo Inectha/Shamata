@@ -84,3 +84,163 @@ export function isHubEngineInstalled(params: {
   });
   return { installed: matched };
 }
+
+export type HubBookCategoryFilter = 'all' | 'gm-theory' | 'tournament' | 'club' | 'variety';
+export type HubEngineStyleFilter = 'all' | 'nnue' | 'gpu-neural' | 'classical';
+export type HubEngineCpuFilter = 'all' | 'avx2' | 'x86-64' | 'gpu';
+
+export function validateCustomGithubRepo(
+  raw: string
+): { ok: true; repo: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'GitHub repository cannot be empty (expected owner/repo).' };
+  }
+  const cleaned = trimmed
+    .replace(/^https?:\/\/(?:www\.)?github\.com\//i, '')
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '');
+
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(cleaned)) {
+    return {
+      ok: false,
+      error: 'Invalid GitHub repository format. Use owner/repo (e.g. official-stockfish/Stockfish).',
+    };
+  }
+  const [owner, repo] = cleaned.split('/');
+  if (
+    !owner ||
+    !repo ||
+    owner === '.' ||
+    repo === '.' ||
+    owner === '..' ||
+    repo === '..' ||
+    owner.includes('..') ||
+    repo.includes('..')
+  ) {
+    return {
+      ok: false,
+      error: 'Invalid GitHub repository path segments.',
+    };
+  }
+  return { ok: true, repo: `${owner}/${repo}` };
+}
+
+export function validateCustomPgnUrl(
+  raw: string
+): { ok: true; url: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: 'Please enter a PGN or ZIP URL.' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Invalid URL. Enter a valid http:// or https:// URL.' };
+  }
+  if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+    return { ok: false, error: 'Only http:// and https:// URLs are supported.' };
+  }
+  return { ok: true, url: parsed.toString() };
+}
+
+export function deriveCustomPgnTitleFromUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./i, '') || 'custom';
+    const rawSeg = decodeURIComponent(parsed.pathname.split('/').filter(Boolean).pop() || '')
+      .replace(/\.(?:pgn|zip)$/i, '')
+      .trim();
+    const queryHint = parsed.search
+      ? `_${parsed.search.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '').slice(0, 16)}`
+      : '';
+    const stem = rawSeg || 'archive';
+    return `${host}_${stem}${queryHint}`.replace(/^_+|_+$/g, '') || 'custom_pgn';
+  } catch {
+    return 'custom_pgn';
+  }
+}
+
+export function filterHubBooks<
+  T extends {
+    name: string;
+    description: string;
+    fileName: string;
+    category: 'gm-theory' | 'tournament' | 'club' | 'variety';
+  },
+>(
+  books: T[],
+  options: { query?: string; category?: HubBookCategoryFilter }
+): T[] {
+  const q = (options.query ?? '').trim().toLowerCase();
+  const category = options.category ?? 'all';
+  return books.filter((bk) => {
+    if (category !== 'all' && bk.category !== category) return false;
+    if (q && !`${bk.name} ${bk.description} ${bk.category} ${bk.fileName}`.toLowerCase().includes(q)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+export function filterHubEngines<
+  T extends {
+    name: string;
+    description: string;
+    repo: string;
+    assetKeyword?: string;
+    cpuHint?: string;
+    style?: 'nnue' | 'gpu-neural' | 'classical';
+    cpuArch?: 'avx2' | 'x86-64' | 'gpu';
+    requiresWeights?: boolean;
+  },
+>(
+  engines: T[],
+  options: { query?: string; style?: HubEngineStyleFilter; cpu?: HubEngineCpuFilter }
+): T[] {
+  const q = (options.query ?? '').trim().toLowerCase();
+  const style = options.style ?? 'all';
+  const cpu = options.cpu ?? 'all';
+
+  return engines.filter((eng) => {
+    if (style !== 'all') {
+      const resolvedStyle =
+        eng.style ??
+        (eng.requiresWeights || /\b(lc0|leela|gpu|neural)\b/i.test(`${eng.name} ${eng.description} ${eng.cpuHint ?? ''}`)
+          ? 'gpu-neural'
+          : /\bnnue\b/i.test(`${eng.name} ${eng.description}`)
+            ? 'nnue'
+            : 'classical');
+      if (resolvedStyle !== style) return false;
+    }
+
+    if (cpu !== 'all') {
+      const hintLower = `${eng.cpuArch ?? ''} ${eng.cpuHint ?? ''} ${eng.assetKeyword ?? ''}`.toLowerCase();
+      if (cpu === 'avx2') {
+        if (eng.cpuArch !== 'avx2' && !hintLower.includes('avx2')) return false;
+      } else if (cpu === 'x86-64') {
+        if (
+          eng.cpuArch !== 'x86-64' &&
+          !hintLower.includes('x86-64') &&
+          !hintLower.includes('x86_64')
+        ) {
+          return false;
+        }
+      } else if (cpu === 'gpu') {
+        if (eng.cpuArch !== 'gpu' && !hintLower.includes('gpu')) return false;
+      }
+    }
+
+    if (
+      q &&
+      !`${eng.name} ${eng.description} ${eng.repo} ${eng.cpuHint ?? ''} ${eng.style ?? ''}`
+        .toLowerCase()
+        .includes(q)
+    ) {
+      return false;
+    }
+
+    return true;
+  });
+}

@@ -114,6 +114,12 @@ export const TRANSLATIONS = {
     editHeadersTooltip: 'Edit player names, event & result',
     treeViewTooltip: 'Variation tree view',
     columnsViewTooltip: '2-Column Grandmaster scoresheet with evaluations',
+    toggleEvalsTooltip: 'Show/hide evaluation scores',
+    toggleCommentsTooltip: 'Show/hide move comments',
+    toggleClocksTooltip: 'Show/hide move clock times',
+    collapseAllVariations: 'Collapse variations',
+    expandAllVariations: 'Expand variations',
+    pgnTagsPreserved: 'PGN tags preserved',
 
     // Eval Graph Panel
     gameFlowReview: 'Game Flow & Review',
@@ -402,6 +408,12 @@ export const TRANSLATIONS = {
     editHeadersTooltip: 'Bewerk spelersnamen, event & uitslag',
     treeViewTooltip: 'Variatieboom weergave',
     columnsViewTooltip: '2-Koloms Grootmeester-notatie met evaluaties',
+    toggleEvalsTooltip: 'Toon/verberg evaluatiescores',
+    toggleCommentsTooltip: 'Toon/verberg zetcommentaar',
+    toggleClocksTooltip: 'Toon/verberg kloktijden',
+    collapseAllVariations: 'Varianten inklappen',
+    expandAllVariations: 'Varianten uitklappen',
+    pgnTagsPreserved: 'PGN-tags behouden',
 
     // Eval Graph Panel
     gameFlowReview: 'Partijverloop & Review',

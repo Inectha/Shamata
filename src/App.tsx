@@ -138,6 +138,11 @@ import {
 } from './core/horizonExplorer';
 import { t } from './core/i18n';
 import { createDefaultLichessBotConfig } from './core/lichessBotConfig';
+import {
+  computeLichessBotSoundAction,
+  resolveFollowedBotEvalCp,
+  type LichessSoundTrackerState,
+} from './core/lichessBotSound';
 import { detectOpeningForFenSequence } from './core/openings';
 import { parseMultiGamePgnDatabase } from './core/pgnDatabase';
 import {
@@ -1246,6 +1251,7 @@ export const App: React.FC = () => {
   }));
   const [selectedLichessLiveGameId, setSelectedLichessLiveGameId] = useState<string | null>(null);
   const lastSyncedLichessMovesKeyRef = useRef<string>('');
+  const lichessSoundTrackerRef = useRef<LichessSoundTrackerState | null>(null);
 
   const [pendingModeTransition, setPendingModeTransition] = useState<{
     title: string;
@@ -1532,6 +1538,18 @@ export const App: React.FC = () => {
 
   // Auto-follow selected live Lichess Bot game on the main board when inside Lichess Bot Studio
   useEffect(() => {
+    const soundAction = computeLichessBotSoundAction({
+      activePreset,
+      activeGames: lichessBotSnapshot.activeGames,
+      recentGames: lichessBotSnapshot.recentGames,
+      selectedLiveGameId: selectedLichessLiveGameId,
+      prev: lichessSoundTrackerRef.current,
+    });
+    lichessSoundTrackerRef.current = soundAction.nextState;
+    if (soundAction.sound) {
+      playChessSound(soundAction.sound, soundEnabled);
+    }
+
     if (activePreset !== 'lichess-bot' || lichessBotSnapshot.activeGames.length === 0) {
       return;
     }
@@ -1543,7 +1561,19 @@ export const App: React.FC = () => {
       setSelectedLichessLiveGameId(targetGame.gameId);
     }
     const syncKey = `${targetGame.gameId}:${targetGame.uciMoves.join(' ')}`;
-    if (lastSyncedLichessMovesKeyRef.current === syncKey) return;
+    if (lastSyncedLichessMovesKeyRef.current === syncKey) {
+      if (targetGame.lastEvalWhiteCp !== null) {
+        const botEvalCp = targetGame.lastEvalWhiteCp;
+        setTree((prev) => {
+          const node = prev.nodes[prev.currentNodeId];
+          if (!node || node.fen !== targetGame.currentFen || node.evalCp === botEvalCp) {
+            return prev;
+          }
+          return updateNodeEvaluation(prev, node.id, botEvalCp, null);
+        });
+      }
+      return;
+    }
     lastSyncedLichessMovesKeyRef.current = syncKey;
 
     const myName =
@@ -1570,14 +1600,24 @@ export const App: React.FC = () => {
       liveTree = appendUciLineToTree(liveTree, liveTree.rootId, targetGame.uciMoves);
       liveTree = stepToEnd(liveTree);
     }
+    if (targetGame.lastEvalWhiteCp !== null) {
+      liveTree = updateNodeEvaluation(
+        liveTree,
+        liveTree.currentNodeId,
+        targetGame.lastEvalWhiteCp,
+        null
+      );
+    }
     setFlipped(targetGame.botColor === 'b');
     setTree(liveTree);
   }, [
     activePreset,
     lichessBotSnapshot.activeGames,
+    lichessBotSnapshot.recentGames,
     lichessBotSnapshot.account?.username,
     lichessBotSnapshot.config.engineName,
     selectedLichessLiveGameId,
+    soundEnabled,
   ]);
 
   useEffect(() => {
@@ -1784,6 +1824,19 @@ export const App: React.FC = () => {
         }
       });
 
+      if (evalCp === null && evalMate === null) {
+        const botEvalCp = resolveFollowedBotEvalCp({
+          activePreset,
+          activeGames: lichessBotSnapshot.activeGames,
+          selectedLiveGameId: selectedLichessLiveGameId,
+          siteHeader: tree.headers.Site,
+          currentFen,
+        });
+        if (botEvalCp !== null) {
+          evalCp = botEvalCp;
+        }
+      }
+
       return {
         engineArrows: arrows,
         threatArrow: tArrow,
@@ -1791,7 +1844,18 @@ export const App: React.FC = () => {
         primaryEvalMate: evalMate,
         primaryWdl: wdl,
       };
-    }, [tree, engineConfigs, engineStates, cloudEngines, cloudEngineStates, analysisFen]);
+    }, [
+      tree,
+      engineConfigs,
+      engineStates,
+      cloudEngines,
+      cloudEngineStates,
+      analysisFen,
+      currentFen,
+      activePreset,
+      lichessBotSnapshot.activeGames,
+      selectedLichessLiveGameId,
+    ]);
 
   /* Save Game to Personal Local Library */
   const handleSaveCurrentToLibrary = useCallback(

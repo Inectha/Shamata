@@ -16,6 +16,39 @@ const ALL_SPEEDS_DEFAULT: Record<LichessSpeedId, boolean> = {
   correspondence: false,
 };
 
+export const ENGLISH_DEFAULT_GREETING_CHAT =
+  'Hello! Good luck and have fun — powered by Shamata Chess Studio.';
+export const ENGLISH_DEFAULT_GOODBYE_CHAT = 'Thanks for the game!';
+
+const LEGACY_DUTCH_GREETING_RE =
+  /^Hallo! Succes en veel plezier\s*(?:—|–|--|-)\s*aangedreven door Shamata Chess Studio\.$/;
+const LEGACY_DUTCH_GOODBYE = 'Bedankt voor de partij!';
+
+export function migrateLegacyLichessBotChat(cfg: {
+  greetingChat?: string;
+  goodbyeChat?: string;
+}): { greetingChat?: string; goodbyeChat?: string; migrated: boolean } {
+  let migrated = false;
+  let greetingChat = cfg.greetingChat;
+  let goodbyeChat = cfg.goodbyeChat;
+
+  if (typeof greetingChat === 'string' && LEGACY_DUTCH_GREETING_RE.test(greetingChat.trim())) {
+    greetingChat = ENGLISH_DEFAULT_GREETING_CHAT;
+    migrated = true;
+  }
+
+  if (typeof goodbyeChat === 'string' && goodbyeChat.trim() === LEGACY_DUTCH_GOODBYE) {
+    goodbyeChat = ENGLISH_DEFAULT_GOODBYE_CHAT;
+    migrated = true;
+  }
+
+  return {
+    ...(greetingChat !== undefined ? { greetingChat } : {}),
+    ...(goodbyeChat !== undefined ? { goodbyeChat } : {}),
+    migrated,
+  };
+}
+
 export function createDefaultLichessBotConfig(defaultEngine?: {
   id: string;
   name: string;
@@ -59,8 +92,8 @@ export function createDefaultLichessBotConfig(defaultEngine?: {
     autoMatchClock: '180+2',
     autoMatchRated: false,
     autoMatchRatingDelta: 250,
-    greetingChat: 'Hello! Good luck and have fun — powered by Shamata Chess Studio.',
-    goodbyeChat: 'Thanks for the game!',
+    greetingChat: ENGLISH_DEFAULT_GREETING_CHAT,
+    goodbyeChat: ENGLISH_DEFAULT_GOODBYE_CHAT,
     autoResignCp: null,
     autoResignPlies: 5,
     autoDrawOfferCp: null,
@@ -456,6 +489,11 @@ export function parseImportedLichessBotConfigJson(
           ? Math.max(1, Math.min(8, Math.round(raw.maxConcurrentGames)))
           : base.maxConcurrentGames,
     };
+    const chatMigration = migrateLegacyLichessBotChat(out);
+    if (chatMigration.migrated) {
+      out.greetingChat = chatMigration.greetingChat;
+      out.goodbyeChat = chatMigration.goodbyeChat;
+    }
     return out;
   } catch {
     return null;

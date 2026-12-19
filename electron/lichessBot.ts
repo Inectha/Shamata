@@ -283,6 +283,38 @@ async function replayUciMoves(
   };
 }
 
+const ENGLISH_DEFAULT_GREETING_CHAT =
+  'Hello! Good luck and have fun — powered by Shamata Chess Studio.';
+const ENGLISH_DEFAULT_GOODBYE_CHAT = 'Thanks for the game!';
+const LEGACY_DUTCH_GREETING_RE =
+  /^Hallo! Succes en veel plezier\s*(?:—|–|--|-)\s*aangedreven door Shamata Chess Studio\.$/;
+const LEGACY_DUTCH_GOODBYE = 'Bedankt voor de partij!';
+
+function migrateLegacyLichessBotChat(cfg: {
+  greetingChat?: string;
+  goodbyeChat?: string;
+}): { greetingChat?: string; goodbyeChat?: string; migrated: boolean } {
+  let migrated = false;
+  let greetingChat = cfg.greetingChat;
+  let goodbyeChat = cfg.goodbyeChat;
+
+  if (typeof greetingChat === 'string' && LEGACY_DUTCH_GREETING_RE.test(greetingChat.trim())) {
+    greetingChat = ENGLISH_DEFAULT_GREETING_CHAT;
+    migrated = true;
+  }
+
+  if (typeof goodbyeChat === 'string' && goodbyeChat.trim() === LEGACY_DUTCH_GOODBYE) {
+    goodbyeChat = ENGLISH_DEFAULT_GOODBYE_CHAT;
+    migrated = true;
+  }
+
+  return {
+    ...(greetingChat !== undefined ? { greetingChat } : {}),
+    ...(goodbyeChat !== undefined ? { goodbyeChat } : {}),
+    migrated,
+  };
+}
+
 function createDefaultConfig(defaultEnginePath: string): LichessBotConfig {
   return {
     preset: 'club',
@@ -329,8 +361,8 @@ function createDefaultConfig(defaultEnginePath: string): LichessBotConfig {
     autoMatchClock: '180+2',
     autoMatchRated: false,
     autoMatchRatingDelta: 250,
-    greetingChat: 'Hello! Good luck and have fun — powered by Shamata Chess Studio.',
-    goodbyeChat: 'Thanks for the game!',
+    greetingChat: ENGLISH_DEFAULT_GREETING_CHAT,
+    goodbyeChat: ENGLISH_DEFAULT_GOODBYE_CHAT,
     autoResignCp: null,
     autoResignPlies: 5,
     autoDrawOfferCp: null,
@@ -2159,6 +2191,7 @@ export class LichessBotService {
         account?: LichessAccountInfo | null;
         recentGames?: LichessCompletedGameRecord[];
       };
+      let needsPersist = false;
       if (raw.config && typeof raw.config === 'object') {
         this.config = {
           ...this.config,
@@ -2168,6 +2201,16 @@ export class LichessBotService {
             ...(raw.config.allowedSpeeds || {}),
           },
         };
+        const chatMigration = migrateLegacyLichessBotChat(this.config);
+        if (chatMigration.migrated) {
+          if (chatMigration.greetingChat !== undefined) {
+            this.config.greetingChat = chatMigration.greetingChat;
+          }
+          if (chatMigration.goodbyeChat !== undefined) {
+            this.config.goodbyeChat = chatMigration.goodbyeChat;
+          }
+          needsPersist = true;
+        }
       }
       if (!this.config.enginePath && this.defaultEnginePath) {
         this.config.enginePath = this.defaultEnginePath;
@@ -2177,6 +2220,9 @@ export class LichessBotService {
       }
       if (Array.isArray(raw.recentGames)) {
         this.recentGames = raw.recentGames.slice(0, 50);
+      }
+      if (needsPersist) {
+        this.savePersistedState();
       }
     } catch {
       // ignore corrupted file

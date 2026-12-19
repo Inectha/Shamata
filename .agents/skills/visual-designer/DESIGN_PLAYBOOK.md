@@ -1,0 +1,48 @@
+# Shamata Visual Designer — Geleerde Visuele Defectklassen & Ontwerp-Playbook
+
+Dit playbook legt bewezen visuele valkuilen, materiaaleisen en CSS-contracten in de **Shamata Chess App** vast als herbruikbare auditregels. Elke nieuwe visuele regressie of esthetische les uit een screenshot-audit wordt hier gedistilleerd.
+
+---
+
+## 1. CSSOM `background` Shorthand Reset-Valkuil (`ChessPieces.tsx`)
+- **Defectklasse:** Het combineren of achteraf overschrijven van de CSS-shorthand `background` in inline styles reset impliciet `backgroundPosition`, `backgroundSize` en `backgroundRepeat`. Daardoor verdwijnt de per-veld tile-variatie (`offX`, `offY`) en lijken hout- of marmervelden identiek gestempeld.
+- **Ontwerpregel:** Gebruik bij gelaagde bordtexturen altijd uitsluitend de gesplitste longhands:
+  `backgroundImage`, `backgroundSize`, `backgroundPosition`, `backgroundRepeat`. Controleer na elke wijziging in `getSquareSurfaceStyle()` via een screenshot van een leeg bord of aangrenzende velden unieke nerf/adering tonen.
+
+## 2. Ongemapte `/opacity` Hex-Klassen Breken Light Theme (`src/lightTheme.css`)
+- **Defectklasse:** `src/lightTheme.css` remapt alleen exacte Tailwind-utilityklassen (zoals `.bg-\[\#1B1A18\]`). Nieuwe hex-waarden of achtergrondklassen met opacity-suffix (zoals `bg-[#1B1A18]/98` of `bg-[#161514]/90`) worden niet geraakt en blijven als pikzwarte vlekken staan in `light`, `light_cool` en `light_sage`.
+- **Ontwerpregel:**
+  1. Hergebruik bestaande Warm Studio hex-tokens uit `src/lightTheme.css` en vermijd willekeurige `/85`, `/90`, `/98` suffixes op achtergronden.
+  2. Voeg voor elke nieuwe niet-vermijdbare hex-utility (of `/opacity` variant) direct een Light-mapping toe in `src/lightTheme.css` én tone-overrides (`cool`, `forest`, `burgundy`, `oled`, `sage`) in `src/index.css` indien nodig.
+  3. Inspecteer elk nieuw paneel of modal verplicht in `light` én `light_sage` via echte screenshots.
+
+## 3. Custom Accent Specificity-Hiërarchie (`src/index.css`)
+- **Defectklasse:** Een selector op `html[data-custom-accent="true"]` (specificity `(0,1,1)`) verliest van thema-selectors als `html[data-theme="dark"][data-tone="forest"]` (`(0,2,1)`). Daardoor werkt een gekozen custom accentkleur maar in een deel van de 8 thema's.
+- **Ontwerpregel:** Gebruik voor universele accent-overrides altijd minstens `html[data-theme][data-tone][data-custom-accent="true"]` (`(0,3,1)`) en meng transparante accentlagen met `color-mix(in srgb, var(--shamata-accent) 16%, transparent)` in plaats van hardcoded `#C99A5B`-rgba's.
+
+## 4. Organische Bordmaterialen vs. "Goedkope CSS-Strepen" (`ChessPieces.tsx`)
+- **Defectklasse:** Rechte `repeating-linear-gradient`-strepen ogen digitaal en kunstmatig op een schaakbord.
+- **Ontwerpregel:** Elk organisch materiaal (`wood`, `marble`, `slate`, `linen`, `newspaper`) gebruikt 100% offline SVG data-URI's (`320px–360px` tegels) met `feTurbulence` + `feDisplacementMap` + meervoudige Bezier-nerven/kathedraalringen/calcietaders, gecombineerd met een subtiele richtinggebonden glans (`sheen`/`polish`) en een per-veld seed-offset (`(seed * 73) % tileSize`, `(seed * 137) % tileSize`).
+
+## 5. Staunton-Contrast, Coördinaten & Eval-Bar Immuniteit
+- **Ontwerpregel:**
+  - Witte en zwarte stukken uit elke set (`atelier`, `staunty`, `tournament`, `royal_wood`, `obsidian_gold`, `nordic_frost`, `ink_print`, `custom_tint`) moeten direct op oogopslag scheiden van zowel het lichtste als het donkerste bordveld (`walnut` t/m `obsidian` en `newspaper`).
+  - Bordcoördinaten gebruiken dynamische luminantie-contrastberekening (`getContrastCoordColor`).
+  - `[data-eval-bar="true"]` behoudt in alle Light-thema's zijn echte zwart-wit polariteit (`#23201D` / `#E5DDD0`) zodat de evaluatiebalk nooit wegvalt tegen perkament-achtergronden.
+
+## 6. Move Tree "Zero Wall of Data" & Zero PGN-Tag Lekkage (`MoveTreePanel.tsx`)
+- **Defectklasse:** Doorlopende inline notatietekst met rauwe `{ [%eval 0.35] [%clk 0:04:55] }` blokken maakt lange partijen onleesbaar en overprikkelt het oog.
+- **Ontwerpregel:**
+  - Standaardweergave is een strak 2-koloms GM-scoresheet (`tabular-nums`, vaste wit/zwart-uitlijning) met snelle switch naar Boomweergave.
+  - Evals, Klokken, Commentaar en Variaties zijn on-demand schakelbaar (`movetree-toggle-*`).
+  - Commentaar rendert in rustige `.move-note` blokken, variaties inspringen met dieptekleur (`DEPTH_BORDER_COLORS`) en inklapbare drawers, en ruwe `[%eval ...]` / `[%clk ...]` / `[%cal ...]` tags worden voor UI en PDF altijd gescrubd terwijl kopiëren/opslaan 100% round-trip behoudt.
+
+## 7. `1280×720` & `1400×900` Layout-Dichtheid & Zero Clipping
+- **Defectklasse:** Flex- en grid-kaarten (zoals 2-koloms toernooikaarten in `LiveBroadcastsModal` of smalle `dockview`-panelen) drukken tekst of knoppen uit hun container zodra `min-w-0` ontbreekt.
+- **Ontwerpregel:**
+  - Elk tekstdragend flex/grid-kind krijgt `min-w-0` met `truncate` of nette `flex-wrap`.
+  - Geen enkele knop, `.dv-tab` of `[role="tab"]` mag `scrollWidth > clientWidth + 2` hebben in `auditLayoutOverflow()`, en `move-tree-scroll` blijft horizontaal overflow-vrij (`<= 2px`).
+  - Controleer `StudioTopBar` en alle modals altijd op `1280×720` (minimum desktop-referentie) én `1400×900` (studio-referentie).
+
+## 8. Native Windows Chrome (`titleBarOverlay`) Synchronisatie
+- **Ontwerpregel:** Bij wisselen tussen de 8 thema's of het inschakelen van `data-custom-accent` moet `win:setTitleBarOverlay` naadloos aansluiten op de header-kleur en het symboolcontrast van Windows 11 caption-buttons bewaren.

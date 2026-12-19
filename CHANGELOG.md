@@ -2,6 +2,17 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.3.3] — 2026-12-19
+
+### Polish, Exhaustive Catalogs & Studio UX
+- **Move Tree & Notation Panel Overhaul**: Switched to a structured 2-column GM scoresheet default with tree view toggle, added on-demand Evals, Comments, Clocks, and Collapse-All toggles, rendered clean `.move-note` comment blocks, scrubbed raw `[%eval ...]` / `[%clk ...]` tags across UI displays while preserving 100% PGN round-trip fidelity, and fixed false-positive `?!` opening inaccuracy annotations at `ply <= 6`.
+- **Download Hub Exhaustive Catalogs & Filters**: Added a dynamic PGN Mentor (`files.html`) browser alongside a TWIC / Lichess / PGN Mentor source selector and custom PGN/ZIP URL importer, dynamic GitHub Polyglot opening book discovery (`ChrisWhittington/polyglot-books`, `michaeldv/donna_opening_books`) with category filters, engine style & CPU filters plus custom `owner/repo` GitHub installer, and expanded built-in catalogs (14 collections, 16 books, 12 engines).
+- **Live Broadcasts Discovery & UX**: Expanded Lichess broadcast discovery (`nb=100` + `/api/broadcast/top` + `/api/broadcast/search`), added tournament search & status dropdown, round `<select>` dropdown, game player/opening/ECO & result/sort filters, preserved the 2-column horizontal clipping fix, and resolved a round-switching race condition.
+- **Theme Studio & Board Reliefs**: Added full *Reset to Default* (`dark` / `walnut` / `atelier` + default custom theme) and upgraded organic procedural board reliefs (`wood`, `marble`, `slate`, `linen`, `newspaper`) using SVG `feTurbulence` + `feDisplacementMap` with per-square variation.
+- **Lichess Bot Studio Polish**: Added live move and game-end sounds (`playChessSound`), automatic migration of legacy Dutch default chat greetings to English, and a 1-click English chat defaults reset.
+- **PDF Export**: Rendered clean `.move-note` comment blocks with raw PGN tag scrubbing.
+- **Autonomous Design & QA Team**: Added the 10-specialist **Top Team: Schaakapp Design** agents & skills (`.agents/agents/shamata-*.md`, `.agents/skills/`) and wired `shamata-visual-designer` into the automated quality workflow.
+
 ## [1.3.2] — 2026-12-19
 
 ### Shamata NNUE 0.2.0 & Startup / Updater Reliability

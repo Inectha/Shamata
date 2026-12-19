@@ -26,3 +26,8 @@ npm.cmd run dist:win
   - Skill: `.agents/skills/project-manager/SKILL.md`
   - Status-script: `.agents/skills/project-manager/scripts/pm_status.ps1`
   - Agent: `shamata-app-pm` (`.agents/agents/shamata-app-pm.md`)
+
+## 4. Top Team: Schaakapp Design (Autonome Design- & UX-Workflow)
+- **Aangestelde Specialisten (`.agents/agents/`):** `shamata-design-lead`, `shamata-product-designer`, `shamata-design-systems`, `shamata-interaction-motion`, `shamata-data-viz`, `shamata-ux-researcher`, `shamata-ux-writer`, `shamata-accessibility`, `shamata-chess-domain-expert`, `shamata-design-qa` + `shamata-visual-designer`.
+- **Automatische Routing (Trigger Matrix):** Raadpleeg `.agents/skills/schaakapp-design-team/SKILL.md` automatisch bij elke wijziging aan UI/modals/workspaces, bord/texturen/stuksets, MoveTree/notatie, thema's/CSS (`lightTheme.css` / `index.css`), datavisualisaties, audio/bord-interacties of `NL/EN`-microcopy (`i18n.ts`).
+- **Pre-Release Design QA & Zelfverbetering:** Vóór een release vereist elke visuele/UX-wijziging een `shamata-design-qa` verificatie (`1280×720` & `1400×900`, Dark/Light/Custom Accent, `auditLayoutOverflow()`, en PNG-screenshotinspectie via `read_file`), gevolgd door zelflerende updates aan `.agents/skills/visual-designer/design-memory.json` en `.agents/skills/visual-designer/DESIGN_PLAYBOOK.md`.

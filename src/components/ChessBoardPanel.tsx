@@ -689,7 +689,13 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     style={
                       customBoardImg
                         ? { background: 'transparent' }
-                        : getSquareSurfaceStyle(theme, isLight, boardTexture, boardTextureIntensity)
+                        : getSquareSurfaceStyle(
+                            theme,
+                            isLight,
+                            boardTexture,
+                            boardTextureIntensity,
+                            visualRow * 8 + visualCol
+                          )
                     }
                   >
                     {/* X-Ray Control Heatmap */}

@@ -285,7 +285,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           activeBoardMeta,
                           isLight,
                           texture,
-                          textureIntensity
+                          textureIntensity,
+                          rIdx * 8 + cIdx
                         )}
                       >
                         {isLastMove && (
@@ -401,7 +402,14 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   <span>{isNl ? 'Sync Accent' : 'Sync Accent'}</span>
                 </button>
                 <button
-                  onClick={() => onChangeCustomTheme(DEFAULT_CUSTOM_THEME)}
+                  data-testid="theme-reset-default"
+                  onClick={() => {
+                    onChangeUiTheme('dark');
+                    onChangeBoardTheme('walnut');
+                    onChangePieceSet('atelier');
+                    onChangeCustomTheme({ ...DEFAULT_CUSTOM_THEME, useCustomAccent: false });
+                    flashStatus(isNl ? 'Standaardthema hersteld' : 'Restored default theme');
+                  }}
                   className="flex items-center gap-1 rounded border border-[#35302B] bg-[#211E1B] px-2 py-1 text-[10.5px] text-[#CFC8BC] transition hover:border-[#4A433B]"
                 >
                   <RotateCcw className="h-3 w-3" />

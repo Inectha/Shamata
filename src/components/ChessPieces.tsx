@@ -191,25 +191,248 @@ export function getBoardFrameStyle(
   };
 }
 
-// Organic SVG procedural material textures (real woodgrain, stone veining & linen weave)
-// Encoded as lightweight inline data-URIs so they work 100% offline with zero asset bloat.
-const WOOD_GRAIN_LIGHT_URI =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.018 0.19' numOctaves='4' seed='7'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.36  0 0 0 0 0.22  0 0 0 0 0.10  0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23w)'/%3E%3C/svg%3E\")";
+// Organic SVG procedural material textures (woodgrain, marble veining, cleft slate, linen & newsprint)
+// Large-tile (320px–360px) inline data-URIs using feTurbulence + feDisplacementMap + multi-layered Bezier paths
+// so they render 100% offline with zero asset bloat and zero harsh gradient stripes.
+const TEXTURE_URI_CACHE = new Map<string, string>();
 
-const WOOD_GRAIN_DARK_URI =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.016 0.21' numOctaves='4' seed='19'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0.12  0 0 0 0 0.06  0 0 0 0 0.02  0 0 0 0.38 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23w)'/%3E%3C/svg%3E\")";
+function encodeSvgDataUri(svg: string): string {
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
 
-const MARBLE_VEIN_URI =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='turbulence' baseFrequency='0.018 0.032' numOctaves='5' seed='4'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23m)'/%3E%3C/svg%3E\")";
+function getWoodTextureUri(isLight: boolean, factor: number): string {
+  const opacity = Math.max(0.05, Math.min(1, factor)).toFixed(2);
+  const key = `wood-${isLight ? 'L' : 'D'}-${opacity}`;
+  const cached = TEXTURE_URI_CACHE.get(key);
+  if (cached) return cached;
 
-const SLATE_NOISE_URI =
-  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' seed='11'/%3E%3CfeColorMatrix type='matrix' values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.14 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23s)'/%3E%3C/svg%3E\")";
+  const poreMatrix = isLight
+    ? '0 0 0 0 0.36  0 0 0 0 0.22  0 0 0 0 0.10  0 0 0 0.14 0'
+    : '0 0 0 0 0.11  0 0 0 0 0.05  0 0 0 0 0.02  0 0 0 0.24 0';
+  const grainDark = isLight ? 'rgba(92,54,24,0.16)' : 'rgba(20,10,4,0.28)';
+  const grainMid = isLight ? 'rgba(116,74,38,0.11)' : 'rgba(32,16,7,0.20)';
+  const grainHighlight = isLight ? 'rgba(255,248,236,0.16)' : 'rgba(235,202,162,0.10)';
+
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'>` +
+    `<defs>` +
+    `<filter id='wp' x='0' y='0' width='360' height='360' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.012 0.14' numOctaves='4' seed='7'/>` +
+    `<feColorMatrix type='matrix' values='${poreMatrix}'/>` +
+    `</filter>` +
+    `<filter id='wg' x='-20' y='-20' width='400' height='400' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.011 0.042' numOctaves='3' seed='13' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='20' xChannelSelector='R' yChannelSelector='G'/>` +
+    `</filter>` +
+    `</defs>` +
+    `<g opacity='${opacity}'>` +
+    `<rect width='360' height='360' filter='url(#wp)'/>` +
+    `<g filter='url(#wg)' fill='none' stroke-linecap='round'>` +
+    `<path d='M-20 18 C80 11, 205 26, 380 16' stroke='${grainMid}' stroke-width='1.1'/>` +
+    `<path d='M-20 38 C95 45, 220 31, 380 41' stroke='${grainDark}' stroke-width='1.4'/>` +
+    `<path d='M-20 62 C110 54, 240 69, 380 58' stroke='${grainHighlight}' stroke-width='1.0'/>` +
+    `<path d='M-20 84 C70 76, 195 94, 380 82' stroke='${grainMid}' stroke-width='1.3'/>` +
+    `<path d='M-20 148 C68 82, 212 74, 380 142' stroke='${grainDark}' stroke-width='1.8'/>` +
+    `<path d='M4 166 C92 98, 228 94, 368 160' stroke='${grainMid}' stroke-width='1.3'/>` +
+    `<path d='M36 184 C118 122, 236 118, 336 178' stroke='${grainHighlight}' stroke-width='1.1'/>` +
+    `<path d='M74 196 C142 146, 228 144, 298 192' stroke='${grainDark}' stroke-width='1.2'/>` +
+    `<path d='M-20 218 C90 206, 230 228, 380 214' stroke='${grainMid}' stroke-width='1.5'/>` +
+    `<path d='M-20 242 C105 250, 245 232, 380 245' stroke='${grainHighlight}' stroke-width='1.0'/>` +
+    `<path d='M-20 272 C85 248, 220 242, 380 274' stroke='${grainDark}' stroke-width='1.6'/>` +
+    `<path d='M18 298 C110 264, 242 260, 354 296' stroke='${grainMid}' stroke-width='1.2'/>` +
+    `<path d='M-20 326 C95 334, 235 316, 380 328' stroke='${grainDark}' stroke-width='1.3'/>` +
+    `<path d='M-20 348 C100 342, 240 356, 380 345' stroke='${grainHighlight}' stroke-width='0.9'/>` +
+    `</g>` +
+    `</g>` +
+    `</svg>`;
+
+  const uri = encodeSvgDataUri(svg);
+  TEXTURE_URI_CACHE.set(key, uri);
+  return uri;
+}
+
+function getMarbleTextureUri(isLight: boolean, factor: number): string {
+  const opacity = Math.max(0.05, Math.min(1, factor)).toFixed(2);
+  const key = `marble-${isLight ? 'L' : 'D'}-${opacity}`;
+  const cached = TEXTURE_URI_CACHE.get(key);
+  if (cached) return cached;
+
+  const cloudMatrix = isLight
+    ? '0 0 0 0 0.42  0 0 0 0 0.41  0 0 0 0 0.39  0 0 0 0.14 0'
+    : '0 0 0 0 0.86  0 0 0 0 0.85  0 0 0 0 0.82  0 0 0 0.12 0';
+  const halo = isLight ? 'rgba(110,106,100,0.09)' : 'rgba(255,252,245,0.07)';
+  const primary = isLight ? 'rgba(82,78,74,0.22)' : 'rgba(248,244,236,0.22)';
+  const hairline = isLight ? 'rgba(98,94,90,0.14)' : 'rgba(235,230,222,0.14)';
+  const calciteHighlight = isLight ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.14)';
+
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='360' viewBox='0 0 360 360'>` +
+    `<defs>` +
+    `<filter id='mc' x='0' y='0' width='360' height='360' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.016' numOctaves='5' seed='4'/>` +
+    `<feColorMatrix type='matrix' values='${cloudMatrix}'/>` +
+    `</filter>` +
+    `<filter id='mv' x='-25' y='-25' width='410' height='410' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='turbulence' baseFrequency='0.014 0.022' numOctaves='4' seed='21' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='28' xChannelSelector='R' yChannelSelector='G'/>` +
+    `</filter>` +
+    `</defs>` +
+    `<g opacity='${opacity}'>` +
+    `<rect width='360' height='360' filter='url(#mc)'/>` +
+    `<g filter='url(#mv)' fill='none' stroke-linecap='round'>` +
+    `<path d='M-20 68 C75 96, 148 148, 218 198 C275 238, 326 268, 386 312' stroke='${halo}' stroke-width='7'/>` +
+    `<path d='M-20 66 C75 94, 148 146, 218 196 C275 236, 326 266, 386 310' stroke='${primary}' stroke-width='1.8'/>` +
+    `<path d='M-20 63 C75 91, 148 143, 218 193 C275 233, 326 263, 386 307' stroke='${calciteHighlight}' stroke-width='1.1'/>` +
+    `<path d='M94 -20 C128 64, 178 112, 242 164 C302 212, 344 242, 382 264' stroke='${primary}' stroke-width='1.4'/>` +
+    `<path d='M138 142 C164 186, 152 246, 118 320 C102 346, 94 362, 86 380' stroke='${hairline}' stroke-width='0.9'/>` +
+    `<path d='M-18 228 C64 218, 126 236, 198 282 C252 318, 298 340, 344 378' stroke='${hairline}' stroke-width='1.0'/>` +
+    `<path d='M224 -16 C256 48, 298 86, 376 118' stroke='${calciteHighlight}' stroke-width='0.9'/>` +
+    `<path d='M242 164 C282 146, 326 154, 378 176' stroke='${hairline}' stroke-width='0.75'/>` +
+    `</g>` +
+    `</g>` +
+    `</svg>`;
+
+  const uri = encodeSvgDataUri(svg);
+  TEXTURE_URI_CACHE.set(key, uri);
+  return uri;
+}
+
+function getSlateTextureUri(isLight: boolean, factor: number): string {
+  const opacity = Math.max(0.05, Math.min(1, factor)).toFixed(2);
+  const key = `slate-${isLight ? 'L' : 'D'}-${opacity}`;
+  const cached = TEXTURE_URI_CACHE.get(key);
+  if (cached) return cached;
+
+  const strataMatrix = isLight
+    ? '0 0 0 0 0.24  0 0 0 0 0.23  0 0 0 0 0.21  0 0 0 0.12 0'
+    : '0 0 0 0 0.08  0 0 0 0 0.08  0 0 0 0 0.07  0 0 0 0.20 0';
+  const cleftShadow = isLight ? 'rgba(42,40,37,0.11)' : 'rgba(10,10,9,0.22)';
+  const mineralSheen = isLight ? 'rgba(255,255,255,0.16)' : 'rgba(220,218,212,0.09)';
+
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='340' viewBox='0 0 340 340'>` +
+    `<defs>` +
+    `<filter id='sc' x='0' y='0' width='340' height='340' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.018 0.032' numOctaves='4' seed='11'/>` +
+    `<feColorMatrix type='matrix' values='${strataMatrix}'/>` +
+    `</filter>` +
+    `<filter id='sd' x='-20' y='-20' width='380' height='380' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.015 0.026' numOctaves='3' seed='31' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='18' xChannelSelector='R' yChannelSelector='G'/>` +
+    `</filter>` +
+    `</defs>` +
+    `<g opacity='${opacity}'>` +
+    `<rect width='340' height='340' filter='url(#sc)'/>` +
+    `<g filter='url(#sd)' fill='none' stroke-linecap='round'>` +
+    `<path d='M-20 52 C74 38, 186 72, 360 44' stroke='${cleftShadow}' stroke-width='3.2'/>` +
+    `<path d='M-20 55 C74 41, 186 75, 360 47' stroke='${mineralSheen}' stroke-width='1.4'/>` +
+    `<path d='M-20 144 C98 164, 214 128, 360 156' stroke='${cleftShadow}' stroke-width='2.6'/>` +
+    `<path d='M-20 228 C82 210, 224 248, 360 220' stroke='${mineralSheen}' stroke-width='1.8'/>` +
+    `<path d='M-20 232 C82 214, 224 252, 360 224' stroke='${cleftShadow}' stroke-width='2.4'/>` +
+    `<path d='M-20 302 C108 318, 232 288, 360 308' stroke='${cleftShadow}' stroke-width='2.8'/>` +
+    `</g>` +
+    `</g>` +
+    `</svg>`;
+
+  const uri = encodeSvgDataUri(svg);
+  TEXTURE_URI_CACHE.set(key, uri);
+  return uri;
+}
+
+function getLinenTextureUri(isLight: boolean, factor: number): string {
+  const opacity = Math.max(0.05, Math.min(1, factor)).toFixed(2);
+  const key = `linen-${isLight ? 'L' : 'D'}-${opacity}`;
+  const cached = TEXTURE_URI_CACHE.get(key);
+  if (cached) return cached;
+
+  const warpShadow = isLight ? 'rgba(54,44,32,0.085)' : 'rgba(12,10,8,0.16)';
+  const weftHighlight = isLight ? 'rgba(255,252,246,0.14)' : 'rgba(245,238,226,0.085)';
+  const slubMatrix = isLight
+    ? '0 0 0 0 0.32  0 0 0 0 0.27  0 0 0 0 0.20  0 0 0 0.08 0'
+    : '0 0 0 0 0.14  0 0 0 0 0.12  0 0 0 0 0.10  0 0 0 0.12 0';
+
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='320' height='320' viewBox='0 0 320 320'>` +
+    `<defs>` +
+    `<pattern id='lnp' width='24' height='24' patternUnits='userSpaceOnUse'>` +
+    `<path d='M0 4 Q6 3 12 4 T24 4 M0 12 Q6 13 12 12 T24 12 M0 20 Q6 19 12 20 T24 20' fill='none' stroke='${warpShadow}' stroke-width='1.05'/>` +
+    `<path d='M4 0 Q3 6 4 12 T4 24 M12 0 Q13 6 12 12 T12 24 M20 0 Q19 6 20 12 T20 24' fill='none' stroke='${weftHighlight}' stroke-width='1.0'/>` +
+    `</pattern>` +
+    `<filter id='lnw' x='-10' y='-10' width='340' height='340' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.024' numOctaves='2' seed='9' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='4' xChannelSelector='R' yChannelSelector='G'/>` +
+    `</filter>` +
+    `<filter id='lns' x='0' y='0' width='320' height='320' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.02 0.08' numOctaves='3' seed='15'/>` +
+    `<feColorMatrix type='matrix' values='${slubMatrix}'/>` +
+    `</filter>` +
+    `</defs>` +
+    `<g opacity='${opacity}'>` +
+    `<rect width='320' height='320' fill='url(#lnp)' filter='url(#lnw)'/>` +
+    `<rect width='320' height='320' filter='url(#lns)'/>` +
+    `</g>` +
+    `</svg>`;
+
+  const uri = encodeSvgDataUri(svg);
+  TEXTURE_URI_CACHE.set(key, uri);
+  return uri;
+}
+
+function getNewspaperTextureUri(isLight: boolean, factor: number): string {
+  const opacity = Math.max(0.05, Math.min(1, factor)).toFixed(2);
+  const key = `newspaper-${isLight ? 'L' : 'D'}-${opacity}`;
+  const cached = TEXTURE_URI_CACHE.get(key);
+  if (cached) return cached;
+
+  const pulpMatrix = isLight
+    ? '0 0 0 0 0.28  0 0 0 0 0.24  0 0 0 0 0.18  0 0 0 0.085 0'
+    : '0 0 0 0 0.16  0 0 0 0 0.14  0 0 0 0 0.11  0 0 0 0.14 0';
+  const fiberInk = isLight ? 'rgba(42,36,28,0.11)' : 'rgba(30,26,22,0.18)';
+  const stippleDot = isLight ? 'rgba(36,32,26,0.08)' : 'rgba(26,22,18,0.15)';
+
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='340' height='340' viewBox='0 0 340 340'>` +
+    `<defs>` +
+    `<pattern id='npi' width='18' height='18' patternUnits='userSpaceOnUse'>` +
+    `<circle cx='4' cy='5' r='0.75' fill='${stippleDot}'/>` +
+    `<circle cx='13' cy='12' r='0.65' fill='${stippleDot}'/>` +
+    `</pattern>` +
+    `<filter id='np' x='0' y='0' width='340' height='340' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.036' numOctaves='4' seed='5'/>` +
+    `<feColorMatrix type='matrix' values='${pulpMatrix}'/>` +
+    `</filter>` +
+    `<filter id='nf' x='-10' y='-10' width='360' height='360' filterUnits='userSpaceOnUse'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.028' numOctaves='2' seed='17' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='5' xChannelSelector='R' yChannelSelector='G'/>` +
+    `</filter>` +
+    `</defs>` +
+    `<g opacity='${opacity}'>` +
+    `<rect width='340' height='340' filter='url(#np)'/>` +
+    `<rect width='340' height='340' fill='url(#npi)' filter='url(#nf)'/>` +
+    `<g filter='url(#nf)' fill='none' stroke='${fiberInk}' stroke-width='0.75' stroke-linecap='round'>` +
+    `<path d='M24 34 Q42 28 58 38'/>` +
+    `<path d='M162 56 Q178 66 196 60'/>` +
+    `<path d='M254 108 Q274 98 292 112'/>` +
+    `<path d='M74 148 Q92 158 112 146'/>` +
+    `<path d='M188 194 Q212 186 226 198'/>` +
+    `<path d='M42 246 Q62 238 80 250'/>` +
+    `<path d='M248 272 Q266 284 288 274'/>` +
+    `<path d='M124 304 Q146 294 168 308'/>` +
+    `</g>` +
+    `</g>` +
+    `</svg>`;
+
+  const uri = encodeSvgDataUri(svg);
+  TEXTURE_URI_CACHE.set(key, uri);
+  return uri;
+}
 
 export function getSquareSurfaceStyle(
   theme: BoardThemeMeta,
   isLight: boolean,
   texture: BoardTextureId = 'none',
-  intensity = 65
+  intensity = 65,
+  squareSeed = 0
 ): React.CSSProperties {
   const factor = Math.max(0, Math.min(100, intensity)) / 100;
   const baseGradient = isLight
@@ -217,64 +440,98 @@ export function getSquareSurfaceStyle(
     : `linear-gradient(135deg, ${theme.dark} 0%, ${theme.darkAccent} 100%)`;
 
   if (texture === 'none' || factor === 0) {
-    return { background: baseGradient };
+    return { backgroundImage: baseGradient };
   }
 
-  if (texture === 'newspaper') {
-    if (isLight) {
-      return {
-        background: `repeating-linear-gradient(0deg, rgba(0,0,0,${(0.032 * factor).toFixed(3)}) 0px, rgba(0,0,0,${(0.032 * factor).toFixed(3)}) 1px, transparent 1px, transparent 4px), ${baseGradient}`,
-      };
-    }
-    return {
-      background: `repeating-linear-gradient(-45deg, rgba(16,16,16,${(0.68 * factor).toFixed(3)}) 0px, rgba(16,16,16,${(0.68 * factor).toFixed(3)}) 1.5px, transparent 1.5px, transparent 5px), ${baseGradient}`,
-    };
-  }
+  const seed = Number.isFinite(squareSeed) ? Math.abs(Math.trunc(squareSeed)) : 0;
 
   if (texture === 'wood') {
-    const noiseLayer = isLight ? WOOD_GRAIN_LIGHT_URI : WOOD_GRAIN_DARK_URI;
-    const fineGrain = isLight
-      ? `repeating-linear-gradient(4deg, rgba(95,62,32,${(0.06 * factor).toFixed(3)}) 0px, rgba(95,62,32,${(0.06 * factor).toFixed(3)}) 1.5px, transparent 1.5px, transparent 6px)`
-      : `repeating-linear-gradient(4deg, rgba(20,10,3,${(0.16 * factor).toFixed(3)}) 0px, rgba(20,10,3,${(0.16 * factor).toFixed(3)}) 1.5px, transparent 1.5px, transparent 6px, rgba(255,235,205,${(0.05 * factor).toFixed(3)}) 6px, rgba(255,235,205,${(0.05 * factor).toFixed(3)}) 9px, transparent 9px, transparent 15px)`;
+    const tileSize = 360;
+    const offX = (seed * 73) % tileSize;
+    const offY = (seed * 137) % tileSize;
+    const woodUri = getWoodTextureUri(isLight, factor);
+    const sheen = isLight
+      ? `linear-gradient(155deg, rgba(255,248,236,${(0.08 * factor).toFixed(3)}) 0%, transparent 48%, rgba(40,22,8,${(0.08 * factor).toFixed(3)}) 100%)`
+      : `linear-gradient(155deg, rgba(255,236,210,${(0.05 * factor).toFixed(3)}) 0%, transparent 46%, rgba(12,6,2,${(0.14 * factor).toFixed(3)}) 100%)`;
     return {
-      background: `${noiseLayer}, ${fineGrain}, ${baseGradient}`,
-      backgroundSize: '240px 240px, auto, auto',
-      boxShadow: `inset 0 1px 0 rgba(255,255,255,${(0.16 * factor).toFixed(3)}), inset 0 -1px 0 rgba(0,0,0,${(0.22 * factor).toFixed(3)})`,
+      backgroundImage: `${woodUri}, ${sheen}, ${baseGradient}`,
+      backgroundSize: `${tileSize}px ${tileSize}px, 100% 100%, 100% 100%`,
+      backgroundPosition: `${offX}px ${offY}px, 0px 0px, 0px 0px`,
+      backgroundRepeat: 'repeat, no-repeat, no-repeat',
+      boxShadow: `inset 0 1px 0 rgba(255,255,255,${(0.12 * factor).toFixed(3)}), inset 0 -1px 0 rgba(0,0,0,${(0.16 * factor).toFixed(3)})`,
     };
   }
 
   if (texture === 'marble') {
-    const veins = isLight
-      ? `linear-gradient(118deg, transparent 12%, rgba(80,86,96,${(0.11 * factor).toFixed(3)}) 17%, transparent 21%, rgba(255,255,255,${(0.38 * factor).toFixed(3)}) 44%, transparent 48%, rgba(70,76,88,${(0.08 * factor).toFixed(3)}) 68%, transparent 73%)`
-      : `linear-gradient(118deg, transparent 14%, rgba(255,255,255,${(0.16 * factor).toFixed(3)}) 19%, transparent 23%, rgba(0,0,0,${(0.18 * factor).toFixed(3)}) 46%, transparent 50%, rgba(255,255,255,${(0.12 * factor).toFixed(3)}) 74%, transparent 79%)`;
+    const tileSize = 360;
+    const offX = (seed * 73) % tileSize;
+    const offY = (seed * 137) % tileSize;
+    const marbleUri = getMarbleTextureUri(isLight, factor);
+    const polish = isLight
+      ? `linear-gradient(148deg, rgba(255,255,255,${(0.18 * factor).toFixed(3)}) 0%, transparent 46%, rgba(70,66,62,${(0.06 * factor).toFixed(3)}) 100%)`
+      : `linear-gradient(148deg, rgba(255,255,255,${(0.09 * factor).toFixed(3)}) 0%, transparent 44%, rgba(0,0,0,${(0.14 * factor).toFixed(3)}) 100%)`;
     return {
-      background: `${MARBLE_VEIN_URI}, ${veins}, ${baseGradient}`,
-      backgroundSize: '260px 260px, auto, auto',
-      boxShadow: `inset 0 1px 1px rgba(255,255,255,${(0.22 * factor).toFixed(3)}), inset 0 -1px 1px rgba(0,0,0,${(0.2 * factor).toFixed(3)})`,
-    };
-  }
-
-  if (texture === 'linen') {
-    const alpha = isLight ? 0.048 * factor : 0.09 * factor;
-    const cross = `repeating-linear-gradient(0deg, rgba(0,0,0,${alpha.toFixed(3)}) 0px, rgba(0,0,0,${alpha.toFixed(3)}) 1px, transparent 1px, transparent 4px), repeating-linear-gradient(90deg, rgba(255,255,255,${(alpha * 0.7).toFixed(3)}) 0px, rgba(255,255,255,${(alpha * 0.7).toFixed(3)}) 1px, transparent 1px, transparent 4px)`;
-    return {
-      background: `${cross}, ${baseGradient}`,
+      backgroundImage: `${marbleUri}, ${polish}, ${baseGradient}`,
+      backgroundSize: `${tileSize}px ${tileSize}px, 100% 100%, 100% 100%`,
+      backgroundPosition: `${offX}px ${offY}px, 0px 0px, 0px 0px`,
+      backgroundRepeat: 'repeat, no-repeat, no-repeat',
+      boxShadow: `inset 0 1px 1px rgba(255,255,255,${(0.18 * factor).toFixed(3)}), inset 0 -1px 1px rgba(0,0,0,${(0.14 * factor).toFixed(3)})`,
     };
   }
 
   if (texture === 'slate') {
-    const alpha = isLight ? 0.055 * factor : 0.14 * factor;
+    const tileSize = 340;
+    const offX = (seed * 73) % tileSize;
+    const offY = (seed * 137) % tileSize;
+    const slateUri = getSlateTextureUri(isLight, factor);
     const sheen = isLight
-      ? `linear-gradient(160deg, rgba(255,255,255,${(0.22 * factor).toFixed(3)}) 0%, transparent 45%, rgba(0,0,0,${alpha.toFixed(3)}) 100%)`
-      : `linear-gradient(160deg, rgba(255,255,255,${(0.08 * factor).toFixed(3)}) 0%, transparent 42%, rgba(0,0,0,${alpha.toFixed(3)}) 100%)`;
+      ? `linear-gradient(160deg, rgba(255,255,255,${(0.14 * factor).toFixed(3)}) 0%, transparent 46%, rgba(0,0,0,${(0.06 * factor).toFixed(3)}) 100%)`
+      : `linear-gradient(160deg, rgba(255,255,255,${(0.07 * factor).toFixed(3)}) 0%, transparent 42%, rgba(0,0,0,${(0.14 * factor).toFixed(3)}) 100%)`;
     return {
-      background: `${SLATE_NOISE_URI}, ${sheen}, ${baseGradient}`,
-      backgroundSize: '180px 180px, auto, auto',
-      boxShadow: `inset 0 1px 0 rgba(255,255,255,${(0.08 * factor).toFixed(3)})`,
+      backgroundImage: `${slateUri}, ${sheen}, ${baseGradient}`,
+      backgroundSize: `${tileSize}px ${tileSize}px, 100% 100%, 100% 100%`,
+      backgroundPosition: `${offX}px ${offY}px, 0px 0px, 0px 0px`,
+      backgroundRepeat: 'repeat, no-repeat, no-repeat',
+      boxShadow: `inset 0 1px 0 rgba(255,255,255,${(0.08 * factor).toFixed(3)}), inset 0 -1px 0 rgba(0,0,0,${(0.14 * factor).toFixed(3)})`,
     };
   }
 
-  return { background: baseGradient };
+  if (texture === 'linen') {
+    const tileSize = 320;
+    const offX = (seed * 73) % tileSize;
+    const offY = (seed * 137) % tileSize;
+    const linenUri = getLinenTextureUri(isLight, factor);
+    return {
+      backgroundImage: `${linenUri}, ${baseGradient}`,
+      backgroundSize: `${tileSize}px ${tileSize}px, 100% 100%`,
+      backgroundPosition: `${offX}px ${offY}px, 0px 0px`,
+      backgroundRepeat: 'repeat, no-repeat',
+    };
+  }
+
+  if (texture === 'newspaper') {
+    const tileSize = 340;
+    const offX = (seed * 73) % tileSize;
+    const offY = (seed * 137) % tileSize;
+    const paperUri = getNewspaperTextureUri(isLight, factor);
+    if (isLight) {
+      return {
+        backgroundImage: `${paperUri}, ${baseGradient}`,
+        backgroundSize: `${tileSize}px ${tileSize}px, 100% 100%`,
+        backgroundPosition: `${offX}px ${offY}px, 0px 0px`,
+        backgroundRepeat: 'repeat, no-repeat',
+      };
+    }
+    const hatch = `repeating-linear-gradient(-45deg, rgba(16,16,16,${(0.68 * factor).toFixed(3)}) 0px, rgba(16,16,16,${(0.68 * factor).toFixed(3)}) 1.5px, transparent 1.5px, transparent 5px)`;
+    return {
+      backgroundImage: `${paperUri}, ${hatch}, ${baseGradient}`,
+      backgroundSize: `${tileSize}px ${tileSize}px, auto, 100% 100%`,
+      backgroundPosition: `${offX}px ${offY}px, 0px 0px, 0px 0px`,
+      backgroundRepeat: 'repeat, repeat, no-repeat',
+    };
+  }
+
+  return { backgroundImage: baseGradient };
 }
 
 export const BOARD_THEMES: Record<BoardThemeId, BoardThemeMeta> = {

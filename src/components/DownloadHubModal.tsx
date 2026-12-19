@@ -18,15 +18,24 @@ import {
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  deriveCustomPgnTitleFromUrl,
+  filterHubBooks,
+  filterHubEngines,
   isHubBookInstalled,
   isHubEngineInstalled,
   isHubPgnInstalled,
+  validateCustomGithubRepo,
+  validateCustomPgnUrl,
+  type HubBookCategoryFilter,
+  type HubEngineCpuFilter,
+  type HubEngineStyleFilter,
 } from '../core/downloadHubMatch';
 import type {
   DatabaseSourceInfo,
   DiscoveredEngine,
   EngineConfig,
   LanguageId,
+  PgnMentorEntry,
   PolyglotBookInfo,
 } from '../types/chess';
 
@@ -46,6 +55,15 @@ interface DownloadHubModalProps {
 }
 
 type HubTab = 'pgn' | 'books' | 'engines';
+type PgnSourceFilter =
+  | 'all'
+  | 'twic'
+  | 'pgn-mentor-players'
+  | 'pgn-mentor-openings'
+  | 'pgn-mentor-tournaments'
+  | 'broadcasts';
+
+const PGN_SECTION_PAGE_SIZE = 60;
 
 type HubStatus = Awaited<ReturnType<NonNullable<typeof window.shamata>['hubGetStatus']>>;
 
@@ -90,6 +108,23 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [manualTwic, setManualTwic] = useState('');
+  const [pgnSourceFilter, setPgnSourceFilter] = useState<PgnSourceFilter>('all');
+  const [customPgnUrl, setCustomPgnUrl] = useState('');
+  const [customPgnTitle, setCustomPgnTitle] = useState('');
+  const [mentorLimits, setMentorLimits] = useState<{
+    players: number;
+    openings: number;
+    tournaments: number;
+  }>({
+    players: PGN_SECTION_PAGE_SIZE,
+    openings: PGN_SECTION_PAGE_SIZE,
+    tournaments: PGN_SECTION_PAGE_SIZE,
+  });
+  const [bookCategoryFilter, setBookCategoryFilter] = useState<HubBookCategoryFilter>('all');
+  const [engineStyleFilter, setEngineStyleFilter] = useState<HubEngineStyleFilter>('all');
+  const [engineCpuFilter, setEngineCpuFilter] = useState<HubEngineCpuFilter>('all');
+  const [customEngineRepo, setCustomEngineRepo] = useState('');
+  const [customEngineKeyword, setCustomEngineKeyword] = useState('');
   const batchCancelRef = useRef(false);
 
   const manifestEntries = hubStatus?.entries ?? [];
@@ -264,6 +299,44 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
     await handleDownloadPgn(url, title);
   };
 
+  const handleCustomPgnSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busyId) return;
+    const validation = validateCustomPgnUrl(customPgnUrl);
+    if (!validation.ok) {
+      setErrorMsg(validation.error);
+      return;
+    }
+    const resolvedTitle =
+      customPgnTitle.trim() || deriveCustomPgnTitleFromUrl(validation.url);
+    const ok = await handleDownloadPgn(validation.url, resolvedTitle);
+    if (ok) {
+      setCustomPgnUrl('');
+      setCustomPgnTitle('');
+    }
+  };
+
+  const handleCustomEngineSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busyId) return;
+    const validation = validateCustomGithubRepo(customEngineRepo);
+    if (!validation.ok) {
+      setErrorMsg(validation.error);
+      return;
+    }
+    const slug = validation.repo.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    const ok = await handleDownloadEngine({
+      id: `custom_${slug}`,
+      name: validation.repo,
+      repo: validation.repo,
+      assetKeyword: customEngineKeyword.trim() || 'windows',
+    });
+    if (ok) {
+      setCustomEngineRepo('');
+      setCustomEngineKeyword('');
+    }
+  };
+
   const handleDownloadBook = async (url: string, name: string) => {
     if (!window.shamata?.hubDownloadBook || busyId) return;
     setBusyId(url);
@@ -298,8 +371,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
     name: string;
     repo: string;
     assetKeyword: string;
-  }) => {
-    if (!window.shamata?.hubDownloadEngine || busyId) return;
+  }): Promise<boolean> => {
+    if (!window.shamata?.hubDownloadEngine || busyId) return false;
     setBusyId(item.id);
     setErrorMsg(null);
     setWarningMsg(null);
@@ -315,15 +388,17 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         if (!res.canceled) {
           setErrorMsg(res.error || 'Engine installation failed.');
         }
-        return;
+        return false;
       }
       setDoneIds((prev) => new Set(prev).add(item.id));
       if (res.warning) setWarningMsg(res.warning);
       setLastInstalledAction({ kind: 'engines', label: res.engine.name, engine: res.engine });
       onEngineInstalled(res.engine);
       await refreshStatus();
+      return true;
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
+      return false;
     } finally {
       setBusyId(null);
       setProgressText(null);
@@ -363,22 +438,46 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
     });
   }, [catalog, doneIds, manifestEntries, dbSources, onlyMissing, q]);
 
-  const filteredClassics = useMemo(() => {
+  const filterMentorList = useMemo(() => {
+    return (items: PgnMentorEntry[]) =>
+      items.filter((col) => {
+        const installed =
+          doneIds.has(col.url) ||
+          isHubPgnInstalled({
+            url: col.url,
+            title: col.title,
+            manifest: manifestEntries,
+            dbSources,
+          });
+        if (onlyMissing && installed) return false;
+        if (q && !`${col.title} ${col.description} ${col.url}`.toLowerCase().includes(q)) {
+          return false;
+        }
+        return true;
+      });
+  }, [doneIds, manifestEntries, dbSources, onlyMissing, q]);
+
+  const filteredMentorPlayers = useMemo(() => {
     if (!catalog) return [];
-    return (catalog.classicCollections ?? []).filter((col) => {
-      const installed =
-        doneIds.has(col.url) ||
-        isHubPgnInstalled({
-          url: col.url,
-          title: col.title,
-          manifest: manifestEntries,
-          dbSources,
-        });
-      if (onlyMissing && installed) return false;
-      if (q && !`${col.title} ${col.description}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [catalog, doneIds, manifestEntries, dbSources, onlyMissing, q]);
+    const base: PgnMentorEntry[] =
+      catalog.pgnMentorPlayers && catalog.pgnMentorPlayers.length > 0
+        ? catalog.pgnMentorPlayers
+        : (catalog.classicCollections ?? []).map((col) => ({
+            ...col,
+            section: 'players' as const,
+          }));
+    return filterMentorList(base);
+  }, [catalog, filterMentorList]);
+
+  const filteredMentorOpenings = useMemo(() => {
+    if (!catalog) return [];
+    return filterMentorList(catalog.pgnMentorOpenings ?? []);
+  }, [catalog, filterMentorList]);
+
+  const filteredMentorTournaments = useMemo(() => {
+    if (!catalog) return [];
+    return filterMentorList(catalog.pgnMentorTournaments ?? []);
+  }, [catalog, filterMentorList]);
 
   const filteredBroadcasts = useMemo(() => {
     if (!catalog) return [];
@@ -399,7 +498,10 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
   const filteredBooks = useMemo(() => {
     if (!catalog) return [];
-    return catalog.books.filter((bk) => {
+    return filterHubBooks(catalog.books, {
+      query: searchQuery,
+      category: bookCategoryFilter,
+    }).filter((bk) => {
       const installed =
         doneIds.has(bk.url) ||
         isHubBookInstalled({
@@ -410,14 +512,17 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
           polyglotBooks,
         });
       if (onlyMissing && installed) return false;
-      if (q && !`${bk.name} ${bk.description} ${bk.category}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [catalog, doneIds, manifestEntries, polyglotBooks, onlyMissing, q]);
+  }, [catalog, doneIds, manifestEntries, polyglotBooks, onlyMissing, searchQuery, bookCategoryFilter]);
 
   const filteredEngines = useMemo(() => {
     if (!catalog) return [];
-    return catalog.engines.filter((eng) => {
+    return filterHubEngines(catalog.engines, {
+      query: searchQuery,
+      style: engineStyleFilter,
+      cpu: engineCpuFilter,
+    }).filter((eng) => {
       const { installed } = isHubEngineInstalled({
         id: eng.id,
         aliases: eng.aliases,
@@ -426,10 +531,18 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
       });
       const isInstalled = doneIds.has(eng.id) || installed;
       if (onlyMissing && isInstalled) return false;
-      if (q && !`${eng.name} ${eng.description} ${eng.repo}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [catalog, doneIds, manifestEntries, engines, onlyMissing, q]);
+  }, [
+    catalog,
+    doneIds,
+    manifestEntries,
+    engines,
+    onlyMissing,
+    searchQuery,
+    engineStyleFilter,
+    engineCpuFilter,
+  ]);
 
   return (
     <div
@@ -682,151 +795,168 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             </div>
           ) : tab === 'pgn' ? (
             <div className="space-y-5">
-              {/* TWIC section with batch + manual issue */}
-              <div>
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                    <Database className="h-3.5 w-3.5 text-[#C99A5B]" />
-                    <span>
-                      {isNl
-                        ? 'This Week in Chess (TWIC — Gratis Weekedities)'
-                        : 'This Week in Chess (TWIC — Free Weekly Issues)'}
-                    </span>
-                    {catalog.twicIssues.some((t) => t.isFallback) && (
-                      <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-[#E8BF84]">
-                        {isNl ? 'Offline schatting' : 'Offline estimate'}
-                      </span>
-                    )}
-                  </div>
-
+              {/* PGN Source Filter + Custom PGN/ZIP URL */}
+              <div className="flex flex-col gap-2.5 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <form onSubmit={(e) => void handleManualTwicSubmit(e)} className="flex items-center gap-1">
-                      <input
-                        type="text"
-                        value={manualTwic}
-                        onChange={(e) => setManualTwic(e.target.value)}
-                        placeholder={isNl ? 'TWIC # (bijv. 1620)' : 'TWIC # (e.g. 1620)'}
-                        className="w-32 rounded border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
-                      />
-                      <button
-                        type="submit"
-                        disabled={Boolean(busyId) || !manualTwic.trim()}
-                        className="rounded border border-[#3B352F] bg-[#24211D] px-2 py-1 text-[11px] text-[#E5DEC9] hover:border-[#C99A5B] disabled:opacity-40"
-                      >
-                        {isNl ? 'Haal op' : 'Fetch'}
-                      </button>
-                    </form>
-                    <button
-                      disabled={Boolean(busyId)}
-                      onClick={() => void handleBatchTwic()}
-                      className="rounded border border-[#C99A5B]/50 bg-[#2A2218] px-2.5 py-1 text-[11px] font-medium text-[#EED09D] hover:bg-[#362B1E] disabled:opacity-40"
+                    <label
+                      htmlFor="hub-pgn-source-select"
+                      className="text-[11px] font-medium text-[#9A938A]"
                     >
-                      {isNl ? 'Laatste 4 weken' : 'Latest 4 weeks'}
-                    </button>
+                      {isNl ? 'Bron:' : 'Source:'}
+                    </label>
+                    <select
+                      id="hub-pgn-source-select"
+                      data-testid="hub-pgn-source-select"
+                      value={pgnSourceFilter}
+                      onChange={(e) => setPgnSourceFilter(e.target.value as PgnSourceFilter)}
+                      className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                    >
+                      <option value="all">{isNl ? 'Alle bronnen' : 'All sources'}</option>
+                      <option value="twic">
+                        {isNl ? 'TWIC Weekedities' : 'TWIC Weekly'}
+                      </option>
+                      <option value="pgn-mentor-players">
+                        {isNl
+                          ? `PGN Mentor — Spelers (${filteredMentorPlayers.length})`
+                          : `PGN Mentor — Players (${filteredMentorPlayers.length})`}
+                      </option>
+                      <option value="pgn-mentor-openings">
+                        {isNl
+                          ? `PGN Mentor — Openingen (${filteredMentorOpenings.length})`
+                          : `PGN Mentor — Openings (${filteredMentorOpenings.length})`}
+                      </option>
+                      <option value="pgn-mentor-tournaments">
+                        {isNl
+                          ? `PGN Mentor — Toernooien (${filteredMentorTournaments.length})`
+                          : `PGN Mentor — Tournaments (${filteredMentorTournaments.length})`}
+                      </option>
+                      <option value="broadcasts">
+                        {isNl
+                          ? `Lichess Broadcasts (${filteredBroadcasts.length})`
+                          : `Lichess Broadcasts (${filteredBroadcasts.length})`}
+                      </option>
+                    </select>
                   </div>
+                  <span className="text-[11px] text-[#8E877E]">
+                    {catalog.pgnMentorIsFallback
+                      ? isNl
+                        ? 'PGN Mentor offline — klassieke selectie actief'
+                        : 'PGN Mentor offline — curated fallback active'
+                      : isNl
+                        ? `${filteredMentorPlayers.length + filteredMentorOpenings.length + filteredMentorTournaments.length} PGN Mentor archieven`
+                        : `${filteredMentorPlayers.length + filteredMentorOpenings.length + filteredMentorTournaments.length} PGN Mentor archives`}
+                  </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {filteredTwic.map((tw) => {
-                    const installed =
-                      doneIds.has(tw.url) ||
-                      isHubPgnInstalled({
-                        url: tw.url,
-                        title: tw.title,
-                        twicIssue: tw.issue,
-                        manifest: manifestEntries,
-                        dbSources,
-                      });
-                    const inManifest = manifestEntries.some((m) => m.id === tw.url);
-                    return (
-                      <div
-                        key={tw.issue}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-[#F2ECE1]">
-                            {tw.title}
-                          </div>
-                          <div className="text-[11px] text-[#8E877E]">{tw.dateHint}</div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {inManifest && (
-                            <button
-                              disabled={Boolean(busyId)}
-                              onClick={() => void handleRemoveItem(tw.url)}
-                              title={isNl ? 'Verwijder download' : 'Remove download'}
-                              className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                          <button
-                            disabled={Boolean(busyId)}
-                            onClick={() => void handleDownloadPgn(tw.url, tw.title)}
-                            className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
-                              installed
-                                ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                                : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
-                            } disabled:opacity-45`}
-                          >
-                            {installed ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>{isNl ? 'Geïmporteerd' : 'Imported'}</span>
-                              </>
-                            ) : (
-                              <>
-                                <Download className="h-3.5 w-3.5" />
-                                <span>{isNl ? 'Binnenhalen' : 'Download'}</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <form
+                  data-testid="hub-custom-pgn-form"
+                  onSubmit={(e) => void handleCustomPgnSubmit(e)}
+                  className="flex flex-wrap items-center gap-2 border-t border-[#2C2925] pt-2.5"
+                >
+                  <input
+                    type="text"
+                    value={customPgnUrl}
+                    onChange={(e) => setCustomPgnUrl(e.target.value)}
+                    aria-label={isNl ? 'Aangepaste PGN/ZIP URL' : 'Custom PGN/ZIP URL'}
+                    placeholder={
+                      isNl
+                        ? 'Aangepaste PGN/ZIP URL (https://.../partijen.pgn)'
+                        : 'Custom PGN/ZIP URL (https://.../games.pgn)'
+                    }
+                    className="min-w-[220px] flex-1 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                  />
+                  <input
+                    type="text"
+                    value={customPgnTitle}
+                    onChange={(e) => setCustomPgnTitle(e.target.value)}
+                    aria-label={isNl ? 'Optionele titel' : 'Optional title'}
+                    placeholder={isNl ? 'Titel (optioneel)' : 'Title (optional)'}
+                    className="w-40 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={Boolean(busyId) || !customPgnUrl.trim()}
+                    className="rounded border border-[#3B352F] bg-[#24211D] px-3 py-1 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-40"
+                  >
+                    {isNl ? 'Importeer URL' : 'Import URL'}
+                  </button>
+                </form>
               </div>
 
-              {filteredClassics.length > 0 && (
+              {/* TWIC section with batch + manual issue */}
+              {(pgnSourceFilter === 'all' || pgnSourceFilter === 'twic') && (
                 <div>
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                    <BookOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
-                    <span>
-                      {isNl
-                        ? 'Klassieke Grootmeester-Collecties (PGN Mentor)'
-                        : 'Classic Grandmaster Collections (PGN Mentor)'}
-                    </span>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                      <Database className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <span>
+                        {isNl
+                          ? 'This Week in Chess (TWIC — Gratis Weekedities)'
+                          : 'This Week in Chess (TWIC — Free Weekly Issues)'}
+                      </span>
+                      {catalog.twicIssues.some((t) => t.isFallback) && (
+                        <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-[#E8BF84]">
+                          {isNl ? 'Offline schatting' : 'Offline estimate'}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <form onSubmit={(e) => void handleManualTwicSubmit(e)} className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={manualTwic}
+                          onChange={(e) => setManualTwic(e.target.value)}
+                          placeholder={isNl ? 'TWIC # (bijv. 1620)' : 'TWIC # (e.g. 1620)'}
+                          className="w-32 rounded border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                        />
+                        <button
+                          type="submit"
+                          disabled={Boolean(busyId) || !manualTwic.trim()}
+                          className="rounded border border-[#3B352F] bg-[#24211D] px-2 py-1 text-[11px] text-[#E5DEC9] hover:border-[#C99A5B] disabled:opacity-40"
+                        >
+                          {isNl ? 'Haal op' : 'Fetch'}
+                        </button>
+                      </form>
+                      <button
+                        disabled={Boolean(busyId)}
+                        onClick={() => void handleBatchTwic()}
+                        className="rounded border border-[#C99A5B]/50 bg-[#2A2218] px-2.5 py-1 text-[11px] font-medium text-[#EED09D] hover:bg-[#362B1E] disabled:opacity-40"
+                      >
+                        {isNl ? 'Laatste 4 weken' : 'Latest 4 weeks'}
+                      </button>
+                    </div>
                   </div>
+
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {filteredClassics.map((col) => {
+                    {filteredTwic.map((tw) => {
                       const installed =
-                        doneIds.has(col.url) ||
+                        doneIds.has(tw.url) ||
                         isHubPgnInstalled({
-                          url: col.url,
-                          title: col.title,
+                          url: tw.url,
+                          title: tw.title,
+                          twicIssue: tw.issue,
                           manifest: manifestEntries,
                           dbSources,
                         });
-                      const inManifest = manifestEntries.some((m) => m.id === col.url);
+                      const inManifest = manifestEntries.some((m) => m.id === tw.url);
                       return (
                         <div
-                          key={col.id}
+                          key={tw.issue}
                           className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-xs font-semibold text-[#F2ECE1]">
-                              {col.title}
+                              {tw.title}
                             </div>
-                            <div className="truncate text-[11px] text-[#8E877E]">
-                              {col.sizeLabel} · {col.description}
-                            </div>
+                            <div className="text-[11px] text-[#8E877E]">{tw.dateHint}</div>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             {inManifest && (
                               <button
                                 disabled={Boolean(busyId)}
-                                onClick={() => void handleRemoveItem(col.url)}
+                                onClick={() => void handleRemoveItem(tw.url)}
                                 title={isNl ? 'Verwijder download' : 'Remove download'}
                                 className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
                               >
@@ -835,7 +965,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                             )}
                             <button
                               disabled={Boolean(busyId)}
-                              onClick={() => void handleDownloadPgn(col.url, col.title)}
+                              onClick={() => void handleDownloadPgn(tw.url, tw.title)}
                               className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
                                 installed
                                   ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
@@ -862,90 +992,281 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 </div>
               )}
 
-              {filteredBroadcasts.length > 0 && (
-                <div>
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                    <Globe2 className="h-3.5 w-3.5 text-[#C99A5B]" />
-                    <span>
-                      {isNl
-                        ? 'Lichess Top-Toernooien (Gratis Live/Recente GM-Broadcasts)'
-                        : 'Lichess Top Tournaments (Free Official Broadcast PGNs)'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {filteredBroadcasts.map((bc) => {
-                      const installed =
-                        doneIds.has(bc.url) ||
-                        isHubPgnInstalled({
-                          url: bc.url,
-                          title: bc.name,
-                          manifest: manifestEntries,
-                          dbSources,
-                        });
-                      const inManifest = manifestEntries.some((m) => m.id === bc.url);
-                      return (
-                        <div
-                          key={bc.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#F2ECE1]">
-                              {bc.name}
+              {/* PGN Mentor Dynamic Sections */}
+              {(
+                [
+                  {
+                    key: 'players' as const,
+                    filterKey: 'pgn-mentor-players' as const,
+                    items: filteredMentorPlayers,
+                    heading: isNl
+                      ? 'PGN Mentor — Spelersarchieven'
+                      : 'PGN Mentor — Player Archives',
+                  },
+                  {
+                    key: 'openings' as const,
+                    filterKey: 'pgn-mentor-openings' as const,
+                    items: filteredMentorOpenings,
+                    heading: isNl
+                      ? 'PGN Mentor — Openingen'
+                      : 'PGN Mentor — Opening Archives',
+                  },
+                  {
+                    key: 'tournaments' as const,
+                    filterKey: 'pgn-mentor-tournaments' as const,
+                    items: filteredMentorTournaments,
+                    heading: isNl
+                      ? 'PGN Mentor — Toernooien & Events'
+                      : 'PGN Mentor — Tournament Archives',
+                  },
+                ] as const
+              ).map((sec) => {
+                if (pgnSourceFilter !== 'all' && pgnSourceFilter !== sec.filterKey) return null;
+                if (sec.items.length === 0) return null;
+                const limit = mentorLimits[sec.key];
+                const visibleItems = sec.items.slice(0, limit);
+                const remaining = sec.items.length - visibleItems.length;
+                return (
+                  <div key={sec.key}>
+                    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                        <BookOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>
+                          {sec.heading} ({sec.items.length})
+                        </span>
+                        {sec.key === 'players' && catalog.pgnMentorIsFallback && (
+                          <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-[#E8BF84]">
+                            {isNl ? 'Offline selectie' : 'Curated fallback'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {visibleItems.map((col) => {
+                        const installed =
+                          doneIds.has(col.url) ||
+                          isHubPgnInstalled({
+                            url: col.url,
+                            title: col.title,
+                            manifest: manifestEntries,
+                            dbSources,
+                          });
+                        const inManifest = manifestEntries.some((m) => m.id === col.url);
+                        return (
+                          <div
+                            key={col.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#F2ECE1]">
+                                {col.title}
+                              </div>
+                              <div className="truncate text-[11px] text-[#8E877E]">
+                                {col.sizeLabel} · {col.description}
+                              </div>
                             </div>
-                            <div className="text-[11px] text-[#8E877E]">Lichess Official PGN</div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            {inManifest && (
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {inManifest && (
+                                <button
+                                  disabled={Boolean(busyId)}
+                                  onClick={() => void handleRemoveItem(col.url)}
+                                  title={isNl ? 'Verwijder download' : 'Remove download'}
+                                  className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                               <button
                                 disabled={Boolean(busyId)}
-                                onClick={() => void handleRemoveItem(bc.url)}
-                                title={isNl ? 'Verwijder download' : 'Remove download'}
-                                className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
+                                onClick={() => void handleDownloadPgn(col.url, col.title)}
+                                className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
+                                  installed
+                                    ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
+                                    : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                                } disabled:opacity-45`}
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                {installed ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>{isNl ? 'Geïmporteerd' : 'Imported'}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>{isNl ? 'Binnenhalen' : 'Download'}</span>
+                                  </>
+                                )}
                               </button>
-                            )}
-                            <button
-                              disabled={Boolean(busyId)}
-                              onClick={() => void handleDownloadPgn(bc.url, bc.name)}
-                              className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
-                                installed
-                                  ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                                  : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
-                              } disabled:opacity-45`}
-                            >
-                              {installed ? (
-                                <>
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  <span>{isNl ? 'Geïmporteerd' : 'Imported'}</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Download className="h-3.5 w-3.5" />
-                                  <span>{isNl ? 'Binnenhalen' : 'Download'}</span>
-                                </>
-                              )}
-                            </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                    {remaining > 0 && (
+                      <div className="mt-2.5 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMentorLimits((prev) => ({
+                              ...prev,
+                              [sec.key]: prev[sec.key] + PGN_SECTION_PAGE_SIZE,
+                            }))
+                          }
+                          className="rounded border border-[#35302B] bg-[#211E1B] px-3 py-1 text-[11px] font-medium text-[#CFC8BC] hover:border-[#C99A5B]"
+                        >
+                          {isNl
+                            ? `Toon ${Math.min(PGN_SECTION_PAGE_SIZE, remaining)} meer`
+                            : `Show ${Math.min(PGN_SECTION_PAGE_SIZE, remaining)} more`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMentorLimits((prev) => ({
+                              ...prev,
+                              [sec.key]: sec.items.length,
+                            }))
+                          }
+                          className="rounded border border-[#35302B] bg-[#211E1B] px-3 py-1 text-[11px] font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                        >
+                          {isNl
+                            ? `Toon alles (${sec.items.length})`
+                            : `Show all (${sec.items.length})`}
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })}
 
-              {filteredTwic.length === 0 &&
-                filteredClassics.length === 0 &&
-                filteredBroadcasts.length === 0 && (
-                  <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-6 text-center text-xs text-[#8E877E]">
-                    {isNl
-                      ? 'Geen PGN-bronnen gevonden voor dit filter.'
-                      : 'No PGN sources match the current filter.'}
+              {(pgnSourceFilter === 'all' || pgnSourceFilter === 'broadcasts') &&
+                filteredBroadcasts.length > 0 && (
+                  <div>
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                      <Globe2 className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <span>
+                        {isNl
+                          ? 'Lichess Top-Toernooien (Gratis Live/Recente GM-Broadcasts)'
+                          : 'Lichess Top Tournaments (Free Official Broadcast PGNs)'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {filteredBroadcasts.map((bc) => {
+                        const installed =
+                          doneIds.has(bc.url) ||
+                          isHubPgnInstalled({
+                            url: bc.url,
+                            title: bc.name,
+                            manifest: manifestEntries,
+                            dbSources,
+                          });
+                        const inManifest = manifestEntries.some((m) => m.id === bc.url);
+                        return (
+                          <div
+                            key={bc.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
+                          >
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#F2ECE1]">
+                                {bc.name}
+                              </div>
+                              <div className="text-[11px] text-[#8E877E]">Lichess Official PGN</div>
+                            </div>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {inManifest && (
+                                <button
+                                  disabled={Boolean(busyId)}
+                                  onClick={() => void handleRemoveItem(bc.url)}
+                                  title={isNl ? 'Verwijder download' : 'Remove download'}
+                                  className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                              <button
+                                disabled={Boolean(busyId)}
+                                onClick={() => void handleDownloadPgn(bc.url, bc.name)}
+                                className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
+                                  installed
+                                    ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
+                                    : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                                } disabled:opacity-45`}
+                              >
+                                {installed ? (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>{isNl ? 'Geïmporteerd' : 'Imported'}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>{isNl ? 'Binnenhalen' : 'Download'}</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
+
+              {((pgnSourceFilter === 'twic' && filteredTwic.length === 0) ||
+                (pgnSourceFilter === 'pgn-mentor-players' && filteredMentorPlayers.length === 0) ||
+                (pgnSourceFilter === 'pgn-mentor-openings' && filteredMentorOpenings.length === 0) ||
+                (pgnSourceFilter === 'pgn-mentor-tournaments' &&
+                  filteredMentorTournaments.length === 0) ||
+                (pgnSourceFilter === 'broadcasts' && filteredBroadcasts.length === 0) ||
+                (pgnSourceFilter === 'all' &&
+                  filteredTwic.length === 0 &&
+                  filteredMentorPlayers.length === 0 &&
+                  filteredMentorOpenings.length === 0 &&
+                  filteredMentorTournaments.length === 0 &&
+                  filteredBroadcasts.length === 0)) && (
+                <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-6 text-center text-xs text-[#8E877E]">
+                  {isNl
+                    ? 'Geen PGN-bronnen gevonden voor dit filter.'
+                    : 'No PGN sources match the current filter.'}
+                </div>
+              )}
             </div>
           ) : tab === 'books' ? (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="hub-book-category-select"
+                    className="text-[11px] font-medium text-[#9A938A]"
+                  >
+                    {isNl ? 'Categorie:' : 'Category:'}
+                  </label>
+                  <select
+                    id="hub-book-category-select"
+                    data-testid="hub-book-category-select"
+                    value={bookCategoryFilter}
+                    onChange={(e) =>
+                      setBookCategoryFilter(e.target.value as HubBookCategoryFilter)
+                    }
+                    className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                  >
+                    <option value="all">{isNl ? 'Alle categorieën' : 'All categories'}</option>
+                    <option value="gm-theory">{isNl ? 'GM Theorie' : 'GM Theory'}</option>
+                    <option value="tournament">{isNl ? 'Toernooi' : 'Tournament'}</option>
+                    <option value="club">Club &amp; Gambits</option>
+                    <option value="variety">{isNl ? 'Sparring / Variatie' : 'Sparring / Variety'}</option>
+                  </select>
+                </div>
+                <span className="text-[11px] text-[#8E877E]">
+                  {catalog.booksSource === 'github'
+                    ? isNl
+                      ? `${filteredBooks.length} Polyglot-boeken (incl. GitHub)`
+                      : `${filteredBooks.length} Polyglot books (incl. GitHub)`
+                    : isNl
+                      ? `${filteredBooks.length} Polyglot-boeken`
+                      : `${filteredBooks.length} Polyglot books`}
+                </span>
+              </div>
+
               {filteredBooks.map((bk) => {
                 const installed =
                   doneIds.has(bk.url) ||
@@ -1019,7 +1340,102 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               )}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-3">
+              <div className="flex flex-col gap-2.5 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-1.5">
+                      <label
+                        htmlFor="hub-engine-style-select"
+                        className="text-[11px] font-medium text-[#9A938A]"
+                      >
+                        {isNl ? 'Type:' : 'Style:'}
+                      </label>
+                      <select
+                        id="hub-engine-style-select"
+                        data-testid="hub-engine-style-select"
+                        value={engineStyleFilter}
+                        onChange={(e) =>
+                          setEngineStyleFilter(e.target.value as HubEngineStyleFilter)
+                        }
+                        className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                      >
+                        <option value="all">{isNl ? 'Alle stijlen' : 'All styles'}</option>
+                        <option value="nnue">NNUE</option>
+                        <option value="gpu-neural">
+                          {isNl ? 'GPU / Neuraal' : 'GPU / Neural'}
+                        </option>
+                        <option value="classical">
+                          {isNl ? 'Klassiek' : 'Classical'}
+                        </option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <label
+                        htmlFor="hub-engine-cpu-select"
+                        className="text-[11px] font-medium text-[#9A938A]"
+                      >
+                        CPU:
+                      </label>
+                      <select
+                        id="hub-engine-cpu-select"
+                        data-testid="hub-engine-cpu-select"
+                        value={engineCpuFilter}
+                        onChange={(e) =>
+                          setEngineCpuFilter(e.target.value as HubEngineCpuFilter)
+                        }
+                        className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                      >
+                        <option value="all">{isNl ? "Alle CPU's" : 'All CPUs'}</option>
+                        <option value="avx2">AVX2</option>
+                        <option value="x86-64">x86-64</option>
+                        <option value="gpu">GPU</option>
+                      </select>
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#8E877E]">
+                    {filteredEngines.length} {isNl ? 'engines' : 'engines'}
+                  </span>
+                </div>
+
+                <form
+                  data-testid="hub-custom-engine-form"
+                  onSubmit={(e) => void handleCustomEngineSubmit(e)}
+                  className="flex flex-wrap items-center gap-2 border-t border-[#2C2925] pt-2.5"
+                >
+                  <input
+                    type="text"
+                    value={customEngineRepo}
+                    onChange={(e) => setCustomEngineRepo(e.target.value)}
+                    aria-label={isNl ? 'GitHub repository (owner/repo)' : 'GitHub repository (owner/repo)'}
+                    placeholder={
+                      isNl
+                        ? 'GitHub repo (bijv. official-stockfish/Stockfish)'
+                        : 'GitHub repo (e.g. official-stockfish/Stockfish)'
+                    }
+                    className="min-w-[220px] flex-1 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                  />
+                  <input
+                    type="text"
+                    value={customEngineKeyword}
+                    onChange={(e) => setCustomEngineKeyword(e.target.value)}
+                    aria-label={isNl ? 'Asset trefwoord (optioneel)' : 'Asset keyword (optional)'}
+                    placeholder={
+                      isNl ? 'Asset trefwoord (bijv. avx2)' : 'Asset keyword (e.g. avx2)'
+                    }
+                    className="w-44 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={Boolean(busyId) || !customEngineRepo.trim()}
+                    className="rounded border border-[#3B352F] bg-[#24211D] px-3 py-1 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-40"
+                  >
+                    {isNl ? 'Installeer Repo' : 'Install Repo'}
+                  </button>
+                </form>
+              </div>
+
               {filteredEngines.map((eng) => {
                 const status = isHubEngineInstalled({
                   id: eng.id,
@@ -1040,6 +1456,19 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-[#93C5FD]">
                           github.com/{eng.repo}
                         </span>
+                        {eng.style && (
+                          <span className="rounded border border-[#35302B] bg-[#211E1B] px-1.5 py-0.5 text-[10px] text-[#E8BF84]">
+                            {eng.style === 'gpu-neural'
+                              ? isNl
+                                ? 'GPU / Neuraal'
+                                : 'GPU / Neural'
+                              : eng.style === 'classical'
+                                ? isNl
+                                  ? 'Klassiek'
+                                  : 'Classical'
+                                : 'NNUE'}
+                          </span>
+                        )}
                         {eng.cpuHint && (
                           <span className="rounded border border-[#35302B] bg-[#211E1B] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
                             {eng.cpuHint}

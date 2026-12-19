@@ -162,7 +162,23 @@ export function buildBroadcastAnalysisReport(
 
     const moveNum = Math.floor(moveIndex / 2) + 1;
     let classification: 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder' = 'good';
-    if (lossCp >= 200) {
+    const treeClass = node.classification;
+    if (treeClass === 'blunder') {
+      classification = 'blunder';
+      counts.blunder += 1;
+    } else if (treeClass === 'mistake') {
+      classification = 'mistake';
+      counts.mistake += 1;
+    } else if (treeClass === 'inaccuracy') {
+      classification = 'inaccuracy';
+      counts.inaccuracy += 1;
+    } else if (treeClass === 'best' || treeClass === 'great' || treeClass === 'brilliant') {
+      classification = 'best';
+      counts.best += 1;
+    } else if (treeClass === 'book' || treeClass === 'good') {
+      classification = 'good';
+      counts.good += 1;
+    } else if (lossCp >= 200) {
       classification = 'blunder';
       counts.blunder += 1;
     } else if (lossCp >= 100) {

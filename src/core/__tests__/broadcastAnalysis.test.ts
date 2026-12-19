@@ -66,4 +66,37 @@ describe('broadcastAnalysis', () => {
     expect(res.analyzedMoves).toBe(0);
     expect(res.turningPoints).toEqual([]);
   });
+
+  it('does not flag standard opening moves (1. c4 c6 2. g3 d5 3. Bg2) as ?! due to STM tempo swings', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveToTree(t0, 'c2', 'c4')!;
+    const t2 = addMoveToTree(t1, 'c7', 'c6')!;
+    const t3 = addMoveToTree(t2, 'g2', 'g3')!;
+    const t4 = addMoveToTree(t3, 'd7', 'd5')!;
+    const t5 = addMoveToTree(t4, 'f1', 'g2')!;
+
+    const line = getMainlineNodes(t5); // [root, c4, c6, g3, d5, Bg2]
+    const evals = [
+      { nodeId: line[0].id, fen: line[0].fen, bestMoveUci: 'e2e4', scoreCp: 52, scoreMate: null },
+      { nodeId: line[1].id, fen: line[1].fen, bestMoveUci: 'e7e5', scoreCp: -38, scoreMate: null },
+      { nodeId: line[2].id, fen: line[2].fen, bestMoveUci: 'd2d4', scoreCp: 72, scoreMate: null },
+      { nodeId: line[3].id, fen: line[3].fen, bestMoveUci: 'd7d5', scoreCp: -38, scoreMate: null },
+      { nodeId: line[4].id, fen: line[4].fen, bestMoveUci: 'f1g2', scoreCp: 40, scoreMate: null },
+      { nodeId: line[5].id, fen: line[5].fen, bestMoveUci: 'g8f6', scoreCp: -46, scoreMate: null },
+    ];
+
+    const report = buildBroadcastAnalysisReport(
+      t5,
+      evals,
+      DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+      'nl'
+    );
+
+    expect(report.counts.inaccuracy).toBe(0);
+    expect(report.counts.mistake).toBe(0);
+    expect(report.counts.blunder).toBe(0);
+    for (const node of line.slice(1)) {
+      expect(report.tree.nodes[node.id].nags).toEqual([]);
+    }
+  });
 });
