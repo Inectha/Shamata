@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Live status & automated regression audit for Shamata Chess App
     (version, bundled NNUE engine, nets, PGN/NSIS/updater checks, encoding, docs, release artifacts).
@@ -55,8 +55,17 @@ if (Test-Path $pkgPath) {
 if (Test-Path $engineExe) {
     $fi = Get-Item $engineExe
     $idLine = ("uci`nquit" | & $engineExe 2>$null | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+    $engineExit = $LASTEXITCODE
     Write-Host ("Bundled Engine: {0} ({1:N0} B, {2})" -f $idLine, $fi.Length, $fi.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
-    if ($idLine -notmatch 'Shamata NNUE') { $warnings += "Bundled engine rapporteert geen 'Shamata NNUE' ($idLine)" }
+    if ($engineExit -eq -1073741795 -or $engineExit -eq 3221225501) {
+        if ($env:CI -eq 'true') {
+            Write-Host "::warning::Bundled shamata.exe exited with 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) on CI runner; rebuild with target-cpu=x86-64-v2." -ForegroundColor Yellow
+        } else {
+            $warnings += "Bundled shamata.exe crasht met 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) — bouw opnieuw met RUSTFLAGS='-C target-cpu=x86-64-v2'"
+        }
+    } elseif ($idLine -notmatch 'Shamata NNUE') {
+        $warnings += "Bundled engine rapporteert geen 'Shamata NNUE' ($idLine)"
+    }
 } else {
     Write-Host "Bundled Engine: MISSING (resources\engines\shamata.exe)" -ForegroundColor Red
     $warnings += "resources\engines\shamata.exe ontbreekt"

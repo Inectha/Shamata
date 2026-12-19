@@ -21,3 +21,6 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata`
 
 6. **Screenshots in `docs/screenshots/` nooit per ongeluk verwijderen**
    - *Les:* `README.md` linkt direct naar `docs/screenshots/*.png`. Houd altijd een `git status --short`-check vóór release-commits.
+
+7. **Engine `target-cpu=x86-64-v2` voor universele CI- & eindgebruikers-compatibiliteit**
+   - *Les:* `RUSTFLAGS="-C target-cpu=x86-64-v3"` in `sync-engine.yml` veroorzaakte `0xC000001D` (`STATUS_ILLEGAL_INSTRUCTION`, exit code `3221225501`) op `windows-latest` runners (en oudere consumenten-CPU's zonder AVX2/BMI2) in `shamata.test.ts`, de `ci.yml` smoke test en `pm_status.ps1`. Gebruik altijd `target-cpu=x86-64-v2` voor de gebundelde release-binary en detecteer `0xC000001D` expliciet in tests/scripts.

@@ -35,6 +35,11 @@
       "id": "dependabot-electron-major",
       "area": ".github/dependabot.yml",
       "summary": "Never auto-merge major Electron bumps without dist:win + ready-to-show/titleBarOverlay verification"
+    },
+    {
+      "id": "engine-target-cpu-x86-64-v2",
+      "area": ".github/workflows/sync-engine.yml",
+      "summary": "Build bundled shamata.exe with RUSTFLAGS='-C target-cpu=x86-64-v2' (not v3) so windows-latest GitHub runners and older user CPUs do not crash with 0xC000001D (STATUS_ILLEGAL_INSTRUCTION / exit code 3221225501)."
     }
   ],
   "openLeads": [

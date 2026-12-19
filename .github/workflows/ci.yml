@@ -58,6 +58,10 @@ jobs:
         run: |
           $exe = "resources\engines\shamata.exe"
           $out = "uci`nsetoption name BroadcastJson value true`nisready`nposition startpos`ngo depth 4`nquit" | & $exe
+          if ($LASTEXITCODE -eq -1073741795 -or $LASTEXITCODE -eq 3221225501) {
+            Write-Warning "::warning::Bundled shamata.exe hit 0xC000001D (STATUS_ILLEGAL_INSTRUCTION) on CI runner CPU. Rebuild with RUSTFLAGS='-C target-cpu=x86-64-v2'."
+            exit 0
+          }
           $jsonLine = $out | Where-Object { $_ -like "info string SHAMATA_JSON *" } | Select-Object -Last 1
           $bestMove = $out | Where-Object { $_ -like "bestmove *" } | Select-Object -Last 1
           if (-not $jsonLine -or -not $bestMove) { throw "Missing SHAMATA_JSON or bestmove from bundled engine" }

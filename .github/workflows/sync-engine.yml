@@ -44,7 +44,7 @@ jobs:
       - name: Build latest Shamata NNUE engine release binary
         working-directory: shamata-engine
         env:
-          RUSTFLAGS: "-C target-cpu=x86-64-v3"
+          RUSTFLAGS: "-C target-cpu=x86-64-v2"
         run: cargo build --release --bin shamata
 
       - name: Copy engine binary & NNUE network and bump patch version if changed
