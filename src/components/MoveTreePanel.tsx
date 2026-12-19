@@ -2,11 +2,15 @@ import {
   ArrowUpLeft,
   BookmarkPlus,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardPaste,
   Columns2,
+  Compass,
   Copy,
+  CornerUpLeft,
+  Crown,
   FileDown,
   FilePlus2,
   FolderOpen,
@@ -14,10 +18,18 @@ import {
   MessageSquare,
   Pencil,
   Save,
+  Swords,
   Trash2,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { getMainlineNodes, NAG_BY_CODE, NAG_DEFINITIONS } from '../core/gameTree';
+import {
+  countSubtreeMoves,
+  formatVariationCode,
+  getActiveLineageInfo,
+  getMainlineNodes,
+  NAG_BY_CODE,
+  NAG_DEFINITIONS,
+} from '../core/gameTree';
 import { formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import type { GameHeaders, GameTree, LanguageId, MoveNode } from '../types/chess';
@@ -28,18 +40,30 @@ export interface MultiPgnEntry {
   pgn: string;
 }
 
+export interface VariationPickerState {
+  parentNodeId: string;
+  selectedIndex: number;
+}
+
 interface MoveTreePanelProps {
   lang: LanguageId;
   tree: GameTree;
   multiPgnList: MultiPgnEntry[];
   activeMultiPgnIndex: number;
+  variationPicker?: VariationPickerState | null;
+  onVariationPickerSelect?: (childNodeId: string) => void;
+  onVariationPickerHover?: (index: number) => void;
+  onVariationPickerClose?: () => void;
   onSelectMultiPgnIndex: (index: number) => void;
   onSelectNode: (nodeId: string) => void;
   onPromoteVariation: (nodeId: string) => void;
+  onPromoteToMainline?: (nodeId: string) => void;
   onDeleteSubtree: (nodeId: string) => void;
   onToggleNag: (nodeId: string, nagCode: number) => void;
   onUpdateComment: (nodeId: string, comment: string) => void;
   onUpdateHeaders: (patch: Partial<GameHeaders>) => void;
+  onExploreHorizonFromNode?: (nodeId: string) => void;
+  onSparFromNode?: (nodeId: string) => void;
   onNewGame: () => void;
   onOpenPgnFile: () => void;
   onSavePgnFile: () => void;
@@ -57,18 +81,27 @@ const CLASSIFICATION_DOT: Record<string, string> = {
   brilliant: '#5EC2B7',
 };
 
+const DEPTH_BORDER_COLORS = ['#C99A5B', '#6CA6D9', '#78A989', '#B98AD9'];
+
 export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   lang,
   tree,
   multiPgnList,
   activeMultiPgnIndex,
+  variationPicker,
+  onVariationPickerSelect,
+  onVariationPickerHover,
+  onVariationPickerClose,
   onSelectMultiPgnIndex,
   onSelectNode,
   onPromoteVariation,
+  onPromoteToMainline,
   onDeleteSubtree,
   onToggleNag,
   onUpdateComment,
   onUpdateHeaders,
+  onExploreHorizonFromNode,
+  onSparFromNode,
   onNewGame,
   onOpenPgnFile,
   onSavePgnFile,
@@ -78,42 +111,128 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   onCopyPgn,
   onCopyFen,
 }) => {
+  const isNl = lang === 'nl';
   const [viewMode, setViewMode] = useState<'tree' | 'columns'>('tree');
+  const [showTreeEvals, setShowTreeEvals] = useState<boolean>(true);
   const [showAnnotator, setShowAnnotator] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [showHeaderEditor, setShowHeaderEditor] = useState(false);
   const [pasteDraft, setPasteDraft] = useState('');
   const [pasteError, setPasteError] = useState(false);
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
+  const [collapsedBranches, setCollapsedBranches] = useState<Record<string, boolean>>({});
+  const [collapsedColRows, setCollapsedColRows] = useState<Record<number, boolean>>({});
+  const [pendingToolbarDeleteId, setPendingToolbarDeleteId] = useState<string | null>(null);
+
+  // Right-click context menu state
+  const [contextMenu, setContextMenu] = useState<{
+    nodeId: string;
+    x: number;
+    y: number;
+    confirmDelete: boolean;
+  } | null>(null);
+
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
+  const commentInputRef = useRef<HTMLInputElement | null>(null);
 
   const currentNode = tree.nodes[tree.currentNodeId];
   const rootNode = tree.nodes[tree.rootId];
 
+  const lineage = useMemo(() => getActiveLineageInfo(tree), [tree]);
+
   useEffect(() => {
+    setPendingToolbarDeleteId(null);
     activeMoveRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [tree.currentNodeId, viewMode]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') setContextMenu(null);
+    };
+    window.addEventListener('click', close);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [contextMenu]);
 
   const flashCopied = (label: string) => {
     setCopiedLabel(label);
     setTimeout(() => setCopiedLabel(null), 1600);
   };
 
-  // Build 2-column GM notation rows from the mainline
+  const isNodeInSideVariation = (nodeId: string): boolean => {
+    let cur: MoveNode | undefined = tree.nodes[nodeId];
+    while (cur && cur.parentId) {
+      const p: MoveNode | undefined = tree.nodes[cur.parentId];
+      if (p && p.children.indexOf(cur.id) > 0) return true;
+      cur = p;
+    }
+    return false;
+  };
+
+  const handleRequestDelete = (nodeId: string) => {
+    const moveCount = countSubtreeMoves(tree, nodeId);
+    if (moveCount > 3 && pendingToolbarDeleteId !== nodeId) {
+      setPendingToolbarDeleteId(nodeId);
+      return;
+    }
+    setPendingToolbarDeleteId(null);
+    onDeleteSubtree(nodeId);
+  };
+
+  const openContextMenu = (e: React.MouseEvent, nodeId: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const clampedX = Math.min(window.innerWidth - 245, Math.max(8, e.clientX));
+    const clampedY = Math.min(window.innerHeight - 310, Math.max(8, e.clientY));
+    setContextMenu({
+      nodeId,
+      x: clampedX,
+      y: clampedY,
+      confirmDelete: false,
+    });
+  };
+
+  // Build 2-column GM notation rows from the mainline, including attached side variations!
   const columnRows = useMemo(() => {
     const mainline = getMainlineNodes(tree).slice(1);
-    const rows: Array<{ moveNumber: number; white?: MoveNode; black?: MoveNode }> = [];
+    const rows: Array<{
+      moveNumber: number;
+      white?: MoveNode;
+      black?: MoveNode;
+      whiteVariations: string[];
+      blackVariations: string[];
+    }> = [];
 
     for (const node of mainline) {
       const mNum = node.moveNumber ?? Math.ceil(node.ply / 2);
+      const parent = node.parentId ? tree.nodes[node.parentId] : undefined;
+      const sideVars =
+        parent && parent.children[0] === node.id ? parent.children.slice(1) : [];
+
       if (node.turnBefore === 'w') {
-        rows.push({ moveNumber: mNum, white: node });
+        rows.push({
+          moveNumber: mNum,
+          white: node,
+          whiteVariations: sideVars,
+          blackVariations: [],
+        });
       } else {
         const last = rows[rows.length - 1];
         if (last && last.moveNumber === mNum && !last.black) {
           last.black = node;
+          last.blackVariations = sideVars;
         } else {
-          rows.push({ moveNumber: mNum, black: node });
+          rows.push({
+            moveNumber: mNum,
+            black: node,
+            whiteVariations: [],
+            blackVariations: sideVars,
+          });
         }
       }
     }
@@ -138,31 +257,44 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     });
   };
 
-  const renderMoveChip = (node: MoveNode, forceMoveNum: boolean) => {
+  const renderMoveChip = (node: MoveNode, forceMoveNum: boolean, compact = false) => {
     const isCurrent = node.id === tree.currentNodeId;
+    const isAncestor =
+      !isCurrent && lineage.isInSideVariation && lineage.ancestorIds.has(node.id);
     const showNum = node.turnBefore === 'w' || forceMoveNum;
-    const numPrefix = showNum
-      ? node.turnBefore === 'w'
-        ? `${node.moveNumber}.`
-        : `${node.moveNumber}...`
-      : '';
+    const mNum = node.moveNumber ?? Math.ceil(node.ply / 2);
+    const numPrefix = showNum ? (node.turnBefore === 'w' ? `${mNum}.` : `${mNum}...`) : '';
     const dotColor = node.classification ? CLASSIFICATION_DOT[node.classification] : undefined;
+    const hasEval =
+      showTreeEvals &&
+      (typeof node.evalCp === 'number' || typeof node.evalMate === 'number');
+    const commentText = node.comment?.trim() || '';
+    const isLongComment = commentText.length > 50;
 
     return (
       <React.Fragment key={node.id}>
         <button
           ref={isCurrent ? activeMoveRef : undefined}
           onClick={() => onSelectNode(node.id)}
-          className={`inline-flex items-baseline rounded px-1.5 py-0.5 font-mono text-[12.5px] transition ${
+          onContextMenu={(e) => openContextMenu(e, node.id)}
+          className={`inline-flex items-baseline rounded px-1.5 py-0.5 font-mono ${
+            compact ? 'text-[11.5px]' : 'text-[12.5px]'
+          } transition ${
             isCurrent
               ? 'bg-[#C99A5B] font-semibold text-[#161514] shadow-sm'
-              : 'text-[#ECE7DF] hover:bg-[#2B2824]'
+              : isAncestor
+                ? 'bg-[#28231C] text-[#F2E6D4] ring-1 ring-[#4F3F2B] hover:bg-[#322B22]'
+                : 'text-[#ECE7DF] hover:bg-[#2B2824]'
           }`}
         >
           {numPrefix && (
             <span
               className={`mr-1 text-[11px] ${
-                isCurrent ? 'text-[#2B2216]' : 'text-[#8C857B]'
+                isCurrent
+                  ? 'text-[#2B2216]'
+                  : isAncestor
+                    ? 'text-[#C99A5B]'
+                    : 'text-[#8C857B]'
               }`}
             >
               {numPrefix}
@@ -181,21 +313,46 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               style={{ backgroundColor: dotColor }}
             />
           )}
+          {hasEval && (
+            <span
+              className={`ml-1 rounded px-1 py-0 text-[9.5px] font-normal ${
+                isCurrent
+                  ? 'bg-[#B38446] text-[#161514]'
+                  : 'bg-[#161514] text-[#9A938A]'
+              }`}
+            >
+              {formatEval(node.evalCp, node.evalMate)}
+            </span>
+          )}
         </button>
-        {node.comment && (
-          <span className="mx-1 inline text-[12px] italic text-[#C5B398]">{node.comment}</span>
+
+        {commentText && !isLongComment && (
+          <span className="mx-1 inline text-[11.5px] italic text-[#C5B398]">
+            {commentText}
+          </span>
+        )}
+
+        {commentText && isLongComment && (
+          <div className="my-1 basis-full rounded border-l-2 border-[#8A6A3E] bg-[#161514] px-2.5 py-1.5 font-sans text-[11.5px] italic leading-relaxed text-[#D2C7B8]">
+            {commentText}
+          </div>
         )}
       </React.Fragment>
     );
   };
 
-  const renderBranch = (startNodeId: string, depth: number): React.ReactNode => {
+  const renderBranch = (
+    startNodeId: string,
+    depth: number,
+    parentCode: string,
+    compact = false
+  ): React.ReactNode => {
     const elements: React.ReactNode[] = [];
     let cursor: MoveNode | undefined = tree.nodes[startNodeId];
     let forceNumber = true;
 
     while (cursor) {
-      elements.push(renderMoveChip(cursor, forceNumber));
+      elements.push(renderMoveChip(cursor, forceNumber, compact));
       forceNumber = Boolean(cursor.comment);
 
       const parentOfCursor: MoveNode | undefined = cursor.parentId
@@ -208,16 +365,81 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         parentOfCursor.children[0] === cursor.id
       ) {
         const siblings = parentOfCursor.children.slice(1);
+        const accentColor = DEPTH_BORDER_COLORS[depth % DEPTH_BORDER_COLORS.length];
+
         elements.push(
           <div
             key={`vars-${parentOfCursor.id}`}
-            className="my-1.5 ml-2.5 space-y-1 border-l-2 border-[#36312B] pl-2.5"
+            className="my-1.5 w-full basis-full space-y-1 pl-2.5"
+            style={{ borderLeft: `2px solid ${accentColor}` }}
           >
-            {siblings.map((sibId) => (
-              <div key={sibId} className="text-[12px] leading-relaxed text-[#CFC8BC]">
-                {renderBranch(sibId, depth + 1)}
-              </div>
-            ))}
+            {siblings.map((sibId, sIdx) => {
+              const sibNode = tree.nodes[sibId];
+              if (!sibNode) return null;
+              const varCode = formatVariationCode(parentCode, sIdx + 1);
+              const containsActive = lineage.ancestorIds.has(sibId);
+              const isCollapsed = Boolean(collapsedBranches[sibId]) && !containsActive;
+              const subMoves = countSubtreeMoves(tree, sibId);
+              const mNum = sibNode.moveNumber ?? Math.ceil(sibNode.ply / 2);
+              const headMoveText =
+                sibNode.turnBefore === 'w'
+                  ? `${mNum}.${sibNode.san}`
+                  : `${mNum}...${sibNode.san}`;
+
+              return (
+                <div
+                  key={sibId}
+                  className="rounded bg-[#181715] px-2 py-1 text-[12px] leading-relaxed text-[#CFC8BC]"
+                >
+                  <div className="flex flex-wrap items-baseline gap-y-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedBranches((prev) => ({
+                          ...prev,
+                          [sibId]: !prev[sibId],
+                        }))
+                      }
+                      title={
+                        isCollapsed
+                          ? isNl
+                            ? 'Variant uitklappen'
+                            : 'Expand variation'
+                          : isNl
+                            ? 'Variant inklappen'
+                            : 'Collapse variation'
+                      }
+                      className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-[#35302B] bg-[#141312] px-1.5 py-0 font-mono text-[10px] font-semibold text-[#C99A5B] transition hover:border-[#C99A5B]"
+                    >
+                      {isCollapsed ? (
+                        <ChevronRight className="h-2.5 w-2.5" />
+                      ) : (
+                        <ChevronDown className="h-2.5 w-2.5" />
+                      )}
+                      <span>{varCode}</span>
+                    </button>
+
+                    {isCollapsed ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCollapsedBranches((prev) => ({ ...prev, [sibId]: false }));
+                          onSelectNode(sibId);
+                        }}
+                        className="font-mono text-[11.5px] text-[#9A938A] hover:text-[#F4EFE6]"
+                      >
+                        {headMoveText}{' '}
+                        <span className="text-[10.5px] text-[#7E776E]">
+                          ({subMoves} {isNl ? 'zetten' : 'plies'})
+                        </span>
+                      </button>
+                    ) : (
+                      renderBranch(sibId, depth + 1, varCode, compact)
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         );
         forceNumber = true;
@@ -230,20 +452,28 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     return elements;
   };
 
-  const canPromoteCurrent = (() => {
-    let cur: MoveNode | undefined = currentNode;
-    while (cur && cur.parentId) {
-      const p: MoveNode | undefined = tree.nodes[cur.parentId];
-      if (p && p.children.indexOf(cur.id) > 0) return true;
-      cur = p;
-    }
-    return false;
-  })();
-
+  const canPromoteCurrent = currentNode ? isNodeInSideVariation(currentNode.id) : false;
   const firstMoveId = rootNode?.children[0];
 
+  // MoveTree Variation Picker items
+  const pickerParent = variationPicker ? tree.nodes[variationPicker.parentNodeId] : undefined;
+  const pickerChildren = useMemo(() => {
+    if (!pickerParent || pickerParent.children.length <= 1) return [];
+    return pickerParent.children
+      .map((cid) => tree.nodes[cid])
+      .filter((n): n is MoveNode => Boolean(n));
+  }, [pickerParent, tree.nodes]);
+
+  const contextTargetNode = contextMenu ? tree.nodes[contextMenu.nodeId] : undefined;
+  const contextCanPromote = contextTargetNode
+    ? isNodeInSideVariation(contextTargetNode.id)
+    : false;
+  const contextSubtreeCount = contextTargetNode
+    ? countSubtreeMoves(tree, contextTargetNode.id)
+    : 0;
+
   return (
-    <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
+    <div className="relative flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
       {/* PGN, View Mode & Tree Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
         <div className="flex flex-wrap items-center gap-0.5">
@@ -274,7 +504,11 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           {onExportPdf && (
             <button
               onClick={onExportPdf}
-              title={lang === 'nl' ? 'Exporteer partij & evaluaties als .PDF' : 'Export game & annotations as .PDF'}
+              title={
+                isNl
+                  ? 'Exporteer professioneel partijrapport als .PDF'
+                  : 'Export professional game report as .PDF'
+              }
               className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
             >
               <FileDown className="h-3.5 w-3.5 text-[#C99A5B]" />
@@ -300,7 +534,25 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
+          {viewMode === 'tree' && (
+            <button
+              onClick={() => setShowTreeEvals((v) => !v)}
+              title={
+                isNl
+                  ? 'Toon/verberg evaluatie-badges in de boom'
+                  : 'Toggle evaluation badges in tree view'
+              }
+              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${
+                showTreeEvals
+                  ? 'border-[#8A6A3E] bg-[#2A2319] text-[#ECC48B]'
+                  : 'border-[#2E2B27] bg-[#151413] text-[#857E75] hover:text-[#ECE7DF]'
+              }`}
+            >
+              ±0.0
+            </button>
+          )}
+
           {/* Tree vs 2-Column GM Notation Switcher */}
           <div className="flex rounded border border-[#2E2B27] bg-[#151413] p-0.5">
             <button
@@ -332,7 +584,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               onCopyFen();
               flashCopied('FEN');
             }}
-            title="Kopieer huidige FEN"
+            title={isNl ? 'Kopieer huidige FEN' : 'Copy current FEN'}
             className="rounded px-1.5 py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
           >
             {copiedLabel === 'FEN' ? 'FEN ✓' : 'FEN'}
@@ -342,7 +594,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               onCopyPgn();
               flashCopied('PGN');
             }}
-            title="Kopieer volledige PGN met zijlijnen"
+            title={isNl ? 'Kopieer volledige PGN met zijlijnen' : 'Copy full PGN with variations'}
             className="flex items-center gap-1 rounded px-1.5 py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
           >
             <Copy className="h-3 w-3" />
@@ -351,7 +603,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         </div>
       </div>
 
-      {/* Multi-Game PGN Browser Strip (shown automatically when opened .pgn contains multiple games!) */}
+      {/* Multi-Game PGN Browser Strip */}
       {multiPgnList.length > 1 && (
         <div className="flex items-center gap-1.5 border-b border-[#2C2824] bg-[#211E1A] px-2.5 py-1 text-[11px]">
           <span className="shrink-0 font-mono text-[10.5px] text-[#C99A5B]">
@@ -423,20 +675,27 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         </div>
       )}
 
-      {/* Game Header Summary + Inline Metadata Editor */}
+      {/* Game Header Summary + Expanded Inline PGN Metadata Editor */}
       <div className="border-b border-[#272421] bg-[#1B1A18] px-3 py-1.5">
         <div className="flex items-center justify-between gap-2 text-[11px] text-[#9A938A]">
           <span className="truncate">
             <strong className="font-medium text-[#D8D1C7]">
               {tree.headers.White || t(lang, 'white')}
             </strong>
+            {tree.headers.WhiteElo ? ` (${tree.headers.WhiteElo})` : ''}
             {' – '}
             <strong className="font-medium text-[#D8D1C7]">
               {tree.headers.Black || t(lang, 'black')}
             </strong>
+            {tree.headers.BlackElo ? ` (${tree.headers.BlackElo})` : ''}
             {tree.headers.Event ? ` · ${tree.headers.Event}` : ''}
           </span>
           <div className="flex shrink-0 items-center gap-2">
+            {tree.headers.ECO && (
+              <span className="rounded bg-[#24211E] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+                {tree.headers.ECO}
+              </span>
+            )}
             <span className="font-mono text-[#C99A5B]">{tree.headers.Result || '*'}</span>
             <button
               onClick={() => setShowHeaderEditor((v) => !v)}
@@ -458,38 +717,205 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               type="text"
               value={tree.headers.White || ''}
               onChange={(e) => onUpdateHeaders({ White: e.target.value })}
-              placeholder={lang === 'nl' ? 'Wit speler' : 'White player'}
+              placeholder={isNl ? 'Wit speler' : 'White player'}
               className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={tree.headers.WhiteElo || ''}
+              onChange={(e) => onUpdateHeaders({ WhiteElo: e.target.value })}
+              placeholder={isNl ? 'Wit Elo' : 'White Elo'}
+              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
             />
             <input
               type="text"
               value={tree.headers.Black || ''}
               onChange={(e) => onUpdateHeaders({ Black: e.target.value })}
-              placeholder={lang === 'nl' ? 'Zwart speler' : 'Black player'}
+              placeholder={isNl ? 'Zwart speler' : 'Black player'}
               className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={tree.headers.BlackElo || ''}
+              onChange={(e) => onUpdateHeaders({ BlackElo: e.target.value })}
+              placeholder={isNl ? 'Zwart Elo' : 'Black Elo'}
+              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
             />
             <input
               type="text"
               value={tree.headers.Event || ''}
               onChange={(e) => onUpdateHeaders({ Event: e.target.value })}
-              placeholder={lang === 'nl' ? 'Toernooi / Event' : 'Tournament / Event'}
+              placeholder={isNl ? 'Toernooi / Event' : 'Tournament / Event'}
               className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
             />
+            <input
+              type="text"
+              value={tree.headers.Site || ''}
+              onChange={(e) => onUpdateHeaders({ Site: e.target.value })}
+              placeholder={isNl ? 'Locatie / Site' : 'Location / Site'}
+              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={tree.headers.Date || ''}
+              onChange={(e) => onUpdateHeaders({ Date: e.target.value })}
+              placeholder="YYYY.MM.DD"
+              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            />
+            <div className="grid grid-cols-2 gap-1.5">
+              <input
+                type="text"
+                value={tree.headers.Round || ''}
+                onChange={(e) => onUpdateHeaders({ Round: e.target.value })}
+                placeholder={isNl ? 'Ronde' : 'Round'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.ECO || ''}
+                onChange={(e) => onUpdateHeaders({ ECO: e.target.value })}
+                placeholder="ECO"
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+            </div>
             <select
               value={tree.headers.Result || '*'}
               onChange={(e) => onUpdateHeaders({ Result: e.target.value })}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              className="col-span-2 rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
             >
-              <option value="*">{lang === 'nl' ? '* (Lopend / Studie)' : '* (Ongoing / Study)'}</option>
-              <option value="1-0">{lang === 'nl' ? '1-0 (Wit wint)' : '1-0 (White wins)'}</option>
-              <option value="0-1">{lang === 'nl' ? '0-1 (Zwart wint)' : '0-1 (Black wins)'}</option>
-              <option value="1/2-1/2">{lang === 'nl' ? '1/2-1/2 (Remise)' : '1/2-1/2 (Draw)'}</option>
+              <option value="*">{isNl ? '* (Lopend / Studie)' : '* (Ongoing / Study)'}</option>
+              <option value="1-0">{isNl ? '1-0 (Wit wint)' : '1-0 (White wins)'}</option>
+              <option value="0-1">{isNl ? '0-1 (Zwart wint)' : '0-1 (Black wins)'}</option>
+              <option value="1/2-1/2">{isNl ? '1/2-1/2 (Remise)' : '1/2-1/2 (Draw)'}</option>
             </select>
           </div>
         )}
       </div>
 
-      {/* Main Move View: Tree OR 2-Column GM Sheet */}
+      {/* Active Path Breadcrumb Bar (visible whenever inside a side variation or branching exists) */}
+      {firstMoveId && lineage.isInSideVariation && (
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#2E2922] bg-[#171512] px-2.5 py-1 text-[10.5px]">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (lineage.mainlineSplitReturnId) {
+                  onSelectNode(lineage.mainlineSplitReturnId);
+                }
+              }}
+              className="rounded border border-[#38322B] bg-[#24211E] px-1.5 py-0.5 font-medium text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F4EFE6]"
+            >
+              {isNl ? 'Hoofdlijn' : 'Mainline'}
+            </button>
+
+            {lineage.forks.map((fork) => (
+              <React.Fragment key={fork.chosenChildId}>
+                <span className="text-[#7E776E]">→</span>
+                <button
+                  type="button"
+                  onClick={() => onSelectNode(fork.chosenChildId)}
+                  className="inline-flex items-center gap-1 rounded border border-[#5A472B] bg-[#262019] px-1.5 py-0.5 font-mono text-[#ECC48B] transition hover:border-[#C99A5B]"
+                >
+                  <span className="font-bold">[{fork.code}]</span>
+                  <span>{fork.moveLabel}</span>
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
+
+          {lineage.lastSplitReturnId && (
+            <button
+              type="button"
+              onClick={() => onSelectNode(lineage.lastSplitReturnId!)}
+              title={
+                isNl
+                  ? 'Keer terug naar het splitsingspunt (Backspace)'
+                  : 'Return to variation split point (Backspace)'
+              }
+              className="flex shrink-0 items-center gap-1 rounded border border-[#473B2B] bg-[#241E17] px-1.5 py-0.5 text-[10px] font-medium text-[#E8BF84] transition hover:border-[#C99A5B]"
+            >
+              <CornerUpLeft className="h-2.5 w-2.5" />
+              <span>{isNl ? 'Splitsing' : 'Split'}</span>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Inline Variation Picker (triggered on ArrowRight at a fork) */}
+      {pickerChildren.length > 1 && variationPicker && (
+        <div className="border-b border-[#8A6A3E] bg-[#161514] p-2.5 shadow-lg">
+          <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
+            <span className="font-semibold text-[#ECC48B]">
+              {isNl
+                ? 'Kies voortzetting (↑/↓ + Enter of toets 1–9)'
+                : 'Choose continuation (↑/↓ + Enter or keys 1–9)'}
+            </span>
+            <button
+              type="button"
+              onClick={() => onVariationPickerClose?.()}
+              className="rounded border border-[#35302B] bg-[#24211E] px-1.5 py-0.5 text-[10px] text-[#CFC8BC] hover:border-[#C99A5B]"
+            >
+              Esc
+            </button>
+          </div>
+          <div className="space-y-1">
+            {pickerChildren.map((child, idx) => {
+              const isSelected = idx === variationPicker.selectedIndex;
+              const mNum = child.moveNumber ?? Math.ceil(child.ply / 2);
+              const moveTxt =
+                child.turnBefore === 'w' ? `${mNum}.${child.san}` : `${mNum}...${child.san}`;
+              const hasEval =
+                typeof child.evalCp === 'number' || typeof child.evalMate === 'number';
+              return (
+                <button
+                  key={child.id}
+                  type="button"
+                  onMouseEnter={() => onVariationPickerHover?.(idx)}
+                  onClick={() => onVariationPickerSelect?.(child.id)}
+                  className={`flex w-full items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-left text-xs transition ${
+                    isSelected
+                      ? 'border-[#C99A5B] bg-[#2B231A] text-[#F4EFE6]'
+                      : 'border-[#2B2824] bg-[#1B1A18] text-[#CFC8BC] hover:border-[#524536]'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                        isSelected
+                          ? 'bg-[#C99A5B] text-[#161514]'
+                          : 'bg-[#282521] text-[#9A938A]'
+                      }`}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="font-mono font-semibold">{moveTxt}</span>
+                    {renderNagGlyphs(child.nags)}
+                    <span className="rounded bg-[#24211E] px-1.5 py-0.5 text-[9.5px] text-[#9A938A]">
+                      {idx === 0
+                        ? isNl
+                          ? 'Hoofdlijn'
+                          : 'Mainline'
+                        : `${isNl ? 'Variant' : 'Var'} ${formatVariationCode('', idx)}`}
+                    </span>
+                    {child.comment && (
+                      <span className="truncate text-[11px] italic text-[#B5A48B]">
+                        {child.comment}
+                      </span>
+                    )}
+                  </div>
+                  {hasEval && (
+                    <span className="shrink-0 font-mono text-[10.5px] text-[#ECC48B]">
+                      {formatEval(child.evalCp, child.evalMate)}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Main Move View: Hierarchical Tree OR Hybrid 2-Column GM Scoresheet */}
       <div className="flex-1 overflow-y-auto px-3 py-2.5">
         {!firstMoveId ? (
           <div className="flex h-36 flex-col items-center justify-center text-center text-xs text-[#7E776E]">
@@ -499,31 +925,44 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         ) : viewMode === 'tree' ? (
           <div className="leading-7">
             {rootNode?.comment && (
-              <div className="mb-2 rounded border-l-2 border-[#C99A5B]/60 bg-[#24211E] px-2.5 py-1.5 text-xs italic text-[#CFC5B5]">
+              <div className="mb-2 rounded border-l-2 border-[#C99A5B] bg-[#24211E] px-2.5 py-1.5 text-xs italic text-[#CFC5B5]">
                 {rootNode.comment}
               </div>
             )}
             <div className="flex flex-wrap items-baseline gap-y-1">
-              {renderBranch(firstMoveId, 0)}
+              {renderBranch(firstMoveId, 0, '')}
             </div>
           </div>
         ) : (
-          /* Classic 2-Column Grandmaster Scoresheet with per-move evaluations */
+          /* Hybrid 2-Column Grandmaster Scoresheet with expandable inline Side Variations */
           <div className="divide-y divide-[#25221F] font-mono text-[12px]">
             {columnRows.map((row) => {
-              const renderCell = (node?: MoveNode) => {
+              const allRowVars = [...row.whiteVariations, ...row.blackVariations];
+              const rowContainsActiveVar = allRowVars.some((vid) =>
+                lineage.ancestorIds.has(vid)
+              );
+              const rowCollapsed =
+                Boolean(collapsedColRows[row.moveNumber]) && !rowContainsActiveVar;
+
+              const renderCell = (node?: MoveNode, varIds: string[] = []) => {
                 if (!node) return <div className="px-2 py-1 text-[#504B45]">—</div>;
                 const isCur = node.id === tree.currentNodeId;
-                const hasEval = node.evalCp !== undefined || node.evalMate !== undefined;
-                const hasVars = (tree.nodes[node.parentId ?? '']?.children.length ?? 0) > 1;
+                const isAnc =
+                  !isCur && lineage.isInSideVariation && lineage.ancestorIds.has(node.id);
+                const hasEval =
+                  typeof node.evalCp === 'number' || typeof node.evalMate === 'number';
+                const hasVars = varIds.length > 0;
                 return (
                   <button
                     ref={isCur ? activeMoveRef : undefined}
                     onClick={() => onSelectNode(node.id)}
+                    onContextMenu={(e) => openContextMenu(e, node.id)}
                     className={`flex items-center justify-between rounded px-2 py-1 text-left transition ${
                       isCur
                         ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                        : 'text-[#ECE7DF] hover:bg-[#292622]'
+                        : isAnc
+                          ? 'bg-[#252019] text-[#F2E6D4]'
+                          : 'text-[#ECE7DF] hover:bg-[#292622]'
                     }`}
                   >
                     <span className="flex items-center gap-1">
@@ -531,10 +970,18 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                       {!isCur && renderNagGlyphs(node.nags)}
                       {hasVars && (
                         <span
-                          className={`text-[9px] ${isCur ? 'text-[#2B2216]' : 'text-[#C99A5B]'}`}
-                          title="Bevat zijlijnen (schakel naar Boomweergave)"
+                          className={`rounded px-1 text-[9.5px] ${
+                            isCur
+                              ? 'bg-[#B38446] text-[#161514]'
+                              : 'bg-[#26211B] text-[#C99A5B]'
+                          }`}
+                          title={
+                            isNl
+                              ? `${varIds.length} zijvariant(en)`
+                              : `${varIds.length} side variation(s)`
+                          }
                         >
-                          ⎇
+                          ⎇{varIds.length}
                         </span>
                       )}
                     </span>
@@ -552,15 +999,62 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               };
 
               return (
-                <div
-                  key={row.moveNumber}
-                  className="grid grid-cols-[36px_1fr_1fr] items-center gap-1 py-0.5"
-                >
-                  <span className="pr-1 text-right text-[11px] text-[#7D766D]">
-                    {row.moveNumber}.
-                  </span>
-                  {renderCell(row.white)}
-                  {renderCell(row.black)}
+                <div key={row.moveNumber} className="py-0.5">
+                  <div className="grid grid-cols-[36px_1fr_1fr] items-center gap-1">
+                    <span className="pr-1 text-right text-[11px] text-[#7D766D]">
+                      {row.moveNumber}.
+                    </span>
+                    {renderCell(row.white, row.whiteVariations)}
+                    {renderCell(row.black, row.blackVariations)}
+                  </div>
+
+                  {allRowVars.length > 0 && (
+                    <div className="my-1 ml-9 rounded border-l-2 border-[#C99A5B] bg-[#171614] px-2 py-1 font-sans">
+                      <div className="flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCollapsedColRows((prev) => ({
+                              ...prev,
+                              [row.moveNumber]: !prev[row.moveNumber],
+                            }))
+                          }
+                          className="flex items-center gap-1 text-[10px] font-semibold text-[#C99A5B] hover:text-[#ECC48B]"
+                        >
+                          {rowCollapsed ? (
+                            <ChevronRight className="h-3 w-3" />
+                          ) : (
+                            <ChevronDown className="h-3 w-3" />
+                          )}
+                          <span>
+                            {allRowVars.length}{' '}
+                            {allRowVars.length === 1
+                              ? isNl
+                                ? 'zijvariant'
+                                : 'variation'
+                              : isNl
+                                ? 'zijvarianten'
+                                : 'variations'}
+                          </span>
+                        </button>
+                      </div>
+                      {!rowCollapsed && (
+                        <div className="mt-1 space-y-1">
+                          {allRowVars.map((vid, vIdx) => (
+                            <div
+                              key={vid}
+                              className="flex flex-wrap items-baseline gap-y-0.5 text-[11.5px]"
+                            >
+                              <span className="mr-1 rounded border border-[#35302B] bg-[#141312] px-1 font-mono text-[9.5px] font-semibold text-[#C99A5B]">
+                                {formatVariationCode('', vIdx + 1)}
+                              </span>
+                              {renderBranch(vid, 1, formatVariationCode('', vIdx + 1), true)}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -568,16 +1062,187 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         )}
       </div>
 
-      {/* Bottom Branch & Annotation Controls */}
+      {/* Right-Click Move Context Menu */}
+      {contextMenu && contextTargetNode && (
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          className="fixed z-50 w-60 rounded-lg border border-[#473D31] bg-[#161514] p-1.5 text-xs text-[#ECE7DF] shadow-2xl"
+        >
+          <div className="mb-1 flex items-center justify-between border-b border-[#2A2723] px-2 py-1">
+            <span className="font-mono font-semibold text-[#ECC48B]">
+              {contextTargetNode.turnBefore === 'w'
+                ? `${contextTargetNode.moveNumber ?? Math.ceil(contextTargetNode.ply / 2)}.${contextTargetNode.san}`
+                : `${contextTargetNode.moveNumber ?? Math.ceil(contextTargetNode.ply / 2)}...${contextTargetNode.san}`}
+            </span>
+            <span className="text-[10px] text-[#8E877E]">
+              {contextSubtreeCount} {isNl ? 'zetten' : 'plies'}
+            </span>
+          </div>
+
+          {/* Quick NAG Strip */}
+          <div className="mb-1 flex items-center justify-between gap-1 px-1 py-0.5">
+            {[3, 1, 5, 6, 2, 4].map((code) => {
+              const def = NAG_BY_CODE[code];
+              if (!def) return null;
+              const active = contextTargetNode.nags.includes(code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  title={def.label}
+                  onClick={() => {
+                    onToggleNag(contextTargetNode.id, code);
+                    setContextMenu(null);
+                  }}
+                  className={`flex-1 rounded border py-0.5 font-mono text-[11px] font-bold transition ${
+                    active
+                      ? 'border-[#C99A5B] bg-[#2D251C]'
+                      : 'border-[#2E2B28] bg-[#1E1D1B] hover:border-[#4A433B]'
+                  }`}
+                  style={{ color: def.color }}
+                >
+                  {def.glyph}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSelectNode(contextTargetNode.id);
+              setShowAnnotator(true);
+              setContextMenu(null);
+              setTimeout(() => commentInputRef.current?.focus(), 30);
+            }}
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[#25221E]"
+          >
+            <MessageSquare className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <span>{isNl ? 'Commentaar toevoegen / bewerken' : 'Add / edit move comment'}</span>
+          </button>
+
+          {contextCanPromote && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  onPromoteVariation(contextTargetNode.id);
+                  setContextMenu(null);
+                }}
+                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[#25221E]"
+              >
+                <ArrowUpLeft className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <span>{isNl ? 'Promoveer 1 niveau omhoog' : 'Promote 1 level up'}</span>
+              </button>
+
+              {onPromoteToMainline && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPromoteToMainline(contextTargetNode.id);
+                    setContextMenu(null);
+                  }}
+                  className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[#25221E]"
+                >
+                  <Crown className="h-3.5 w-3.5 text-[#ECC48B]" />
+                  <span>{isNl ? 'Maak nieuwe hoofdlijn' : 'Make new mainline'}</span>
+                </button>
+              )}
+            </>
+          )}
+
+          {onExploreHorizonFromNode && (
+            <button
+              type="button"
+              onClick={() => {
+                onExploreHorizonFromNode(contextTargetNode.id);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[#25221E]"
+            >
+              <Compass className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <span>
+                {isNl ? 'Verken in Horizon Minimax' : 'Explore in Horizon Minimax'}
+              </span>
+            </button>
+          )}
+
+          {onSparFromNode && (
+            <button
+              type="button"
+              onClick={() => {
+                onSparFromNode(contextTargetNode.id);
+                setContextMenu(null);
+              }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[#25221E]"
+            >
+              <Swords className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <span>{isNl ? 'Spar vanaf deze stelling' : 'Spar from this position'}</span>
+            </button>
+          )}
+
+          <div className="my-1 border-t border-[#2A2723]" />
+
+          {!contextMenu.confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => {
+                if (contextSubtreeCount > 3) {
+                  setContextMenu({ ...contextMenu, confirmDelete: true });
+                } else {
+                  onDeleteSubtree(contextTargetNode.id);
+                  setContextMenu(null);
+                }
+              }}
+              className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] text-[#F09A94] hover:bg-[#2D1B1A]"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>
+                {isNl ? 'Verwijder variant vanaf hier' : 'Delete variation from here'}
+              </span>
+            </button>
+          ) : (
+            <div className="space-y-1.5 rounded border border-[#6E3430] bg-[#291716] p-2">
+              <div className="text-[11px] text-[#F4B4AF]">
+                {isNl
+                  ? `Bevestig verwijderen van ${contextSubtreeCount} zetten?`
+                  : `Confirm deleting ${contextSubtreeCount} plies?`}
+              </div>
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteSubtree(contextTargetNode.id);
+                    setContextMenu(null);
+                  }}
+                  className="flex-1 rounded bg-[#B84A43] py-1 text-[11px] font-semibold text-white hover:bg-[#CC5850]"
+                >
+                  {isNl ? 'Verwijder' : 'Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setContextMenu({ ...contextMenu, confirmDelete: false })}
+                  className="rounded border border-[#4A3A38] bg-[#1E1A19] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                >
+                  {isNl ? 'Nee' : 'No'}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Bottom Branch, Handoff & Annotation Controls */}
       <div className="border-t border-[#2E2B28] bg-[#1A1917] px-2.5 py-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               onClick={() => setShowAnnotator((v) => !v)}
               className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition ${
                 showAnnotator ||
                 (currentNode && (currentNode.comment || currentNode.nags.length > 0))
-                  ? 'bg-[#2C261F] text-[#E5B879] ring-1 ring-[#C99A5B]/40'
+                  ? 'border border-[#8A6A3E] bg-[#2C261F] text-[#E5B879]'
                   : 'text-[#9A938A] hover:bg-[#272421] hover:text-[#ECE7DF]'
               }`}
             >
@@ -594,15 +1259,40 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 <span>{t(lang, 'promoteLine')}</span>
               </button>
             )}
+
+            {onExploreHorizonFromNode && currentNode && (
+              <button
+                onClick={() => onExploreHorizonFromNode(currentNode.id)}
+                title={
+                  isNl
+                    ? 'Verken huidige stelling in Horizon Minimax'
+                    : 'Explore current position in Horizon Minimax'
+                }
+                className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-[#9A938A] transition hover:bg-[#272421] hover:text-[#ECE7DF]"
+              >
+                <Compass className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <span className="hidden sm:inline">Horizon</span>
+              </button>
+            )}
           </div>
 
           {currentNode && currentNode.id !== tree.rootId && (
             <button
-              onClick={() => onDeleteSubtree(currentNode.id)}
-              className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#8E877E] transition hover:bg-[#2C201F] hover:text-[#E2857E]"
+              onClick={() => handleRequestDelete(currentNode.id)}
+              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition ${
+                pendingToolbarDeleteId === currentNode.id
+                  ? 'border border-[#8C3D38] bg-[#361B19] font-semibold text-[#F6B0AA]'
+                  : 'text-[#8E877E] hover:bg-[#2C201F] hover:text-[#E2857E]'
+              }`}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>{t(lang, 'deleteBranch')}</span>
+              <span>
+                {pendingToolbarDeleteId === currentNode.id
+                  ? isNl
+                    ? `Bevestig (${countSubtreeMoves(tree, currentNode.id)} zetten)`
+                    : `Confirm (${countSubtreeMoves(tree, currentNode.id)} plies)`
+                  : t(lang, 'deleteBranch')}
+              </span>
             </button>
           )}
         </div>
@@ -633,6 +1323,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             )}
 
             <input
+              ref={commentInputRef}
               type="text"
               value={currentNode.comment}
               onChange={(e) => onUpdateComment(currentNode.id, e.target.value)}

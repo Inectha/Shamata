@@ -440,6 +440,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + O', 'Open .PGN study/game (up to 25 MB; larger goes to DB Browser)'],
               ['Ctrl + S', 'Save full variation tree with comments/NAGs as .PGN'],
               ['Ctrl + V', 'Paste a FEN or PGN directly from clipboard'],
+              ['Esc', 'Close any open modal or menu cleanly (blocks background shortcuts)'],
               ['F1', 'Open this Comprehensive User Guide'],
               ['Right-Click (Square)', 'Toggle amber highlight ring on a square'],
               ['Right-Click Drag', 'Draw or toggle a custom tactical arrow'],
@@ -458,8 +459,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           table: {
             headers: ['Data Type', 'Location & Format'],
             rows: [
-              ['Persistent PGN Library & Indexes', '~/.shamata-databases (manifest.json + *.shamata-db.json.gz + db.log)'],
+              ['Persistent PGN Library & Indexes', '~/.shamata-databases (manifest.json + *.shdb + db.log)'],
+              ['Player Profile & PGN Defaults', 'Local Electron storage (shamata.userProfile.v1)'],
               ['Engine Configs, Options, Horizon & UI Theme', 'Local Electron storage (shamata.*.v1 keys)'],
+              ['Auto-Updater Diagnostics Log', '%TEMP%\\shamata-update-last.log'],
               ['Repertoire Chapters & Saved My Games', 'Local persistent profile (exportable anytime via .PGN)'],
             ],
           },
@@ -482,6 +485,106 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             {
               lead: 'Inspecting Database Diagnostics',
               detail: 'If an import fails due to malformed headers or permissions, inspect the db.log file inside C:\\Users\\<you>\\.shamata-databases for exact timestamps and details.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'welcome_updates_pgn',
+      title: '12. Welcome Screen, Player Profile, Auto-Updater & .PGN Integration',
+      subtitle: 'Automatic PGN defaults, hardened import/export, Windows NSIS installer, and silent updates',
+      blocks: [
+        {
+          heading: 'Welcome Screen & Player Profile Defaults',
+          bullets: [
+            {
+              lead: 'First-Run Onboarding & Logo',
+              detail: 'Displays the Shamata logo, v1.2.0 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain), and an editable player profile form.',
+            },
+            {
+              lead: 'Automatic PGN Metadata',
+              detail: 'Enter your Player Name (Last, First), Elo Rating, FIDE Title (GM–WCM), Default Site, and Club. Shamata automatically fills these into new games, Play & Spar sessions, and PGN exports.',
+            },
+            {
+              lead: 'Editable Anytime',
+              detail: 'Re-open anytime via File → Player Profile & Welcome... or Help → Welcome & What’s New... to update your details or review release notes.',
+            },
+          ],
+        },
+        {
+          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.2.0 Highlights',
+          bullets: [
+            {
+              lead: 'Bundled Shamata-NNUE + Auto EvalFile',
+              detail: 'Automatically loads the newest non-bootstrap .nnue network (gen9_p26.nnue) across live Studio analysis, Sparring, Horizon Minimax, and Batch Game Review. Active engines show a LIVE badge and format mate scores cleanly as +M1 / -M1.',
+            },
+            {
+              lead: 'Persistent Sparring Elo Protection',
+              detail: 'UCI_LimitStrength, UCI_Elo, and Skill Level are protected in PersistentUciPlayWorker so your chosen sparring Elo stays active on move 2+ even when customOptions are set.',
+            },
+            {
+              lead: 'Database Browser UX & Hardened Import/Export',
+              detail: 'Includes an unclipped ECO (e.g. B90) filter, background Stage 2 indexing spinner, 1-click Show all games reset button, UTF-8 BOM & CRLF stripping, direct FEN paste, 250-game multi-PGN notice, Windows-safe filenames, and full Seven Tag Roster export defaults.',
+            },
+          ],
+        },
+        {
+          heading: 'Windows .pgn Integration & In-App Auto-Updater',
+          bullets: [
+            {
+              lead: 'NSIS Installer & Portable ZIP',
+              detail: 'Shamata-Setup-<ver>-win-x64.exe registers .pgn file associations (single-instance lock + second-instance CLI loading with workingDirectory) and supports drag-and-drop onto the main window. Use File → Set as Default .pgn Opener... to jump straight to Windows Default Apps.',
+            },
+            {
+              lead: 'Seamless Auto-Updater',
+              detail: 'Check Help → Check for Updates. Installed builds silently update via NSIS (/S /D=...); portable ZIP builds check folder writability, extract via .NET ZipFile, update safely with robocopy, and log all PowerShell & Node errors to %TEMP%\\shamata-update-last.log.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'adaptive_lichess_pdf',
+      title: '13. Adaptive Elo, Engine Matches, Variation Picker, PDF Studio & Lichess Bot',
+      subtitle: 'Adaptive Elo & Blunder Coach, Engine vs. Engine matches, Variation Picker, vector-SVG PDFs & Lichess Bot cockpit',
+      blocks: [
+        {
+          heading: 'Adaptive Player Elo, Blunder Coach & Engine Matches',
+          bullets: [
+            {
+              lead: 'Calculated Player Elo & Rating Dossier',
+              detail: 'Enable Rated Game in Play & Spar to calculate your official Player Elo after every game (≥ 8 plies, FIDE 400-pt cap, dynamic K = 40 / 24 / 20 / 10). Using Hint or Takeback automatically converts the game to Unrated. Open the Dossier button to inspect your Elo curve, W/D/L record, and profile sync.',
+            },
+            {
+              lead: 'Adaptive Opponent Strength & Blunder Coach',
+              detail: 'In Adaptive mode, the engine automatically adjusts UCI_Elo to your calculated Player Elo (−75 Mild, 0 Equal, +75 Stretch). In Unrated training games, enable Blunder Coach (Mistakes ≥ 1.2 or Blunders ≥ 2.2) to intercept costly drops and offer an immediate Take Back.',
+            },
+            {
+              lead: 'Engine Match Studio (Engine vs. Engine)',
+              detail: 'Switch to the Engine Match tab in Play & Spar to pit any two local UCI engines or styles against each other across paired Polyglot opening book lines, increment clocks or fixed time/move, hardware equalization, draw/resign adjudication, live ΔElo ± error & LOS %, and 1-click multi-game .PGN + PDF export.',
+            },
+          ],
+        },
+        {
+          heading: 'Variation Navigation & Vector-SVG PDF Reports',
+          bullets: [
+            {
+              lead: 'Variation Picker, Hierarchical Codes & Context Menu',
+              detail: 'Pressing → at a branching move opens an inline Variation Picker navigable via ↑/↓ + Enter or number keys 1–9. Tree view displays collapsible hierarchy codes (A, A1, ...), 2-column mode embeds collapsible side-variation drawers, Backspace jumps back to the split point, and right-clicking any move opens NAGs, comments, Promote to Mainline, Horizon, or Spar from here.',
+            },
+            {
+              lead: 'Shamata-Branded Vector-SVG PDF Dossiers',
+              detail: 'Export print-ready A4 PDF reports with pure vector-SVG chess pieces, coordinates, Shamata letterhead, evaluation charts, and key turning-point diagrams across Game Analysis, Repertoire Workbooks, Opponent Scouting, Horizon Minimax, and Engine Matches.',
+            },
+          ],
+        },
+        {
+          heading: 'Lichess Bot Studio (Workspace → Lichess Bot Studio)',
+          bullets: [
+            {
+              lead: 'Encrypted Token & Live NDJSON Bot Cockpit',
+              detail: 'Store your Lichess BOT API token encrypted via OS safeStorage. Stream live challenges and games, configure presets (Safe, Club, Competitive, Bullet-Turbo), Polyglot opening books, Move Overhead, rating/time/variant filters, whitelist/blacklist, and watch live bot games directly on the main board.',
             },
           ],
         },
@@ -909,6 +1012,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + O', 'Open .PGN partij/studie (tot 25 MB; groter gaat naar DB Browser)'],
               ['Ctrl + S', 'Volledige zettenboom inclusief annotaties opslaan als .PGN'],
               ['Ctrl + V', 'FEN of PGN direct vanaf het klembord plakken'],
+              ['Esc', 'Openstaand venster of menu sluiten (blokkeert achtergrond-sneltoetsen)'],
               ['F1', 'Deze Uitgebreide Handleiding openen'],
               ['Rechtermuis klik', 'Gouden markeringsring op een veld zetten/wissen'],
               ['Rechtermuis sleep', 'Eigen tactische pijl trekken of wissen'],
@@ -927,8 +1031,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           table: {
             headers: ['Gegevenstype', 'Locatie & Formaat'],
             rows: [
-              ['Persistente PGN-bibliotheek & Indexen', 'C:\\Users\\<naam>\\.shamata-databases (manifest.json + *.shamata-db.json.gz + db.log)'],
+              ['Persistente PGN-bibliotheek & Indexen', 'C:\\Users\\<naam>\\.shamata-databases (manifest.json + *.shdb + db.log)'],
+              ['Spelersprofiel & PGN-defaults', 'Lokale Electron-opslag (shamata.userProfile.v1)'],
               ['Engine-opties, Horizon-config & UI-thema', 'Lokale Electron-opslag (shamata.*.v1 sleutels)'],
+              ['Auto-Updater diagnostisch logboek', '%TEMP%\\shamata-update-last.log'],
               ['Repertoire-hoofdstukken & Mijn Partijen', 'Lokaal profiel (altijd te exporteren naar .PGN)'],
             ],
           },
@@ -951,6 +1057,106 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             {
               lead: 'Database-diagnostiek inzien',
               detail: 'Mocht een PGN-import ooit een leesfout geven, dan vind je in C:\\Users\\<naam>\\.shamata-databases\\db.log een exact logboek van elk importmoment.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'welcome_updates_pgn',
+      title: '12. Welkomstscherm, Spelersprofiel, Auto-Updater & .PGN-integratie',
+      subtitle: 'Automatische PGN-defaults, robuuste import/export, Windows NSIS-installer en stille updates',
+      blocks: [
+        {
+          heading: 'Welkomstscherm & Spelersprofiel',
+          bullets: [
+            {
+              lead: 'Eerste-start overzicht & Logo',
+              detail: 'Toont het Shamata-logo, nieuwigheden van v1.2.0, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain) en het spelersprofiel.',
+            },
+            {
+              lead: 'Automatische PGN-gegevens',
+              detail: 'Vul je Naam speler (Achternaam, Voornaam), Elo Rating, FIDE-titel (GM–WCM), Standaard plaats / Site en Schaakclub in. Deze gegevens worden automatisch ingevuld in nieuwe partijen, Play & Spar en PGN-exports.',
+            },
+            {
+              lead: 'Altijd later aanpasbaar',
+              detail: 'Open het scherm altijd opnieuw via Bestand → Spelersprofiel & Welkomstscherm... of Help → Welkomstscherm & Nieuw....',
+            },
+          ],
+        },
+        {
+          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.2.0',
+          bullets: [
+            {
+              lead: 'Gebundelde Shamata-NNUE + Auto EvalFile',
+              detail: 'Laadt automatisch het nieuwste niet-bootstrap .nnue-netwerk (gen9_p26.nnue) in live analyse, Sparring, Horizon Minimax en Batch Game Review. Actieve engines tonen een LIVE-badge en matscores als +M1 / -M1.',
+            },
+            {
+              lead: 'Betrouwbare Sparring Elo-limiet',
+              detail: 'UCI_LimitStrength, UCI_Elo en Skill Level worden beschermd in PersistentUciPlayWorker zodat de gekozen sparring-Elo ook vanaf zet 2+ actief blijft.',
+            },
+            {
+              lead: 'Database Browser UX & Verbeterde Import/Export',
+              detail: 'Niet-afgeknipt ECO (e.g. B90) veld, Stage 2 index-indicator, 1-klik knop Toon alle partijen, UTF-8 BOM & CRLF stripping, directe FEN-detectie, waarschuwing bij multi-PGN > 250 partijen, Windows-veilige bestandsnamen en verplichte Seven Tag Roster defaults.',
+            },
+          ],
+        },
+        {
+          heading: 'Windows .pgn-associatie & Auto-Updater',
+          bullets: [
+            {
+              lead: 'NSIS-installer & Portable ZIP',
+              detail: 'Shamata-Setup-<ver>-win-x64.exe registreert .pgn-bestanden (single-instance lock + second-instance CLI met workingDirectory) en ondersteunt drag-and-drop op het hoofdvenster. Gebruik Bestand → Standaard .pgn-opener instellen... voor Windows Standaard-apps.',
+            },
+            {
+              lead: 'Automatische Updates',
+              detail: 'Via Help → Controleren op updates. Geïnstalleerde builds werken stil bij via NSIS (/S /D=...); portable ZIP-builds controleren schrijfrechten, pakken uit met .NET ZipFile, vervangen veilig met robocopy en loggen PowerShell- en Node-fouten naar %TEMP%\\shamata-update-last.log.',
+            },
+          ],
+        },
+      ],
+    },
+    {
+      id: 'adaptive_lichess_pdf',
+      title: '13. Adaptieve Elo, Engine Matches, Variatie-kiezer, PDF Studio & Lichess Bot',
+      subtitle: 'Adaptieve Spelers-Elo & Blunder Coach, Engine vs. Engine matches, variatie-kiezer, vector-SVG PDF’s & Lichess Bot cockpit',
+      blocks: [
+        {
+          heading: 'Adaptieve Spelers-Elo, Blunder Coach & Engine Matches',
+          bullets: [
+            {
+              lead: 'Berekende Spelers-Elo & Ratingdossier',
+              detail: 'Zet Rated Partij aan in Speel & Spar om na elke partij (≥ 8 plies, FIDE 400-pt cap, dynamische K = 40 / 24 / 20 / 10) je officiële Spelers-Elo te berekenen. Gebruik van Hint of Terugname zet een partij automatisch om naar Unrated. Open Dossier voor je Elo-grafiek, W/D/L-historie en PGN-profielsync.',
+            },
+            {
+              lead: 'Adaptieve Tegenstander & Blunder-Coach',
+              detail: 'In modus Adaptief past de engine zijn UCI_Elo automatisch aan jouw berekende Elo aan (−75 Mild, 0 Gelijk, +75 Uitdagend). Activeer in Unrated trainingspartijen de Blunder-Coach (Fouten ≥ 1.2 of Blunders ≥ 2.2) om grote fouten direct terug te kunnen nemen.',
+            },
+            {
+              lead: 'Engine Match Studio (Engine vs. Engine)',
+              detail: 'Schakel in Speel & Spar naar het tabblad Engine Match voor automatische tweekampen tussen lokale UCI-engines of stijlen, met gepaarde Polyglot-boekopeningen, schaakklok of vaste denktijd, gelijke Threads/Hash, remise-/opgave-adjudicatie, live ΔElo ± foutmarge & LOS %, en 1-klik multi-game .PGN + PDF-export.',
+            },
+          ],
+        },
+        {
+          heading: 'Variatie-navigatie & Vector-SVG PDF-Rapportage',
+          bullets: [
+            {
+              lead: 'Variatie-kiezer, Hiërarchische Codes & Contextmenu',
+              detail: 'Druk bij een vertakking op → voor de inline Variatie-kiezer (↑/↓ + Enter of toetsen 1–9). De boomweergave toont inklapbare variantcodes (A, A1, ...), de 2-koloms weergave toont zijvariant-lades, Backspace springt terug naar de splitsing, en rechtermuisklik op elke zet biedt NAG’s, commentaar, Maak nieuwe hoofdlijn, Horizon en Spar vanaf hier.',
+            },
+            {
+              lead: 'Vector-SVG PDF-Dossiers met Shamata-huisstijl',
+              detail: 'Exporteer A4 PDF-rapporten met zuivere vector-SVG schaakstukken, coördinaten, Shamata-briefhoofd, evaluatiegrafiek en sleutelmoment-diagrammen voor Partij-analyse, Repertoire-werkboeken, Tegenstander-scouting, Horizon Minimax en Engine Matches.',
+            },
+          ],
+        },
+        {
+          heading: 'Lichess Bot Studio (Werkbank → Lichess Bot Studio)',
+          bullets: [
+            {
+              lead: 'Versleuteld API-token & Live NDJSON Bot Cockpit',
+              detail: 'Bewaar je Lichess BOT-token versleuteld via Windows safeStorage. Stream live uitdagingen en partijen, kies presets (Veilig, Club, Competitie, Bullet-Turbo), Polyglot-openingsboeken, Move Overhead, rating-/tijd-/variantfilters, whitelist/blacklist en volg live bot-partijen direct op het hoofdbord.',
             },
           ],
         },

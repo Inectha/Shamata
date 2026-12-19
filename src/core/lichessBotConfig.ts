@@ -1,0 +1,366 @@
+import type {
+  LichessBotConfig,
+  LichessBotPresetId,
+  LichessChallengeItem,
+  LichessDeclineReason,
+  LichessSpeedId,
+} from '../types/chess';
+
+const ALL_SPEEDS_DEFAULT: Record<LichessSpeedId, boolean> = {
+  ultraBullet: false,
+  bullet: true,
+  blitz: true,
+  rapid: true,
+  classical: false,
+  correspondence: false,
+};
+
+export function createDefaultLichessBotConfig(defaultEngine?: {
+  id: string;
+  name: string;
+  path: string;
+}): LichessBotConfig {
+  return {
+    preset: 'club',
+    autoConnect: false,
+    maxConcurrentGames: 1,
+    engineId: defaultEngine?.id ?? '',
+    enginePath: defaultEngine?.path ?? '',
+    engineName: defaultEngine?.name ?? 'Shamata-NNUE',
+    threads: 2,
+    hashMb: 128,
+    moveOverheadMs: 180,
+    ponder: false,
+    syzygyPath: '',
+    eloLimit: null,
+    shamataStyle: '',
+    customOptions: {},
+    usePolyglotBook: true,
+    bookMaxPlies: 12,
+    bookPickMode: 'weighted',
+    ratedMode: 'both',
+    allowedSpeeds: { ...ALL_SPEEDS_DEFAULT },
+    minInitialSec: 60,
+    maxInitialSec: 1800,
+    minIncrementSec: 0,
+    maxIncrementSec: 30,
+    allowChess960: false,
+    allowHumans: true,
+    allowBots: true,
+    minOpponentRating: 800,
+    maxOpponentRating: 3400,
+    whitelist: [],
+    blacklist: [],
+    maxGamesPerOpponentPerHour: 6,
+    autoAcceptChallenges: true,
+    autoMatchEnabled: false,
+    autoMatchIntervalSec: 45,
+    autoMatchClock: '180+2',
+    autoMatchRated: false,
+    autoMatchRatingDelta: 250,
+    greetingChat: 'Hallo! Succes en veel plezier — aangedreven door Shamata Chess Studio.',
+    goodbyeChat: 'Bedankt voor de partij!',
+    autoResignCp: null,
+    autoResignPlies: 5,
+    autoDrawOfferCp: null,
+    autoDrawMinPlies: 80,
+  };
+}
+
+export function getLichessBotPresetPatch(
+  preset: LichessBotPresetId
+): Partial<LichessBotConfig> {
+  switch (preset) {
+    case 'safe':
+      return {
+        preset: 'safe',
+        maxConcurrentGames: 1,
+        ratedMode: 'casual',
+        allowedSpeeds: {
+          ultraBullet: false,
+          bullet: false,
+          blitz: true,
+          rapid: true,
+          classical: false,
+          correspondence: false,
+        },
+        minInitialSec: 180,
+        maxInitialSec: 1200,
+        minIncrementSec: 0,
+        maxIncrementSec: 20,
+        allowHumans: true,
+        allowBots: false,
+        moveOverheadMs: 250,
+        autoAcceptChallenges: false,
+      };
+    case 'club':
+      return {
+        preset: 'club',
+        maxConcurrentGames: 1,
+        ratedMode: 'both',
+        allowedSpeeds: {
+          ultraBullet: false,
+          bullet: true,
+          blitz: true,
+          rapid: true,
+          classical: false,
+          correspondence: false,
+        },
+        minInitialSec: 60,
+        maxInitialSec: 1800,
+        minIncrementSec: 0,
+        maxIncrementSec: 30,
+        allowHumans: true,
+        allowBots: true,
+        moveOverheadMs: 180,
+        autoAcceptChallenges: true,
+      };
+    case 'competitive':
+      return {
+        preset: 'competitive',
+        maxConcurrentGames: 2,
+        ratedMode: 'rated',
+        allowedSpeeds: {
+          ultraBullet: false,
+          bullet: true,
+          blitz: true,
+          rapid: true,
+          classical: true,
+          correspondence: false,
+        },
+        minInitialSec: 60,
+        maxInitialSec: 3600,
+        minIncrementSec: 0,
+        maxIncrementSec: 60,
+        allowHumans: true,
+        allowBots: true,
+        eloLimit: null,
+        usePolyglotBook: true,
+        bookPickMode: 'best',
+        moveOverheadMs: 160,
+        autoAcceptChallenges: true,
+      };
+    case 'bullet_turbo':
+      return {
+        preset: 'bullet_turbo',
+        maxConcurrentGames: 2,
+        ratedMode: 'both',
+        allowedSpeeds: {
+          ultraBullet: true,
+          bullet: true,
+          blitz: true,
+          rapid: false,
+          classical: false,
+          correspondence: false,
+        },
+        minInitialSec: 15,
+        maxInitialSec: 300,
+        minIncrementSec: 0,
+        maxIncrementSec: 5,
+        allowHumans: true,
+        allowBots: true,
+        usePolyglotBook: true,
+        bookMaxPlies: 16,
+        bookPickMode: 'best',
+        moveOverheadMs: 120,
+        autoAcceptChallenges: true,
+      };
+  }
+}
+
+export interface ChallengeFilterContext {
+  activeGamesCount: number;
+  pauseNewChallenges: boolean;
+  recentOpponentCountsLastHour?: Record<string, number>;
+}
+
+export interface ChallengeFilterVerdict {
+  accept: boolean;
+  declineReason?: LichessDeclineReason;
+  explanation: string;
+}
+
+/**
+ * Pure Lichess challenge filter evaluator returning accept/decline and official Lichess API decline reason.
+ */
+export function evaluateLichessChallenge(
+  challenge: Pick<
+    LichessChallengeItem,
+    | 'challengerName'
+    | 'challengerRating'
+    | 'isChallengerBot'
+    | 'variantKey'
+    | 'rated'
+    | 'speed'
+    | 'initialSec'
+    | 'incrementSec'
+  >,
+  config: LichessBotConfig,
+  ctx: ChallengeFilterContext
+): ChallengeFilterVerdict {
+  const challengerLower = (challenge.challengerName || '').trim().toLowerCase();
+  const whitelistSet = new Set(
+    (config.whitelist || []).map((u) => u.trim().toLowerCase()).filter(Boolean)
+  );
+  const blacklistSet = new Set(
+    (config.blacklist || []).map((u) => u.trim().toLowerCase()).filter(Boolean)
+  );
+
+  if (challengerLower && blacklistSet.has(challengerLower)) {
+    return {
+      accept: false,
+      declineReason: 'generic',
+      explanation: `Uitdager '${challenge.challengerName}' staat op de blokkeerlijst.`,
+    };
+  }
+
+  if (ctx.pauseNewChallenges) {
+    return {
+      accept: false,
+      declineReason: 'later',
+      explanation: 'Bot accepteert tijdelijk geen nieuwe uitdagingen (gepauzeerd).',
+    };
+  }
+
+  if (ctx.activeGamesCount >= Math.max(1, config.maxConcurrentGames)) {
+    return {
+      accept: false,
+      declineReason: 'later',
+      explanation: `Maximum gelijktijdige partijen bereikt (${ctx.activeGamesCount}/${config.maxConcurrentGames}).`,
+    };
+  }
+
+  const isWhitelisted = Boolean(challengerLower && whitelistSet.has(challengerLower));
+
+  if (
+    !isWhitelisted &&
+    config.maxGamesPerOpponentPerHour > 0 &&
+    challengerLower &&
+    ctx.recentOpponentCountsLastHour
+  ) {
+    const recentCount = ctx.recentOpponentCountsLastHour[challengerLower] || 0;
+    if (recentCount >= config.maxGamesPerOpponentPerHour) {
+      return {
+        accept: false,
+        declineReason: 'later',
+        explanation: `Uurlimiet per tegenstander bereikt (${recentCount}/${config.maxGamesPerOpponentPerHour}).`,
+      };
+    }
+  }
+
+  // Variant check
+  const variant = (challenge.variantKey || 'standard').toLowerCase();
+  if (variant !== 'standard') {
+    if (variant === 'chess960' && config.allowChess960) {
+      // allowed
+    } else {
+      return {
+        accept: false,
+        declineReason: config.allowChess960 ? 'variant' : 'standard',
+        explanation: `Variant '${challenge.variantKey}' is uitgeschakeld.`,
+      };
+    }
+  }
+
+  // Bot / Human check
+  if (challenge.isChallengerBot && !config.allowBots && !isWhitelisted) {
+    return {
+      accept: false,
+      declineReason: 'noBot',
+      explanation: 'Uitdagingen van andere bots zijn uitgeschakeld.',
+    };
+  }
+  if (!challenge.isChallengerBot && !config.allowHumans && !isWhitelisted) {
+    return {
+      accept: false,
+      declineReason: 'onlyBot',
+      explanation: 'Alleen bot-tegenstanders zijn momenteel toegestaan.',
+    };
+  }
+
+  // Rated / Casual check
+  if (config.ratedMode === 'rated' && !challenge.rated) {
+    return {
+      accept: false,
+      declineReason: 'rated',
+      explanation: 'Bot accepteert momenteel alleen Rated partijen.',
+    };
+  }
+  if (config.ratedMode === 'casual' && challenge.rated) {
+    return {
+      accept: false,
+      declineReason: 'casual',
+      explanation: 'Bot accepteert momenteel alleen Vrijblijvende (Casual) partijen.',
+    };
+  }
+
+  if (!isWhitelisted) {
+    const speedKey = challenge.speed as LichessSpeedId;
+    if (
+      speedKey in config.allowedSpeeds &&
+      !config.allowedSpeeds[speedKey]
+    ) {
+      const reason: LichessDeclineReason =
+        speedKey === 'ultraBullet' || speedKey === 'bullet'
+          ? 'tooFast'
+          : speedKey === 'classical' || speedKey === 'correspondence'
+            ? 'tooSlow'
+            : 'timeControl';
+      return {
+        accept: false,
+        declineReason: reason,
+        explanation: `Tijdcontrole '${challenge.speed}' staat niet aan.`,
+      };
+    }
+
+    if (typeof challenge.initialSec === 'number') {
+      if (challenge.initialSec < config.minInitialSec) {
+        return {
+          accept: false,
+          declineReason: 'tooFast',
+          explanation: `Starttijd (${challenge.initialSec}s) korter dan minimum (${config.minInitialSec}s).`,
+        };
+      }
+      if (challenge.initialSec > config.maxInitialSec) {
+        return {
+          accept: false,
+          declineReason: 'tooSlow',
+          explanation: `Starttijd (${challenge.initialSec}s) langer dan maximum (${config.maxInitialSec}s).`,
+        };
+      }
+    }
+
+    if (typeof challenge.incrementSec === 'number') {
+      if (
+        challenge.incrementSec < config.minIncrementSec ||
+        challenge.incrementSec > config.maxIncrementSec
+      ) {
+        return {
+          accept: false,
+          declineReason: 'timeControl',
+          explanation: `Increment (${challenge.incrementSec}s) valt buiten [${config.minIncrementSec}s – ${config.maxIncrementSec}s].`,
+        };
+      }
+    }
+
+    if (typeof challenge.challengerRating === 'number') {
+      if (
+        challenge.challengerRating < config.minOpponentRating ||
+        challenge.challengerRating > config.maxOpponentRating
+      ) {
+        return {
+          accept: false,
+          declineReason: 'generic',
+          explanation: `Rating (${challenge.challengerRating}) valt buiten [${config.minOpponentRating} – ${config.maxOpponentRating}].`,
+        };
+      }
+    }
+  }
+
+  return {
+    accept: true,
+    explanation: isWhitelisted
+      ? 'Uitdager staat op whitelist (geaccepteerd).'
+      : 'Voldoet aan alle bot-filters.',
+  };
+}

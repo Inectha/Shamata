@@ -2,6 +2,35 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.2.0] — 2026-12-18
+
+### Highlights
+- **Shamata-NNUE Bundling & Auto-EvalFile Loading**:
+  - Bundled `Shamata NNUE 0.1.0` (`resources/engines/shamata.exe`) together with the latest non-bootstrap neural network (`resources/engines/nets/gen9_p26.nnue`).
+  - Automatic `EvalFile` injection across live Studio analysis, Sparring worker, Horizon Minimax, and Batch Game Review / Hints.
+  - Updated `.github/workflows/sync-engine.yml` to build directly from `Inectha/Shamata-NNUE` and sync both `shamata.exe` and the newest non-bootstrap `.nnue` network deterministically.
+- **NSIS Windows Installer & `.pgn` File Association**:
+  - Added NSIS setup target (`Shamata-Setup-<version>-win-x64.exe`) alongside the portable ZIP (`Shamata-<version>-win-x64.zip`).
+  - Added Windows `.pgn` file association, single-instance lock, CLI `.pgn` opening (`second-instance` + `consumePendingPgn`), root drag-and-drop overlay, and a **Set as Default .pgn Opener...** menu shortcut.
+- **In-App Auto-Updater (NSIS + Portable)**:
+  - Auto-selects the NSIS installer for installed builds and portable ZIP for portable builds, with pre-write checks and diagnostic logging to `%TEMP%\shamata-update-last.log` (including pre-PowerShell errors).
+- **HorizonMinimax Overhaul**:
+  - Persistent warm NNUE worker pool, instant backend cancellation, terminal checkmate/stalemate/draw detection, bounded mixed Mate+CP multi-engine consensus, `forbidden` candidate exclusion on *Deepen Further*, clickable ply-by-ply preview stepping, 2-step destructive confirmations, OneDrive-safe saving, and 1-click Horizon PDF Dossier export.
+- **Adaptive Sparring, Blunder Coach & Engine Match Studio**:
+  - Post-game FIDE Elo calculation (400-pt cap, dynamic K-factor `40/24/20/10`), SVG Rating Dossier modal, automatic PGN profile sync, Adaptive opponent Elo (`-75 / 0 / +75`), and zero-overhead **Blunder Coach** in training games.
+  - **Engine Match Studio** (`match_a` vs. `match_b` dual warm workers) with paired Polyglot opening book sampling, increment clocks or fixed time/move, hardware equalization, draw/resign adjudication, live `ΔElo ± error` & `LOS %`, and multi-game `.pgn` + `.pdf` export.
+- **Variation Tree Navigation & Vector-SVG Branded PDF Studio**:
+  - Inline `ArrowRight` **Variation Picker** (`↑/↓ + Enter`, keys `1–9`), collapsible hierarchy codes (`A`, `A1`), hybrid 2-column side-variation drawers, active-path breadcrumb + `Backspace` split return, expanded PGN header editor, and right-click move context menu (*Make new mainline*, quick NAGs, Horizon, Spar, 2-step subtree delete).
+  - Rebuilt Electron PDF pipeline via temp HTML file (`loadFile`, lifting the 2 MB data-URL ceiling) with Shamata letterhead, pure vector-SVG chess diagrams, evaluation chart, key turning-point diagrams, and structured Repertoire Workbooks.
+- **Lichess Bot Studio (`lichess-bot` Workspace Preset)**:
+  - Native Lichess BOT client with OS-encrypted `safeStorage` token storage, NDJSON event & game streaming with auto-reconnect, isolated per-game UCI workers (`Move Overhead` + Polyglot book), official challenge filter engine (*Safe / Club / Competitive / Bullet-Turbo* presets), live board tracking, and close-window protection during active games.
+
+### Fixes
+- **Sparring Elo Limiter**: Prevented `customOptions` (`UCI_LimitStrength`/`UCI_Elo`/`Skill Level`) from overriding the chosen sparring Elo limit from move 2 onward in `PersistentUciPlayWorker.playMove`, and added the missing `BookFile` existence guard.
+- **Studio Mate Score Formatting**: Formatted Shamata-NNUE mate centipawn sentinels (`|cp| >= 28000`) as `+M1` / `-M1` in `ShamataStudioPanel`.
+- **Single-Instance `.pgn` Handling**: Passed `workingDirectory` to `second-instance` CLI path resolution and avoided leaving stale `pendingOpenPgnPath` when the main window is already open.
+- **Metadata & Hygiene**: Fixed UTF-8 mojibake (`â€”` → `—`) in `package.json` description and synced `README.md` / `CHANGELOG.md` to `v1.2.0` and `Inectha/Shamata-NNUE`.
+
 ## [1.1.6] — 2026-12-13
 
 ### Fixes

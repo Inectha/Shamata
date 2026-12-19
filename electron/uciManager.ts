@@ -53,8 +53,12 @@ export interface ShamataStudioCandidate {
   obj_cp: number;
   practical_cp: number;
   risk: number;
+  fragility?: number;
+  volatility_cp?: number;
   depth_jump: number;
+  own_gap?: number;
   opp_gap: number;
+  root_nodes?: number;
   computer_move: boolean;
   reason?: string;
 }
@@ -68,8 +72,10 @@ export interface ShamataStudioReport {
   human_wdl: [number, number, number];
   engine_move: string;
   human_move: string;
+  human_mode?: boolean;
   style?: string;
   time_pressure?: number;
+  eval_net?: string;
   candidates: ShamataStudioCandidate[];
 }
 
@@ -93,6 +99,54 @@ export interface EngineLiveState {
 }
 
 const SHAMATA_JSON_PREFIX = 'info string SHAMATA_JSON ';
+
+export function resolveBundledNnueEvalFile(engineExePath: string): string | null {
+  if (!engineExePath) return null;
+  try {
+    const netsDir = path.join(path.dirname(engineExePath), 'nets');
+    if (!fs.existsSync(netsDir) || !fs.statSync(netsDir).isDirectory()) {
+      return null;
+    }
+    const candidates = fs
+      .readdirSync(netsDir)
+      .filter((name) => name.toLowerCase().endsWith('.nnue'))
+      .map((name) => {
+        const fullPath = path.join(netsDir, name);
+        let mtimeMs = 0;
+        try {
+          mtimeMs = fs.statSync(fullPath).mtimeMs;
+        } catch {
+          mtimeMs = 0;
+        }
+        return {
+          name,
+          fullPath,
+          isBootstrap: name.toLowerCase() === 'bootstrap.nnue',
+          mtimeMs,
+        };
+      })
+      .sort((a, b) => {
+        if (a.isBootstrap !== b.isBootstrap) return a.isBootstrap ? 1 : -1;
+        return b.mtimeMs - a.mtimeMs;
+      });
+    return candidates[0]?.fullPath ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function hasValidCustomEvalFile(customOptions?: Record<string, string | number | boolean>): boolean {
+  if (!customOptions) return false;
+  for (const [k, v] of Object.entries(customOptions)) {
+    if (k.toLowerCase() === 'evalfile' && typeof v === 'string') {
+      const trimmed = v.trim();
+      if (trimmed && trimmed !== '<embedded>' && fs.existsSync(trimmed)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
 
 export function parseShamataStudioJson(line: string): ShamataStudioReport | null {
   if (!line.startsWith(SHAMATA_JSON_PREFIX)) return null;
@@ -124,16 +178,22 @@ export function parseShamataStudioJson(line: string): ShamataStudioReport | null
       ],
       engine_move: String(parsed.engine_move || ''),
       human_move: String(parsed.human_move || ''),
+      human_mode: typeof parsed.human_mode === 'boolean' ? parsed.human_mode : undefined,
       style: parsed.style ? String(parsed.style) : undefined,
       time_pressure: typeof parsed.time_pressure === 'number' ? parsed.time_pressure : undefined,
+      eval_net: parsed.eval_net ? String(parsed.eval_net) : undefined,
       candidates: Array.isArray(parsed.candidates)
         ? parsed.candidates.slice(0, 5).map((c) => ({
             move: String(c.move || ''),
             obj_cp: Number(c.obj_cp ?? 0),
             practical_cp: Number(c.practical_cp ?? 0),
             risk: Math.max(0, Math.min(100, Number(c.risk ?? 0))),
+            fragility: typeof c.fragility === 'number' ? Math.max(0, Math.min(100, c.fragility)) : undefined,
+            volatility_cp: typeof c.volatility_cp === 'number' ? c.volatility_cp : undefined,
             depth_jump: Number(c.depth_jump ?? 0),
+            own_gap: typeof c.own_gap === 'number' ? c.own_gap : undefined,
             opp_gap: Number(c.opp_gap ?? 0),
+            root_nodes: typeof c.root_nodes === 'number' ? c.root_nodes : undefined,
             computer_move: Boolean(c.computer_move),
             reason: c.reason ? String(c.reason) : undefined,
           }))
@@ -557,7 +617,22 @@ class SingleUciProcess {
         ) {
           continue;
         }
+        if (
+          lower === 'evalfile' &&
+          typeof optVal === 'string' &&
+          optVal.trim() &&
+          optVal.trim() !== '<embedded>' &&
+          !fs.existsSync(optVal.trim())
+        ) {
+          continue;
+        }
         this.setOptionIfSupported(optName, typeof optVal === 'boolean' ? String(optVal) : optVal);
+      }
+    }
+    if (this.supportedOptions.has('evalfile') && !hasValidCustomEvalFile(this.config.customOptions)) {
+      const bundledNet = resolveBundledNnueEvalFile(this.config.path);
+      if (bundledNet) {
+        this.setOptionIfSupported('EvalFile', bundledNet);
       }
     }
     this.setOptionIfSupported('Threads', this.config.threads);
@@ -575,8 +650,16 @@ class SingleUciProcess {
   }
 
   private applyStudioAnalysisOptions(): void {
-    this.setOptionIfSupported('HumanMode', 'true');
-    this.setOptionIfSupported('BroadcastJson', 'true');
+    const humanModeVal =
+      this.config.customOptions?.HumanMode === undefined
+        ? true
+        : Boolean(this.config.customOptions.HumanMode);
+    const broadcastJsonVal =
+      this.config.customOptions?.BroadcastJson === undefined
+        ? true
+        : Boolean(this.config.customOptions.BroadcastJson);
+    this.setOptionIfSupported('HumanMode', humanModeVal ? 'true' : 'false');
+    this.setOptionIfSupported('BroadcastJson', broadcastJsonVal ? 'true' : 'false');
     const styleVal = String(this.config.customOptions?.Style || 'Practical').trim() || 'Practical';
     this.setOptionIfSupported('Style', styleVal);
   }
@@ -743,11 +826,26 @@ class SingleUciProcess {
   }
 }
 
+export type PlayWorkerSlot = 'sparring' | 'match_a' | 'match_b' | `lichess_bot_${string}`;
+
+export interface PlayClockSpec {
+  wtimeMs: number;
+  btimeMs: number;
+  wincMs: number;
+  bincMs: number;
+}
+
 interface ActivePlayRequest {
   sessionId: string;
   turn: 'w' | 'b';
+  startedAtMs: number;
+  appliedElo: number | null;
   lastCp: number | null;
   lastMate: number | null;
+  lastDepth: number;
+  lastNodes: number;
+  lastNps: number;
+  lastPvUci: string[];
   lastPvBestMove: string | null;
   canceled: boolean;
   softTimer: NodeJS.Timeout | null;
@@ -756,6 +854,12 @@ interface ActivePlayRequest {
     bestMove: string | null;
     scoreCp: number | null;
     scoreMate: number | null;
+    depth?: number;
+    nodes?: number;
+    nps?: number;
+    pvUci?: string[];
+    elapsedMs?: number;
+    appliedElo?: number | null;
     canceled?: boolean;
     error?: string;
   }) => void;
@@ -772,6 +876,9 @@ class PersistentUciPlayWorker {
   private uciReady = false;
   private supportedOptions = new Map<string, { exact: string; min?: number; max?: number }>();
   private lastEloApplied: number | null | undefined = undefined;
+  private lastResolvedAppliedElo: number | null = null;
+  private lastThreadsApplied: number | undefined = undefined;
+  private lastHashApplied: number | undefined = undefined;
   private initPromise: Promise<void> | null = null;
   private readyWaiters: Array<() => void> = [];
   private activeRequest: ActivePlayRequest | null = null;
@@ -783,6 +890,12 @@ class PersistentUciPlayWorker {
     uciMoves: string[];
     fen: string;
     movetimeMs: number;
+    clock?: PlayClockSpec | null;
+    moveOverheadMs?: number;
+    ponder?: boolean;
+    threads?: number;
+    hash?: number;
+    syzygyPath?: string;
     eloLimit?: number | null;
     customOptions?: Record<string, string | number | boolean>;
     isNewGame?: boolean;
@@ -790,6 +903,12 @@ class PersistentUciPlayWorker {
     bestMove: string | null;
     scoreCp: number | null;
     scoreMate: number | null;
+    depth?: number;
+    nodes?: number;
+    nps?: number;
+    pvUci?: string[];
+    elapsedMs?: number;
+    appliedElo?: number | null;
     canceled?: boolean;
     error?: string;
   }> {
@@ -816,18 +935,78 @@ class PersistentUciPlayWorker {
       };
     }
 
-    // Apply user custom UCI options if provided
+    // Apply user custom UCI options if provided (strength options are controlled exclusively by applyPlayStrength)
     if (payload.customOptions) {
       for (const [k, v] of Object.entries(payload.customOptions)) {
         if (v === undefined || v === null) continue;
-        this.setOption(k.toLowerCase(), typeof v === 'boolean' ? String(v) : v);
+        const lower = k.toLowerCase();
+        if (lower === 'uci_limitstrength' || lower === 'uci_elo' || lower === 'skill level') {
+          continue;
+        }
+        if (
+          lower === 'bookfile' &&
+          typeof v === 'string' &&
+          v.trim() &&
+          !fs.existsSync(v.trim())
+        ) {
+          continue;
+        }
+        if (
+          lower === 'evalfile' &&
+          typeof v === 'string' &&
+          v.trim() &&
+          v.trim() !== '<embedded>' &&
+          !fs.existsSync(v.trim())
+        ) {
+          continue;
+        }
+        this.setOption(lower, typeof v === 'boolean' ? String(v) : v);
       }
+    }
+    if (this.supportedOptions.has('evalfile') && !hasValidCustomEvalFile(payload.customOptions)) {
+      const bundledNet = resolveBundledNnueEvalFile(payload.enginePath);
+      if (bundledNet) {
+        this.setOption('evalfile', bundledNet);
+      }
+    }
+
+    const desiredThreads =
+      typeof payload.threads === 'number' && payload.threads >= 1
+        ? Math.min(64, Math.round(payload.threads))
+        : undefined;
+    if (desiredThreads !== undefined && this.lastThreadsApplied !== desiredThreads) {
+      this.setOption('threads', desiredThreads);
+      this.lastThreadsApplied = desiredThreads;
+    }
+
+    const desiredHash =
+      typeof payload.hash === 'number' && payload.hash >= 8
+        ? Math.min(4096, Math.round(payload.hash))
+        : undefined;
+    if (desiredHash !== undefined && this.lastHashApplied !== desiredHash) {
+      this.setOption('hash', desiredHash);
+      this.lastHashApplied = desiredHash;
+    }
+
+    if (payload.syzygyPath && payload.syzygyPath.trim() && fs.existsSync(payload.syzygyPath.trim())) {
+      this.setOption('syzygypath', payload.syzygyPath.trim());
+    }
+
+    const overheadMs =
+      typeof payload.moveOverheadMs === 'number' && Number.isFinite(payload.moveOverheadMs)
+        ? Math.max(0, Math.min(2000, Math.round(payload.moveOverheadMs)))
+        : 0;
+    if (overheadMs > 0 && this.supportedOptions.has('move overhead')) {
+      this.setOption('move overhead', overheadMs);
+    }
+    if (typeof payload.ponder === 'boolean' && this.supportedOptions.has('ponder')) {
+      this.setOption('ponder', String(payload.ponder));
     }
 
     // Apply strength / Elo configuration if changed
     const normalizedElo = payload.eloLimit && payload.eloLimit > 0 ? payload.eloLimit : null;
     if (this.lastEloApplied !== normalizedElo) {
-      this.applyPlayStrength(normalizedElo);
+      this.lastResolvedAppliedElo = this.applyPlayStrength(normalizedElo);
       this.lastEloApplied = normalizedElo;
     }
 
@@ -848,14 +1027,28 @@ class PersistentUciPlayWorker {
     }
 
     const turn: 'w' | 'b' = payload.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-    const movetime = Math.max(250, Math.min(12000, Math.round(payload.movetimeMs || 1200)));
+    const movetime = Math.max(100, Math.min(20000, Math.round(payload.movetimeMs || 1200)));
+    const clock = payload.clock ?? null;
+    const activeSideTimeMs = clock
+      ? Math.max(50, Math.round(turn === 'w' ? clock.wtimeMs : clock.btimeMs))
+      : movetime;
+    const softBudgetMs = clock
+      ? Math.min(45000, Math.max(3500, activeSideTimeMs + 1500))
+      : movetime + 2200;
+    const hardBudgetMs = clock ? softBudgetMs + 5000 : movetime + 6500;
 
     return new Promise((resolve) => {
       const req: ActivePlayRequest = {
         sessionId: payload.sessionId,
         turn,
+        startedAtMs: Date.now(),
+        appliedElo: this.lastResolvedAppliedElo,
         lastCp: null,
         lastMate: null,
+        lastDepth: 0,
+        lastNodes: 0,
+        lastNps: 0,
+        lastPvUci: [],
         lastPvBestMove: null,
         canceled: false,
         softTimer: null,
@@ -864,12 +1057,12 @@ class PersistentUciPlayWorker {
       };
       this.activeRequest = req;
 
-      // Soft guard: ask engine to stop nicely if it exceeds movetime + 2200ms
+      // Soft guard: ask engine to stop nicely if it exceeds budget
       req.softTimer = setTimeout(() => {
         if (this.activeRequest === req && !req.canceled) {
           this.send('stop');
         }
-      }, movetime + 2200);
+      }, softBudgetMs);
 
       // Hard guard: never hang forever even if a third-party engine stalls
       req.hardTimer = setTimeout(() => {
@@ -882,7 +1075,7 @@ class PersistentUciPlayWorker {
             this.dispose();
           }
         }
-      }, movetime + 6500);
+      }, hardBudgetMs);
 
       const isInitial =
         payload.startFen.trim() ===
@@ -894,7 +1087,17 @@ class PersistentUciPlayWorker {
           : '';
 
       this.send(`${posPrefix}${movesPart}`);
-      this.send(`go movetime ${movetime}`);
+      if (clock) {
+        const rawWt = turn === 'w' ? clock.wtimeMs - overheadMs : clock.wtimeMs;
+        const rawBt = turn === 'b' ? clock.btimeMs - overheadMs : clock.btimeMs;
+        const wt = Math.max(50, Math.round(rawWt));
+        const bt = Math.max(50, Math.round(rawBt));
+        const wi = Math.max(0, Math.round(clock.wincMs));
+        const bi = Math.max(0, Math.round(clock.bincMs));
+        this.send(`go wtime ${wt} btime ${bt} winc ${wi} binc ${bi}`);
+      } else {
+        this.send(`go movetime ${movetime}`);
+      }
     });
   }
 
@@ -921,6 +1124,9 @@ class PersistentUciPlayWorker {
     this.uciReady = false;
     this.initPromise = null;
     this.lastEloApplied = undefined;
+    this.lastResolvedAppliedElo = null;
+    this.lastThreadsApplied = undefined;
+    this.lastHashApplied = undefined;
     this.supportedOptions.clear();
     if (this.proc) {
       const p = this.proc;
@@ -958,6 +1164,9 @@ class PersistentUciPlayWorker {
     this.uciReady = false;
     this.supportedOptions.clear();
     this.lastEloApplied = undefined;
+    this.lastResolvedAppliedElo = null;
+    this.lastThreadsApplied = undefined;
+    this.lastHashApplied = undefined;
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       const proc = spawn(targetPath, [], {
@@ -1043,6 +1252,15 @@ class PersistentUciPlayWorker {
         if (line.startsWith('info ') && this.activeRequest) {
           const info = parseUciInfoLine(line, this.activeRequest.turn);
           if (info && !info.isBound) {
+            if (typeof info.depth === 'number' && info.depth >= this.activeRequest.lastDepth) {
+              this.activeRequest.lastDepth = info.depth;
+            }
+            if (typeof info.nodes === 'number') {
+              this.activeRequest.lastNodes = info.nodes;
+            }
+            if (typeof info.nps === 'number') {
+              this.activeRequest.lastNps = info.nps;
+            }
             if (info.scoreCp !== undefined) {
               this.activeRequest.lastCp = info.scoreCp;
               if (info.scoreCp !== null) this.activeRequest.lastMate = null;
@@ -1053,6 +1271,7 @@ class PersistentUciPlayWorker {
             }
             if (info.uciMoves && info.uciMoves.length > 0) {
               this.activeRequest.lastPvBestMove = info.uciMoves[0];
+              this.activeRequest.lastPvUci = info.uciMoves.slice(0, 8);
             }
           }
           return;
@@ -1073,7 +1292,7 @@ class PersistentUciPlayWorker {
     return this.initPromise;
   }
 
-  private applyPlayStrength(eloLimit: number | null): void {
+  private applyPlayStrength(eloLimit: number | null): number | null {
     const limitOpt = this.supportedOptions.get('uci_limitstrength');
     const eloOpt = this.supportedOptions.get('uci_elo');
     const skillOpt = this.supportedOptions.get('skill level');
@@ -1085,10 +1304,13 @@ class PersistentUciPlayWorker {
         const clamped = Math.max(minElo, Math.min(maxElo, Math.round(eloLimit)));
         this.send(`setoption name ${limitOpt.exact} value true`);
         this.send(`setoption name ${eloOpt.exact} value ${clamped}`);
+        return clamped;
       } else if (skillOpt) {
         const skill = Math.max(0, Math.min(20, Math.round(((eloLimit - 1200) / 1600) * 20)));
         this.send(`setoption name ${skillOpt.exact} value ${skill}`);
+        return Math.round(1200 + (skill / 20) * 1600);
       }
+      return null;
     } else {
       if (limitOpt) {
         this.send(`setoption name ${limitOpt.exact} value false`);
@@ -1096,6 +1318,7 @@ class PersistentUciPlayWorker {
       if (skillOpt) {
         this.send(`setoption name ${skillOpt.exact} value ${skillOpt.max ?? 20}`);
       }
+      return null;
     }
   }
 
@@ -1132,10 +1355,17 @@ class PersistentUciPlayWorker {
     if (!req) return;
     this.activeRequest = null;
     this.clearTimers(req);
+    const elapsedMs = Math.max(1, Date.now() - req.startedAtMs);
     req.resolve({
       bestMove: req.canceled ? null : bestMove,
       scoreCp: req.lastCp,
       scoreMate: req.lastMate,
+      depth: req.lastDepth || undefined,
+      nodes: req.lastNodes || undefined,
+      nps: req.lastNps || undefined,
+      pvUci: req.lastPvUci.length > 0 ? req.lastPvUci : undefined,
+      elapsedMs,
+      appliedElo: req.appliedElo,
       canceled: req.canceled,
       error,
     });
@@ -1160,6 +1390,359 @@ class PersistentUciPlayWorker {
   }
 }
 
+class PersistentHorizonWorker {
+  private proc: ChildProcessWithoutNullStreams | null = null;
+  private enginePath = '';
+  private uciReady = false;
+  private options = new Map<string, string>();
+  private initPromise: Promise<void> | null = null;
+  private readyWaiters: Array<() => void> = [];
+  private idleTimer: NodeJS.Timeout | null = null;
+  private activeEval: {
+    turn: 'w' | 'b';
+    multiPv: number;
+    pvMap: Map<
+      number,
+      { uciMove: string; scoreCp: number | null; scoreMate: number | null; pvUci: string[] }
+    >;
+    softTimer: NodeJS.Timeout | null;
+    hardTimer: NodeJS.Timeout | null;
+    resolve: (
+      lines: Array<{
+        uciMove: string;
+        scoreCp: number | null;
+        scoreMate: number | null;
+        pvUci: string[];
+      }>
+    ) => void;
+  } | null = null;
+
+  public async evaluate(payload: {
+    enginePath: string;
+    fen: string;
+    multiPv: number;
+    movetimeMs: number;
+    threads?: number;
+    hash?: number;
+    syzygyPath?: string;
+    customOptions?: Record<string, string | number | boolean>;
+  }): Promise<
+    Array<{
+      uciMove: string;
+      scoreCp: number | null;
+      scoreMate: number | null;
+      pvUci: string[];
+    }>
+  > {
+    if (!fs.existsSync(payload.enginePath)) return [];
+    this.cancelCurrent();
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+
+    try {
+      await this.ensureStarted(payload.enginePath);
+    } catch {
+      return [];
+    }
+
+    if (payload.customOptions) {
+      for (const [k, v] of Object.entries(payload.customOptions)) {
+        if (v === undefined || v === null) continue;
+        const lower = k.toLowerCase();
+        if (
+          lower === 'uci_limitstrength' ||
+          lower === 'uci_elo' ||
+          lower === 'skill level' ||
+          lower === 'ownbook' ||
+          lower === 'multipv'
+        ) {
+          continue;
+        }
+        if (
+          lower === 'bookfile' &&
+          typeof v === 'string' &&
+          v.trim() &&
+          !fs.existsSync(v.trim())
+        ) {
+          continue;
+        }
+        if (
+          lower === 'evalfile' &&
+          typeof v === 'string' &&
+          v.trim() &&
+          v.trim() !== '<embedded>' &&
+          !fs.existsSync(v.trim())
+        ) {
+          continue;
+        }
+        this.setOption(lower, typeof v === 'boolean' ? String(v) : v);
+      }
+    }
+
+    if (this.options.has('evalfile') && !hasValidCustomEvalFile(payload.customOptions)) {
+      const bundledNet = resolveBundledNnueEvalFile(payload.enginePath);
+      if (bundledNet) {
+        this.setOption('evalfile', bundledNet);
+      }
+    }
+    this.setOption('ownbook', 'false');
+    this.setOption('uci_limitstrength', 'false');
+    this.setOption('threads', Math.max(1, Math.min(32, Math.round(payload.threads ?? 2))));
+    this.setOption('hash', Math.max(16, Math.min(1024, Math.round(payload.hash ?? 128))));
+    const clampedMpv = Math.max(1, Math.min(40, Math.round(payload.multiPv || 3)));
+    this.setOption('multipv', clampedMpv);
+    if (payload.syzygyPath && payload.syzygyPath.trim() && fs.existsSync(payload.syzygyPath.trim())) {
+      this.setOption('syzygypath', payload.syzygyPath.trim());
+    }
+
+    const readyOk = await this.waitForReady(7000);
+    if (!readyOk) {
+      this.dispose();
+      return [];
+    }
+
+    const turn: 'w' | 'b' = payload.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
+    const movetime = Math.max(100, Math.min(15000, Math.round(payload.movetimeMs || 280)));
+
+    return new Promise((resolve) => {
+      const job: NonNullable<PersistentHorizonWorker['activeEval']> = {
+        turn,
+        multiPv: clampedMpv,
+        pvMap: new Map(),
+        softTimer: null,
+        hardTimer: null,
+        resolve: (lines) => {
+          this.armIdleRelease();
+          resolve(lines);
+        },
+      };
+      this.activeEval = job;
+
+      job.softTimer = setTimeout(() => {
+        if (this.activeEval === job) {
+          this.send('stop');
+        }
+      }, movetime + 1600);
+
+      job.hardTimer = setTimeout(() => {
+        if (this.activeEval === job) {
+          this.finishActiveEval();
+          this.dispose();
+        }
+      }, movetime + 4800);
+
+      this.send(`position fen ${payload.fen}`);
+      this.send(`go movetime ${movetime}`);
+    });
+  }
+
+  public cancelCurrent(): void {
+    if (!this.activeEval) return;
+    const job = this.activeEval;
+    this.activeEval = null;
+    if (job.softTimer) clearTimeout(job.softTimer);
+    if (job.hardTimer) clearTimeout(job.hardTimer);
+    this.send('stop');
+    job.resolve([]);
+  }
+
+  public dispose(): void {
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+    this.cancelCurrent();
+    this.readyWaiters.forEach((fn) => fn());
+    this.readyWaiters = [];
+    this.uciReady = false;
+    this.initPromise = null;
+    this.options.clear();
+    if (this.proc) {
+      const p = this.proc;
+      this.proc = null;
+      try {
+        p.stdin.write('quit\n');
+      } catch {
+        // ignore
+      }
+      setTimeout(() => {
+        try {
+          p.kill();
+        } catch {
+          // ignore
+        }
+      }, 120);
+    }
+    this.enginePath = '';
+  }
+
+  private armIdleRelease(): void {
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (!this.activeEval) {
+        this.dispose();
+      }
+    }, 20000);
+  }
+
+  private finishActiveEval(): void {
+    const job = this.activeEval;
+    if (!job) return;
+    this.activeEval = null;
+    if (job.softTimer) clearTimeout(job.softTimer);
+    if (job.hardTimer) clearTimeout(job.hardTimer);
+    const list = Array.from(job.pvMap.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([, v]) => v);
+    job.resolve(list);
+  }
+
+  private async ensureStarted(targetPath: string): Promise<void> {
+    if (this.proc && this.uciReady && this.enginePath.toLowerCase() === targetPath.toLowerCase()) {
+      return;
+    }
+    if (this.proc && this.enginePath.toLowerCase() !== targetPath.toLowerCase()) {
+      this.dispose();
+    }
+    if (this.initPromise && this.enginePath.toLowerCase() === targetPath.toLowerCase()) {
+      return this.initPromise;
+    }
+
+    this.enginePath = targetPath;
+    this.uciReady = false;
+    this.options.clear();
+
+    this.initPromise = new Promise<void>((resolve, reject) => {
+      const proc = spawn(targetPath, [], {
+        cwd: path.dirname(targetPath),
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      this.proc = proc;
+
+      let settled = false;
+      const initTimeout = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          this.dispose();
+          reject(new Error('Horizon UCI init timed out.'));
+        }
+      }, 8000);
+
+      proc.on('error', (err) => {
+        clearTimeout(initTimeout);
+        if (!settled) {
+          settled = true;
+          this.dispose();
+          reject(err);
+        } else {
+          this.finishActiveEval();
+        }
+      });
+
+      proc.on('exit', () => {
+        clearTimeout(initTimeout);
+        if (this.proc === proc) {
+          this.proc = null;
+          this.uciReady = false;
+          this.initPromise = null;
+        }
+        if (this.activeEval) {
+          this.finishActiveEval();
+        }
+      });
+
+      const rl = readline.createInterface({ input: proc.stdout });
+      rl.on('line', (raw) => {
+        const line = raw.trim();
+        if (!line) return;
+        if (line.startsWith('option name ')) {
+          const m = /^option name (.+?) type /.exec(line);
+          if (m) this.options.set(m[1].trim().toLowerCase(), m[1].trim());
+          return;
+        }
+        if (line === 'uciok') {
+          clearTimeout(initTimeout);
+          this.uciReady = true;
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+          return;
+        }
+        if (line === 'readyok') {
+          const waiters = this.readyWaiters.splice(0, this.readyWaiters.length);
+          waiters.forEach((fn) => fn());
+          return;
+        }
+        if (line.startsWith('info ') && this.activeEval) {
+          const info = parseUciInfoLine(line, this.activeEval.turn);
+          if (info && !info.isBound && info.uciMoves && info.uciMoves.length > 0) {
+            const mpv = info.multipv ?? 1;
+            if (mpv <= this.activeEval.multiPv) {
+              this.activeEval.pvMap.set(mpv, {
+                uciMove: info.uciMoves[0],
+                scoreCp: info.scoreCp !== undefined ? info.scoreCp : null,
+                scoreMate: info.scoreMate !== undefined ? info.scoreMate : null,
+                pvUci: info.uciMoves.slice(0, 6),
+              });
+            }
+          }
+          return;
+        }
+        if (line.startsWith('bestmove ')) {
+          this.finishActiveEval();
+        }
+      });
+
+      this.send('uci');
+    });
+
+    return this.initPromise;
+  }
+
+  private setOption(lowerKey: string, value: string | number): void {
+    const exact = this.options.get(lowerKey);
+    if (!exact) return;
+    this.send(`setoption name ${exact} value ${value}`);
+  }
+
+  private waitForReady(timeoutMs: number): Promise<boolean> {
+    if (!this.proc) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let done = false;
+      const timer = setTimeout(() => {
+        if (!done) {
+          done = true;
+          resolve(false);
+        }
+      }, timeoutMs);
+      this.readyWaiters.push(() => {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          resolve(true);
+        }
+      });
+      this.send('isready');
+    });
+  }
+
+  private send(cmd: string): void {
+    if (!this.proc || !this.proc.stdin.writable) return;
+    const sanitized = cmd.replace(/[\r\n]+/g, ' ').trim();
+    if (!sanitized) return;
+    try {
+      this.proc.stdin.write(`${sanitized}\n`);
+    } catch {
+      // ignore
+    }
+  }
+}
+
 export class UciMultiEngineManager {
   private engines = new Map<string, SingleUciProcess>();
   private orderedIds: string[] = [];
@@ -1170,7 +1753,17 @@ export class UciMultiEngineManager {
     null;
   private batchCancelled = false;
   private activeBatchProc: ChildProcessWithoutNullStreams | null = null;
-  private playWorker = new PersistentUciPlayWorker();
+  private playWorkers = new Map<PlayWorkerSlot, PersistentUciPlayWorker>();
+  private horizonWorkers = new Map<string, PersistentHorizonWorker>();
+
+  private getPlayWorker(slot: PlayWorkerSlot = 'sparring'): PersistentUciPlayWorker {
+    let worker = this.playWorkers.get(slot);
+    if (!worker) {
+      worker = new PersistentUciPlayWorker();
+      this.playWorkers.set(slot, worker);
+    }
+    return worker;
+  }
 
   constructor(onUpdate: (states: EngineLiveState[]) => void) {
     this.onUpdateCallback = onUpdate;
@@ -1260,7 +1853,11 @@ export class UciMultiEngineManager {
       this.flushTimer = null;
     }
     this.cancelBatchReview();
-    this.playWorker.dispose();
+    this.cancelHorizonEvaluation();
+    for (const w of this.playWorkers.values()) {
+      w.dispose();
+    }
+    this.playWorkers.clear();
     for (const eng of this.engines.values()) {
       eng.dispose();
     }
@@ -1268,12 +1865,19 @@ export class UciMultiEngineManager {
   }
 
   public async playSingleMove(payload: {
+    workerSlot?: PlayWorkerSlot;
     sessionId?: string;
     enginePath: string;
     startFen?: string;
     uciMoves?: string[];
     fen: string;
     movetimeMs?: number;
+    clock?: PlayClockSpec | null;
+    moveOverheadMs?: number;
+    ponder?: boolean;
+    threads?: number;
+    hash?: number;
+    syzygyPath?: string;
     eloLimit?: number | null;
     customOptions?: Record<string, string | number | boolean>;
     isNewGame?: boolean;
@@ -1281,32 +1885,65 @@ export class UciMultiEngineManager {
     bestMove: string | null;
     scoreCp: number | null;
     scoreMate: number | null;
+    depth?: number;
+    nodes?: number;
+    nps?: number;
+    pvUci?: string[];
+    elapsedMs?: number;
+    appliedElo?: number | null;
     canceled?: boolean;
     error?: string;
   }> {
-    return this.playWorker.playMove({
+    const worker = this.getPlayWorker(payload.workerSlot ?? 'sparring');
+    return worker.playMove({
       sessionId: payload.sessionId ?? 'default',
       enginePath: payload.enginePath,
       startFen: payload.startFen ?? payload.fen,
       uciMoves: payload.uciMoves ?? [],
       fen: payload.fen,
       movetimeMs: payload.movetimeMs ?? 1200,
+      clock: payload.clock,
+      moveOverheadMs: payload.moveOverheadMs,
+      ponder: payload.ponder,
+      threads: payload.threads,
+      hash: payload.hash,
+      syzygyPath: payload.syzygyPath,
       eloLimit: payload.eloLimit,
       customOptions: payload.customOptions,
       isNewGame: payload.isNewGame,
     });
   }
 
-  public forcePlayMoveNow(): void {
-    this.playWorker.forceMoveNow();
+  public forcePlayMoveNow(slot?: PlayWorkerSlot): void {
+    if (slot) {
+      this.playWorkers.get(slot)?.forceMoveNow();
+      return;
+    }
+    for (const w of this.playWorkers.values()) {
+      w.forceMoveNow();
+    }
   }
 
-  public cancelPlayMove(): void {
-    this.playWorker.cancelCurrentMove();
+  public cancelPlayMove(slot?: PlayWorkerSlot): void {
+    if (slot) {
+      this.playWorkers.get(slot)?.cancelCurrentMove();
+      return;
+    }
+    for (const w of this.playWorkers.values()) {
+      w.cancelCurrentMove();
+    }
   }
 
-  public disposePlayEngine(): void {
-    this.playWorker.dispose();
+  public disposePlayEngine(slot?: PlayWorkerSlot): void {
+    if (slot) {
+      this.playWorkers.get(slot)?.dispose();
+      this.playWorkers.delete(slot);
+      return;
+    }
+    for (const w of this.playWorkers.values()) {
+      w.dispose();
+    }
+    this.playWorkers.clear();
   }
 
   public async requestHintMove(payload: {
@@ -1331,13 +1968,18 @@ export class UciMultiEngineManager {
 
   /**
    * Evaluates a single FEN and returns top-N MultiPV candidate lines for Shamata Horizon (IDeA tree expansion).
+   * Reuses a warm per-engine worker across nodes so NNUE nets and hash tables stay warm in RAM.
    */
   public async evaluatePositionTopLines(payload: {
+    engineId?: string;
     enginePath: string;
     fen: string;
     multiPv: number;
     movetimeMs: number;
+    threads?: number;
+    hash?: number;
     syzygyPath?: string;
+    customOptions?: Record<string, string | number | boolean>;
   }): Promise<
     Array<{
       uciMove: string;
@@ -1347,117 +1989,20 @@ export class UciMultiEngineManager {
     }>
   > {
     if (!fs.existsSync(payload.enginePath)) return [];
+    const key = (payload.engineId || payload.enginePath).toLowerCase();
+    let worker = this.horizonWorkers.get(key);
+    if (!worker) {
+      worker = new PersistentHorizonWorker();
+      this.horizonWorkers.set(key, worker);
+    }
+    return worker.evaluate(payload);
+  }
 
-    return new Promise((resolve) => {
-      const proc = spawn(payload.enginePath, [], {
-        cwd: path.dirname(payload.enginePath),
-        windowsHide: true,
-      });
-
-      const turn: 'w' | 'b' = payload.fen.trim().split(/\s+/)[1] === 'b' ? 'b' : 'w';
-      const options = new Map<string, string>();
-      const pvMap = new Map<
-        number,
-        { uciMove: string; scoreCp: number | null; scoreMate: number | null; pvUci: string[] }
-      >();
-      let done = false;
-
-      const finish = () => {
-        if (done) return;
-        done = true;
-        try {
-          proc.stdin.write('quit\n');
-        } catch {
-          // ignore
-        }
-        setTimeout(() => {
-          try {
-            proc.kill();
-          } catch {
-            // ignore
-          }
-        }, 120);
-        const list = Array.from(pvMap.entries())
-          .sort((a, b) => a[0] - b[0])
-          .map(([, v]) => v);
-        resolve(list);
-      };
-
-      const softStop = setTimeout(() => {
-        try {
-          proc.stdin.write('stop\n');
-        } catch {
-          // ignore
-        }
-      }, payload.movetimeMs + 1500);
-
-      const hardStop = setTimeout(() => {
-        finish();
-      }, payload.movetimeMs + 4500);
-
-      proc.on('error', () => {
-        clearTimeout(softStop);
-        clearTimeout(hardStop);
-        finish();
-      });
-
-      const rl = readline.createInterface({ input: proc.stdout });
-      rl.on('line', (raw) => {
-        const line = raw.trim();
-        if (line.startsWith('option name ')) {
-          const m = /^option name (.+?) type /.exec(line);
-          if (m) options.set(m[1].trim().toLowerCase(), m[1].trim());
-          return;
-        }
-        if (line === 'uciok') {
-          if (options.has('threads')) {
-            proc.stdin.write(`setoption name ${options.get('threads')} value 2\n`);
-          }
-          if (options.has('hash')) {
-            proc.stdin.write(`setoption name ${options.get('hash')} value 128\n`);
-          }
-          if (options.has('multipv')) {
-            proc.stdin.write(
-              `setoption name ${options.get('multipv')} value ${Math.max(1, Math.min(40, payload.multiPv))}\n`
-            );
-          }
-          if (payload.syzygyPath && options.has('syzygypath')) {
-            proc.stdin.write(
-              `setoption name ${options.get('syzygypath')} value ${payload.syzygyPath}\n`
-            );
-          }
-          proc.stdin.write('isready\n');
-          return;
-        }
-        if (line === 'readyok') {
-          proc.stdin.write(`position fen ${payload.fen}\n`);
-          proc.stdin.write(`go movetime ${Math.max(120, payload.movetimeMs)}\n`);
-          return;
-        }
-        if (line.startsWith('info ')) {
-          const info = parseUciInfoLine(line, turn);
-          if (info && !info.isBound && info.uciMoves && info.uciMoves.length > 0) {
-            const mpv = info.multipv ?? 1;
-            if (mpv <= payload.multiPv) {
-              pvMap.set(mpv, {
-                uciMove: info.uciMoves[0],
-                scoreCp: info.scoreCp !== undefined ? info.scoreCp : null,
-                scoreMate: info.scoreMate !== undefined ? info.scoreMate : null,
-                pvUci: info.uciMoves.slice(0, 6),
-              });
-            }
-          }
-          return;
-        }
-        if (line.startsWith('bestmove ')) {
-          clearTimeout(softStop);
-          clearTimeout(hardStop);
-          finish();
-        }
-      });
-
-      proc.stdin.write('uci\n');
-    });
+  public cancelHorizonEvaluation(): void {
+    for (const w of this.horizonWorkers.values()) {
+      w.dispose();
+    }
+    this.horizonWorkers.clear();
   }
 
   public async runBatchGameReview(
@@ -1534,6 +2079,12 @@ export class UciMultiEngineManager {
           return;
         }
         if (line === 'uciok') {
+          if (options.has('evalfile')) {
+            const bundledNet = resolveBundledNnueEvalFile(enginePath);
+            if (bundledNet) {
+              proc.stdin.write(`setoption name ${options.get('evalfile')} value ${bundledNet}\n`);
+            }
+          }
           if (options.has('threads')) {
             proc.stdin.write(`setoption name ${options.get('threads')} value 2\n`);
           }

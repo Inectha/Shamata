@@ -1,0 +1,57 @@
+name: CI — Build, Test & Audit
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Typecheck, Build, Tests & Release Guards
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Trademark Compliance Guard
+        shell: pwsh
+        run: |
+          $hits = Select-String -Path "src\**\*.ts","src\**\*.tsx","src\*.ts","src\*.tsx","electron\*.ts","README.md","USER_GUIDE.md","CHANGELOG.md" -Pattern "shredder|fritz" -CaseSensitive:$false
+          if ($hits) {
+            Write-Error "Protected trademark references detected:"
+            $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+            exit 1
+          }
+          Write-Output "OK: 0 protected trademark references found."
+
+      - name: Typecheck (Renderer & Electron)
+        run: |
+          npx tsc --noEmit
+          npx tsc -p tsconfig.electron.json --noEmit
+
+      - name: Production Build (Electron + Vite)
+        run: npm run build
+
+      - name: Run Vitest Suite
+        run: npm test
+
+      - name: PM Status & Bundled Engine Audit
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1

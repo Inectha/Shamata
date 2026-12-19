@@ -33,10 +33,20 @@ import { EngineManagerModal } from './components/EngineManagerModal';
 import { EvalGraphPanel } from './components/EvalGraphPanel';
 import { HelpManualModal } from './components/HelpManualModal';
 import { UpdateModal, type UpdateInfo } from './components/UpdateModal';
+import { WelcomeModal } from './components/WelcomeModal';
 import { HorizonMinimaxModal } from './components/HorizonMinimaxModal';
-import { MoveTreePanel, type MultiPgnEntry } from './components/MoveTreePanel';
+import {
+  LichessBotPanel,
+  type LichessBotSectionId,
+} from './components/LichessBotPanel';
+import {
+  MoveTreePanel,
+  type MultiPgnEntry,
+  type VariationPickerState,
+} from './components/MoveTreePanel';
 import { MultiEnginePanel } from './components/MultiEnginePanel';
 import { OpponentPrepModal } from './components/OpponentPrepModal';
+import { PlayerRatingModal } from './components/PlayerRatingModal';
 import { PlaySparPanel } from './components/PlaySparPanel';
 import { PreparationPanel } from './components/PreparationPanel';
 import { RepertoireStudioModal } from './components/RepertoireStudioModal';
@@ -50,6 +60,7 @@ import {
   evaluateGameEnd,
   getSoundKindForSan,
   getTurnFromFen,
+  isValidFen,
   playSanOnFen,
   playUciOnFen,
 } from './core/chessRules';
@@ -61,11 +72,13 @@ import {
   createEmptyGameTree,
   deleteSubtree,
   exportTreeToPgn,
+  getActiveLineageInfo,
   getMainlineNodes,
   getPathNodes,
   importPgnToTree,
   navigateToNode,
   promoteVariation,
+  promoteVariationToMainline,
   setNodeComment,
   stepBackward,
   stepForward,
@@ -84,7 +97,26 @@ import {
   resolveCloudSparringMove,
 } from './core/cloudEngine';
 import {
+  MIN_RATED_PLIES,
+  computeAdaptiveTargetElo,
+  createInitialRatingLedger,
+  detectBlunderCoachDrop,
+  normalizedScoreToWhiteCp,
+  parseRatingLedger,
+  recordRatedGameResult,
+} from './core/eloRating';
+import {
+  checkMatchAdjudication,
+  exportEngineMatchPgn,
+  formatContenderDisplayLabel,
+  samplePairedBookOpening,
+  type EngineMatchConfig,
+  type EngineMatchGameRecord,
+  type EngineMatchState,
+} from './core/engineMatch';
+import {
   DEFAULT_HORIZON_CONFIG,
+  applyHorizonBranchesToTree,
   mergeHorizonBranches,
   parseHorizonProject,
   restoreHorizonProjectTree,
@@ -95,6 +127,7 @@ import {
   type HorizonConfig,
 } from './core/horizonExplorer';
 import { t } from './core/i18n';
+import { createDefaultLichessBotConfig } from './core/lichessBotConfig';
 import { detectOpeningForFenSequence } from './core/openings';
 import { parseMultiGamePgnDatabase } from './core/pgnDatabase';
 import {
@@ -102,12 +135,16 @@ import {
   type StrategicTelemetry,
 } from './core/positionTelemetry';
 import {
+  buildEngineMatchPdfHtml,
   buildGameAnalysisPdfHtml,
+  buildHorizonDossierPdfHtml,
   buildRepertoirePdfHtml,
 } from './core/pdfExport';
 import {
+  buildLineDrillQueue,
   buildPrefixTreeToNode,
   buildSrsDrillQueue,
+  computeChapterSrsSummary,
   extractNoveltyScanPositions,
   makeSrsCardKey,
   recordSrsReview,
@@ -142,17 +179,23 @@ import type {
   GameHeaders,
   GameTree,
   LanguageId,
+  LichessBotConfig,
+  LichessBotSnapshot,
+  LichessCompletedGameRecord,
+  LichessLiveGameState,
   OpeningInfo,
   PieceColor,
   PieceRole,
   PieceSetId,
   PlayConfig,
+  PlayerRatingLedger,
   PlaySession,
   PolyglotBookInfo,
   RepertoireChapter,
   RepertoireNoveltyScanResponse,
   SavedLibraryGame,
   UiThemeId,
+  UserPlayerProfile,
   WorkspacePresetId,
 } from './types/chess';
 
@@ -177,7 +220,38 @@ const STORAGE_KEYS = {
   REPERTOIRE_SRS: 'shamata.repertoireSrs.v1',
   LAST_SESSION: 'shamata.lastSession.v1',
   CUSTOM_THEME: 'shamata.customTheme.v1',
+  USER_PROFILE: 'shamata.userProfile.v1',
+  RATING_LEDGER: 'shamata.ratingLedger.v1',
 };
+
+const DEFAULT_USER_PROFILE: UserPlayerProfile = {
+  playerName: '',
+  elo: '',
+  title: '',
+  defaultSite: '',
+  club: '',
+  autoApplyToPgn: true,
+  completedOnboarding: false,
+  lastSeenVersion: '',
+};
+
+function formatTodayPgnDate(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}.${m}.${day}`;
+}
+
+function sanitizePgnFilenamePart(value: string | undefined, fallback: string): string {
+  const cleaned = (value || '')
+    .trim()
+    .replace(/[<>:"/\\|?*]+/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .replace(/[. ]+$/, '');
+  return cleaned || fallback;
+}
 
 const ENGINE_COLORS = ['#C99A5B', '#6FA3B8', '#88AE78', '#B884A6', '#D47B6A', '#A89F91'];
 
@@ -195,6 +269,7 @@ interface ActiveDrillState {
   totalPlayerMoves: number;
   feedback: 'waiting' | 'correct' | 'wrong' | 'completed';
   expectedHintSan?: string;
+  cardFailed?: boolean;
 }
 
 interface ToastMessage {
@@ -237,6 +312,8 @@ interface StudioContextValue {
   horizonRunning: boolean;
   horizonStatus: string | null;
   horizonBranches: HorizonBranchResult[];
+  horizonAutoInserted: boolean;
+  variationPicker: VariationPickerState | null;
   multiPgnList: MultiPgnEntry[];
   activeMultiPgnIndex: number;
   isAnalyzing: boolean;
@@ -265,6 +342,10 @@ interface StudioContextValue {
   srsStore: SrsProgressStore;
   activeDrill: ActiveDrillState | null;
   playSession: PlaySession | null;
+  ratingLedger: PlayerRatingLedger;
+  engineMatch: EngineMatchState | null;
+  lichessBotSnapshot: LichessBotSnapshot;
+  selectedLichessLiveGameId: string | null;
   isReviewRunning: boolean;
   reviewProgress: { completed: number; total: number } | null;
   reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
@@ -294,7 +375,13 @@ interface StudioContextValue {
   handleOpenThemeStudio: () => void;
   handleOpenEngineManager: () => void;
   handleInsertPvLine: (uciMoves: string[], engineName: string, evalStr: string) => void;
+  handleVariationPickerSelect: (childNodeId: string) => void;
+  handleVariationPickerHover: (index: number) => void;
+  handleVariationPickerClose: () => void;
   handlePromoteVariation: (nodeId: string) => void;
+  handlePromoteToMainline: (nodeId: string) => void;
+  handleExploreHorizonFromNode: (nodeId: string) => void;
+  handleSparFromNode: (nodeId: string) => void;
   handleDeleteSubtree: (nodeId: string) => void;
   handleToggleNag: (nodeId: string, nag: number) => void;
   handleUpdateComment: (nodeId: string, comment: string) => void;
@@ -342,7 +429,45 @@ interface StudioContextValue {
   handleTakebackPlayMove: () => void;
   handleForceEngineMoveNow: () => void;
   handleRequestHint: () => void;
+  handleCoachTakeback: () => void;
+  handleCoachPlayAnyway: () => void;
+  handleOpenRatingModal: () => void;
   handleSwitchToPostMortem: () => void;
+  handleStartEngineMatch: (config: EngineMatchConfig) => void;
+  handleTogglePauseMatchAfterGame: () => void;
+  handleStopEngineMatch: () => void;
+  handleExitEngineMatchToSetup: () => void;
+  handleSelectMatchGame: (game: EngineMatchGameRecord) => void;
+  handleExportMatchPgn: () => void;
+  handleExportMatchPdf: () => void;
+  handleSelectLichessLiveGame: (game: LichessLiveGameState) => void;
+  handleOpenLichessCompletedInAnalysis: (game: LichessCompletedGameRecord) => void;
+  handleExportLichessCompletedPgn: (game: LichessCompletedGameRecord) => void;
+  handleLichessSaveToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessClearToken: () => Promise<void>;
+  handleLichessRefreshAccount: () => Promise<void>;
+  handleLichessUpgradeAccount: () => Promise<{ ok: boolean; error?: string }>;
+  handleLichessUpdateConfig: (patch: Partial<LichessBotConfig>) => Promise<void>;
+  handleLichessConnect: () => Promise<{ ok: boolean; error?: string }>;
+  handleLichessDisconnect: () => Promise<void>;
+  handleLichessTogglePauseChallenges: (paused: boolean) => Promise<void>;
+  handleLichessRespondChallenge: (challengeId: string, accept: boolean) => Promise<void>;
+  handleLichessCreateChallenge: (payload: {
+    username: string;
+    rated: boolean;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessChallengeAi: (payload: {
+    level: number;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessAbortOrResign: (gameId: string) => Promise<void>;
+  handleLichessSendChat: (gameId: string, text: string) => Promise<void>;
+  handleLichessClearLogs: () => Promise<void>;
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -358,14 +483,28 @@ const DockBoardPanel: React.FC = () => {
   const s = useStudio();
   const curNode = s.tree.nodes[s.tree.currentNodeId];
   const turn = getTurnFromFen(s.currentFen);
-  const isActivelyPlaying = Boolean(s.playSession?.active && s.playSession.status === 'playing');
+  const isMatchRunning = s.engineMatch?.status === 'running';
+  const isBotLiveOnBoard =
+    s.lichessBotSnapshot.activeGames.length > 0 &&
+    Boolean(
+      s.lichessBotSnapshot.activeGames.find(
+        (g) => g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
+      )
+    ) &&
+    s.tree.headers.Site?.includes('lichess.org/');
+  const isActivelyPlaying = Boolean(
+    (s.playSession?.active && s.playSession.status === 'playing') || isMatchRunning
+  );
   const isAtLatestPlayNode = !isActivelyPlaying || (curNode?.children.length ?? 0) === 0;
   const canMove =
-    !s.playSession?.active ||
-    (s.playSession.status === 'playing' &&
-      !s.playSession.engineThinking &&
-      isAtLatestPlayNode &&
-      turn === s.playSession.playerColor);
+    !isMatchRunning &&
+    !isBotLiveOnBoard &&
+    (!s.playSession?.active ||
+      (s.playSession.status === 'playing' &&
+        !s.playSession.engineThinking &&
+        !s.playSession.pendingCoachAlert &&
+        isAtLatestPlayNode &&
+        turn === s.playSession.playerColor));
 
   return (
     <ChessBoardPanel
@@ -424,7 +563,10 @@ const DockBoardPanel: React.FC = () => {
 
 const DockEnginesPanel: React.FC = () => {
   const s = useStudio();
-  const isActivelyPlaying = Boolean(s.playSession?.active && s.playSession.status === 'playing');
+  const isActivelyPlaying = Boolean(
+    (s.playSession?.active && s.playSession.status === 'playing') ||
+      s.engineMatch?.status === 'running'
+  );
   return (
     <MultiEnginePanel
       lang={s.lang}
@@ -438,6 +580,7 @@ const DockEnginesPanel: React.FC = () => {
       horizonRunning={s.horizonRunning}
       horizonStatus={s.horizonStatus}
       horizonBranches={s.horizonBranches}
+      horizonAutoInserted={s.horizonAutoInserted}
       flipped={s.flipped}
       pieceSet={s.pieceSet}
       boardTheme={s.boardTheme}
@@ -463,9 +606,16 @@ const DockTreePanel: React.FC = () => {
       tree={s.tree}
       multiPgnList={s.multiPgnList}
       activeMultiPgnIndex={s.activeMultiPgnIndex}
+      variationPicker={s.variationPicker}
+      onVariationPickerSelect={s.handleVariationPickerSelect}
+      onVariationPickerHover={s.handleVariationPickerHover}
+      onVariationPickerClose={s.handleVariationPickerClose}
       onSelectMultiPgnIndex={s.handleSelectMultiPgnIndex}
       onSelectNode={s.handleSelectNode}
       onPromoteVariation={s.handlePromoteVariation}
+      onPromoteToMainline={s.handlePromoteToMainline}
+      onExploreHorizonFromNode={s.handleExploreHorizonFromNode}
+      onSparFromNode={s.handleSparFromNode}
       onDeleteSubtree={s.handleDeleteSubtree}
       onToggleNag={s.handleToggleNag}
       onUpdateComment={s.handleUpdateComment}
@@ -554,6 +704,10 @@ const DockPlayPanel: React.FC = () => {
       cloudEngines={s.cloudEngineConfigs}
       playSession={s.playSession}
       hintLoading={s.hintLoading}
+      ratingLedger={s.ratingLedger}
+      engineMatch={s.engineMatch}
+      hasOpeningBooks={s.polyglotBooks.length > 0}
+      onOpenRatingModal={s.handleOpenRatingModal}
       onStartPlaySession={s.handleStartPlaySession}
       onRematch={s.handleRematch}
       onExitToSetup={s.handleExitPlayToSetup}
@@ -562,9 +716,18 @@ const DockPlayPanel: React.FC = () => {
       onTakebackPlayMove={s.handleTakebackPlayMove}
       onForceEngineMoveNow={s.handleForceEngineMoveNow}
       onRequestHint={s.handleRequestHint}
+      onCoachTakeback={s.handleCoachTakeback}
+      onCoachPlayAnyway={s.handleCoachPlayAnyway}
       onSaveGamePgn={s.handleSavePgnFile}
       onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
       onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onStartEngineMatch={s.handleStartEngineMatch}
+      onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
+      onStopEngineMatch={s.handleStopEngineMatch}
+      onExitEngineMatchToSetup={s.handleExitEngineMatchToSetup}
+      onSelectMatchGame={s.handleSelectMatchGame}
+      onExportMatchPgn={s.handleExportMatchPgn}
+      onExportMatchPdf={s.handleExportMatchPdf}
     />
   );
 };
@@ -598,6 +761,46 @@ const DockStoryPanel: React.FC = () => {
   );
 };
 
+function makeLichessDockComponent(section: LichessBotSectionId): React.FC {
+  const Comp: React.FC = () => {
+    const s = useStudio();
+    return (
+      <LichessBotPanel
+        lang={s.lang}
+        section={section}
+        snapshot={s.lichessBotSnapshot}
+        engines={s.engineConfigs}
+        hasOpeningBooks={s.polyglotBooks.length > 0}
+        selectedLiveGameId={s.selectedLichessLiveGameId}
+        onSelectLiveGame={s.handleSelectLichessLiveGame}
+        onOpenCompletedInAnalysis={s.handleOpenLichessCompletedInAnalysis}
+        onExportCompletedPgn={s.handleExportLichessCompletedPgn}
+        onSaveToken={s.handleLichessSaveToken}
+        onClearToken={s.handleLichessClearToken}
+        onRefreshAccount={s.handleLichessRefreshAccount}
+        onUpgradeAccount={s.handleLichessUpgradeAccount}
+        onUpdateConfig={s.handleLichessUpdateConfig}
+        onConnect={s.handleLichessConnect}
+        onDisconnect={s.handleLichessDisconnect}
+        onTogglePauseChallenges={s.handleLichessTogglePauseChallenges}
+        onRespondChallenge={s.handleLichessRespondChallenge}
+        onCreateChallenge={s.handleLichessCreateChallenge}
+        onChallengeAi={s.handleLichessChallengeAi}
+        onAbortOrResignGame={s.handleLichessAbortOrResign}
+        onSendGameChat={s.handleLichessSendChat}
+        onClearLogs={s.handleLichessClearLogs}
+      />
+    );
+  };
+  return Comp;
+}
+
+const DockLichessBotAll = makeLichessDockComponent('all');
+const DockLichessBotCockpit = makeLichessDockComponent('cockpit');
+const DockLichessBotAccount = makeLichessDockComponent('account');
+const DockLichessBotSettings = makeLichessDockComponent('settings');
+const DockLichessBotLogs = makeLichessDockComponent('logs');
+
 const DOCK_COMPONENTS = {
   board: DockBoardPanel,
   engines: DockEnginesPanel,
@@ -607,6 +810,11 @@ const DOCK_COMPONENTS = {
   graph: DockGraphPanel,
   preparation: DockPreparationPanel,
   play: DockPlayPanel,
+  lichessBot: DockLichessBotAll,
+  lichessBotCockpit: DockLichessBotCockpit,
+  lichessBotAccount: DockLichessBotAccount,
+  lichessBotSettings: DockLichessBotSettings,
+  lichessBotLogs: DockLichessBotLogs,
 };
 
 function getPanelTitle(lang: LanguageId, id: PanelId): string {
@@ -627,6 +835,8 @@ function getPanelTitle(lang: LanguageId, id: PanelId): string {
       return t(lang, 'panelPreparation');
     case 'play':
       return t(lang, 'panelPlay');
+    case 'lichessBot':
+      return 'Lichess Bot Cockpit';
   }
 }
 
@@ -665,7 +875,32 @@ export const App: React.FC = () => {
   const [showEngineManagerModal, setShowEngineManagerModal] = useState(false);
   const [showHelpManualModal, setShowHelpManualModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
+  const [appVersion, setAppVersion] = useState('1.2.0');
+  const [userProfile, setUserProfile] = useState<UserPlayerProfile>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+      if (saved) {
+        return { ...DEFAULT_USER_PROFILE, ...(JSON.parse(saved) as Partial<UserPlayerProfile>) };
+      }
+    } catch {
+      // ignore invalid profile
+    }
+    return DEFAULT_USER_PROFILE;
+  });
+  const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<UserPlayerProfile>;
+        if (parsed.completedOnboarding) return false;
+      }
+    } catch {
+      // ignore
+    }
+    return true;
+  });
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
+  const [isDragOverPgn, setIsDragOverPgn] = useState(false);
   const [showDatabaseBrowser, setShowDatabaseBrowser] = useState(false);
   const [showOpponentPrepModal, setShowOpponentPrepModal] = useState(false);
   const [showRepertoireStudioModal, setShowRepertoireStudioModal] = useState(false);
@@ -806,6 +1041,55 @@ export const App: React.FC = () => {
   const [horizonBranches, setHorizonBranches] = useState<HorizonBranchResult[]>([]);
   const [horizonRootFen, setHorizonRootFen] = useState<string | null>(null);
   const horizonCancelRef = useRef(false);
+  const horizonRunIdRef = useRef(0);
+  const wasAnalyzingBeforeTaskRef = useRef(false);
+
+  // MoveTree Variation Picker & Opponent Prep handoff
+  const [variationPicker, setVariationPicker] = useState<VariationPickerState | null>(null);
+  const [opponentPrepInitialPlayer, setOpponentPrepInitialPlayer] = useState<string | undefined>(
+    undefined
+  );
+
+  // Player Rating Ledger, Engine Match & Mode Transition Confirmation
+  const [ratingLedger, setRatingLedger] = useState<PlayerRatingLedger>(() => {
+    const fallbackElo = Number(userProfile.elo) || 1500;
+    return parseRatingLedger(localStorage.getItem(STORAGE_KEYS.RATING_LEDGER), fallbackElo);
+  });
+  const ratingLedgerRef = useRef<PlayerRatingLedger>(ratingLedger);
+  useEffect(() => {
+    ratingLedgerRef.current = ratingLedger;
+  }, [ratingLedger]);
+  const ratedRecordedSessionIdsRef = useRef<Set<string>>(new Set());
+  const [showPlayerRatingModal, setShowPlayerRatingModal] = useState(false);
+
+  const [engineMatch, setEngineMatch] = useState<EngineMatchState | null>(null);
+  const engineMatchRef = useRef<EngineMatchState | null>(null);
+  useEffect(() => {
+    engineMatchRef.current = engineMatch;
+  }, [engineMatch]);
+  const engineMatchRunIdRef = useRef(0);
+
+  const [lichessBotSnapshot, setLichessBotSnapshot] = useState<LichessBotSnapshot>(() => ({
+    hasSavedToken: false,
+    encryptionAvailable: true,
+    connectionStatus: 'disconnected',
+    pauseNewChallenges: false,
+    lastError: null,
+    account: null,
+    config: createDefaultLichessBotConfig(),
+    activeGames: [],
+    pendingChallenges: [],
+    recentGames: [],
+    logs: [],
+  }));
+  const [selectedLichessLiveGameId, setSelectedLichessLiveGameId] = useState<string | null>(null);
+  const lastSyncedLichessMovesKeyRef = useRef<string>('');
+
+  const [pendingModeTransition, setPendingModeTransition] = useState<{
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   // Batch Review state
   const [isReviewRunning, setIsReviewRunning] = useState(false);
@@ -885,10 +1169,14 @@ export const App: React.FC = () => {
     return detectOpeningForFenSequence(pathNodes.map((n) => n.fen));
   }, [tree]);
 
-  // Reset transient per-position overlays when FEN changes
+  // Reset transient per-position overlays when FEN / currentNodeId changes
   useEffect(() => {
     setHintArrow(null);
   }, [currentFen]);
+
+  useEffect(() => {
+    setVariationPicker(null);
+  }, [tree.currentNodeId]);
 
   // Auto-play timer
   useEffect(() => {
@@ -946,10 +1234,22 @@ export const App: React.FC = () => {
     window.shamata.bookList?.().then((books) => {
       if (books) setPolyglotBooks(books);
     });
+    window.shamata.lichessBotGetSnapshot?.().then((snap) => {
+      if (snap) setLichessBotSnapshot(snap);
+    }).catch(() => {});
+    const unsubLichess = window.shamata.onLichessBotUpdate
+      ? window.shamata.onLichessBotUpdate((snap) => {
+          setLichessBotSnapshot(snap);
+        })
+      : () => {};
 
     const updateTimer = window.setTimeout(() => {
       window.shamata?.updaterCheck?.().then((res) => {
-        if (res && !res.error) setUpdateInfo(res);
+        if (!res) return;
+        setUpdateInfo(res);
+        if (res.error) {
+          console.warn('[Shamata Updater] Check failed:', res.error);
+        }
       });
     }, 3500);
 
@@ -1020,8 +1320,59 @@ export const App: React.FC = () => {
       unsubUpdate();
       unsubBatch();
       unsubDbProgress();
+      unsubLichess();
     };
   }, []);
+
+  // Auto-follow selected live Lichess Bot game on the main board when inside Lichess Bot Studio
+  useEffect(() => {
+    if (activePreset !== 'lichess-bot' || lichessBotSnapshot.activeGames.length === 0) {
+      return;
+    }
+    const targetGame =
+      lichessBotSnapshot.activeGames.find((g) => g.gameId === selectedLichessLiveGameId) ??
+      lichessBotSnapshot.activeGames[0];
+    if (!targetGame) return;
+    if (selectedLichessLiveGameId !== targetGame.gameId) {
+      setSelectedLichessLiveGameId(targetGame.gameId);
+    }
+    const syncKey = `${targetGame.gameId}:${targetGame.uciMoves.join(' ')}`;
+    if (lastSyncedLichessMovesKeyRef.current === syncKey) return;
+    lastSyncedLichessMovesKeyRef.current = syncKey;
+
+    const myName =
+      lichessBotSnapshot.account?.username ||
+      lichessBotSnapshot.config.engineName ||
+      'ShamataBot';
+    const startFen =
+      !targetGame.initialFen || targetGame.initialFen === 'startpos'
+        ? INITIAL_FEN
+        : targetGame.initialFen;
+    let liveTree = createEmptyGameTree(startFen, {
+      Event: `Lichess ${targetGame.rated ? 'Rated' : 'Casual'} ${targetGame.speed}`,
+      Site: `https://lichess.org/${targetGame.gameId}`,
+      Date: formatTodayPgnDate(),
+      White: targetGame.botColor === 'w' ? myName : targetGame.opponentName,
+      Black: targetGame.botColor === 'b' ? myName : targetGame.opponentName,
+      ...(targetGame.opponentRating
+        ? targetGame.botColor === 'w'
+          ? { BlackElo: String(targetGame.opponentRating) }
+          : { WhiteElo: String(targetGame.opponentRating) }
+        : {}),
+    });
+    if (targetGame.uciMoves.length > 0) {
+      liveTree = appendUciLineToTree(liveTree, liveTree.rootId, targetGame.uciMoves);
+      liveTree = stepToEnd(liveTree);
+    }
+    setFlipped(targetGame.botColor === 'b');
+    setTree(liveTree);
+  }, [
+    activePreset,
+    lichessBotSnapshot.activeGames,
+    lichessBotSnapshot.account?.username,
+    lichessBotSnapshot.config.engineName,
+    selectedLichessLiveGameId,
+  ]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(engineConfigs));
@@ -1060,7 +1411,11 @@ export const App: React.FC = () => {
     };
   }, [tree, flipped, activeDrill]);
 
-  const isActivelyPlayingGame = Boolean(playSession?.active && playSession.status === 'playing');
+  const isActivelyPlayingGame = Boolean(
+    (playSession?.active && playSession.status === 'playing') ||
+      engineMatch?.status === 'running' ||
+      (activePreset === 'lichess-bot' && lichessBotSnapshot.activeGames.length > 0)
+  );
 
   // Query enabled Cloud Engines (Lichess Cloud, ChessDB, Custom Remote) during active analysis
   useEffect(() => {
@@ -1286,6 +1641,7 @@ export const App: React.FC = () => {
       'graph',
       'preparation',
       'play',
+      'lichessBot',
     ];
     for (const id of allIds) {
       const panel = api.getPanel(id);
@@ -1463,6 +1819,44 @@ export const App: React.FC = () => {
         position: { referencePanel: playP, direction: 'below' },
       });
       boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.62) });
+    } else if (preset === 'lichess-bot') {
+      const boardP = api.addPanel({
+        id: 'board',
+        component: 'board',
+        title: getPanelTitle(curLang, 'board'),
+      });
+      const cockpitP = api.addPanel({
+        id: 'lichessBot',
+        component: 'lichessBotCockpit',
+        title: 'Lichess Bot Cockpit',
+        position: { referencePanel: boardP, direction: 'right' },
+      });
+      const treeP = api.addPanel({
+        id: 'tree',
+        component: 'tree',
+        title: getPanelTitle(curLang, 'tree'),
+        position: { referencePanel: cockpitP, direction: 'below' },
+      });
+      api.addPanel({
+        id: 'lichessBotAccount',
+        component: 'lichessBotAccount',
+        title: curLang === 'nl' ? 'Account & Ratings' : 'Account & Ratings',
+        position: { referencePanel: treeP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'lichessBotSettings',
+        component: 'lichessBotSettings',
+        title: curLang === 'nl' ? 'Bot-Instellingen' : 'Bot Settings',
+        position: { referencePanel: treeP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'lichessBotLogs',
+        component: 'lichessBotLogs',
+        title: 'Log / Console',
+        position: { referencePanel: treeP, direction: 'within' },
+      });
+      treeP.api.setActive();
+      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.54) });
     }
   }, []);
 
@@ -1517,6 +1911,7 @@ export const App: React.FC = () => {
       'graph',
       'preparation',
       'play',
+      'lichessBot',
     ];
       for (const id of allIds) {
         api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
@@ -1530,7 +1925,139 @@ export const App: React.FC = () => {
     }
   }, [applyWorkspacePreset, lang, showToast]);
 
-  /* Finalize Play/Sparring Game */
+  /* Central Mode & Process Coordinator (Fase C) */
+  const stopActiveEngineMatchNow = useCallback(() => {
+    engineMatchRunIdRef.current += 1;
+    window.shamata?.cancelPlayMove('match_a');
+    window.shamata?.cancelPlayMove('match_b');
+    window.shamata?.disposePlayEngine('match_a');
+    window.shamata?.disposePlayEngine('match_b');
+    setEngineMatch((prev) =>
+      prev && prev.status === 'running' ? { ...prev, status: 'stopped' } : prev
+    );
+  }, []);
+
+  const transitionStudioMode = useCallback(
+    (
+      targetMode:
+        | 'analysis'
+        | 'load_game'
+        | 'drill'
+        | 'sparring'
+        | 'engine_match'
+        | 'horizon'
+        | 'batch_review'
+        | 'lichess_bot',
+      onProceed: () => void,
+      skipConfirm = false
+    ) => {
+      const hasRunningSparring =
+        targetMode !== 'sparring' &&
+        Boolean(playSession?.active && playSession.status === 'playing');
+      const hasRunningMatch =
+        targetMode !== 'engine_match' && engineMatchRef.current?.status === 'running';
+
+      if (!skipConfirm && (hasRunningSparring || hasRunningMatch)) {
+        const isNl = langRef.current === 'nl';
+        setPendingModeTransition({
+          title: hasRunningMatch
+            ? isNl
+              ? 'Actieve Engine Match afbreken?'
+              : 'Abort active Engine Match?'
+            : isNl
+              ? 'Actieve Sparringpartij verlaten?'
+              : 'Leave active Sparring game?',
+          message: hasRunningMatch
+            ? isNl
+              ? 'Er draait momenteel een Engine Match. Wil je de match stoppen en doorgaan?'
+              : 'An Engine Match is currently running. Stop the match and continue?'
+            : isNl
+              ? 'Je hebt een lopende Sparringpartij op het bord. Wil je deze beëindigen en wisselen?'
+              : 'You have an active Sparring game in progress. End it and switch modes?',
+          onConfirm: () => {
+            setPendingModeTransition(null);
+            transitionStudioMode(targetMode, onProceed, true);
+          },
+        });
+        return;
+      }
+
+      // Synchronous UCI analysis handoff: stop background search immediately before task/play modes
+      if (
+        targetMode === 'horizon' ||
+        targetMode === 'batch_review' ||
+        targetMode === 'sparring' ||
+        targetMode === 'engine_match' ||
+        targetMode === 'drill'
+      ) {
+        if (targetMode === 'horizon' || targetMode === 'batch_review') {
+          wasAnalyzingBeforeTaskRef.current = isAnalyzing;
+        }
+        window.shamata?.stopAnalysis();
+      }
+
+      setIsAutoPlaying(false);
+      setVariationPicker(null);
+
+      if (targetMode !== 'horizon' && horizonRunning) {
+        horizonRunIdRef.current += 1;
+        horizonCancelRef.current = true;
+        window.shamata?.cancelHorizonEvaluation();
+        setHorizonRunning(false);
+        setHorizonStatus(null);
+      }
+
+      if (targetMode !== 'batch_review' && isReviewRunning) {
+        window.shamata?.cancelBatchGameReview();
+        setIsReviewRunning(false);
+        setReviewProgress(null);
+      }
+
+      if (targetMode !== 'sparring' && playSession?.active) {
+        cancelAllPlayRequests();
+        activePlaySessionIdRef.current = null;
+        setHintArrow(null);
+        setPlaySession(null);
+      }
+
+      if (targetMode !== 'engine_match' && engineMatchRef.current?.status === 'running') {
+        stopActiveEngineMatchNow();
+      }
+      if (
+        (targetMode === 'load_game' || targetMode === 'sparring' || targetMode === 'drill') &&
+        engineMatchRef.current
+      ) {
+        setEngineMatch(null);
+      }
+
+      if (targetMode !== 'drill' && activeDrill) {
+        setActiveDrill(null);
+      }
+
+      if (
+        targetMode === 'sparring' ||
+        targetMode === 'engine_match' ||
+        targetMode === 'drill'
+      ) {
+        setIsThreatMode(false);
+        setBlindCalcMode(false);
+      }
+
+      onProceed();
+    },
+    [
+      playSession?.active,
+      playSession?.status,
+      isAnalyzing,
+      horizonRunning,
+      isReviewRunning,
+      activeDrill,
+      cancelAllPlayRequests,
+      stopActiveEngineMatchNow,
+    ]
+  );
+
+  /* Finalize Play/Sparring Game (with Player Elo calculation) */
   const finalizePlayGame = useCallback(
     (
       status: PlaySession['status'],
@@ -1549,16 +2076,74 @@ export const App: React.FC = () => {
 
       setPlaySession((prev) => {
         if (!prev) return null;
+        const plies = finalizedTree ? Math.max(0, getMainlineNodes(finalizedTree).length - 1) : 0;
+
         if (
           finalizedTree &&
           !autoSavedSessionIdsRef.current.has(prev.sessionId) &&
-          getMainlineNodes(finalizedTree).length > 1
+          plies >= 1
         ) {
           autoSavedSessionIdsRef.current.add(prev.sessionId);
           setTimeout(() => handleSaveCurrentToLibrary(true, finalizedTree!), 0);
         }
+
+        let ratingChange = prev.ratingChange;
+        let finalRated = prev.rated;
+        let finalUnratedReason = prev.unratedReason;
+
+        if (prev.rated && !ratedRecordedSessionIdsRef.current.has(prev.sessionId)) {
+          if (plies < MIN_RATED_PLIES) {
+            finalRated = false;
+            finalUnratedReason =
+              langRef.current === 'nl'
+                ? `Te kort voor Elo-berekening (${plies}/${MIN_RATED_PLIES} plies)`
+                : `Too short for Elo calculation (${plies}/${MIN_RATED_PLIES} plies)`;
+          } else {
+            ratedRecordedSessionIdsRef.current.add(prev.sessionId);
+            const playerOutcome: 'win' | 'draw' | 'loss' =
+              winner === 'draw'
+                ? 'draw'
+                : winner === prev.playerColor
+                  ? 'win'
+                  : 'loss';
+            const oppElo =
+              prev.appliedOpponentElo ??
+              prev.eloLimit ??
+              ratingLedgerRef.current.currentElo;
+            const { updatedLedger, change } = recordRatedGameResult(ratingLedgerRef.current, {
+              opponentName: prev.engineName,
+              opponentElo: oppElo,
+              playerColor: prev.playerColor,
+              result: playerOutcome,
+              plies,
+            });
+            ratingChange = change;
+            ratingLedgerRef.current = updatedLedger;
+            setRatingLedger(updatedLedger);
+            try {
+              localStorage.setItem(STORAGE_KEYS.RATING_LEDGER, JSON.stringify(updatedLedger));
+            } catch {
+              // ignore quota
+            }
+            setUserProfile((curProf) => {
+              if (curProf.syncSparringElo === false) return curProf;
+              const synced = { ...curProf, elo: String(updatedLedger.currentElo) };
+              try {
+                localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(synced));
+              } catch {
+                // ignore
+              }
+              return synced;
+            });
+          }
+        }
+
         return {
           ...prev,
+          rated: finalRated,
+          unratedReason: finalUnratedReason,
+          ratingChange,
+          pendingCoachAlert: null,
           status,
           winner,
           reason,
@@ -1567,7 +2152,7 @@ export const App: React.FC = () => {
         };
       });
     },
-    [soundEnabled, handleSaveCurrentToLibrary]
+    [soundEnabled, handleSaveCurrentToLibrary, cancelAllPlayRequests]
   );
 
   /* Play Mode Clock Ticker */
@@ -1658,6 +2243,7 @@ export const App: React.FC = () => {
     const latestFen = latestNode.fen;
     const turn = getTurnFromFen(latestFen);
     if (turn === playSession.playerColor) return;
+    if (playSession.pendingCoachAlert) return;
 
     const requestKey = `${playSession.sessionId}:${latestNode.id}`;
     if (inFlightPlayKeyRef.current === requestKey) return;
@@ -1885,6 +2471,54 @@ export const App: React.FC = () => {
           return;
         }
 
+        const evalAfterWhiteCp = normalizedScoreToWhiteCp(res.scoreCp, res.scoreMate);
+
+        // Check Blunder Coach (zero extra spawns: uses reply score vs previous position score)
+        if (
+          !playSession.rated &&
+          playSession.coachSensitivity &&
+          playSession.coachSensitivity !== 'off' &&
+          latestNode.id !== tree.rootId &&
+          latestNode.turnBefore === playSession.playerColor
+        ) {
+          const drop = detectBlunderCoachDrop({
+            evalBeforeWhiteCp: playSession.lastEvalWhiteCp ?? 0,
+            evalAfterWhiteCp,
+            playerColor: playSession.playerColor,
+            sensitivity: playSession.coachSensitivity,
+          });
+          if (drop.triggered) {
+            inFlightPlayKeyRef.current = null;
+            setPlaySession((prev) =>
+              prev && prev.sessionId === currentSessionId
+                ? {
+                    ...prev,
+                    appliedOpponentElo: res.appliedElo ?? prev.appliedOpponentElo ?? prev.eloLimit,
+                    engineThinking: false,
+                    thinkingStartedAt: undefined,
+                    pendingCoachAlert: {
+                      playerMoveSan: latestNode.san,
+                      evalBeforeCp: drop.playerEvalBeforeCp,
+                      evalAfterCp: drop.playerEvalAfterCp,
+                      dropCp: drop.dropCp,
+                      engineReplyMoveUci: res.bestMove!,
+                    },
+                  }
+                : prev
+            );
+            return;
+          }
+        }
+
+        setPlaySession((prev) =>
+          prev && prev.sessionId === currentSessionId
+            ? {
+                ...prev,
+                appliedOpponentElo: res.appliedElo ?? prev.appliedOpponentElo ?? prev.eloLimit,
+                lastEvalWhiteCp: evalAfterWhiteCp ?? prev.lastEvalWhiteCp,
+              }
+            : prev
+        );
         commitEnginePlayMove(res.bestMove);
       })
       .catch((err) => {
@@ -1905,6 +2539,10 @@ export const App: React.FC = () => {
     playSession?.enginePace,
     playSession?.eloLimit,
     playSession?.startFen,
+    playSession?.pendingCoachAlert,
+    playSession?.rated,
+    playSession?.coachSensitivity,
+    playSession?.lastEvalWhiteCp,
     tree,
     engineConfigs,
     cloudEngines,
@@ -1931,28 +2569,43 @@ export const App: React.FC = () => {
           const attemptedNode = attemptedTree.nodes[attemptedTree.currentNodeId];
           const matched = card.expectedSans.includes(attemptedNode.san);
 
-          setSrsStore((prevStore) => {
-            const updated = recordSrsReview(prevStore, card.cardKey, matched);
-            try {
-              localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
-            } catch {
-              // ignore storage quota
-            }
-            return updated;
-          });
-
           if (!matched) {
+            if (!activeDrill.cardFailed) {
+              setSrsStore((prevStore) => {
+                const updated = recordSrsReview(prevStore, card.cardKey, false);
+                try {
+                  localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+                } catch {
+                  // ignore storage quota
+                }
+                return updated;
+              });
+            }
             playChessSound('illegal', soundEnabled);
             setActiveDrill((prev) =>
               prev
                 ? {
                     ...prev,
                     feedback: 'wrong',
+                    cardFailed: true,
                     expectedHintSan: card.expectedSans.join(' / '),
                   }
                 : null
             );
             return;
+          }
+
+          // Only credit SRS as correct if solved on the first attempt without a miss/hint
+          if (!activeDrill.cardFailed) {
+            setSrsStore((prevStore) => {
+              const updated = recordSrsReview(prevStore, card.cardKey, true);
+              try {
+                localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+              } catch {
+                // ignore storage quota
+              }
+              return updated;
+            });
           }
 
           playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
@@ -1967,6 +2620,7 @@ export const App: React.FC = () => {
                     ...prev,
                     solvedMoves: prev.solvedMoves + 1,
                     feedback: 'completed',
+                    cardFailed: false,
                     expectedHintSan: undefined,
                   }
                 : null
@@ -1991,6 +2645,7 @@ export const App: React.FC = () => {
                   currentPathSan: nextCard.pathSan,
                   solvedMoves: prev.solvedMoves + 1,
                   feedback: 'correct',
+                  cardFailed: false,
                   expectedHintSan: nextCard.expectedSans.join(' / '),
                 }
               : null
@@ -2101,24 +2756,39 @@ export const App: React.FC = () => {
     [activeDrill, tree, playSession, soundEnabled]
   );
 
-  const loadSinglePgnIntoTree = useCallback((pgnText: string): boolean => {
-    const imported = importPgnToTree(pgnText);
-    if (!imported) return false;
-    window.shamata?.cancelPlayMove();
-    activePlaySessionIdRef.current = null;
-    inFlightPlayKeyRef.current = null;
-    setPlaySession(null);
-    setActiveDrill(null);
-    setReviewSummary(null);
-    setIsAutoPlaying(false);
-    setTree(imported);
-    return true;
-  }, []);
+  const loadSinglePgnIntoTree = useCallback(
+    (pgnText: string): boolean => {
+      const imported = importPgnToTree(pgnText);
+      if (!imported) return false;
+      transitionStudioMode('load_game', () => {
+        setReviewSummary(null);
+        setHorizonBranches([]);
+        setHorizonRootFen(null);
+        setTree(imported);
+      });
+      return true;
+    },
+    [transitionStudioMode]
+  );
 
   const handleImportPgnOrFenText = useCallback(
     (text: string): boolean => {
-      const trimmed = text.trim();
+      const trimmed = text.replace(/^\uFEFF/, '').trim();
       if (!trimmed) return false;
+
+      // Direct FEN paste check before multi-game PGN parsing
+      if (!trimmed.includes('[') && trimmed.split(/\s+/).length >= 4 && isValidFen(trimmed)) {
+        setMultiPgnList([]);
+        setActiveMultiPgnIndex(0);
+        const okFen = loadSinglePgnIntoTree(trimmed);
+        if (okFen) {
+          showToast(
+            lang === 'nl' ? 'Stelling (FEN) geladen.' : 'Position (FEN) loaded.',
+            'success'
+          );
+        }
+        return okFen;
+      }
 
       // Support Multi-Game PGN collections seamlessly!
       const parsedAll = parsePgn(trimmed);
@@ -2137,11 +2807,17 @@ export const App: React.FC = () => {
         setActiveMultiPgnIndex(0);
         const ok = loadSinglePgnIntoTree(entries[0].pgn);
         if (ok) {
+          const cappedNote =
+            parsedAll.length > 250
+              ? lang === 'nl'
+                ? ` (${parsedAll.length} gevonden — eerste 250 geladen; gebruik + PGN DB voor grote bestanden.)`
+                : ` (${parsedAll.length} found — first 250 loaded; use + PGN DB for large files.)`
+              : '';
           showToast(
-            lang === 'nl'
+            (lang === 'nl'
               ? `${entries.length} partijen geladen — kies partij in de lijst.`
-              : `${entries.length} games loaded — select a game from the dropdown.`,
-            'success'
+              : `${entries.length} games loaded — select a game from the dropdown.`) + cappedNote,
+            parsedAll.length > 250 ? 'info' : 'success'
           );
         }
         return ok;
@@ -2196,11 +2872,169 @@ export const App: React.FC = () => {
     }
   }, [handleImportPgnOrFenText, lang, showToast]);
 
+  const handleOpenPgnFromPath = useCallback(
+    async (filePath: string) => {
+      if (!filePath || !window.shamata?.readPgnByPath) return;
+      const file = await window.shamata.readPgnByPath(filePath);
+      if (!file) return;
+      if (file.error) {
+        showToast(file.error, 'error');
+        return;
+      }
+      if (file.tooLarge) {
+        showToast(
+          lang === 'nl'
+            ? `${file.fileName} is groter dan 25 MB. Gebruik Database Browser (+ PGN DB) voor grote databases.`
+            : `${file.fileName} exceeds 25 MB. Use Database Browser (+ PGN DB) for large collections.`,
+          'info'
+        );
+        setDbBrowserScope('all');
+        setShowDatabaseBrowser(true);
+        return;
+      }
+      const ok = handleImportPgnOrFenText(file.content);
+      if (!ok) {
+        showToast(
+          lang === 'nl'
+            ? `Kon ${file.fileName} niet parsen als geldige PGN.`
+            : `Could not parse ${file.fileName} as valid PGN.`,
+          'error'
+        );
+      } else {
+        showToast(
+          lang === 'nl' ? `PGN geopend: ${file.fileName}` : `Opened PGN: ${file.fileName}`,
+          'success'
+        );
+      }
+    },
+    [handleImportPgnOrFenText, lang, showToast]
+  );
+
+  const handleSetDefaultPgnApp = useCallback(async () => {
+    if (window.shamata?.openDefaultAppsSettings) {
+      const opened = await window.shamata.openDefaultAppsSettings();
+      if (opened) {
+        showToast(
+          lang === 'nl'
+            ? 'Kies "Shamata" bij .pgn in Windows Standaard-apps (beschikbaar na installatie met Shamata Setup).'
+            : 'Select "Shamata" for .pgn in Windows Default Apps (available after installing with Shamata Setup).',
+          'info'
+        );
+        return;
+      }
+    }
+    showToast(
+      lang === 'nl'
+        ? 'Open Windows Instellingen > Apps > Standaard-apps en kies Shamata voor .pgn.'
+        : 'Open Windows Settings > Apps > Default apps and choose Shamata for .pgn.',
+      'info'
+    );
+  }, [lang, showToast]);
+
+  useEffect(() => {
+    if (!window.shamata) return;
+    window.shamata.updaterGetVersion?.().then((ver) => {
+      if (ver) setAppVersion(ver);
+    }).catch(() => {});
+    window.shamata.consumePendingPgn?.().then((pendingPath) => {
+      if (pendingPath) {
+        void handleOpenPgnFromPath(pendingPath);
+      }
+    });
+    const unsubscribe = window.shamata.onOpenPgnPath?.((filePath) => {
+      if (filePath) {
+        void handleOpenPgnFromPath(filePath);
+      }
+    });
+    return () => {
+      unsubscribe?.();
+    };
+  }, [handleOpenPgnFromPath]);
+
+  const handleRootDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer?.types?.includes('Files')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    setIsDragOverPgn(true);
+  }, []);
+
+  const handleRootDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragOverPgn(false);
+  }, []);
+
+  const handleRootDrop = useCallback(
+    async (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      setIsDragOverPgn(false);
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const lowerName = (file.name || '').toLowerCase();
+      if (!lowerName.endsWith('.pgn') && !lowerName.endsWith('.txt')) {
+        showToast(
+          lang === 'nl'
+            ? 'Sleep een geldig .pgn- of .txt-bestand naar Shamata.'
+            : 'Drop a valid .pgn or .txt file onto Shamata.',
+          'error'
+        );
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        showToast(
+          lang === 'nl'
+            ? `${file.name} is groter dan 25 MB. Gebruik Database Browser (+ PGN DB) voor grote databases.`
+            : `${file.name} exceeds 25 MB. Use Database Browser (+ PGN DB) for large collections.`,
+          'info'
+        );
+        setDbBrowserScope('all');
+        setShowDatabaseBrowser(true);
+        return;
+      }
+      try {
+        const text = await file.text();
+        const ok = handleImportPgnOrFenText(text);
+        if (!ok) {
+          showToast(
+            lang === 'nl'
+              ? `Kon ${file.name} niet parsen als geldige PGN.`
+              : `Could not parse ${file.name} as valid PGN.`,
+            'error'
+          );
+        } else {
+          showToast(
+            lang === 'nl' ? `PGN geladen: ${file.name}` : `Loaded PGN: ${file.name}`,
+            'success'
+          );
+        }
+      } catch {
+        showToast(
+          lang === 'nl'
+            ? `Kon ${file.name} niet lezen.`
+            : `Could not read ${file.name}.`,
+          'error'
+        );
+      }
+    },
+    [handleImportPgnOrFenText, lang, showToast]
+  );
+
   const handleSavePgnFile = useCallback(async () => {
-    const pgn = exportTreeToPgn(tree);
-    const defaultName = `${(tree.headers.White || 'white').replace(/\s+/g, '_')}-${(
-      tree.headers.Black || 'black'
-    ).replace(/\s+/g, '_')}.pgn`;
+    const mergedHeaders = { ...tree.headers };
+    if (userProfile.autoApplyToPgn) {
+      if (userProfile.defaultSite && (!mergedHeaders.Site || mergedHeaders.Site === '?')) {
+        mergedHeaders.Site = userProfile.defaultSite;
+      }
+      if (!mergedHeaders.Date || mergedHeaders.Date === '????.??.??') {
+        mergedHeaders.Date = formatTodayPgnDate();
+      }
+    }
+    const pgn = exportTreeToPgn({ ...tree, headers: mergedHeaders });
+    const whitePart = sanitizePgnFilenamePart(mergedHeaders.White, 'white');
+    const blackPart = sanitizePgnFilenamePart(mergedHeaders.Black, 'black');
+    const defaultName =
+      whitePart === 'white' && blackPart === 'black'
+        ? 'shamata-partij.pgn'
+        : `${whitePart}-${blackPart}.pgn`;
 
     if (window.shamata) {
       const res = await window.shamata.savePgnFile({ defaultName, content: pgn });
@@ -2229,7 +3063,7 @@ export const App: React.FC = () => {
         'success'
       );
     }
-  }, [tree, lang, showToast]);
+  }, [tree, userProfile, lang, showToast]);
 
   /* Shamata Horizon Minimax Studio */
   const handleChangeHorizonConfig = useCallback((next: HorizonConfig) => {
@@ -2238,11 +3072,18 @@ export const App: React.FC = () => {
   }, []);
 
   const handleStopHorizonExplore = useCallback(() => {
+    horizonRunIdRef.current += 1;
     horizonCancelRef.current = true;
+    window.shamata?.cancelHorizonEvaluation();
+    setHorizonRunning(false);
+    setHorizonStatus(null);
+    if (wasAnalyzingBeforeTaskRef.current) {
+      setIsAnalyzing(true);
+    }
   }, []);
 
   const handleStartHorizonExplore = useCallback(
-    async (mergeExisting = false) => {
+    async (mergeExisting = false, boostDepth = false) => {
       if (!window.shamata || horizonRunning) return;
       const chosenEngines = engineConfigs.filter((e) => horizonConfig.engineIds.includes(e.id));
       const activeEngines =
@@ -2260,6 +3101,28 @@ export const App: React.FC = () => {
         return;
       }
 
+      wasAnalyzingBeforeTaskRef.current = isAnalyzing;
+      window.shamata.stopAnalysis();
+
+      const effectiveDepth = boostDepth
+        ? (Math.min(4, horizonConfig.treeDepth + 1) as 2 | 3 | 4)
+        : horizonConfig.treeDepth;
+      const effectiveMovetime =
+        boostDepth && horizonConfig.treeDepth >= 4
+          ? Math.min(3500, Math.round(horizonConfig.movetimeMs * 1.5))
+          : horizonConfig.movetimeMs;
+
+      if (boostDepth && effectiveDepth !== horizonConfig.treeDepth) {
+        const nextCfg = { ...horizonConfig, treeDepth: effectiveDepth };
+        setHorizonConfig(nextCfg);
+        localStorage.setItem(STORAGE_KEYS.HORIZON_CONFIG, JSON.stringify(nextCfg));
+      }
+
+      const excludedUcis = mergeExisting
+        ? horizonBranches.filter((b) => b.tag === 'forbidden').map((b) => b.candidateUci)
+        : [];
+
+      const runId = ++horizonRunIdRef.current;
       horizonCancelRef.current = false;
       setHorizonRunning(true);
       setHorizonNodesEvaluated(0);
@@ -2272,6 +3135,8 @@ export const App: React.FC = () => {
           ? Object.values(tree.nodes).find((n) => n.fen === horizonRootFen)?.id ??
             tree.currentNodeId
           : tree.currentNodeId;
+      const rootFenSnapshot = tree.nodes[exploreNodeId]?.fen ?? currentFen;
+
       try {
         const result = await runHorizonTreeExploration({
           tree,
@@ -2283,37 +3148,60 @@ export const App: React.FC = () => {
             color: e.color,
             threads: e.threads,
             hash: e.hash,
+            syzygyPath: e.syzygyPath,
             customOptions: e.customOptions,
           })),
           lang,
           topCandidates: horizonConfig.topCandidates,
           repliesPerCandidate: horizonConfig.repliesPerCandidate,
-          treeDepth: horizonConfig.treeDepth,
-          movetimeMs: horizonConfig.movetimeMs,
-          autoInsertToTree: horizonConfig.autoInsertToTree,
+          treeDepth: effectiveDepth,
+          movetimeMs: effectiveMovetime,
+          autoInsertToTree: false,
           consensusMode: horizonConfig.consensusMode,
-          isCanceled: () => horizonCancelRef.current,
+          excludedCandidateUcis: excludedUcis,
+          isCanceled: () => horizonCancelRef.current || horizonRunIdRef.current !== runId,
           evaluateTopLines: (req) => window.shamata!.evaluatePositionTopLines(req),
           onProgress: (step, total, label, nodesEval) => {
+            if (horizonRunIdRef.current !== runId) return;
             setHorizonProgress({ step, total });
             if (typeof nodesEval === 'number') setHorizonNodesEvaluated(nodesEval);
             setHorizonStatus(`${label} (${step}/${total})`);
           },
         });
 
+        if (horizonRunIdRef.current !== runId) return;
+
         setHorizonNodesEvaluated((prev) =>
           mergeExisting ? prev + result.nodesEvaluated : result.nodesEvaluated
         );
+
         if (result.branches.length > 0) {
-          if (horizonConfig.autoInsertToTree) {
-            setTree(result.updatedTree);
+          const rootTurn = getTurnFromFen(rootFenSnapshot);
+          const mergedBranches = mergeExisting
+            ? mergeHorizonBranches(horizonBranches, result.branches, rootTurn)
+            : result.branches;
+
+          setHorizonRootFen(rootFenSnapshot);
+          setHorizonBranches(mergedBranches);
+
+          if (horizonConfig.autoInsertToTree && !result.canceled) {
+            const topRec =
+              mergedBranches.find((b) => b.tag !== 'forbidden') ?? mergedBranches[0] ?? null;
+            setTree((curTree) => {
+              const liveTargetId = curTree.nodes[exploreNodeId]
+                ? exploreNodeId
+                : Object.values(curTree.nodes).find((n) => n.fen === rootFenSnapshot)?.id ??
+                  curTree.currentNodeId;
+              return applyHorizonBranchesToTree(
+                curTree,
+                liveTargetId,
+                mergedBranches.filter((b) => b.tag !== 'forbidden'),
+                topRec ? topRec.minimaxCp : null,
+                topRec ? topRec.minimaxMate : null
+              );
+            });
           }
-          const rootFenUsed = tree.nodes[exploreNodeId]?.fen ?? currentFen;
-          setHorizonRootFen(rootFenUsed);
-          const rootTurn = getTurnFromFen(rootFenUsed);
-          setHorizonBranches((prev) =>
-            mergeExisting ? mergeHorizonBranches(prev, result.branches, rootTurn) : result.branches
-          );
+
           setBlindCalcMode(false);
           showToast(
             lang === 'nl'
@@ -2324,17 +3212,34 @@ export const App: React.FC = () => {
         } else if (!result.canceled) {
           showToast(
             lang === 'nl'
-              ? 'Horizon kon geen vervolgzetten voor deze stelling vinden.'
-              : 'Horizon found no continuation moves for this position.',
+              ? 'Horizon kon geen vervolgzetten voor deze stelling vinden (mogelijk eindstelling).'
+              : 'Horizon found no continuation moves for this position (terminal state).',
             'info'
           );
         }
       } finally {
-        setHorizonRunning(false);
-        setHorizonStatus(null);
+        window.shamata?.cancelHorizonEvaluation();
+        if (horizonRunIdRef.current === runId) {
+          setHorizonRunning(false);
+          setHorizonStatus(null);
+          if (wasAnalyzingBeforeTaskRef.current) {
+            setIsAnalyzing(true);
+          }
+        }
       }
     },
-    [engineConfigs, horizonConfig, horizonRunning, horizonRootFen, currentFen, tree, lang, showToast]
+    [
+      engineConfigs,
+      horizonConfig,
+      horizonBranches,
+      horizonRunning,
+      horizonRootFen,
+      currentFen,
+      isAnalyzing,
+      tree,
+      lang,
+      showToast,
+    ]
   );
 
   const resolveHorizonRootNodeId = useCallback(
@@ -2398,8 +3303,60 @@ export const App: React.FC = () => {
           : 'Horizon Minimax project saved (resumable).',
         'success'
       );
+    } else if (!res.canceled && res.error) {
+      showToast(
+        lang === 'nl'
+          ? `Project opslaan mislukt: ${res.error}`
+          : `Failed to save Horizon project: ${res.error}`,
+        'error'
+      );
     }
   }, [horizonBranches, horizonConfig, horizonNodesEvaluated, horizonRootFen, currentFen, opening, tree, resolveHorizonRootNodeId, lang, showToast]);
+
+  const handleExportHorizonPdf = useCallback(async () => {
+    if (!window.shamata?.exportPdf || horizonBranches.length === 0) return;
+    const chosenEngines = engineConfigs.filter((e) => horizonConfig.engineIds.includes(e.id));
+    const engineNames =
+      chosenEngines.length > 0
+        ? chosenEngines.map((e) => e.name)
+        : [engineConfigs[0]?.name || 'UCI Engine'];
+    const htmlContent = buildHorizonDossierPdfHtml({
+      rootFen: horizonRootFen ?? currentFen,
+      config: horizonConfig,
+      engineNames,
+      branches: horizonBranches,
+      lang,
+      ctx: { userProfile },
+    });
+    const ecoPart = sanitizePgnFilenamePart(opening?.eco || 'horizon', 'horizon');
+    const res = await window.shamata.exportPdf({
+      defaultName: `horizon-minimax-${ecoPart}.pdf`,
+      htmlContent,
+    });
+    if (res.saved) {
+      showToast(
+        lang === 'nl'
+          ? 'Horizon Minimax PDF-dossier geëxporteerd.'
+          : 'Horizon Minimax PDF dossier exported.',
+        'success'
+      );
+    } else if (!res.canceled && res.error) {
+      showToast(
+        lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+        'error'
+      );
+    }
+  }, [
+    horizonBranches,
+    horizonConfig,
+    horizonRootFen,
+    currentFen,
+    engineConfigs,
+    opening,
+    userProfile,
+    lang,
+    showToast,
+  ]);
 
   const handleOpenHorizonProject = useCallback(async () => {
     if (!window.shamata?.horizonOpenProject) return;
@@ -2413,33 +3370,35 @@ export const App: React.FC = () => {
       );
       return;
     }
-    setHorizonRootFen(parsed.rootFen);
-    setTree((cur) => {
-      let restored = restoreHorizonProjectTree(parsed, cur);
-      const rootNode = restored.nodes[restored.currentNodeId];
-      if (rootNode) {
-        for (const br of parsed.branches) {
-          if (!br.note?.trim()) continue;
-          const childId = rootNode.children.find(
-            (cid) => restored.nodes[cid]?.uci === br.candidateUci
-          );
-          if (childId && !restored.nodes[childId]?.comment?.trim()) {
-            restored = setNodeComment(restored, childId, br.note);
+    transitionStudioMode('load_game', () => {
+      setHorizonRootFen(parsed.rootFen);
+      setTree((cur) => {
+        let restored = restoreHorizonProjectTree(parsed, cur);
+        const rootNode = restored.nodes[restored.currentNodeId];
+        if (rootNode) {
+          for (const br of parsed.branches) {
+            if (!br.note?.trim()) continue;
+            const childId = rootNode.children.find(
+              (cid) => restored.nodes[cid]?.uci === br.candidateUci
+            );
+            if (childId && !restored.nodes[childId]?.comment?.trim()) {
+              restored = setNodeComment(restored, childId, br.note);
+            }
           }
         }
-      }
-      return restored;
+        return restored;
+      });
+      setHorizonConfig(parsed.config);
+      setHorizonBranches(parsed.branches);
+      setHorizonNodesEvaluated(parsed.nodesEvaluated);
+      showToast(
+        lang === 'nl'
+          ? `Horizon project geladen (${parsed.branches.length} takken) — klaar om verder uit te diepen.`
+          : `Horizon project loaded (${parsed.branches.length} branches) — ready to deepen.`,
+        'success'
+      );
     });
-    setHorizonConfig(parsed.config);
-    setHorizonBranches(parsed.branches);
-    setHorizonNodesEvaluated(parsed.nodesEvaluated);
-    showToast(
-      lang === 'nl'
-        ? `Horizon project geladen (${parsed.branches.length} takken) — klaar om verder uit te diepen.`
-        : `Horizon project loaded (${parsed.branches.length} branches) — ready to deepen.`,
-      'success'
-    );
-  }, [lang, showToast]);
+  }, [lang, showToast, transitionStudioMode]);
 
   const handleRunHorizonExplore = useCallback(() => {
     setShowHorizonModal(true);
@@ -2510,6 +3469,46 @@ export const App: React.FC = () => {
       }
 
       if (e.key === 'Escape') {
+        if (pendingModeTransition) {
+          setPendingModeTransition(null);
+          return;
+        }
+        if (showPlayerRatingModal) {
+          setShowPlayerRatingModal(false);
+          return;
+        }
+        if (variationPicker) {
+          setVariationPicker(null);
+          return;
+        }
+        if (showWelcomeModal) {
+          setShowWelcomeModal(false);
+          return;
+        }
+        if (showUpdateModal) {
+          setShowUpdateModal(false);
+          return;
+        }
+        if (showThemeStudioModal) {
+          setShowThemeStudioModal(false);
+          return;
+        }
+        if (showDownloadHubModal) {
+          setShowDownloadHubModal(false);
+          return;
+        }
+        if (showOpponentPrepModal) {
+          setShowOpponentPrepModal(false);
+          return;
+        }
+        if (showRepertoireStudioModal) {
+          setShowRepertoireStudioModal(false);
+          return;
+        }
+        if (showHorizonModal) {
+          setShowHorizonModal(false);
+          return;
+        }
         if (showHelpManualModal) {
           setShowHelpManualModal(false);
           return;
@@ -2559,6 +3558,13 @@ export const App: React.FC = () => {
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !inInput) {
         if (
+          showWelcomeModal ||
+          showUpdateModal ||
+          showThemeStudioModal ||
+          showDownloadHubModal ||
+          showOpponentPrepModal ||
+          showRepertoireStudioModal ||
+          showHorizonModal ||
           showEngineManagerModal ||
           showHelpManualModal ||
           showBoardSetupModal ||
@@ -2577,6 +3583,15 @@ export const App: React.FC = () => {
 
       if (
         inInput ||
+        pendingModeTransition ||
+        showPlayerRatingModal ||
+        showWelcomeModal ||
+        showUpdateModal ||
+        showThemeStudioModal ||
+        showDownloadHubModal ||
+        showOpponentPrepModal ||
+        showRepertoireStudioModal ||
+        showHorizonModal ||
         showBoardSetupModal ||
         showCommandPalette ||
         showEngineManagerModal ||
@@ -2586,7 +3601,79 @@ export const App: React.FC = () => {
         return;
       }
 
-      const lockArrows = Boolean(playSession?.active && playSession.status === 'playing');
+      const lockArrows = Boolean(
+        (playSession?.active && playSession.status === 'playing') ||
+          engineMatch?.status === 'running'
+      );
+
+      // Inline Variation Picker keyboard navigation
+      if (variationPicker && !lockArrows) {
+        const parent = tree.nodes[variationPicker.parentNodeId];
+        const childrenIds = parent?.children ?? [];
+        if (childrenIds.length <= 1) {
+          setVariationPicker(null);
+        } else {
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            setVariationPicker((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    selectedIndex:
+                      (prev.selectedIndex - 1 + childrenIds.length) % childrenIds.length,
+                  }
+                : null
+            );
+            return;
+          }
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            setVariationPicker((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    selectedIndex: (prev.selectedIndex + 1) % childrenIds.length,
+                  }
+                : null
+            );
+            return;
+          }
+          if (e.key === 'Enter' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            const chosenId = childrenIds[variationPicker.selectedIndex] ?? childrenIds[0];
+            setVariationPicker(null);
+            if (chosenId) {
+              setTree((t) => {
+                const next = navigateToNode(t, chosenId);
+                const n = next.nodes[chosenId];
+                if (n) playChessSound(getSoundKindForSan(n.san), soundEnabled);
+                return next;
+              });
+            }
+            return;
+          }
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setVariationPicker(null);
+            return;
+          }
+          if (/^[1-9]$/.test(e.key)) {
+            const idx = Number(e.key) - 1;
+            if (idx < childrenIds.length) {
+              e.preventDefault();
+              const chosenId = childrenIds[idx];
+              setVariationPicker(null);
+              setTree((t) => {
+                const next = navigateToNode(t, chosenId);
+                const n = next.nodes[chosenId];
+                if (n) playChessSound(getSoundKindForSan(n.san), soundEnabled);
+                return next;
+              });
+              return;
+            }
+          }
+        }
+      }
 
       switch (e.key) {
         case 'ArrowLeft':
@@ -2607,14 +3694,33 @@ export const App: React.FC = () => {
           e.preventDefault();
           setIsAutoPlaying(false);
           if (!lockArrows) {
-            setTree((t) => {
-              const next = stepForward(t, 0);
-              const n = next.nodes[next.currentNodeId];
-              if (n && n.id !== t.currentNodeId) {
-                playChessSound(getSoundKindForSan(n.san), soundEnabled);
-              }
-              return next;
-            });
+            const cur = tree.nodes[tree.currentNodeId];
+            if (cur && cur.children.length > 1) {
+              setVariationPicker({ parentNodeId: cur.id, selectedIndex: 0 });
+            } else {
+              setTree((t) => {
+                const next = stepForward(t, 0);
+                const n = next.nodes[next.currentNodeId];
+                if (n && n.id !== t.currentNodeId) {
+                  playChessSound(getSoundKindForSan(n.san), soundEnabled);
+                }
+                return next;
+              });
+            }
+          }
+          break;
+        case 'Backspace':
+          if (!lockArrows) {
+            const info = getActiveLineageInfo(tree);
+            if (info.lastSplitReturnId) {
+              e.preventDefault();
+              setTree((t) => {
+                const next = navigateToNode(t, info.lastSplitReturnId!);
+                const n = next.nodes[next.currentNodeId];
+                playChessSound(n?.san ? getSoundKindForSan(n.san) : 'move', soundEnabled);
+                return next;
+              });
+            }
           }
           break;
         case 'ArrowUp':
@@ -2705,10 +3811,22 @@ export const App: React.FC = () => {
   }, [
     playSession?.active,
     playSession?.status,
+    engineMatch?.status,
+    variationPicker,
+    pendingModeTransition,
+    showPlayerRatingModal,
+    tree,
     handleImportPgnOrFenText,
     handleSavePgnFile,
     handleOpenPgnFile,
     isAnalyzing,
+    showWelcomeModal,
+    showUpdateModal,
+    showThemeStudioModal,
+    showDownloadHubModal,
+    showOpponentPrepModal,
+    showRepertoireStudioModal,
+    showHorizonModal,
     showBoardSetupModal,
     showCommandPalette,
     showEngineManagerModal,
@@ -2922,6 +4040,8 @@ export const App: React.FC = () => {
       const mainline = getMainlineNodes(tree);
       if (mainline.length <= 1) return;
 
+      wasAnalyzingBeforeTaskRef.current = isAnalyzing;
+      window.shamata.stopAnalysis();
       setIsReviewRunning(true);
       setReviewProgress({ completed: 0, total: mainline.length });
 
@@ -2950,9 +4070,12 @@ export const App: React.FC = () => {
       } finally {
         setIsReviewRunning(false);
         setReviewProgress(null);
+        if (wasAnalyzingBeforeTaskRef.current) {
+          setIsAnalyzing(true);
+        }
       }
     },
-    [engineConfigs, tree, lang, showToast]
+    [engineConfigs, tree, isAnalyzing, lang, showToast]
   );
 
   const handleCancelBatchReview = useCallback(() => {
@@ -3056,16 +4179,15 @@ export const App: React.FC = () => {
       const targetNode = mainline[Math.max(0, Math.min(plyIndex, mainline.length - 1))];
       const positioned = targetNode ? navigateToNode(imported, targetNode.id) : imported;
 
-      cancelAllPlayRequests();
-      activePlaySessionIdRef.current = null;
-      setPlaySession(null);
-      setActiveDrill(null);
-      setReviewSummary(null);
-      setMultiPgnList([]);
-      setIsAutoPlaying(false);
-      setTree(positioned);
+      transitionStudioMode('load_game', () => {
+        setReviewSummary(null);
+        setMultiPgnList([]);
+        setHorizonBranches([]);
+        setHorizonRootFen(null);
+        setTree(positioned);
+      });
     },
-    []
+    [transitionStudioMode]
   );
 
   const resolveGamePgnById = useCallback(
@@ -3180,14 +4302,22 @@ export const App: React.FC = () => {
   const handleExportRepertoireChapterPgn = useCallback(
     async (chapter: RepertoireChapter) => {
       if (!window.shamata) return;
-      const defaultName = `${chapter.title.replace(/\s+/g, '_')}.pgn`;
-      const res = await window.shamata.savePgnFile({ defaultName, content: chapter.pgn });
+      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire');
+      const res = await window.shamata.savePgnFile({
+        defaultName: `${safeTitle}.pgn`,
+        content: chapter.pgn,
+      });
       if (res.saved) {
         showToast(
           lang === 'nl'
             ? `Repertoire-hoofdstuk "${chapter.title}" geëxporteerd.`
             : `Repertoire chapter "${chapter.title}" exported.`,
           'success'
+        );
+      } else if (!res.canceled && res.error) {
+        showToast(
+          lang === 'nl' ? `Opslaan mislukt: ${res.error}` : `Save failed: ${res.error}`,
+          'error'
         );
       }
     },
@@ -3196,39 +4326,56 @@ export const App: React.FC = () => {
 
   const handleExportGamePdf = useCallback(async () => {
     if (!window.shamata?.exportPdf) return;
-    const htmlContent = buildGameAnalysisPdfHtml(tree, currentFen, lang);
-    const titleSlug = `${tree.headers.White || 'white'}-${tree.headers.Black || 'black'}`.replace(
-      /\s+/g,
-      '_'
-    );
+    const htmlContent = buildGameAnalysisPdfHtml(tree, currentFen, lang, { userProfile });
+    const whiteSlug = sanitizePgnFilenamePart(tree.headers.White, 'white');
+    const blackSlug = sanitizePgnFilenamePart(tree.headers.Black, 'black');
     const res = await window.shamata.exportPdf({
-      defaultName: `${titleSlug}.pdf`,
+      defaultName: `${whiteSlug}-${blackSlug}.pdf`,
       htmlContent,
     });
     if (res.saved) {
       showToast(
-        lang === 'nl' ? 'Analyse geëxporteerd als PDF-dossier.' : 'Analysis exported as PDF dossier.',
+        lang === 'nl'
+          ? 'Analyse geëxporteerd als PDF-dossier.'
+          : 'Analysis exported as PDF dossier.',
         'success'
       );
+    } else if (!res.canceled && res.error) {
+      showToast(
+        lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+        'error'
+      );
     }
-  }, [tree, currentFen, lang, showToast]);
+  }, [tree, currentFen, userProfile, lang, showToast]);
 
   const handleExportRepertoireChapterPdf = useCallback(
     async (chapter: RepertoireChapter) => {
       if (!window.shamata?.exportPdf) return;
-      const htmlContent = buildRepertoirePdfHtml(chapter, lang);
+      const repTree = importPgnToTree(chapter.pgn);
+      const srsSummary = repTree
+        ? computeChapterSrsSummary(chapter, repTree, srsStore)
+        : null;
+      const htmlContent = buildRepertoirePdfHtml(chapter, lang, srsSummary, { userProfile });
+      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire-workbook');
       const res = await window.shamata.exportPdf({
-        defaultName: `${chapter.title.replace(/\s+/g, '_')}.pdf`,
+        defaultName: `${safeTitle}.pdf`,
         htmlContent,
       });
       if (res.saved) {
         showToast(
-          lang === 'nl' ? 'Repertoire geëxporteerd als PDF.' : 'Repertoire exported as PDF.',
+          lang === 'nl'
+            ? 'Repertoire-werkboek geëxporteerd als PDF.'
+            : 'Repertoire workbook exported as PDF.',
           'success'
+        );
+      } else if (!res.canceled && res.error) {
+        showToast(
+          lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+          'error'
         );
       }
     },
-    [lang, showToast]
+    [srsStore, userProfile, lang, showToast]
   );
 
   const handleUpdateRepertoireChapterMeta = useCallback(
@@ -3485,13 +4632,34 @@ export const App: React.FC = () => {
       activePlaySessionIdRef.current = sessionId;
       isFirstMoveOfSessionRef.current = true;
 
-      const playerLabel = lang === 'nl' ? 'Speler' : 'Player';
+      const defaultPlayerLabel = lang === 'nl' ? 'Speler' : 'Player';
+      const useProfile = userProfile.autoApplyToPgn;
+      const playerLabel =
+        useProfile && userProfile.playerName ? userProfile.playerName : defaultPlayerLabel;
+      const playerElo =
+        useProfile && userProfile.elo ? userProfile.elo : undefined;
+      const playerTitle =
+        useProfile && userProfile.title ? userProfile.title : undefined;
       const newTree = createEmptyGameTree(explicitStartFen, {
         Event: resolvedKind === 'cloud' ? 'Shamata Cloud Sparring' : 'Shamata Sparring',
+        Site: useProfile && userProfile.defaultSite ? userProfile.defaultSite : '?',
+        Date: formatTodayPgnDate(),
         White: cfg.playerColor === 'w' ? playerLabel : chosen.name,
         Black: cfg.playerColor === 'b' ? playerLabel : chosen.name,
-        BlackElo: cfg.playerColor === 'w' && cfg.eloLimit ? String(cfg.eloLimit) : undefined,
-        WhiteElo: cfg.playerColor === 'b' && cfg.eloLimit ? String(cfg.eloLimit) : undefined,
+        WhiteElo:
+          cfg.playerColor === 'w'
+            ? playerElo
+            : cfg.eloLimit
+              ? String(cfg.eloLimit)
+              : undefined,
+        BlackElo:
+          cfg.playerColor === 'b'
+            ? playerElo
+            : cfg.eloLimit
+              ? String(cfg.eloLimit)
+              : undefined,
+        ...(cfg.playerColor === 'w' && playerTitle ? { WhiteTitle: playerTitle } : {}),
+        ...(cfg.playerColor === 'b' && playerTitle ? { BlackTitle: playerTitle } : {}),
       });
 
       const initTimeMs = cfg.timeControl ? cfg.timeControl.initialSec * 1000 : 0;
@@ -3502,6 +4670,11 @@ export const App: React.FC = () => {
       setIsThreatMode(false);
       setIsAutoPlaying(false);
       setHintArrow(null);
+      if (engineMatchRef.current?.status === 'running') {
+        stopActiveEngineMatchNow();
+      }
+      setEngineMatch(null);
+      window.shamata?.stopAnalysis();
       setFlipped(cfg.playerColor === 'b');
       setTree(newTree);
       setPlaySession({
@@ -3516,12 +4689,28 @@ export const App: React.FC = () => {
         whiteTimeMs: initTimeMs,
         blackTimeMs: initTimeMs,
         eloLimit: cfg.eloLimit,
+        appliedOpponentElo: cfg.eloLimit,
+        eloMode: cfg.eloMode,
+        adaptiveOffset: cfg.adaptiveOffset,
+        rated: Boolean(cfg.rated && resolvedKind === 'local' && explicitStartFen === INITIAL_FEN),
+        unratedReason: cfg.unratedReason,
+        coachSensitivity: cfg.rated ? 'off' : (cfg.coachSensitivity ?? 'off'),
+        lastEvalWhiteCp: 0,
+        pendingCoachAlert: null,
         enginePace: cfg.enginePace,
         status: 'playing',
         engineThinking: false,
       });
     },
-    [engineConfigs, cloudEngines, lang, showToast, cancelAllPlayRequests]
+    [
+      engineConfigs,
+      cloudEngines,
+      userProfile,
+      lang,
+      showToast,
+      cancelAllPlayRequests,
+      stopActiveEngineMatchNow,
+    ]
   );
 
   const handleStartPlaySession = useCallback(
@@ -3541,6 +4730,14 @@ export const App: React.FC = () => {
           : 'w'
         : playSession.playerColor;
 
+      const nextEloLimit =
+        playSession.eloMode === 'adaptive'
+          ? computeAdaptiveTargetElo(
+              ratingLedgerRef.current.currentElo,
+              playSession.adaptiveOffset ?? 0
+            )
+          : playSession.eloLimit;
+
       startPlayWithExplicitFen(
         {
           engineId: playSession.engineId,
@@ -3548,7 +4745,14 @@ export const App: React.FC = () => {
           playerColor: nextColor,
           startFromCurrentPosition: playSession.startFen !== INITIAL_FEN,
           timeControl: playSession.timeControl,
-          eloLimit: playSession.eloLimit,
+          eloLimit: nextEloLimit,
+          eloMode: playSession.eloMode,
+          adaptiveOffset: playSession.adaptiveOffset,
+          rated:
+            playSession.startFen === INITIAL_FEN &&
+            playSession.engineKind !== 'cloud' &&
+            playSession.eloMode !== 'full',
+          coachSensitivity: playSession.coachSensitivity,
           enginePace: playSession.enginePace,
         },
         playSession.startFen
@@ -3569,6 +4773,15 @@ export const App: React.FC = () => {
     cancelAllPlayRequests();
     setHintArrow(null);
 
+    if (playSession.rated) {
+      showToast(
+        lang === 'nl'
+          ? 'Terugname gebruikt — partij is omgezet naar Unrated.'
+          : 'Takeback used — game converted to Unrated.',
+        'info'
+      );
+    }
+
     setTree((prev) => {
       const mainline = getMainlineNodes(prev);
       const latest = mainline[mainline.length - 1];
@@ -3583,10 +4796,88 @@ export const App: React.FC = () => {
 
     setPlaySession((prev) =>
       prev
-        ? { ...prev, engineThinking: false, thinkingStartedAt: undefined, engineError: undefined }
+        ? {
+            ...prev,
+            rated: false,
+            unratedReason:
+              lang === 'nl' ? 'Terugname gebruikt (Unrated)' : 'Takeback used (Unrated)',
+            pendingCoachAlert: null,
+            engineThinking: false,
+            thinkingStartedAt: undefined,
+            engineError: undefined,
+          }
+        : null
+    );
+  }, [playSession, lang, showToast, cancelAllPlayRequests]);
+
+  const handleCoachTakeback = useCallback(() => {
+    if (!playSession || !playSession.pendingCoachAlert) return;
+    cancelAllPlayRequests();
+    setHintArrow(null);
+    setTree((prev) => {
+      const mainline = getMainlineNodes(prev);
+      const latest = mainline[mainline.length - 1];
+      if (!latest || latest.id === prev.rootId) return prev;
+      return deleteSubtree(prev, latest.id);
+    });
+    setPlaySession((prev) =>
+      prev
+        ? {
+            ...prev,
+            rated: false,
+            pendingCoachAlert: null,
+            engineThinking: false,
+            thinkingStartedAt: undefined,
+          }
         : null
     );
   }, [playSession, cancelAllPlayRequests]);
+
+  const handleCoachPlayAnyway = useCallback(() => {
+    if (!playSession || !playSession.pendingCoachAlert) return;
+    const replyUci = playSession.pendingCoachAlert.engineReplyMoveUci;
+    const evalAfterCp =
+      playSession.pendingCoachAlert.evalAfterCp *
+      (playSession.playerColor === 'w' ? 1 : -1);
+    const mainline = getMainlineNodes(tree);
+    const latest = mainline[mainline.length - 1];
+    if (!latest) return;
+
+    const played = playUciOnFen(latest.fen, replyUci);
+    if (!played) {
+      setPlaySession((prev) => (prev ? { ...prev, pendingCoachAlert: null } : null));
+      return;
+    }
+
+    const promoRole =
+      replyUci.length === 5
+        ? (({ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' } as const)[
+            replyUci[4] as 'q' | 'r' | 'b' | 'n'
+          ])
+        : undefined;
+
+    playChessSound(getSoundKindForSan(played.san), soundEnabled);
+    setTree((prevTree) => {
+      const updated = addMoveAtNode(prevTree, latest.id, played.from, played.to, promoRole);
+      return updated ?? prevTree;
+    });
+
+    const incMs = (playSession.timeControl?.incrementSec ?? 0) * 1000;
+    const replySide = getTurnFromFen(latest.fen);
+    setPlaySession((prev) =>
+      prev
+        ? {
+            ...prev,
+            pendingCoachAlert: null,
+            lastEvalWhiteCp: evalAfterCp,
+            whiteTimeMs:
+              replySide === 'w' && prev.timeControl ? prev.whiteTimeMs + incMs : prev.whiteTimeMs,
+            blackTimeMs:
+              replySide === 'b' && prev.timeControl ? prev.blackTimeMs + incMs : prev.blackTimeMs,
+          }
+        : null
+    );
+  }, [playSession, tree, soundEnabled]);
 
   const handleForceEngineMoveNow = useCallback(() => {
     if (playSession?.engineKind === 'cloud' && playSession.engineThinking && cloudPlayAbortRef.current) {
@@ -3639,6 +4930,24 @@ export const App: React.FC = () => {
 
   const handleRequestHint = useCallback(async () => {
     if (hintLoading) return;
+    if (playSession?.active && playSession.status === 'playing' && playSession.rated) {
+      setPlaySession((prev) =>
+        prev
+          ? {
+              ...prev,
+              rated: false,
+              unratedReason:
+                lang === 'nl' ? 'Hint gebruikt (Unrated)' : 'Hint requested (Unrated)',
+            }
+          : null
+      );
+      showToast(
+        lang === 'nl'
+          ? 'Hint opgevraagd — partij is omgezet naar Unrated.'
+          : 'Hint requested — game converted to Unrated.',
+        'info'
+      );
+    }
     const localEng =
       engineConfigs.find((e) => e.id === playSession?.engineId) ??
       engineConfigs.find((e) => e.enabled) ??
@@ -3679,49 +4988,871 @@ export const App: React.FC = () => {
     } finally {
       setHintLoading(false);
     }
-  }, [engineConfigs, cloudEngines, playSession?.engineId, playSession?.engineKind, currentFen, hintLoading]);
+  }, [
+    engineConfigs,
+    cloudEngines,
+    playSession?.active,
+    playSession?.status,
+    playSession?.rated,
+    playSession?.engineId,
+    playSession?.engineKind,
+    currentFen,
+    hintLoading,
+    lang,
+    showToast,
+  ]);
 
   const handleSwitchToPostMortem = useCallback(() => {
     cancelAllPlayRequests();
     activePlaySessionIdRef.current = null;
     setHintArrow(null);
     setPlaySession(null);
+    if (engineMatchRef.current?.status === 'running') {
+      stopActiveEngineMatchNow();
+    }
     setIsAnalyzing(true);
     applyWorkspacePreset('analysis');
-  }, [applyWorkspacePreset, cancelAllPlayRequests]);
+  }, [applyWorkspacePreset, cancelAllPlayRequests, stopActiveEngineMatchNow]);
 
-  const handleNewGame = useCallback(() => {
-    cancelAllPlayRequests();
-    activePlaySessionIdRef.current = null;
-    setPlaySession(null);
-    setActiveDrill(null);
-    setReviewSummary(null);
-    setMultiPgnList([]);
-    setIsAutoPlaying(false);
-    setHorizonBranches([]);
-    setHorizonRootFen(null);
-    setTree(createEmptyGameTree());
+  /* Player Rating Modal Handlers */
+  const handleCalibrateStartingElo = useCallback(
+    (newInitialElo: number) => {
+      const reset = createInitialRatingLedger(newInitialElo);
+      ratingLedgerRef.current = reset;
+      setRatingLedger(reset);
+      try {
+        localStorage.setItem(STORAGE_KEYS.RATING_LEDGER, JSON.stringify(reset));
+      } catch {
+        // ignore
+      }
+      if (userProfile.syncSparringElo !== false) {
+        const nextProf = { ...userProfile, elo: String(reset.currentElo) };
+        setUserProfile(nextProf);
+        localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(nextProf));
+      }
+      showToast(
+        lang === 'nl'
+          ? `Start-Elo ingesteld op ${reset.currentElo}.`
+          : `Starting Elo calibrated to ${reset.currentElo}.`,
+        'success'
+      );
+    },
+    [userProfile, lang, showToast]
+  );
+
+  const handleResetRatingHistory = useCallback(
+    (startingElo: number) => {
+      const reset = createInitialRatingLedger(startingElo);
+      ratingLedgerRef.current = reset;
+      setRatingLedger(reset);
+      try {
+        localStorage.setItem(STORAGE_KEYS.RATING_LEDGER, JSON.stringify(reset));
+      } catch {
+        // ignore
+      }
+      if (userProfile.syncSparringElo !== false) {
+        const nextProf = { ...userProfile, elo: String(reset.currentElo) };
+        setUserProfile(nextProf);
+        localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(nextProf));
+      }
+      showToast(
+        lang === 'nl'
+          ? `Ratinggeschiedenis gereset naar ${reset.currentElo} Elo.`
+          : `Rating history reset to ${reset.currentElo} Elo.`,
+        'info'
+      );
+    },
+    [userProfile, lang, showToast]
+  );
+
+  const handleToggleSyncProfileElo = useCallback((enabled: boolean) => {
+    setUserProfile((prev) => {
+      const next = {
+        ...prev,
+        syncSparringElo: enabled,
+        ...(enabled ? { elo: String(ratingLedgerRef.current.currentElo) } : {}),
+      };
+      try {
+        localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  /* Engine Match Studio Runner */
+  const handleStartEngineMatch = useCallback(
+    (config: EngineMatchConfig) => {
+      if (!window.shamata) return;
+      const engA = engineConfigsRef.current.find((e) => e.id === config.contenderA.engineId);
+      const engB = engineConfigsRef.current.find((e) => e.id === config.contenderB.engineId);
+      if (!engA || !engB) {
+        showToast(
+          lang === 'nl'
+            ? 'Selecteer geldige lokale UCI-engines voor Contender A en B.'
+            : 'Select valid local UCI engines for Contender A and B.',
+          'error'
+        );
+        return;
+      }
+
+      transitionStudioMode(
+        'engine_match',
+        () => {
+          const runId = ++engineMatchRunIdRef.current;
+          const matchId = `match_${Date.now().toString(36)}`;
+          const initClockMs = Math.max(5000, Math.round(config.clockInitialSec * 1000));
+          const incMs = Math.max(0, Math.round(config.clockIncrementSec * 1000));
+
+          const initialMatchState: EngineMatchState = {
+            matchId,
+            status: 'running',
+            pauseAfterCurrentGame: false,
+            config,
+            currentGameNumber: 1,
+            currentWhiteContender: 'A',
+            pairedOpeningFen: INITIAL_FEN,
+            pairedOpeningMovesUci: [],
+            pairedOpeningMovesSan: [],
+            games: [],
+            telemetry: {
+              thinkingContender: 'A',
+              depth: 0,
+              nps: 0,
+              evalWhiteCp: null,
+              lastMoveSan: '',
+              whiteTimeMs: initClockMs,
+              blackTimeMs: initClockMs,
+            },
+            startedAt: Date.now(),
+          };
+          engineMatchRef.current = initialMatchState;
+          setEngineMatch(initialMatchState);
+
+          void (async () => {
+            let pairedOpening = {
+              finalFen:
+                config.openingMode === 'current' && config.customStartFen
+                  ? config.customStartFen
+                  : INITIAL_FEN,
+              uciMoves: [] as string[],
+              sanMoves: [] as string[],
+            };
+
+            try {
+              for (let gameNum = 1; gameNum <= config.totalGames; gameNum++) {
+                if (engineMatchRunIdRef.current !== runId) break;
+
+                const whiteContender: 'A' | 'B' =
+                  config.swapColors && gameNum % 2 === 0 ? 'B' : 'A';
+                const whiteSpec =
+                  whiteContender === 'A' ? config.contenderA : config.contenderB;
+                const blackSpec =
+                  whiteContender === 'A' ? config.contenderB : config.contenderA;
+                const whiteLabel = formatContenderDisplayLabel(whiteSpec);
+                const blackLabel = formatContenderDisplayLabel(blackSpec);
+
+                // Sample new paired opening on game 1 or odd games (or every game if colors don't swap)
+                if (gameNum === 1 || !config.swapColors || gameNum % 2 === 1) {
+                  if (config.openingMode === 'book' && window.shamata?.bookQueryPosition) {
+                    pairedOpening = await samplePairedBookOpening(
+                      INITIAL_FEN,
+                      config.bookDepthPlies,
+                      (f) => window.shamata!.bookQueryPosition(f)
+                    );
+                  } else if (config.openingMode === 'current' && config.customStartFen) {
+                    pairedOpening = {
+                      finalFen: config.customStartFen,
+                      uciMoves: [],
+                      sanMoves: [],
+                    };
+                  } else {
+                    pairedOpening = {
+                      finalFen: INITIAL_FEN,
+                      uciMoves: [],
+                      sanMoves: [],
+                    };
+                  }
+                }
+
+                if (engineMatchRunIdRef.current !== runId) break;
+
+                const baseFen =
+                  config.openingMode === 'current' && config.customStartFen
+                    ? config.customStartFen
+                    : INITIAL_FEN;
+
+                let gameTree = createEmptyGameTree(baseFen, {
+                  Event: 'Shamata Engine Match',
+                  Site: userProfile.defaultSite || 'Local Studio',
+                  Date: formatTodayPgnDate(),
+                  Round: String(gameNum),
+                  White: whiteLabel,
+                  Black: blackLabel,
+                  ...(whiteSpec.eloLimit ? { WhiteElo: String(whiteSpec.eloLimit) } : {}),
+                  ...(blackSpec.eloLimit ? { BlackElo: String(blackSpec.eloLimit) } : {}),
+                  Result: '*',
+                });
+
+                if (pairedOpening.uciMoves.length > 0) {
+                  gameTree = appendUciLineToTree(
+                    gameTree,
+                    gameTree.rootId,
+                    pairedOpening.uciMoves,
+                    'Paired Polyglot Book'
+                  );
+                  gameTree = stepToEnd(gameTree);
+                }
+
+                setTree(gameTree);
+
+                let whiteTimeMs = initClockMs;
+                let blackTimeMs = initClockMs;
+                const gameStartedAt = Date.now();
+                const evalHistoryWhiteCp: Array<number | null> = [];
+                let resultPgn: '1-0' | '0-1' | '1/2-1/2' = '1/2-1/2';
+                let winnerContender: 'A' | 'B' | 'draw' = 'draw';
+                let terminationReason = 'Draw';
+                let firstMoveA = true;
+                let firstMoveB = true;
+
+                setEngineMatch((prev) =>
+                  prev && prev.matchId === matchId
+                    ? {
+                        ...prev,
+                        currentGameNumber: gameNum,
+                        currentWhiteContender: whiteContender,
+                        pairedOpeningFen: pairedOpening.finalFen,
+                        pairedOpeningMovesUci: pairedOpening.uciMoves,
+                        pairedOpeningMovesSan: pairedOpening.sanMoves,
+                        telemetry: {
+                          thinkingContender:
+                            getTurnFromFen(pairedOpening.finalFen) === 'w'
+                              ? whiteContender
+                              : whiteContender === 'A'
+                                ? 'B'
+                                : 'A',
+                          depth: 0,
+                          nps: 0,
+                          evalWhiteCp: null,
+                          lastMoveSan:
+                            pairedOpening.sanMoves[pairedOpening.sanMoves.length - 1] || '',
+                          whiteTimeMs,
+                          blackTimeMs,
+                        },
+                      }
+                    : prev
+                );
+
+                // Game Move Loop
+                for (let safetyPly = 0; safetyPly < 420; safetyPly++) {
+                  if (engineMatchRunIdRef.current !== runId) break;
+
+                  const mainline = getMainlineNodes(gameTree);
+                  const latestNode = mainline[mainline.length - 1];
+                  const fenHistory = mainline.map((n) => n.fen);
+                  const endEval = evaluateGameEnd(fenHistory, langRef.current);
+                  if (endEval.isOver && endEval.resultPgn && endEval.reason) {
+                    resultPgn = endEval.resultPgn as '1-0' | '0-1' | '1/2-1/2';
+                    terminationReason = endEval.reason;
+                    winnerContender =
+                      resultPgn === '1-0'
+                        ? whiteContender
+                        : resultPgn === '0-1'
+                          ? whiteContender === 'A'
+                            ? 'B'
+                            : 'A'
+                          : 'draw';
+                    break;
+                  }
+
+                  const adj = checkMatchAdjudication(
+                    evalHistoryWhiteCp,
+                    mainline.length - 1,
+                    {
+                      adjudicateDraw: config.adjudicateDraw,
+                      adjudicateResign: config.adjudicateResign,
+                    }
+                  );
+                  if (adj.adjudicated && adj.result && adj.reason) {
+                    resultPgn = adj.result;
+                    terminationReason = adj.reason;
+                    winnerContender =
+                      resultPgn === '1-0'
+                        ? whiteContender
+                        : resultPgn === '0-1'
+                          ? whiteContender === 'A'
+                            ? 'B'
+                            : 'A'
+                          : 'draw';
+                    break;
+                  }
+
+                  const turn = getTurnFromFen(latestNode.fen);
+                  const activeContender: 'A' | 'B' =
+                    turn === 'w' ? whiteContender : whiteContender === 'A' ? 'B' : 'A';
+                  const activeSpec =
+                    activeContender === 'A' ? config.contenderA : config.contenderB;
+                  const activeEng = activeContender === 'A' ? engA : engB;
+                  const workerSlot = activeContender === 'A' ? 'match_a' : 'match_b';
+                  const isNewForWorker =
+                    activeContender === 'A' ? firstMoveA : firstMoveB;
+                  if (activeContender === 'A') firstMoveA = false;
+                  else firstMoveB = false;
+
+                  setEngineMatch((prev) =>
+                    prev && prev.matchId === matchId
+                      ? {
+                          ...prev,
+                          telemetry: {
+                            ...prev.telemetry,
+                            thinkingContender: activeContender,
+                            whiteTimeMs,
+                            blackTimeMs,
+                          },
+                        }
+                      : prev
+                  );
+
+                  const customOpts: Record<string, string | number | boolean> = {
+                    ...(activeEng.customOptions || {}),
+                  };
+                  if (activeSpec.stylePreset) {
+                    customOpts.Style = activeSpec.stylePreset;
+                  }
+
+                  const uciMoves = mainline.slice(1).map((n) => n.uci);
+                  const res = await window.shamata!.playEngineMove({
+                    workerSlot,
+                    sessionId: `${matchId}_g${gameNum}_${activeContender}`,
+                    engineId: activeEng.id,
+                    enginePath: activeEng.path,
+                    startFen: baseFen,
+                    uciMoves,
+                    fen: latestNode.fen,
+                    movetimeMs: config.movetimeMs,
+                    clock:
+                      config.timeMode === 'clock'
+                        ? {
+                            wtimeMs: whiteTimeMs,
+                            btimeMs: blackTimeMs,
+                            wincMs: incMs,
+                            bincMs: incMs,
+                          }
+                        : null,
+                    threads: config.equalizeHardware ? config.sharedThreads : activeEng.threads,
+                    hash: config.equalizeHardware ? config.sharedHashMb : activeEng.hash,
+                    syzygyPath: activeEng.syzygyPath,
+                    eloLimit: activeSpec.eloLimit,
+                    customOptions: customOpts,
+                    isNewGame: isNewForWorker,
+                  });
+
+                  if (engineMatchRunIdRef.current !== runId || res.canceled) break;
+
+                  const spentMs = Math.max(10, res.elapsedMs ?? 200);
+                  if (config.timeMode === 'clock') {
+                    if (turn === 'w') {
+                      whiteTimeMs -= spentMs;
+                      if (whiteTimeMs <= 0) {
+                        whiteTimeMs = 0;
+                        resultPgn = '0-1';
+                        winnerContender = whiteContender === 'A' ? 'B' : 'A';
+                        terminationReason = 'Wit door de vlag (0-1)';
+                        break;
+                      }
+                      whiteTimeMs += incMs;
+                    } else {
+                      blackTimeMs -= spentMs;
+                      if (blackTimeMs <= 0) {
+                        blackTimeMs = 0;
+                        resultPgn = '1-0';
+                        winnerContender = whiteContender;
+                        terminationReason = 'Zwart door de vlag (1-0)';
+                        break;
+                      }
+                      blackTimeMs += incMs;
+                    }
+                  }
+
+                  if (!res.bestMove) {
+                    resultPgn = turn === 'w' ? '0-1' : '1-0';
+                    winnerContender =
+                      resultPgn === '1-0'
+                        ? whiteContender
+                        : whiteContender === 'A'
+                          ? 'B'
+                          : 'A';
+                    terminationReason = res.error || 'Engine gaf geen zet terug';
+                    break;
+                  }
+
+                  const played = playUciOnFen(latestNode.fen, res.bestMove);
+                  if (!played) {
+                    resultPgn = turn === 'w' ? '0-1' : '1-0';
+                    winnerContender =
+                      resultPgn === '1-0'
+                        ? whiteContender
+                        : whiteContender === 'A'
+                          ? 'B'
+                          : 'A';
+                    terminationReason = `Illegale zet (${res.bestMove})`;
+                    break;
+                  }
+
+                  const promoRole =
+                    res.bestMove.length === 5
+                      ? (({ q: 'queen', r: 'rook', b: 'bishop', n: 'knight' } as const)[
+                          res.bestMove[4] as 'q' | 'r' | 'b' | 'n'
+                        ])
+                      : undefined;
+
+                  const evalWhiteCp = normalizedScoreToWhiteCp(res.scoreCp, res.scoreMate);
+                  evalHistoryWhiteCp.push(evalWhiteCp);
+
+                  const added = addMoveAtNode(
+                    gameTree,
+                    latestNode.id,
+                    played.from,
+                    played.to,
+                    promoRole
+                  );
+                  if (!added) break;
+                  gameTree = added;
+                  const newNodeId = gameTree.currentNodeId;
+                  gameTree = updateNodeEvaluation(
+                    gameTree,
+                    newNodeId,
+                    res.scoreCp,
+                    res.scoreMate
+                  );
+                  const evalComment = [
+                    evalWhiteCp !== null ? `${(evalWhiteCp / 100).toFixed(2)}` : null,
+                    res.depth ? `d${res.depth}` : null,
+                    `${(spentMs / 1000).toFixed(1)}s`,
+                  ]
+                    .filter(Boolean)
+                    .join('/');
+                  gameTree = setNodeComment(gameTree, newNodeId, evalComment);
+
+                  playChessSound(getSoundKindForSan(played.san), soundEnabled);
+                  setTree(gameTree);
+
+                  setEngineMatch((prev) =>
+                    prev && prev.matchId === matchId
+                      ? {
+                          ...prev,
+                          telemetry: {
+                            thinkingContender: activeContender === 'A' ? 'B' : 'A',
+                            depth: res.depth ?? 0,
+                            nps: res.nps ?? 0,
+                            evalWhiteCp,
+                            lastMoveSan: played.san,
+                            whiteTimeMs,
+                            blackTimeMs,
+                          },
+                        }
+                      : prev
+                  );
+                }
+
+                if (engineMatchRunIdRef.current !== runId) break;
+
+                gameTree = updateGameHeaders(gameTree, { Result: resultPgn });
+                setTree(gameTree);
+                playChessSound('gameEnd', soundEnabled);
+
+                const finalMainline = getMainlineNodes(gameTree);
+                const detOp = detectOpeningForFenSequence(finalMainline.map((n) => n.fen));
+                if (detOp) {
+                  gameTree = updateGameHeaders(gameTree, {
+                    ECO: detOp.eco,
+                    Opening: detOp.name,
+                  });
+                  setTree(gameTree);
+                }
+
+                const gameRecord: EngineMatchGameRecord = {
+                  gameNumber: gameNum,
+                  whiteContender,
+                  whiteName: whiteLabel,
+                  blackName: blackLabel,
+                  result: resultPgn,
+                  winnerContender,
+                  terminationReason,
+                  openingSummary: detOp ? `${detOp.eco} ${detOp.name}` : config.openingMode,
+                  plies: Math.max(0, finalMainline.length - 1),
+                  durationMs: Date.now() - gameStartedAt,
+                  pgn: exportTreeToPgn(gameTree),
+                };
+
+                let shouldStopAfterThis = false;
+                setEngineMatch((prev) => {
+                  if (!prev || prev.matchId !== matchId) return prev;
+                  shouldStopAfterThis = prev.pauseAfterCurrentGame;
+                  const nextState: EngineMatchState = {
+                    ...prev,
+                    games: [...prev.games, gameRecord],
+                  };
+                  engineMatchRef.current = nextState;
+                  return nextState;
+                });
+
+                if (shouldStopAfterThis || engineMatchRef.current?.pauseAfterCurrentGame) {
+                  break;
+                }
+              }
+            } finally {
+              window.shamata?.disposePlayEngine('match_a');
+              window.shamata?.disposePlayEngine('match_b');
+              if (engineMatchRunIdRef.current === runId) {
+                setEngineMatch((prev) => {
+                  if (!prev || prev.matchId !== matchId) return prev;
+                  const isComplete = prev.games.length >= prev.config.totalGames;
+                  const next: EngineMatchState = {
+                    ...prev,
+                    status: isComplete ? 'finished' : 'stopped',
+                    telemetry: { ...prev.telemetry, thinkingContender: null },
+                  };
+                  engineMatchRef.current = next;
+                  return next;
+                });
+                showToast(
+                  langRef.current === 'nl'
+                    ? 'Engine Match afgerond — bekijk scorebord of exporteer PGN/PDF.'
+                    : 'Engine Match completed — review scoreboard or export PGN/PDF.',
+                  'success'
+                );
+              }
+            }
+          })();
+        }
+      );
+    },
+    [userProfile.defaultSite, soundEnabled, lang, showToast, transitionStudioMode]
+  );
+
+  const handleTogglePauseMatchAfterGame = useCallback(() => {
+    setEngineMatch((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, pauseAfterCurrentGame: !prev.pauseAfterCurrentGame };
+      engineMatchRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const handleStopEngineMatch = useCallback(() => {
+    stopActiveEngineMatchNow();
     showToast(
-      lang === 'nl' ? 'Nieuw leeg bord geopend.' : 'New empty board opened.',
+      lang === 'nl' ? 'Engine Match afgebroken.' : 'Engine Match aborted.',
       'info'
     );
-  }, [lang, showToast]);
+  }, [stopActiveEngineMatchNow, lang, showToast]);
+
+  const handleExitEngineMatchToSetup = useCallback(() => {
+    stopActiveEngineMatchNow();
+    setEngineMatch(null);
+  }, [stopActiveEngineMatchNow]);
+
+  const handleSelectMatchGame = useCallback(
+    (game: EngineMatchGameRecord) => {
+      const imported = importPgnToTree(game.pgn);
+      if (imported) {
+        setTree(stepToEnd(imported));
+      }
+    },
+    []
+  );
+
+  const handleExportMatchPgn = useCallback(async () => {
+    if (!engineMatch || engineMatch.games.length === 0 || !window.shamata) return;
+    const pgn = exportEngineMatchPgn(engineMatch);
+    const slugA = sanitizePgnFilenamePart(engineMatch.config.contenderA.name, 'engineA');
+    const slugB = sanitizePgnFilenamePart(engineMatch.config.contenderB.name, 'engineB');
+    const res = await window.shamata.savePgnFile({
+      defaultName: `match-${slugA}-vs-${slugB}.pgn`,
+      content: pgn,
+    });
+    if (res.saved) {
+      showToast(
+        lang === 'nl'
+          ? `${engineMatch.games.length} matchpartijen opgeslagen als .PGN.`
+          : `Exported ${engineMatch.games.length} match games as .PGN.`,
+        'success'
+      );
+    } else if (!res.canceled && res.error) {
+      showToast(
+        lang === 'nl' ? `Opslaan mislukt: ${res.error}` : `Save failed: ${res.error}`,
+        'error'
+      );
+    }
+  }, [engineMatch, lang, showToast]);
+
+  const handleExportMatchPdf = useCallback(async () => {
+    if (!engineMatch || engineMatch.games.length === 0 || !window.shamata?.exportPdf) return;
+    const htmlContent = buildEngineMatchPdfHtml(engineMatch, lang, { userProfile });
+    const slugA = sanitizePgnFilenamePart(engineMatch.config.contenderA.name, 'engineA');
+    const slugB = sanitizePgnFilenamePart(engineMatch.config.contenderB.name, 'engineB');
+    const res = await window.shamata.exportPdf({
+      defaultName: `match-report-${slugA}-vs-${slugB}.pdf`,
+      htmlContent,
+    });
+    if (res.saved) {
+      showToast(
+        lang === 'nl'
+          ? 'Engine Match PDF-rapport geëxporteerd.'
+          : 'Engine Match PDF report exported.',
+        'success'
+      );
+    } else if (!res.canceled && res.error) {
+      showToast(
+        lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+        'error'
+      );
+    }
+  }, [engineMatch, userProfile, lang, showToast]);
+
+  /* Lichess Bot Studio Frontend Handlers */
+  const handleSelectLichessLiveGame = useCallback((game: LichessLiveGameState) => {
+    setSelectedLichessLiveGameId(game.gameId);
+    lastSyncedLichessMovesKeyRef.current = '';
+  }, []);
+
+  const handleOpenLichessCompletedInAnalysis = useCallback(
+    (game: LichessCompletedGameRecord) => {
+      transitionStudioMode('analysis', () => {
+        const imported = importPgnToTree(game.pgn);
+        if (imported) {
+          setFlipped(game.botColor === 'b');
+          setTree(stepToEnd(imported));
+          setIsAnalyzing(true);
+          applyWorkspacePreset('analysis');
+          showToast(
+            lang === 'nl'
+              ? `Lichess Bot-partij tegen @${game.opponentName} geopend in Analyse.`
+              : `Opened Lichess Bot game vs @${game.opponentName} in Analysis.`,
+            'success'
+          );
+        }
+      });
+    },
+    [transitionStudioMode, applyWorkspacePreset, lang, showToast]
+  );
+
+  const handleExportLichessCompletedPgn = useCallback(
+    async (game: LichessCompletedGameRecord) => {
+      if (!window.shamata) return;
+      const oppSlug = sanitizePgnFilenamePart(game.opponentName, 'opponent');
+      const res = await window.shamata.savePgnFile({
+        defaultName: `lichess-bot-vs-${oppSlug}-${game.gameId}.pgn`,
+        content: game.pgn,
+      });
+      if (res.saved) {
+        showToast(
+          lang === 'nl' ? 'Bot-partij opgeslagen als .PGN.' : 'Bot game saved as .PGN.',
+          'success'
+        );
+      } else if (!res.canceled && res.error) {
+        showToast(res.error, 'error');
+      }
+    },
+    [lang, showToast]
+  );
+
+  const handleLichessSaveToken = useCallback(async (token: string) => {
+    if (!window.shamata?.lichessBotSaveToken) {
+      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+    }
+    const res = await window.shamata.lichessBotSaveToken(token);
+    const snap = await window.shamata.lichessBotGetSnapshot();
+    if (snap) setLichessBotSnapshot(snap);
+    return { ok: res.ok, error: res.error };
+  }, []);
+
+  const handleLichessClearToken = useCallback(async () => {
+    const snap = await window.shamata?.lichessBotClearToken();
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleLichessRefreshAccount = useCallback(async () => {
+    await window.shamata?.lichessBotVerifyAccount();
+    const snap = await window.shamata?.lichessBotGetSnapshot();
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleLichessUpgradeAccount = useCallback(async () => {
+    if (!window.shamata?.lichessBotUpgradeAccount) {
+      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+    }
+    const res = await window.shamata.lichessBotUpgradeAccount();
+    const snap = await window.shamata.lichessBotGetSnapshot();
+    if (snap) setLichessBotSnapshot(snap);
+    return { ok: res.ok, error: res.error };
+  }, []);
+
+  const handleLichessUpdateConfig = useCallback(async (patch: Partial<LichessBotConfig>) => {
+    const snap = await window.shamata?.lichessBotUpdateConfig(patch);
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleLichessConnect = useCallback(async () => {
+    if (!window.shamata?.lichessBotConnect) {
+      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+    }
+    return window.shamata.lichessBotConnect();
+  }, []);
+
+  const handleLichessDisconnect = useCallback(async () => {
+    const snap = await window.shamata?.lichessBotDisconnect();
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleLichessTogglePauseChallenges = useCallback(async (paused: boolean) => {
+    const snap = await window.shamata?.lichessBotSetPauseChallenges(paused);
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleLichessRespondChallenge = useCallback(
+    async (challengeId: string, accept: boolean) => {
+      await window.shamata?.lichessBotRespondChallenge({ challengeId, accept });
+    },
+    []
+  );
+
+  const handleLichessCreateChallenge = useCallback(
+    async (payload: {
+      username: string;
+      rated: boolean;
+      clockLimitSec: number;
+      clockIncrementSec: number;
+      color: 'random' | 'white' | 'black';
+    }) => {
+      if (!window.shamata?.lichessBotCreateChallenge) {
+        return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+      }
+      return window.shamata.lichessBotCreateChallenge(payload);
+    },
+    []
+  );
+
+  const handleLichessChallengeAi = useCallback(
+    async (payload: {
+      level: number;
+      clockLimitSec: number;
+      clockIncrementSec: number;
+      color: 'random' | 'white' | 'black';
+    }) => {
+      if (!window.shamata?.lichessBotChallengeAi) {
+        return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+      }
+      return window.shamata.lichessBotChallengeAi(payload);
+    },
+    []
+  );
+
+  const handleLichessAbortOrResign = useCallback(async (gameId: string) => {
+    await window.shamata?.lichessBotAbortOrResign(gameId);
+  }, []);
+
+  const handleLichessSendChat = useCallback(async (gameId: string, text: string) => {
+    await window.shamata?.lichessBotSendChat({ gameId, text });
+  }, []);
+
+  const handleLichessClearLogs = useCallback(async () => {
+    const snap = await window.shamata?.lichessBotClearLogs();
+    if (snap) setLichessBotSnapshot(snap);
+  }, []);
+
+  const handleNewGame = useCallback(() => {
+    transitionStudioMode('load_game', () => {
+      setReviewSummary(null);
+      setMultiPgnList([]);
+      setHorizonBranches([]);
+      setHorizonRootFen(null);
+      const useProfile = userProfile.autoApplyToPgn;
+      setTree(
+        createEmptyGameTree(
+          INITIAL_FEN,
+          useProfile
+            ? {
+                Site: userProfile.defaultSite || '?',
+                Date: formatTodayPgnDate(),
+                ...(userProfile.playerName ? { White: userProfile.playerName } : {}),
+                ...(userProfile.elo ? { WhiteElo: userProfile.elo } : {}),
+                ...(userProfile.title ? { WhiteTitle: userProfile.title } : {}),
+              }
+            : undefined
+        )
+      );
+      showToast(
+        lang === 'nl' ? 'Nieuw leeg bord geopend.' : 'New empty board opened.',
+        'info'
+      );
+    });
+  }, [transitionStudioMode, userProfile, lang, showToast]);
 
   const handleCopyPgn = useCallback(() => {
-    navigator.clipboard.writeText(exportTreeToPgn(tree)).catch(() => {});
-    showToast(
-      lang === 'nl' ? 'PGN gekopieerd naar klembord.' : 'PGN copied to clipboard.',
-      'success'
-    );
-  }, [tree, lang, showToast]);
+    const mergedHeaders = { ...tree.headers };
+    if (userProfile.autoApplyToPgn) {
+      if (userProfile.defaultSite && (!mergedHeaders.Site || mergedHeaders.Site === '?')) {
+        mergedHeaders.Site = userProfile.defaultSite;
+      }
+      if (!mergedHeaders.Date || mergedHeaders.Date === '????.??.??') {
+        mergedHeaders.Date = formatTodayPgnDate();
+      }
+    }
+    navigator.clipboard
+      .writeText(exportTreeToPgn({ ...tree, headers: mergedHeaders }))
+      .then(() => {
+        showToast(
+          lang === 'nl' ? 'PGN gekopieerd naar klembord.' : 'PGN copied to clipboard.',
+          'success'
+        );
+      })
+      .catch(() => {
+        showToast(
+          lang === 'nl' ? 'Kon PGN niet kopiëren.' : 'Could not copy PGN to clipboard.',
+          'error'
+        );
+      });
+  }, [tree, userProfile, lang, showToast]);
 
   const handleCopyFen = useCallback(() => {
-    navigator.clipboard.writeText(currentFen).catch(() => {});
-    showToast(
-      lang === 'nl' ? 'FEN gekopieerd naar klembord.' : 'FEN copied to clipboard.',
-      'success'
-    );
+    navigator.clipboard
+      .writeText(currentFen)
+      .then(() => {
+        showToast(
+          lang === 'nl' ? 'FEN gekopieerd naar klembord.' : 'FEN copied to clipboard.',
+          'success'
+        );
+      })
+      .catch(() => {
+        showToast(
+          lang === 'nl' ? 'Kon FEN niet kopiëren.' : 'Could not copy FEN to clipboard.',
+          'error'
+        );
+      });
   }, [currentFen, lang, showToast]);
+
+  const handleSaveUserProfile = useCallback(
+    (next: UserPlayerProfile) => {
+      setUserProfile(next);
+      try {
+        localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      setShowWelcomeModal(false);
+      showToast(
+        lang === 'nl'
+          ? 'Spelersprofiel opgeslagen.'
+          : 'Player profile saved.',
+        'success'
+      );
+    },
+    [lang, showToast]
+  );
 
   /* Command Palette Registry (Ctrl+K) */
   const studioCommands: StudioCommand[] = useMemo(() => {
@@ -3816,11 +5947,29 @@ export const App: React.FC = () => {
       {
         id: 'preset_play',
         label: isNl
-          ? 'Werkbank: Spelen & Sparren tegen Engine'
-          : 'Workspace: Play & Spar vs Engine',
+          ? 'Werkbank: Spelen, Adaptief Sparren & Engine Match'
+          : 'Workspace: Play, Adaptive Sparring & Engine Match',
         category: catWorkspace,
-        keywords: 'spelen sparren play spar clock klok game',
+        keywords: 'spelen sparren play spar clock klok game engine match',
         action: () => applyWorkspacePreset('play'),
+      },
+      {
+        id: 'preset_lichess_bot',
+        label: isNl
+          ? 'Werkbank: Lichess Bot Studio (Online Bot Cockpit)'
+          : 'Workspace: Lichess Bot Studio (Online Bot Cockpit)',
+        category: catWorkspace,
+        keywords: 'lichess bot online challenge stream api cockpit',
+        action: () => applyWorkspacePreset('lichess-bot'),
+      },
+      {
+        id: 'player_rating_dossier',
+        label: isNl
+          ? 'Spelers-Elo & Ratingdossier openen...'
+          : 'Open Player Elo & Rating Dossier...',
+        category: catAnalysis,
+        keywords: 'elo rating adaptive fide graph dossier history',
+        action: () => setShowPlayerRatingModal(true),
       },
       {
         id: 'horizon',
@@ -4031,6 +6180,8 @@ export const App: React.FC = () => {
     horizonRunning,
     horizonStatus,
     horizonBranches,
+    horizonAutoInserted: horizonConfig.autoInsertToTree,
+    variationPicker,
     multiPgnList,
     activeMultiPgnIndex,
     isAnalyzing,
@@ -4059,6 +6210,10 @@ export const App: React.FC = () => {
     srsStore,
     activeDrill,
     playSession,
+    ratingLedger,
+    engineMatch,
+    lichessBotSnapshot,
+    selectedLichessLiveGameId,
     isReviewRunning,
     reviewProgress,
     reviewSummary,
@@ -4155,7 +6310,40 @@ export const App: React.FC = () => {
         appendUciLineToTree(t, t.currentNodeId, uciMoves, `${engineName}: ${evalStr}`)
       );
     },
+    handleVariationPickerSelect: (childNodeId) => {
+      setVariationPicker(null);
+      setTree((t) => {
+        const next = navigateToNode(t, childNodeId);
+        const n = next.nodes[childNodeId];
+        if (n) playChessSound(getSoundKindForSan(n.san), soundEnabled);
+        return next;
+      });
+    },
+    handleVariationPickerHover: (index) => {
+      setVariationPicker((prev) => (prev ? { ...prev, selectedIndex: index } : null));
+    },
+    handleVariationPickerClose: () => setVariationPicker(null),
     handlePromoteVariation: (nodeId) => setTree((t) => promoteVariation(t, nodeId)),
+    handlePromoteToMainline: (nodeId) => setTree((t) => promoteVariationToMainline(t, nodeId)),
+    handleExploreHorizonFromNode: (nodeId) => {
+      setTree((t) => navigateToNode(t, nodeId));
+      const targetFen = tree.nodes[nodeId]?.fen ?? currentFen;
+      setHorizonRootFen(targetFen);
+      setHorizonBranches([]);
+      setShowHorizonModal(true);
+    },
+    handleSparFromNode: (nodeId) => {
+      transitionStudioMode('sparring', () => {
+        setTree((t) => navigateToNode(t, nodeId));
+        applyWorkspacePreset('play');
+        showToast(
+          lang === 'nl'
+            ? 'Stelling geladen in Play & Spar — start direct vanaf deze zet.'
+            : 'Position loaded in Play & Spar — start directly from this move.',
+          'info'
+        );
+      });
+    },
     handleDeleteSubtree: (nodeId) => setTree((t) => deleteSubtree(t, nodeId)),
     handleToggleNag: (nodeId, nag) => setTree((t) => toggleNodeNag(t, nodeId, nag)),
     handleUpdateComment: (nodeId, comment) => setTree((t) => setNodeComment(t, nodeId, comment)),
@@ -4196,12 +6384,12 @@ export const App: React.FC = () => {
     handleAddPolyglotBook,
     handleRemovePolyglotBook,
     handleLoadRepertoireChapter: (chap) => {
-      setActiveDrill(null);
       const loaded = importPgnToTree(chap.pgn);
-      if (loaded) {
+      if (!loaded) return;
+      transitionStudioMode('load_game', () => {
         setFlipped(chap.side === 'b');
         setTree(loaded);
-      }
+      });
     },
     handleSaveCurrentTreeToRepertoire,
     handleDeleteRepertoireChapter,
@@ -4240,12 +6428,58 @@ export const App: React.FC = () => {
     handleTakebackPlayMove,
     handleForceEngineMoveNow,
     handleRequestHint,
+    handleCoachTakeback,
+    handleCoachPlayAnyway,
+    handleOpenRatingModal: () => setShowPlayerRatingModal(true),
     handleSwitchToPostMortem,
+    handleStartEngineMatch,
+    handleTogglePauseMatchAfterGame,
+    handleStopEngineMatch,
+    handleExitEngineMatchToSetup,
+    handleSelectMatchGame,
+    handleExportMatchPgn: () => void handleExportMatchPgn(),
+    handleExportMatchPdf: () => void handleExportMatchPdf(),
+    handleSelectLichessLiveGame,
+    handleOpenLichessCompletedInAnalysis,
+    handleExportLichessCompletedPgn: (g) => void handleExportLichessCompletedPgn(g),
+    handleLichessSaveToken,
+    handleLichessClearToken,
+    handleLichessRefreshAccount,
+    handleLichessUpgradeAccount,
+    handleLichessUpdateConfig,
+    handleLichessConnect,
+    handleLichessDisconnect,
+    handleLichessTogglePauseChallenges,
+    handleLichessRespondChallenge,
+    handleLichessCreateChallenge,
+    handleLichessChallengeAi,
+    handleLichessAbortOrResign,
+    handleLichessSendChat,
+    handleLichessClearLogs,
   };
 
   return (
     <StudioContext.Provider value={contextValue}>
-      <div className="flex h-screen w-screen flex-col overflow-hidden bg-[#141312] text-[#ECE7DF]">
+      <div
+        className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#141312] text-[#ECE7DF]"
+        onDragOver={handleRootDragOver}
+        onDragLeave={handleRootDragLeave}
+        onDrop={handleRootDrop}
+      >
+        {isDragOverPgn && (
+          <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm">
+            <div className="rounded-2xl border-2 border-dashed border-[#C99A5B] bg-[#1C1A17]/95 px-10 py-8 text-center shadow-2xl">
+              <div className="text-lg font-semibold text-[#F4EFE6]">
+                {lang === 'nl' ? 'Laat PGN-bestand los om te openen' : 'Drop PGN file to open'}
+              </div>
+              <div className="mt-1.5 text-xs text-[#B5AEA4]">
+                {lang === 'nl'
+                  ? 'Ondersteunt .pgn en .txt partijen en collecties tot 25 MB'
+                  : 'Supports .pgn and .txt games and collections up to 25 MB'}
+              </div>
+            </div>
+          </div>
+        )}
         <PieceMaterialDefs customTheme={customTheme} />
 
         <StudioTopBar
@@ -4263,7 +6497,13 @@ export const App: React.FC = () => {
           uiTheme={uiTheme}
           onChangeLanguage={handleChangeLanguage}
           onChangeUiTheme={handleChangeUiTheme}
-          onApplyPreset={applyWorkspacePreset}
+          onApplyPreset={(preset) => {
+            if (preset === 'lichess-bot') {
+              transitionStudioMode('lichess_bot', () => applyWorkspacePreset(preset));
+            } else {
+              applyWorkspacePreset(preset);
+            }
+          }}
           onSaveCustomLayout={handleSaveCustomLayout}
           onRestoreCustomLayout={handleRestoreCustomLayout}
           onOpenPanel={handleOpenPanel}
@@ -4276,12 +6516,17 @@ export const App: React.FC = () => {
           onOpenDownloadHub={() => setShowDownloadHubModal(true)}
           onOpenThemeStudio={() => setShowThemeStudioModal(true)}
           onOpenEngineManager={() => setShowEngineManagerModal(true)}
-          onOpenOpponentPrep={() => setShowOpponentPrepModal(true)}
+          onOpenOpponentPrep={() => {
+            setOpponentPrepInitialPlayer(undefined);
+            setShowOpponentPrepModal(true);
+          }}
           onOpenHelpManual={() => setShowHelpManualModal(true)}
+          onOpenWelcomeModal={() => setShowWelcomeModal(true)}
           onOpenUpdateModal={() => setShowUpdateModal(true)}
           availableUpdateVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
           onNewGame={handleNewGame}
           onOpenPgnFile={handleOpenPgnFile}
+          onSetDefaultPgnApp={handleSetDefaultPgnApp}
           onSavePgnFile={handleSavePgnFile}
           onSaveToLibrary={() => handleSaveCurrentToLibrary(false)}
           onCopyPgn={handleCopyPgn}
@@ -4324,6 +6569,7 @@ export const App: React.FC = () => {
           <HorizonMinimaxModal
             lang={lang}
             currentFen={horizonRootFen ?? currentFen}
+            hasActiveGameContent={Object.keys(tree.nodes).length > 1}
             pieceSet={pieceSet}
             boardTheme={boardTheme}
             engines={engineConfigs}
@@ -4335,12 +6581,15 @@ export const App: React.FC = () => {
             nodesEvaluated={horizonNodesEvaluated}
             branches={horizonBranches}
             onChangeConfig={handleChangeHorizonConfig}
-            onStartExplore={(mergeExisting) => void handleStartHorizonExplore(Boolean(mergeExisting))}
+            onStartExplore={(mergeExisting, boostDepth) =>
+              void handleStartHorizonExplore(Boolean(mergeExisting), Boolean(boostDepth))
+            }
             onStopExplore={handleStopHorizonExplore}
             onJumpToBranch={handleJumpToHorizonBranch}
             onInsertBranchToTree={handleInsertHorizonBranch}
             onUpdateBranchMeta={handleUpdateHorizonBranchMeta}
             onSaveProject={() => void handleSaveHorizonProject()}
+            onExportPdf={() => void handleExportHorizonPdf()}
             onOpenProject={() => void handleOpenHorizonProject()}
             onClose={() => setShowHorizonModal(false)}
           />
@@ -4351,7 +6600,13 @@ export const App: React.FC = () => {
           <OpponentPrepModal
             lang={lang}
             currentFen={currentFen}
-            onClose={() => setShowOpponentPrepModal(false)}
+            initialPlayerName={opponentPrepInitialPlayer}
+            userProfile={userProfile}
+            onNotifyToast={showToast}
+            onClose={() => {
+              setShowOpponentPrepModal(false);
+              setOpponentPrepInitialPlayer(undefined);
+            }}
             onLoadGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
             onSparGameById={(gid) => void handleSparFromDbGameByIdAtPly(gid, 0)}
             onPlaySanFromPosition={(san) => {
@@ -4379,14 +6634,44 @@ export const App: React.FC = () => {
             onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
             onDeleteChapter={handleDeleteRepertoireChapter}
             onOpenChapterTreeAtNode={(chap, nodeId) => {
-              setActiveDrill(null);
               const loaded = importPgnToTree(chap.pgn);
-              if (loaded) {
+              if (!loaded) return;
+              transitionStudioMode('load_game', () => {
                 setFlipped(chap.side === 'b');
                 setTree(nodeId ? navigateToNode(loaded, nodeId) : loaded);
-              }
+              });
             }}
             onStartDrill={(chap, mode) => handleStartRepertoireDrill(chap, mode)}
+            onStartLineDrill={(chap, leafNodeId) => {
+              const drillTree = importPgnToTree(chap.pgn);
+              if (!drillTree) return;
+              const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
+              if (queue.length === 0) return;
+              cancelAllPlayRequests();
+              activePlaySessionIdRef.current = null;
+              setPlaySession(null);
+              setFlipped(chap.side === 'b');
+              const first = queue[0];
+              setTree(
+                buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
+              );
+              setActiveDrill({
+                chapterId: chap.id,
+                chapterTitle: chap.title,
+                mode: 'line',
+                drillTree,
+                cursorNodeId: first.nodeId,
+                queue,
+                queueIndex: 0,
+                currentPathSan: first.pathSan,
+                side: chap.side,
+                solvedMoves: 0,
+                totalPlayerMoves: queue.length,
+                feedback: 'waiting',
+                cardFailed: false,
+                expectedHintSan: first.expectedSans.join(' / '),
+              });
+            }}
             onResetChapterSrs={handleResetChapterSrs}
             onScanNovelties={handleScanRepertoireNovelties}
             onLoadDatabaseGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
@@ -4422,6 +6707,28 @@ export const App: React.FC = () => {
           />
         )}
 
+        <WelcomeModal
+          open={showWelcomeModal}
+          lang={lang}
+          uiTheme={uiTheme}
+          appVersion={appVersion}
+          profile={userProfile}
+          onChangeLanguage={handleChangeLanguage}
+          onChangeUiTheme={handleChangeUiTheme}
+          onSaveProfile={handleSaveUserProfile}
+          onClose={() => {
+            if (!userProfile.completedOnboarding) {
+              handleSaveUserProfile({
+                ...userProfile,
+                completedOnboarding: true,
+                lastSeenVersion: appVersion,
+              });
+            } else {
+              setShowWelcomeModal(false);
+            }
+          }}
+        />
+
         <UpdateModal
           open={showUpdateModal}
           lang={lang}
@@ -4449,7 +6756,50 @@ export const App: React.FC = () => {
             onRemoveDatabaseSource={handleRemoveDatabaseSource}
             onLoadGameByIdAtPly={handleLoadDbGameByIdAtPly}
             onSparFromGameByIdAtPly={handleSparFromDbGameByIdAtPly}
+            onScoutPlayer={(playerName) => {
+              setOpponentPrepInitialPlayer(playerName);
+              setShowOpponentPrepModal(true);
+            }}
           />
+        )}
+
+        {/* Player Elo & Rating Dossier Modal */}
+        {showPlayerRatingModal && (
+          <PlayerRatingModal
+            lang={lang}
+            ledger={ratingLedger}
+            syncProfileElo={userProfile.syncSparringElo !== false}
+            onToggleSyncProfileElo={handleToggleSyncProfileElo}
+            onCalibrateStartingElo={handleCalibrateStartingElo}
+            onResetRatingHistory={handleResetRatingHistory}
+            onClose={() => setShowPlayerRatingModal(false)}
+          />
+        )}
+
+        {/* Mode Transition Confirmation Dialog (Fase C) */}
+        {pendingModeTransition && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+            <div className="w-full max-w-md rounded-xl border border-[#473D31] bg-[#181715] p-5 text-[#F4EFE6] shadow-2xl">
+              <h3 className="text-sm font-bold text-[#ECC48B]">{pendingModeTransition.title}</h3>
+              <p className="mt-2 text-xs leading-relaxed text-[#CFC8BC]">
+                {pendingModeTransition.message}
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  onClick={() => setPendingModeTransition(null)}
+                  className="rounded border border-[#38322B] bg-[#24211E] px-3 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+                >
+                  {lang === 'nl' ? 'Annuleren' : 'Cancel'}
+                </button>
+                <button
+                  onClick={pendingModeTransition.onConfirm}
+                  className="rounded bg-[#C99A5B] px-3.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+                >
+                  {lang === 'nl' ? 'Stop sessie & ga door' : 'Stop session & continue'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {/* Interactive Board Setup / Position Editor Modal */}
@@ -4461,25 +6811,25 @@ export const App: React.FC = () => {
             boardTheme={boardTheme}
             onClose={() => setShowBoardSetupModal(false)}
             onApplyToAnalysis={(customFen) => {
-              cancelAllPlayRequests();
-              activePlaySessionIdRef.current = null;
-              setPlaySession(null);
-              setActiveDrill(null);
-              setReviewSummary(null);
-              setMultiPgnList([]);
-              setTree(
-                createEmptyGameTree(customFen, {
-                  Event: lang === 'nl' ? 'Eigen Stelling' : 'Custom Position',
-                })
-              );
-              setIsAnalyzing(true);
-              applyWorkspacePreset('analysis');
-              showToast(
-                lang === 'nl'
-                  ? 'Eigen stelling geopend in Analyse-studio.'
-                  : 'Custom position opened in Analysis Studio.',
-                'success'
-              );
+              transitionStudioMode('load_game', () => {
+                setReviewSummary(null);
+                setMultiPgnList([]);
+                setHorizonBranches([]);
+                setHorizonRootFen(null);
+                setTree(
+                  createEmptyGameTree(customFen, {
+                    Event: lang === 'nl' ? 'Eigen Stelling' : 'Custom Position',
+                  })
+                );
+                setIsAnalyzing(true);
+                applyWorkspacePreset('analysis');
+                showToast(
+                  lang === 'nl'
+                    ? 'Eigen stelling geopend in Analyse-studio.'
+                    : 'Custom position opened in Analysis Studio.',
+                  'success'
+                );
+              });
             }}
             onApplyToSparring={(customFen) => {
               const defaultEng = engineConfigs[0] ?? cloudEngines[0];

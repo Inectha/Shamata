@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in Shamata Chess Studio
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Shamata Version
+      placeholder: "e.g. 1.2.0 (NSIS Setup or Portable ZIP)"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Multi-Engine UCI / Shamata-NNUE
+        - Horizon Minimax Studio
+        - Play, Adaptive Elo & Blunder Coach
+        - Engine Match Studio
+        - Lichess Bot Studio
+        - Database Browser / PGN Import-Export
+        - Repertoire Studio & SRS Trainer
+        - Move Tree & Variation Picker
+        - Vector-SVG PDF Studio
+        - Auto-Updater / Installer
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. See error ...
+  - type: textarea
+    id: context
+    attributes:
+      label: Environment / Logs / Screenshots
+      description: Optional Windows version, engine name (e.g. Shamata NNUE / Stockfish / Lc0), or screenshots.

@@ -5,6 +5,7 @@ import {
   FileSearch,
   FolderOpen,
   FolderSearch,
+  Gauge,
   Loader2,
   Plus,
   RefreshCw,
@@ -17,6 +18,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { queryCloudEngine } from '../core/cloudEngine';
 import { DEFAULT_CLOUD_ENGINES } from '../core/cloudEngine';
 import { INITIAL_FEN } from '../core/chessRules';
+import { computeEngineAutotune, fetchHardwareProfile } from '../core/engineAutotune';
 import { t } from '../core/i18n';
 import {
   applyShamataProfile,
@@ -162,6 +164,33 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
       ),
     [discoveredEngines, engines]
   );
+
+  const [autotuning, setAutotuning] = useState(false);
+  const [autotuneNote, setAutotuneNote] = useState<string | null>(null);
+
+  const handleAutoTuneSelected = async () => {
+    if (!selected) return;
+    setAutotuning(true);
+    setAutotuneNote(null);
+    try {
+      const hw = await fetchHardwareProfile();
+      const activeCount = Math.max(1, engines.filter((e) => e.enabled).length);
+      const tuned = computeEngineAutotune({
+        hardware: hw,
+        engineName: selected.name,
+        enginePath: selected.path,
+        mode: 'analysis',
+        concurrentSlots: activeCount,
+      });
+      updateSelected({
+        threads: tuned.threads,
+        hash: tuned.hashMb,
+      });
+      setAutotuneNote(lang === 'nl' ? tuned.explanationNl : tuned.explanationEn);
+    } finally {
+      setAutotuning(false);
+    }
+  };
 
   return (
     <div
@@ -654,9 +683,38 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
                 {/* Core Performance Settings */}
                 <div className="rounded-lg border border-[#2E2B27] bg-[#181715] p-3.5">
-                  <div className="mb-2.5 text-[10.5px] font-semibold tracking-wider text-[#C99A5B] uppercase">
-                    {t(lang, 'generalSettings')}
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[10.5px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                      {t(lang, 'generalSettings')}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={autotuning}
+                      onClick={() => void handleAutoTuneSelected()}
+                      title={
+                        lang === 'nl'
+                          ? 'Stel CPU Threads en Hash automatisch af op de architectuur van deze computer'
+                          : 'Automatically tune CPU Threads and Hash for this computer’s architecture'
+                      }
+                      className="flex items-center gap-1.5 rounded border border-[#8A6A3E] bg-[#2A2218] px-2.5 py-1 text-[10.5px] font-semibold text-[#ECC48B] transition hover:border-[#C99A5B] disabled:opacity-45"
+                    >
+                      {autotuning ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Gauge className="h-3 w-3" />
+                      )}
+                      <span>
+                        {lang === 'nl'
+                          ? 'Auto-Tune (Deze PC)'
+                          : 'Auto-Tune (This PC)'}
+                      </span>
+                    </button>
                   </div>
+                  {autotuneNote && (
+                    <div className="mb-2.5 rounded border border-[#336040] bg-[#182B1E] px-2.5 py-1.5 text-[11px] text-[#9AD0A7]">
+                      {autotuneNote}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-3 gap-3">
                     <div>

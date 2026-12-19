@@ -1,6 +1,6 @@
 /**
  * Studio Chess Sound Engine using real recorded wooden Staunton piece audio samples (.ogg),
- * decoded into Web Audio API buffers for zero-latency ChessBase / Fritz style playback.
+ * decoded into Web Audio API buffers for zero-latency studio playback.
  */
 import captureAudioUri from '../assets/sounds/Capture.ogg?inline';
 import confirmAudioUri from '../assets/sounds/Confirmation.ogg?inline';

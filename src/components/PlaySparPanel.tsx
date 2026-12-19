@@ -1,32 +1,54 @@
 import {
+  AlertTriangle,
+  Award,
   BookmarkPlus,
+  Bot,
   Cloud,
+  Download,
   FastForward,
+  FileText,
   Flag,
   Handshake,
   Lightbulb,
   Loader2,
   Microscope,
+  Pause,
   Play,
   RefreshCw,
   Repeat2,
   Save,
   Settings2,
+  ShieldCheck,
+  Square,
   Swords,
   Trophy,
   Undo2,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getTurnFromFen, INITIAL_FEN, normalizeEpd } from '../core/chessRules';
+import { computeAdaptiveTargetElo, isProvisionalRating } from '../core/eloRating';
+import {
+  computeMatchStats,
+  formatContenderDisplayLabel,
+  type EngineMatchConfig,
+  type EngineMatchGameRecord,
+  type EngineMatchOpeningMode,
+  type EngineMatchState,
+  type EngineMatchTimeMode,
+} from '../core/engineMatch';
 import { t } from '../core/i18n';
 import type {
+  AdaptiveEloOffset,
+  BlunderCoachSensitivity,
   CloudEngineConfig,
   EngineConfig,
   EnginePaceId,
   LanguageId,
   PieceColor,
   PlayConfig,
+  PlayerRatingLedger,
   PlaySession,
+  SparringEloMode,
 } from '../types/chess';
 
 interface PlaySparPanelProps {
@@ -36,6 +58,10 @@ interface PlaySparPanelProps {
   cloudEngines: CloudEngineConfig[];
   playSession: PlaySession | null;
   hintLoading: boolean;
+  ratingLedger: PlayerRatingLedger;
+  engineMatch: EngineMatchState | null;
+  hasOpeningBooks: boolean;
+  onOpenRatingModal: () => void;
   onStartPlaySession: (config: PlayConfig) => void;
   onRematch: (swapColors: boolean) => void;
   onExitToSetup: () => void;
@@ -44,9 +70,25 @@ interface PlaySparPanelProps {
   onTakebackPlayMove: () => void;
   onForceEngineMoveNow: () => void;
   onRequestHint: () => void;
+  onCoachTakeback: () => void;
+  onCoachPlayAnyway: () => void;
   onSaveGamePgn: () => void;
   onSaveGameToLibrary: () => void;
   onSwitchToPostMortem: () => void;
+  onStartEngineMatch: (config: EngineMatchConfig) => void;
+  onTogglePauseMatchAfterGame: () => void;
+  onStopEngineMatch: () => void;
+  onExitEngineMatchToSetup: () => void;
+  onSelectMatchGame: (game: EngineMatchGameRecord) => void;
+  onExportMatchPgn: () => void;
+  onExportMatchPdf: () => void;
+}
+
+function formatClockMs(ms: number): string {
+  const safeSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(safeSec / 60);
+  const secs = safeSec % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
 }
 
 export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
@@ -56,6 +98,10 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   cloudEngines,
   playSession,
   hintLoading,
+  ratingLedger,
+  engineMatch,
+  hasOpeningBooks,
+  onOpenRatingModal,
   onStartPlaySession,
   onRematch,
   onExitToSetup,
@@ -64,11 +110,32 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   onTakebackPlayMove,
   onForceEngineMoveNow,
   onRequestHint,
+  onCoachTakeback,
+  onCoachPlayAnyway,
   onSaveGamePgn,
   onSaveGameToLibrary,
   onSwitchToPostMortem,
+  onStartEngineMatch,
+  onTogglePauseMatchAfterGame,
+  onStopEngineMatch,
+  onExitEngineMatchToSetup,
+  onSelectMatchGame,
+  onExportMatchPgn,
+  onExportMatchPdf,
 }) => {
   const isNl = lang === 'nl';
+  const [panelTab, setPanelTab] = useState<'sparring' | 'match'>('sparring');
+
+  // Auto-focus active tab when session or match starts
+  useEffect(() => {
+    if (engineMatch && (engineMatch.status === 'running' || engineMatch.status === 'paused')) {
+      setPanelTab('match');
+    } else if (playSession?.active) {
+      setPanelTab('sparring');
+    }
+  }, [engineMatch, playSession?.active]);
+
+  // --- Human vs. Engine Sparring State ---
   const [selectedEngineId, setSelectedEngineId] = useState<string>(
     engines[0]?.id ?? cloudEngines[0]?.id ?? ''
   );
@@ -81,11 +148,49 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const [fromCurrentPos, setFromCurrentPos] = useState<boolean>(isProgressedPosition);
   const [timeId, setTimeId] = useState('10+5');
   const [enginePace, setEnginePace] = useState<EnginePaceId>('normal');
-  const [limitElo, setLimitElo] = useState(true);
+
+  const [eloMode, setEloMode] = useState<SparringEloMode>('adaptive');
+  const [adaptiveOffset, setAdaptiveOffset] = useState<AdaptiveEloOffset>(0);
   const [eloValue, setEloValue] = useState(1900);
+  const [wantRated, setWantRated] = useState(true);
+  const [coachSensitivity, setCoachSensitivity] = useState<BlunderCoachSensitivity>('blunders');
   const [thinkingElapsedSec, setThinkingElapsedSec] = useState(0);
 
-  // Automatically enable "Start from current board position" whenever the user navigates into a loaded game or setup position
+  // --- Engine Match Setup State ---
+  const [contenderAEngineId, setContenderAEngineId] = useState<string>(engines[0]?.id ?? '');
+  const [contenderAEloLimit, setContenderAEloLimit] = useState<number | null>(null);
+  const [contenderAStyle, setContenderAStyle] = useState<string>('');
+
+  const [contenderBEngineId, setContenderBEngineId] = useState<string>(
+    engines[1]?.id ?? engines[0]?.id ?? ''
+  );
+  const [contenderBEloLimit, setContenderBEloLimit] = useState<number | null>(
+    engines.length === 1 ? 2100 : null
+  );
+  const [contenderBStyle, setContenderBStyle] = useState<string>('');
+
+  const [matchTotalGames, setMatchTotalGames] = useState<number>(4);
+  const [matchSwapColors, setMatchSwapColors] = useState<boolean>(true);
+  const [matchTimeMode, setMatchTimeMode] = useState<EngineMatchTimeMode>('clock');
+  const [matchMovetimeMs, setMatchMovetimeMs] = useState<number>(1000);
+  const [matchClockPreset, setMatchClockPreset] = useState<string>('1+1');
+  const [matchOpeningMode, setMatchOpeningMode] = useState<EngineMatchOpeningMode>(
+    hasOpeningBooks ? 'book' : 'startpos'
+  );
+  const [matchBookPlies, setMatchBookPlies] = useState<number>(8);
+  const [matchEqualizeHw, setMatchEqualizeHw] = useState<boolean>(true);
+  const [matchThreads, setMatchThreads] = useState<number>(1);
+  const [matchHashMb, setMatchHashMb] = useState<number>(64);
+  const [matchAdjudicateDraw, setMatchAdjudicateDraw] = useState<boolean>(true);
+  const [matchAdjudicateResign, setMatchAdjudicateResign] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (!contenderAEngineId && engines[0]) setContenderAEngineId(engines[0].id);
+    if (!contenderBEngineId && (engines[1] || engines[0])) {
+      setContenderBEngineId((engines[1] ?? engines[0]).id);
+    }
+  }, [contenderAEngineId, contenderBEngineId, engines]);
+
   useEffect(() => {
     setFromCurrentPos(isProgressedPosition);
   }, [currentFen, isProgressedPosition]);
@@ -118,6 +223,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     },
   ];
 
+  const matchClockPresets = [
+    { id: '0.5+0.5', label: '30s + 0.5s Bullet', initialSec: 30, incrementSec: 0.5 },
+    { id: '1+1', label: '1m + 1s Bullet', initialSec: 60, incrementSec: 1 },
+    { id: '3+2', label: '3m + 2s Blitz', initialSec: 180, incrementSec: 2 },
+    { id: '5+3', label: '5m + 3s Blitz', initialSec: 300, incrementSec: 3 },
+  ];
+
   const enginePaces: Array<{ id: EnginePaceId; label: string }> = [
     { id: 'fast', label: isNl ? 'Vlot (~0.7s)' : 'Fast (~0.7s)' },
     { id: 'normal', label: isNl ? 'Normaal (~1.5s)' : 'Normal (~1.5s)' },
@@ -140,6 +252,35 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
         : 'cloud';
   const effectiveCloud = cloudEngines.find((c) => c.id === effectiveEngineId);
 
+  const adaptiveTargetElo = useMemo(
+    () => computeAdaptiveTargetElo(ratingLedger.currentElo, adaptiveOffset),
+    [adaptiveOffset, ratingLedger.currentElo]
+  );
+
+  const resolvedEloLimit =
+    eloMode === 'adaptive' ? adaptiveTargetElo : eloMode === 'manual' ? eloValue : null;
+
+  const ratedDisallowedReason = useMemo(() => {
+    if (effectiveKind === 'cloud') {
+      return isNl
+        ? 'Cloud-engines hebben geen gekalibreerde UCI_Elo'
+        : 'Cloud engines do not expose calibrated UCI_Elo';
+    }
+    if (fromCurrentPos && isProgressedPosition) {
+      return isNl
+        ? 'Partijen vanuit een eigen bordstelling zijn altijd Unrated'
+        : 'Games from custom board positions are always Unrated';
+    }
+    if (eloMode === 'full') {
+      return isNl
+        ? 'Kies Adaptief of Handmatig Elo voor een eerlijke Rated berekening'
+        : 'Select Adaptive or Manual Elo for Rated game calculation';
+    }
+    return undefined;
+  }, [effectiveKind, eloMode, fromCurrentPos, isNl, isProgressedPosition]);
+
+  const effectiveRated = wantRated && !ratedDisallowedReason;
+
   useEffect(() => {
     if (!playSession?.engineThinking || !playSession.thinkingStartedAt) {
       setThinkingElapsedSec(0);
@@ -154,7 +295,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
     return () => clearInterval(id);
   }, [playSession?.engineThinking, playSession?.thinkingStartedAt]);
 
-  const handleStart = () => {
+  const handleStartSparring = () => {
     if (!effectiveEngineId) return;
     const playerColor: PieceColor =
       colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice;
@@ -166,8 +307,53 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       playerColor,
       startFromCurrentPosition: fromCurrentPos,
       timeControl: tc,
-      eloLimit: limitElo ? eloValue : null,
+      eloLimit: resolvedEloLimit,
+      eloMode,
+      adaptiveOffset,
+      rated: effectiveRated,
+      unratedReason: effectiveRated
+        ? undefined
+        : ratedDisallowedReason || (isNl ? 'Vrije trainingspartij' : 'Unrated training game'),
+      coachSensitivity: effectiveRated ? 'off' : coachSensitivity,
       enginePace,
+    });
+  };
+
+  const handleStartMatch = () => {
+    const engA = engines.find((e) => e.id === contenderAEngineId) ?? engines[0];
+    const engB = engines.find((e) => e.id === contenderBEngineId) ?? engines[0];
+    if (!engA || !engB) return;
+
+    const clockSpec =
+      matchClockPresets.find((p) => p.id === matchClockPreset) ?? matchClockPresets[1];
+
+    onStartEngineMatch({
+      contenderA: {
+        engineId: engA.id,
+        name: engA.name,
+        eloLimit: contenderAEloLimit,
+        stylePreset: contenderAStyle || undefined,
+      },
+      contenderB: {
+        engineId: engB.id,
+        name: engB.name,
+        eloLimit: contenderBEloLimit,
+        stylePreset: contenderBStyle || undefined,
+      },
+      totalGames: matchTotalGames,
+      swapColors: matchSwapColors,
+      timeMode: matchTimeMode,
+      movetimeMs: matchMovetimeMs,
+      clockInitialSec: clockSpec.initialSec,
+      clockIncrementSec: clockSpec.incrementSec,
+      openingMode: matchOpeningMode,
+      customStartFen: matchOpeningMode === 'current' ? currentFen : undefined,
+      bookDepthPlies: matchBookPlies,
+      equalizeHardware: matchEqualizeHw,
+      sharedThreads: matchThreads,
+      sharedHashMb: matchHashMb,
+      adjudicateDraw: matchAdjudicateDraw,
+      adjudicateResign: matchAdjudicateResign,
     });
   };
 
@@ -181,415 +367,1318 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
           ? '½ – ½'
           : '*';
 
+  const lastHistoryEntry =
+    ratingLedger.history.length > 0
+      ? ratingLedger.history[ratingLedger.history.length - 1]
+      : null;
+
+  const matchStats = useMemo(
+    () => (engineMatch ? computeMatchStats(engineMatch.games) : null),
+    [engineMatch]
+  );
+
+  const isShamataEngine = (engineId: string) => {
+    const eng = engines.find((e) => e.id === engineId);
+    if (!eng) return false;
+    const lower = `${eng.name} ${eng.path}`.toLowerCase();
+    return lower.includes('shamata');
+  };
+
   return (
     <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
-      <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
-        <div className="flex items-center gap-2">
-          <Swords className="h-4 w-4 text-[#C99A5B]" />
-          <span className="text-xs font-semibold text-[#ECE7DF]">{t(lang, 'playSparTitle')}</span>
+      {/* Header + Mode Switcher */}
+      <div className="border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Swords className="h-4 w-4 text-[#C99A5B]" />
+            <span className="text-xs font-semibold text-[#ECE7DF]">{t(lang, 'playSparTitle')}</span>
+          </div>
+
+          {panelTab === 'sparring' && playSession && playSession.active && (
+            <button
+              onClick={onExitToSetup}
+              className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[11px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+            >
+              <Settings2 className="h-3 w-3 text-[#C99A5B]" />
+              <span>{t(lang, 'newGameShort')}</span>
+            </button>
+          )}
+
+          {panelTab === 'match' && engineMatch && engineMatch.status !== 'running' && (
+            <button
+              onClick={onExitEngineMatchToSetup}
+              className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[11px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+            >
+              <Settings2 className="h-3 w-3 text-[#C99A5B]" />
+              <span>{isNl ? 'Nieuwe Match' : 'New Match'}</span>
+            </button>
+          )}
         </div>
 
-        {playSession && playSession.active && (
+        {/* Mode Tabs: Human vs. Engine | Engine Match */}
+        <div className="mt-2 grid grid-cols-2 gap-1 rounded-md border border-[#2C2925] bg-[#141312] p-0.5 text-[11px]">
           <button
-            onClick={onExitToSetup}
-            className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[11px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+            onClick={() => setPanelTab('sparring')}
+            className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
+              panelTab === 'sparring'
+                ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
+                : 'text-[#9A938A] hover:text-[#ECE7DF]'
+            }`}
           >
-            <Settings2 className="h-3 w-3 text-[#C99A5B]" />
-            <span>{t(lang, 'newGameShort')}</span>
+            <Swords className="h-3 w-3 text-[#C99A5B]" />
+            <span>{isNl ? 'Mens vs. Engine' : 'Human vs. Engine'}</span>
           </button>
-        )}
+          <button
+            onClick={() => setPanelTab('match')}
+            className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
+              panelTab === 'match'
+                ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
+                : 'text-[#9A938A] hover:text-[#ECE7DF]'
+            }`}
+          >
+            <Bot className="h-3 w-3 text-[#C99A5B]" />
+            <span>Engine Match</span>
+          </button>
+        </div>
       </div>
 
+      {/* Main Content */}
       <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
-        {playSession && playSession.active ? (
-          <div className="space-y-3">
-            <div className="space-y-3 rounded-lg border border-[#38322B] bg-[#181715] p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="text-[11px] text-[#9A938A]">
-                    {isGameOver ? t(lang, 'finishedGameAgainst') : t(lang, 'activeGameAgainst')}
-                  </div>
-                  <div className="flex items-center gap-1.5 text-sm font-semibold text-[#F2ECE1]">
-                    {playSession.engineKind === 'cloud' && (
-                      <Cloud className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
-                    )}
-                    <span className="truncate">{playSession.engineName}</span>
-                  </div>
-                  {playSession.cloudSourceNote && (
-                    <div className="mt-0.5 text-[10.5px] text-[#93C5FD]">
-                      {playSession.cloudSourceNote}
-                    </div>
-                  )}
-                  <div className="mt-0.5 text-[11px] text-[#9A938A]">
-                    {t(lang, 'youPlay')}{' '}
-                    <strong className="text-[#E5DDD0]">
-                      {playSession.playerColor === 'w' ? t(lang, 'white') : t(lang, 'black')}
-                    </strong>
-                    {' · '}
-                    {playSession.eloLimit
-                      ? `~${playSession.eloLimit} Elo`
-                      : t(lang, 'fullStrength')}
-                    {playSession.timeControl
-                      ? ` · ${playSession.timeControl.label}`
-                      : ` · ${t(lang, 'noClock')}`}
-                  </div>
-                </div>
-
-                {isGameOver ? (
-                  <span className="rounded-md border border-[#C99A5B]/55 bg-[#2A2319] px-2.5 py-1 font-mono text-sm font-bold text-[#ECC48B]">
-                    {resultScoreBadge}
+        {panelTab === 'sparring' ? (
+          <>
+            {/* Compact Player Rating Bar */}
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38322B] bg-[#161514] px-3 py-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Award className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                  <span className="text-[11px] text-[#9A938A]">
+                    {isNl ? 'Jouw Spelers-Elo:' : 'Your Player Elo:'}
                   </span>
-                ) : (
-                  <span
-                    className={`flex items-center gap-1.5 rounded px-2 py-1 text-[11px] font-medium ${
-                      playSession.engineThinking
-                        ? 'bg-[#C99A5B]/20 text-[#E7BE84] ring-1 ring-[#C99A5B]/40'
-                        : 'bg-[#263228] text-[#9AD0A7] ring-1 ring-[#6FA87C]/35'
-                    }`}
-                  >
-                    {playSession.engineThinking && <Loader2 className="h-3 w-3 animate-spin" />}
-                    <span>
-                      {playSession.engineThinking
-                        ? `${t(lang, 'engineThinking')} (${thinkingElapsedSec.toFixed(1)}s)`
-                        : t(lang, 'yourTurn')}
+                  <span className="font-mono text-sm font-bold text-[#ECC48B]">
+                    {ratingLedger.currentElo}
+                  </span>
+                  {lastHistoryEntry && (
+                    <span
+                      className={`rounded px-1 py-0.5 font-mono text-[10px] font-semibold ${
+                        lastHistoryEntry.delta > 0
+                          ? 'bg-[#19291E] text-[#9AD0A7]'
+                          : lastHistoryEntry.delta < 0
+                            ? 'bg-[#2D1A18] text-[#F2A49E]'
+                            : 'bg-[#24211E] text-[#CFC8BC]'
+                      }`}
+                    >
+                      {lastHistoryEntry.delta > 0
+                        ? `+${lastHistoryEntry.delta}`
+                        : lastHistoryEntry.delta}
                     </span>
-                  </span>
-                )}
+                  )}
+                </div>
+                <div className="mt-0.5 text-[10px] text-[#8E877E]">
+                  {isProvisionalRating(ratingLedger.ratedGamesCount)
+                    ? isNl
+                      ? `Voorlopig (${ratingLedger.ratedGamesCount}/10) · Piek ${ratingLedger.peakElo}`
+                      : `Provisional (${ratingLedger.ratedGamesCount}/10) · Peak ${ratingLedger.peakElo}`
+                    : isNl
+                      ? `Gevestigd (${ratingLedger.ratedGamesCount} partijen) · Piek ${ratingLedger.peakElo}`
+                      : `Established (${ratingLedger.ratedGamesCount} games) · Peak ${ratingLedger.peakElo}`}
+                </div>
               </div>
-
-              {playSession.engineError && (
-                <div className="rounded border border-[#C85A53]/50 bg-[#2E1A19] px-3 py-2 text-[11.5px] text-[#F4A6A1]">
-                  {playSession.engineError}
-                </div>
-              )}
-
-              {isGameOver && playSession.reason && (
-                <div className="flex items-center gap-2 rounded-md border border-[#C99A5B]/45 bg-[#262019] px-3 py-2.5 text-xs text-[#F2DFC2]">
-                  <Trophy className="h-4 w-4 shrink-0 text-[#C99A5B]" />
-                  <span>{playSession.reason}</span>
-                </div>
-              )}
-
-              {!isGameOver ? (
-                <div className="space-y-2 pt-1">
-                  <div className="flex flex-wrap gap-1.5">
-                    {playSession.engineThinking && (
-                      <button
-                        onClick={onForceEngineMoveNow}
-                        className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-2.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
-                      >
-                        <FastForward className="h-3.5 w-3.5" />
-                        <span>{t(lang, 'moveNowBtn')}</span>
-                      </button>
-                    )}
-
-                    <button
-                      onClick={onRequestHint}
-                      disabled={playSession.engineThinking || hintLoading}
-                      className="flex items-center gap-1.5 rounded border border-[#3E372D] bg-[#25211C] px-2.5 py-1.5 text-xs text-[#E7BE84] transition hover:border-[#C99A5B] disabled:opacity-40"
-                    >
-                      {hintLoading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Lightbulb className="h-3.5 w-3.5" />
-                      )}
-                      <span>{t(lang, 'hintBtn')}</span>
-                    </button>
-
-                    <button
-                      onClick={onTakebackPlayMove}
-                      disabled={playSession.engineThinking}
-                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#D8D1C7] transition hover:border-[#C99A5B] disabled:opacity-40"
-                    >
-                      <Undo2 className="h-3.5 w-3.5" />
-                      <span>{t(lang, 'takebackBtn')}</span>
-                    </button>
-
-                    <button
-                      onClick={onOfferDraw}
-                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#D8D1C7] transition hover:border-[#C99A5B]"
-                    >
-                      <Handshake className="h-3.5 w-3.5" />
-                      <span>{t(lang, 'drawBtn')}</span>
-                    </button>
-
-                    <button
-                      onClick={onResignPlaySession}
-                      className="flex items-center gap-1.5 rounded border border-[#5A302D] bg-[#2B1B1A] px-2.5 py-1.5 text-xs text-[#F09A94] transition hover:bg-[#3A2220]"
-                    >
-                      <Flag className="h-3.5 w-3.5" />
-                      <span>{t(lang, 'resignBtn')}</span>
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 border-t border-[#272420] pt-2">
-                    <button
-                      onClick={onSaveGamePgn}
-                      className="flex items-center gap-1.5 rounded border border-[#322E2A] bg-[#1F1E1C] px-2.5 py-1.5 text-[11.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
-                    >
-                      <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
-                      <span>{t(lang, 'saveAsPgnBtn')}</span>
-                    </button>
-                    <button
-                      onClick={onSwitchToPostMortem}
-                      className="flex items-center gap-1.5 rounded border border-[#322E2A] bg-[#1F1E1C] px-2.5 py-1.5 text-[11.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
-                    >
-                      <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
-                      <span>{t(lang, 'analyzePositionBtn')}</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2 pt-1">
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => onRematch(false)}
-                      className="flex items-center justify-center gap-1.5 rounded-md bg-[#C99A5B] px-3 py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7A86A]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                      <span>{t(lang, 'rematchBtn')}</span>
-                    </button>
-                    <button
-                      onClick={() => onRematch(true)}
-                      className="flex items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/55 bg-[#2A241C] px-3 py-2 text-xs font-medium text-[#EBC48D] transition hover:bg-[#352D22]"
-                    >
-                      <Repeat2 className="h-3.5 w-3.5" />
-                      <span>{t(lang, 'swapColorsBtn')}</span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      onClick={onSaveGamePgn}
-                      className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24221F] px-2.5 py-1.5 text-xs text-[#ECE7DF] transition hover:border-[#C99A5B]"
-                    >
-                      <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
-                      <span>{t(lang, 'saveAsPgnBtn')}</span>
-                    </button>
-                    <button
-                      onClick={onSaveGameToLibrary}
-                      className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24221F] px-2.5 py-1.5 text-xs text-[#ECE7DF] transition hover:border-[#C99A5B]"
-                    >
-                      <BookmarkPlus className="h-3.5 w-3.5 text-[#C99A5B]" />
-                      <span>{t(lang, 'saveToLibraryBtn')}</span>
-                    </button>
-                  </div>
-
-                  <button
-                    onClick={onSwitchToPostMortem}
-                    className="flex w-full items-center justify-center gap-1.5 rounded border border-[#463D32] bg-[#221F1B] px-3 py-2 text-xs font-medium text-[#F2ECE1] transition hover:border-[#C99A5B] hover:bg-[#2B2620]"
-                  >
-                    <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
-                    <span>{t(lang, 'openPostMortemBtn')}</span>
-                  </button>
-
-                  <button
-                    onClick={onExitToSetup}
-                    className="w-full rounded py-1.5 text-center text-[11.5px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#ECE7DF]"
-                  >
-                    {t(lang, 'backToNewGameSetup')}
-                  </button>
-                </div>
-              )}
+              <button
+                onClick={onOpenRatingModal}
+                className="shrink-0 rounded border border-[#3A332B] bg-[#24211E] px-2.5 py-1 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B]"
+              >
+                {isNl ? 'Dossier' : 'Dossier'}
+              </button>
             </div>
 
-            {isGameOver && (
-              <p className="px-1 text-[11px] text-[#8E877E]">{t(lang, 'gameOverReviewTip')}</p>
-            )}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
-                {t(lang, 'uciOpponent')}
-              </label>
-              {engines.length === 0 && cloudEngines.length === 0 ? (
-                <div className="rounded border border-[#332E29] bg-[#181715] p-2.5 text-[#9A938A]">
-                  {t(lang, 'addEngineFirst')}
+            {playSession && playSession.active ? (
+              <div className="space-y-3">
+                <div className="space-y-3 rounded-lg border border-[#38322B] bg-[#181715] p-3.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[11px] text-[#9A938A]">
+                        <span>
+                          {isGameOver
+                            ? t(lang, 'finishedGameAgainst')
+                            : t(lang, 'activeGameAgainst')}
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                            playSession.rated
+                              ? 'border-[#2F5239] bg-[#19291E] text-[#9AD0A7]'
+                              : 'border-[#474139] bg-[#24211E] text-[#CFC8BC]'
+                          }`}
+                          title={playSession.unratedReason || undefined}
+                        >
+                          {playSession.rated ? 'RATED' : 'UNRATED'}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-[#F2ECE1]">
+                        {playSession.engineKind === 'cloud' && (
+                          <Cloud className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                        )}
+                        <span className="truncate">{playSession.engineName}</span>
+                      </div>
+                      {playSession.cloudSourceNote && (
+                        <div className="mt-0.5 text-[10.5px] text-[#93C5FD]">
+                          {playSession.cloudSourceNote}
+                        </div>
+                      )}
+                      <div className="mt-0.5 text-[11px] text-[#9A938A]">
+                        {t(lang, 'youPlay')}{' '}
+                        <strong className="text-[#E5DDD0]">
+                          {playSession.playerColor === 'w' ? t(lang, 'white') : t(lang, 'black')}
+                        </strong>
+                        {' · '}
+                        {playSession.appliedOpponentElo ?? playSession.eloLimit
+                          ? `~${playSession.appliedOpponentElo ?? playSession.eloLimit} Elo`
+                          : t(lang, 'fullStrength')}
+                        {playSession.timeControl
+                          ? ` · ${playSession.timeControl.label}`
+                          : ` · ${t(lang, 'noClock')}`}
+                      </div>
+                      {!playSession.rated && playSession.unratedReason && (
+                        <div className="mt-0.5 text-[10px] text-[#8E877E]">
+                          {playSession.unratedReason}
+                        </div>
+                      )}
+                    </div>
+
+                    {isGameOver ? (
+                      <span className="rounded-md border border-[#8A6A3E] bg-[#2A2319] px-2.5 py-1 font-mono text-sm font-bold text-[#ECC48B]">
+                        {resultScoreBadge}
+                      </span>
+                    ) : (
+                      <span
+                        className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium ${
+                          playSession.engineThinking
+                            ? 'border-[#8A6A3E] bg-[#2A2319] text-[#E7BE84]'
+                            : 'border-[#3A5A42] bg-[#263228] text-[#9AD0A7]'
+                        }`}
+                      >
+                        {playSession.engineThinking && (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        )}
+                        <span>
+                          {playSession.engineThinking
+                            ? `${t(lang, 'engineThinking')} (${thinkingElapsedSec.toFixed(1)}s)`
+                            : t(lang, 'yourTurn')}
+                        </span>
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Blunder Coach Intercept Banner */}
+                  {!isGameOver && playSession.pendingCoachAlert && (
+                    <div className="space-y-2 rounded-lg border border-[#8E622E] bg-[#271E14] p-3">
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ECC48B]" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11.5px] font-semibold text-[#F4EFE6]">
+                            {isNl ? 'Blunder-Coach' : 'Blunder Coach'}
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-[#E3D5C1]">
+                            {isNl
+                              ? `Jouw zet ${playSession.pendingCoachAlert.playerMoveSan} verliest ca. ${(playSession.pendingCoachAlert.dropCp / 100).toFixed(1)} pionnen waarde.`
+                              : `Your move ${playSession.pendingCoachAlert.playerMoveSan} drops ~${(playSession.pendingCoachAlert.dropCp / 100).toFixed(1)} pawns in evaluation.`}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          onClick={onCoachTakeback}
+                          className="flex items-center gap-1 rounded bg-[#C99A5B] px-2.5 py-1 text-[11px] font-semibold text-[#161514] transition hover:bg-[#D8AA6B]"
+                        >
+                          <Undo2 className="h-3 w-3" />
+                          <span>{isNl ? 'Neem zet terug' : 'Take Back Move'}</span>
+                        </button>
+                        <button
+                          onClick={onCoachPlayAnyway}
+                          className="rounded border border-[#4A3E31] bg-[#1E1A16] px-2.5 py-1 text-[11px] text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                        >
+                          {isNl ? 'Toch spelen' : 'Play Anyway'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {playSession.engineError && (
+                    <div className="rounded border border-[#7A3834] bg-[#2E1A19] px-3 py-2 text-[11.5px] text-[#F4A6A1]">
+                      {playSession.engineError}
+                    </div>
+                  )}
+
+                  {isGameOver && playSession.reason && (
+                    <div className="space-y-1.5 rounded-md border border-[#6E5432] bg-[#262019] px-3 py-2.5 text-xs text-[#F2DFC2]">
+                      <div className="flex items-center gap-2">
+                        <Trophy className="h-4 w-4 shrink-0 text-[#C99A5B]" />
+                        <span>{playSession.reason}</span>
+                      </div>
+                      {playSession.ratingChange && (
+                        <div className="flex items-center justify-between border-t border-[#3E3224] pt-1.5 font-mono text-[11px]">
+                          <span className="font-sans text-[#CFC8BC]">
+                            {isNl ? 'Nieuwe Spelers-Elo:' : 'Updated Player Elo:'}
+                          </span>
+                          <span>
+                            {playSession.ratingChange.before} →{' '}
+                            <strong className="text-[#ECC48B]">
+                              {playSession.ratingChange.after}
+                            </strong>{' '}
+                            (
+                            <span
+                              className={
+                                playSession.ratingChange.delta >= 0
+                                  ? 'text-[#9AD0A7]'
+                                  : 'text-[#F2A49E]'
+                              }
+                            >
+                              {playSession.ratingChange.delta >= 0
+                                ? `+${playSession.ratingChange.delta}`
+                                : playSession.ratingChange.delta}
+                            </span>
+                            , K={playSession.ratingChange.kFactor})
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!isGameOver ? (
+                    <div className="space-y-2 pt-1">
+                      <div className="flex flex-wrap gap-1.5">
+                        {playSession.engineThinking && (
+                          <button
+                            onClick={onForceEngineMoveNow}
+                            className="flex items-center gap-1.5 rounded bg-[#C99A5B] px-2.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+                          >
+                            <FastForward className="h-3.5 w-3.5" />
+                            <span>{t(lang, 'moveNowBtn')}</span>
+                          </button>
+                        )}
+
+                        <button
+                          onClick={onRequestHint}
+                          disabled={
+                            playSession.engineThinking ||
+                            hintLoading ||
+                            Boolean(playSession.pendingCoachAlert)
+                          }
+                          title={
+                            playSession.rated
+                              ? isNl
+                                ? 'Let op: Hint zet partij om naar Unrated'
+                                : 'Note: Requesting a Hint converts game to Unrated'
+                              : undefined
+                          }
+                          className="flex items-center gap-1.5 rounded border border-[#3E372D] bg-[#25211C] px-2.5 py-1.5 text-xs text-[#E7BE84] transition hover:border-[#C99A5B] disabled:opacity-40"
+                        >
+                          {hintLoading ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Lightbulb className="h-3.5 w-3.5" />
+                          )}
+                          <span>{t(lang, 'hintBtn')}</span>
+                        </button>
+
+                        <button
+                          onClick={onTakebackPlayMove}
+                          disabled={
+                            playSession.engineThinking || Boolean(playSession.pendingCoachAlert)
+                          }
+                          title={
+                            playSession.rated
+                              ? isNl
+                                ? 'Let op: Terugname zet partij om naar Unrated'
+                                : 'Note: Takeback converts game to Unrated'
+                              : undefined
+                          }
+                          className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#D8D1C7] transition hover:border-[#C99A5B] disabled:opacity-40"
+                        >
+                          <Undo2 className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'takebackBtn')}</span>
+                        </button>
+
+                        <button
+                          onClick={onOfferDraw}
+                          className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#D8D1C7] transition hover:border-[#C99A5B]"
+                        >
+                          <Handshake className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'drawBtn')}</span>
+                        </button>
+
+                        <button
+                          onClick={onResignPlaySession}
+                          className="flex items-center gap-1.5 rounded border border-[#5A302D] bg-[#2B1B1A] px-2.5 py-1.5 text-xs text-[#F09A94] transition hover:bg-[#3A2220]"
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'resignBtn')}</span>
+                        </button>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 border-t border-[#272420] pt-2">
+                        <button
+                          onClick={onSaveGamePgn}
+                          className="flex items-center gap-1.5 rounded border border-[#322E2A] bg-[#1F1E1C] px-2.5 py-1.5 text-[11.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+                        >
+                          <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>{t(lang, 'saveAsPgnBtn')}</span>
+                        </button>
+                        <button
+                          onClick={onSwitchToPostMortem}
+                          className="flex items-center gap-1.5 rounded border border-[#322E2A] bg-[#1F1E1C] px-2.5 py-1.5 text-[11.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+                        >
+                          <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>{t(lang, 'analyzePositionBtn')}</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 pt-1">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={() => onRematch(false)}
+                          className="flex items-center justify-center gap-1.5 rounded-md bg-[#C99A5B] px-3 py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7A86A]"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'rematchBtn')}</span>
+                        </button>
+                        <button
+                          onClick={() => onRematch(true)}
+                          className="flex items-center justify-center gap-1.5 rounded-md border border-[#8A6A3E] bg-[#2A241C] px-3 py-2 text-xs font-medium text-[#EBC48D] transition hover:bg-[#352D22]"
+                        >
+                          <Repeat2 className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'swapColorsBtn')}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          onClick={onSaveGamePgn}
+                          className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24221F] px-2.5 py-1.5 text-xs text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                        >
+                          <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>{t(lang, 'saveAsPgnBtn')}</span>
+                        </button>
+                        <button
+                          onClick={onSaveGameToLibrary}
+                          className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24221F] px-2.5 py-1.5 text-xs text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                        >
+                          <BookmarkPlus className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>{t(lang, 'saveToLibraryBtn')}</span>
+                        </button>
+                      </div>
+
+                      <button
+                        onClick={onSwitchToPostMortem}
+                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[#463D32] bg-[#221F1B] px-3 py-2 text-xs font-medium text-[#F2ECE1] transition hover:border-[#C99A5B] hover:bg-[#2B2620]"
+                      >
+                        <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>{t(lang, 'openPostMortemBtn')}</span>
+                      </button>
+
+                      <button
+                        onClick={onExitToSetup}
+                        className="w-full rounded py-1.5 text-center text-[11.5px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#ECE7DF]"
+                      >
+                        {t(lang, 'backToNewGameSetup')}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              ) : (
-                <>
-                  <select
-                    value={effectiveEngineId}
-                    onChange={(e) => setSelectedEngineId(e.target.value)}
-                    className="w-full rounded border border-[#35302B] bg-[#161514] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-                  >
-                    {engines.length > 0 && (
-                      <optgroup label={isNl ? 'Lokale UCI Engines' : 'Local UCI Engines'}>
+
+                {isGameOver && (
+                  <p className="px-1 text-[11px] text-[#8E877E]">{t(lang, 'gameOverReviewTip')}</p>
+                )}
+              </div>
+            ) : (
+              /* Sparring Setup Form */
+              <div className="space-y-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                    {t(lang, 'uciOpponent')}
+                  </label>
+                  {engines.length === 0 && cloudEngines.length === 0 ? (
+                    <div className="rounded border border-[#332E29] bg-[#181715] p-2.5 text-[#9A938A]">
+                      {t(lang, 'addEngineFirst')}
+                    </div>
+                  ) : (
+                    <>
+                      <select
+                        value={effectiveEngineId}
+                        onChange={(e) => setSelectedEngineId(e.target.value)}
+                        className="w-full rounded border border-[#35302B] bg-[#161514] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      >
+                        {engines.length > 0 && (
+                          <optgroup label={isNl ? 'Lokale UCI Engines' : 'Local UCI Engines'}>
+                            {engines.map((eng) => (
+                              <option key={eng.id} value={eng.id}>
+                                {eng.name}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                        {cloudEngines.length > 0 && (
+                          <optgroup
+                            label={
+                              isNl
+                                ? 'Cloud Engines (Gratis & Eigen)'
+                                : 'Cloud Engines (Free & Custom)'
+                            }
+                          >
+                            {cloudEngines.map((ce) => (
+                              <option key={ce.id} value={ce.id}>
+                                {`Cloud · ${ce.name}`}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )}
+                      </select>
+                      {effectiveCloud && (
+                        <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[#2F3E4F] bg-[#182028] px-2.5 py-1.5 text-[10.5px] text-[#B8D4F5]">
+                          <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[#93C5FD]" />
+                          <span>
+                            {effectiveCloud.provider === 'custom'
+                              ? effectiveCloud.endpointUrl
+                                ? isNl
+                                  ? `Eigen Secondant-server: ${effectiveCloud.endpointUrl}`
+                                  : `Custom Secondant endpoint: ${effectiveCloud.endpointUrl}`
+                                : isNl
+                                  ? 'Vul eerst een Endpoint URL in via Engine Beheer -> Cloud Engines.'
+                                  : 'Configure an Endpoint URL in Engine Manager -> Cloud Engines first.'
+                              : isNl
+                                ? 'Online opening- & eindspelcache. Buiten de cache neemt een lokale engine automatisch over.'
+                                : 'Online opening & endgame cloud DB. Local engine takes over outside cache.'}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+
+                {/* Strength Mode: Adaptive | Manual | Full */}
+                <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#D8D1C7]">
+                      {isNl ? 'Speelsterkte Engine' : 'Engine Playing Strength'}
+                    </span>
+                    {resolvedEloLimit && (
+                      <span className="font-mono text-[11px] font-bold text-[#C99A5B]">
+                        ~{resolvedEloLimit} Elo
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1">
+                    {(
+                      [
+                        {
+                          id: 'adaptive' as const,
+                          label: isNl ? 'Adaptief' : 'Adaptive',
+                        },
+                        {
+                          id: 'manual' as const,
+                          label: isNl ? 'Handmatig' : 'Manual',
+                        },
+                        {
+                          id: 'full' as const,
+                          label: isNl ? 'Max Sterkte' : 'Full Power',
+                        },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        onClick={() => setEloMode(m.id)}
+                        className={`rounded border py-1 text-[11px] font-medium transition ${
+                          eloMode === m.id
+                            ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
+                            : 'border-[#2E2B28] bg-[#141312] text-[#9A938A] hover:text-[#ECE7DF]'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {eloMode === 'adaptive' && (
+                    <div className="space-y-1.5 pt-0.5">
+                      <div className="text-[10.5px] text-[#9A938A]">
+                        {isNl
+                          ? `Past zich automatisch aan jouw berekende Elo (${ratingLedger.currentElo}) aan:`
+                          : `Automatically matches your calculated Elo (${ratingLedger.currentElo}):`}
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            { offset: -75 as AdaptiveEloOffset, label: isNl ? '−75 Mild' : '−75 Mild' },
+                            { offset: 0 as AdaptiveEloOffset, label: isNl ? 'Gelijk (0)' : 'Equal (0)' },
+                            { offset: 75 as AdaptiveEloOffset, label: isNl ? '+75 Uitdagend' : '+75 Stretch' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.offset}
+                            onClick={() => setAdaptiveOffset(opt.offset)}
+                            className={`rounded border py-1 text-[10.5px] font-medium transition ${
+                              adaptiveOffset === opt.offset
+                                ? 'border-[#8A6A3E] bg-[#262019] text-[#ECC48B]'
+                                : 'border-[#2E2B28] bg-[#141312] text-[#9A938A] hover:text-[#ECE7DF]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {eloMode === 'manual' && (
+                    <div className="pt-1">
+                      <input
+                        type="range"
+                        min={800}
+                        max={2850}
+                        step={50}
+                        value={eloValue}
+                        onChange={(e) => setEloValue(Number(e.target.value))}
+                        className="w-full accent-[#C99A5B]"
+                      />
+                      <div className="mt-0.5 flex justify-between text-[10px] text-[#7E776E]">
+                        <span>800</span>
+                        <span>Club (1600)</span>
+                        <span>IM/GM (2850)</span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Rated Toggle + Blunder Coach */}
+                <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                  <label className="flex cursor-pointer items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#D8D1C7]">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>
+                          {isNl ? 'Rated Partij (Elo berekenen)' : 'Rated Game (Calculate Elo)'}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#8E877E]">
+                        {ratedDisallowedReason
+                          ? ratedDisallowedReason
+                          : isNl
+                            ? 'Berekent na afloop je nieuwe Elo (geen Hint/Terugname).'
+                            : 'Updates your Player Elo after the game (no Hint/Takeback).'}
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={effectiveRated}
+                      disabled={Boolean(ratedDisallowedReason)}
+                      onChange={(e) => setWantRated(e.target.checked)}
+                      className="h-4 w-4 shrink-0 accent-[#C99A5B] disabled:opacity-40"
+                    />
+                  </label>
+
+                  {!effectiveRated && (
+                    <div className="border-t border-[#262320] pt-2">
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="text-[11px] font-medium text-[#CFC8BC]">
+                          {isNl ? 'Blunder-Coach' : 'Blunder Coach'}
+                        </span>
+                        <span className="text-[10px] text-[#8E877E]">
+                          {isNl ? 'Waarschuwt bij fouten' : 'Warns on drops'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1">
+                        {(
+                          [
+                            { id: 'off' as const, label: isNl ? 'Uit' : 'Off' },
+                            { id: 'mistakes' as const, label: isNl ? 'Fouten (≥1.2)' : 'Mistakes (≥1.2)' },
+                            { id: 'blunders' as const, label: 'Blunders (≥2.2)' },
+                          ] as const
+                        ).map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => setCoachSensitivity(c.id)}
+                            className={`rounded border py-1 text-[10.5px] font-medium transition ${
+                              coachSensitivity === c.id
+                                ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
+                                : 'border-[#2E2B28] bg-[#141312] text-[#9A938A] hover:text-[#ECE7DF]'
+                            }`}
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Color & Clocks */}
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                    {t(lang, 'yourColor')}
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[
+                      { id: 'w' as const, label: t(lang, 'white') },
+                      { id: 'random' as const, label: t(lang, 'randomColor') },
+                      { id: 'b' as const, label: t(lang, 'black') },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        onClick={() => setColorChoice(opt.id)}
+                        className={`rounded border py-1.5 font-medium transition ${
+                          colorChoice === opt.id
+                            ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
+                            : 'border-[#2E2B28] bg-[#181715] text-[#9A938A] hover:text-[#ECE7DF]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                      {t(lang, 'timeControl')}
+                    </label>
+                    <select
+                      value={timeId}
+                      onChange={(e) => setTimeId(e.target.value)}
+                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                    >
+                      {timeControls.map((tc) => (
+                        <option key={tc.id} value={tc.id}>
+                          {tc.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                      {t(lang, 'engineThinkTime')}
+                    </label>
+                    <select
+                      value={enginePace}
+                      onChange={(e) => setEnginePace(e.target.value as EnginePaceId)}
+                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                    >
+                      {enginePaces.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-[#D8D1C7]">
+                      <span>{t(lang, 'playFromCurrentPos')}</span>
+                      {isProgressedPosition && (
+                        <span className="rounded bg-[#2E261B] px-1.5 py-0.5 text-[10px] font-medium text-[#E8BF84]">
+                          {currentTurn === 'w'
+                            ? t(lang, 'whiteToMoveLabel')
+                            : t(lang, 'blackToMoveLabel')}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10.5px] text-[#8E877E]">
+                      {isProgressedPosition
+                        ? t(lang, 'playFromCurrentPosHint')
+                        : t(lang, 'startingPositionLabel')}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={fromCurrentPos}
+                    onChange={(e) => setFromCurrentPos(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-[#C99A5B]"
+                  />
+                </label>
+              </div>
+            )}
+          </>
+        ) : (
+          /* ================= ENGINE MATCH STUDIO TAB ================= */
+          <>
+            {engineMatch && matchStats ? (
+              <div className="space-y-3">
+                {/* Live Match Scoreboard */}
+                <div className="space-y-2.5 rounded-lg border border-[#38322B] bg-[#181715] p-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#C99A5B]">
+                      {engineMatch.status === 'running'
+                        ? isNl
+                          ? `Partij ${engineMatch.currentGameNumber} / ${engineMatch.config.totalGames}`
+                          : `Game ${engineMatch.currentGameNumber} / ${engineMatch.config.totalGames}`
+                        : engineMatch.status === 'finished'
+                          ? isNl
+                            ? `Match Voltooid (${engineMatch.games.length} partijen)`
+                            : `Match Completed (${engineMatch.games.length} games)`
+                          : isNl
+                            ? 'Match Gestopt'
+                            : 'Match Stopped'}
+                    </span>
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        engineMatch.status === 'running'
+                          ? 'border-[#3A5A42] bg-[#19291E] text-[#9AD0A7]'
+                          : 'border-[#5A472B] bg-[#262019] text-[#ECC48B]'
+                      }`}
+                    >
+                      {engineMatch.status.toUpperCase()}
+                    </span>
+                  </div>
+
+                  {/* Contender A vs B Score Row */}
+                  <div className="rounded-md border border-[#2C2925] bg-[#141312] p-2.5">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-semibold text-[#F4EFE6]">
+                        A: {formatContenderDisplayLabel(engineMatch.config.contenderA)}
+                      </span>
+                      <span className="shrink-0 font-mono text-sm font-bold text-[#ECC48B]">
+                        {matchStats.pointsA}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate font-semibold text-[#F4EFE6]">
+                        B: {formatContenderDisplayLabel(engineMatch.config.contenderB)}
+                      </span>
+                      <span className="shrink-0 font-mono text-sm font-bold text-[#ECC48B]">
+                        {matchStats.pointsB}
+                      </span>
+                    </div>
+
+                    {/* W / D / L & Elo Diff Summary */}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[#262320] pt-2 text-[10.5px] text-[#9A938A]">
+                      <span>
+                        W/D/L (A):{' '}
+                        <strong className="text-[#ECE7DF]">
+                          +{matchStats.winsA} ={matchStats.draws} −{matchStats.winsB}
+                        </strong>{' '}
+                        ({matchStats.scorePctA.toFixed(1)}%)
+                      </span>
+                      {matchStats.eloDiffA !== null && (
+                        <span className="font-mono text-[#C99A5B]">
+                          ΔElo {matchStats.eloDiffA >= 0 ? `+${matchStats.eloDiffA}` : matchStats.eloDiffA}
+                          {matchStats.eloErrorMargin !== null
+                            ? ` ±${matchStats.eloErrorMargin}`
+                            : ''}
+                          {matchStats.losPctA !== null
+                            ? ` · LOS ${matchStats.losPctA.toFixed(0)}%`
+                            : ''}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Live Clocks & Telemetry */}
+                  {engineMatch.status === 'running' && (
+                    <div className="space-y-1.5 rounded border border-[#2C2925] bg-[#141312] p-2 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <span className="truncate text-[#CFC8BC]">
+                          ⬜{' '}
+                          {engineMatch.currentWhiteContender === 'A'
+                            ? engineMatch.config.contenderA.name
+                            : engineMatch.config.contenderB.name}
+                        </span>
+                        {engineMatch.config.timeMode === 'clock' && (
+                          <span className="font-mono font-semibold text-[#F4EFE6]">
+                            {formatClockMs(engineMatch.telemetry.whiteTimeMs)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="truncate text-[#CFC8BC]">
+                          ⬛{' '}
+                          {engineMatch.currentWhiteContender === 'A'
+                            ? engineMatch.config.contenderB.name
+                            : engineMatch.config.contenderA.name}
+                        </span>
+                        {engineMatch.config.timeMode === 'clock' && (
+                          <span className="font-mono font-semibold text-[#F4EFE6]">
+                            {formatClockMs(engineMatch.telemetry.blackTimeMs)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center justify-between border-t border-[#24211E] pt-1 font-mono text-[10px] text-[#9A938A]">
+                        <span>
+                          D{engineMatch.telemetry.depth} ·{' '}
+                          {engineMatch.telemetry.nps > 0
+                            ? `${Math.round(engineMatch.telemetry.nps / 1000)} kN/s`
+                            : '...'}
+                        </span>
+                        <span>
+                          {engineMatch.telemetry.evalWhiteCp !== null
+                            ? `Eval ${(engineMatch.telemetry.evalWhiteCp / 100).toFixed(2)}`
+                            : ''}
+                          {engineMatch.telemetry.lastMoveSan
+                            ? ` · ${engineMatch.telemetry.lastMoveSan}`
+                            : ''}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Match Controls */}
+                  {engineMatch.status === 'running' ? (
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        onClick={onTogglePauseMatchAfterGame}
+                        className={`flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                          engineMatch.pauseAfterCurrentGame
+                            ? 'border-[#C99A5B] bg-[#2C251D] text-[#ECC48B]'
+                            : 'border-[#38332E] bg-[#24211E] text-[#ECE7DF] hover:border-[#C99A5B]'
+                        }`}
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                        <span>
+                          {engineMatch.pauseAfterCurrentGame
+                            ? isNl
+                              ? 'Stopt na deze partij'
+                              : 'Stopping after game'
+                            : isNl
+                              ? 'Stop na partij'
+                              : 'Stop after game'}
+                        </span>
+                      </button>
+                      <button
+                        onClick={onStopEngineMatch}
+                        className="flex items-center justify-center gap-1.5 rounded border border-[#5A302D] bg-[#2B1B1A] px-2.5 py-1.5 text-[11px] font-medium text-[#F09A94] transition hover:bg-[#3A2220]"
+                      >
+                        <Square className="h-3 w-3" />
+                        <span>{isNl ? 'Breek direct af' : 'Abort Now'}</span>
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          onClick={onExportMatchPgn}
+                          disabled={engineMatch.games.length === 0}
+                          className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] transition hover:border-[#C99A5B] disabled:opacity-40"
+                        >
+                          <Download className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>Export .PGN</span>
+                        </button>
+                        <button
+                          onClick={onExportMatchPdf}
+                          disabled={engineMatch.games.length === 0}
+                          className="flex items-center justify-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] transition hover:border-[#C99A5B] disabled:opacity-40"
+                        >
+                          <FileText className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <span>{isNl ? 'Match PDF' : 'Match PDF'}</span>
+                        </button>
+                      </div>
+                      <button
+                        onClick={onSwitchToPostMortem}
+                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[#463D32] bg-[#221F1B] px-3 py-1.5 text-[11.5px] font-medium text-[#F2ECE1] transition hover:border-[#C99A5B]"
+                      >
+                        <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>
+                          {isNl
+                            ? 'Open huidige matchpartij in Analyse'
+                            : 'Open current match game in Analysis'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Completed Match Games List */}
+                <div className="rounded-lg border border-[#2E2B28] bg-[#181715]">
+                  <div className="border-b border-[#2E2B28] px-3 py-1.5 text-[11px] font-semibold text-[#CFC8BC]">
+                    {isNl ? 'Gespeelde Matchpartijen' : 'Completed Match Games'} (
+                    {engineMatch.games.length})
+                  </div>
+                  {engineMatch.games.length === 0 ? (
+                    <div className="px-3 py-4 text-center text-[11px] text-[#8E877E]">
+                      {isNl ? 'Partij 1 is bezig...' : 'Game 1 in progress...'}
+                    </div>
+                  ) : (
+                    <div className="max-h-52 divide-y divide-[#25221F] overflow-y-auto">
+                      {engineMatch.games.map((g) => (
+                        <button
+                          key={g.gameNumber}
+                          onClick={() => onSelectMatchGame(g)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-[11px] transition hover:bg-[#221F1C]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-medium text-[#ECE7DF]">
+                              #{g.gameNumber} {g.whiteName} – {g.blackName}
+                            </div>
+                            <div className="truncate text-[10px] text-[#8E877E]">
+                              {g.plies} plies · {g.terminationReason}
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded border border-[#3A332B] bg-[#141312] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#ECC48B]">
+                            {g.result}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              /* Engine Match Setup Form */
+              <div className="space-y-2.5">
+                {engines.length === 0 ? (
+                  <div className="rounded border border-[#332E29] bg-[#181715] p-3 text-[#9A938A]">
+                    {t(lang, 'addEngineFirst')}
+                  </div>
+                ) : (
+                  <>
+                    {/* Contender A */}
+                    <div className="space-y-1.5 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#ECC48B]">
+                          Contender A
+                        </span>
+                        <span className="text-[10px] text-[#8E877E]">Slot A</span>
+                      </div>
+                      <select
+                        value={contenderAEngineId}
+                        onChange={(e) => setContenderAEngineId(e.target.value)}
+                        className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      >
                         {engines.map((eng) => (
                           <option key={eng.id} value={eng.id}>
                             {eng.name}
                           </option>
                         ))}
-                      </optgroup>
-                    )}
-                    {cloudEngines.length > 0 && (
-                      <optgroup label={isNl ? 'Cloud Engines (Gratis & Eigen)' : 'Cloud Engines (Free & Custom)'}>
-                        {cloudEngines.map((ce) => (
-                          <option key={ce.id} value={ce.id}>
-                            {`Cloud · ${ce.name}`}
+                      </select>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          value={contenderAEloLimit === null ? 'full' : String(contenderAEloLimit)}
+                          onChange={(e) =>
+                            setContenderAEloLimit(
+                              e.target.value === 'full' ? null : Number(e.target.value)
+                            )
+                          }
+                          className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                        >
+                          <option value="full">{isNl ? 'Volle sterkte' : 'Full strength'}</option>
+                          {[1400, 1600, 1800, 2000, 2100, 2200, 2400, 2600].map((el) => (
+                            <option key={el} value={el}>
+                              {el} Elo
+                            </option>
+                          ))}
+                        </select>
+                        {isShamataEngine(contenderAEngineId) ? (
+                          <select
+                            value={contenderAStyle}
+                            onChange={(e) => setContenderAStyle(e.target.value)}
+                            className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                          >
+                            <option value="">{isNl ? 'Stijl: Standaard' : 'Style: Default'}</option>
+                            <option value="Solid">Solid</option>
+                            <option value="Balanced">Balanced</option>
+                            <option value="Aggressive">Aggressive</option>
+                            <option value="Tal">Tal</option>
+                          </select>
+                        ) : (
+                          <div className="flex items-center px-2 text-[10px] text-[#7E776E]">
+                            UCI Standaard
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Contender B */}
+                    <div className="space-y-1.5 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-[#93C5FD]">
+                          Contender B
+                        </span>
+                        <span className="text-[10px] text-[#8E877E]">Slot B</span>
+                      </div>
+                      <select
+                        value={contenderBEngineId}
+                        onChange={(e) => setContenderBEngineId(e.target.value)}
+                        className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      >
+                        {engines.map((eng) => (
+                          <option key={eng.id} value={eng.id}>
+                            {eng.name}
                           </option>
                         ))}
-                      </optgroup>
-                    )}
-                  </select>
-                  {effectiveCloud && (
-                    <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[#2F3E4F] bg-[#182028] px-2.5 py-1.5 text-[10.5px] text-[#B8D4F5]">
-                      <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[#93C5FD]" />
-                      <span>
-                        {effectiveCloud.provider === 'custom'
-                          ? effectiveCloud.endpointUrl
-                            ? isNl
-                              ? `Eigen Secondant-server: ${effectiveCloud.endpointUrl}`
-                              : `Custom Secondant endpoint: ${effectiveCloud.endpointUrl}`
-                            : isNl
-                              ? 'Vul eerst een Endpoint URL in via Engine Beheer -> Cloud Engines.'
-                              : 'Configure an Endpoint URL in Engine Manager -> Cloud Engines first.'
-                          : engines.length > 0
-                            ? isNl
-                              ? 'Online opening- & eindspelcache. Buiten de cloud-cache neemt een lokale engine automatisch over.'
-                              : 'Online opening & endgame cloud DB. If a position leaves the cloud cache, a local engine seamlessly takes over.'
-                            : isNl
-                              ? 'Online opening- & eindspelcache. Voeg voor latere stellingen eventueel een lokale of eigen Cloud Engine toe.'
-                              : 'Online opening & endgame cloud DB. Add a local or custom Cloud Engine for uncached middlegames.'}
-                      </span>
+                      </select>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <select
+                          value={contenderBEloLimit === null ? 'full' : String(contenderBEloLimit)}
+                          onChange={(e) =>
+                            setContenderBEloLimit(
+                              e.target.value === 'full' ? null : Number(e.target.value)
+                            )
+                          }
+                          className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                        >
+                          <option value="full">{isNl ? 'Volle sterkte' : 'Full strength'}</option>
+                          {[1400, 1600, 1800, 2000, 2100, 2200, 2400, 2600].map((el) => (
+                            <option key={el} value={el}>
+                              {el} Elo
+                            </option>
+                          ))}
+                        </select>
+                        {isShamataEngine(contenderBEngineId) ? (
+                          <select
+                            value={contenderBStyle}
+                            onChange={(e) => setContenderBStyle(e.target.value)}
+                            className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                          >
+                            <option value="">{isNl ? 'Stijl: Standaard' : 'Style: Default'}</option>
+                            <option value="Solid">Solid</option>
+                            <option value="Balanced">Balanced</option>
+                            <option value="Aggressive">Aggressive</option>
+                            <option value="Tal">Tal</option>
+                          </select>
+                        ) : (
+                          <div className="flex items-center px-2 text-[10px] text-[#7E776E]">
+                            UCI Standaard
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                </>
-              )}
-            </div>
 
-            <div>
-              <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
-                {t(lang, 'yourColor')}
-              </label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { id: 'w' as const, label: t(lang, 'white') },
-                  { id: 'random' as const, label: t(lang, 'randomColor') },
-                  { id: 'b' as const, label: t(lang, 'black') },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    onClick={() => setColorChoice(opt.id)}
-                    className={`rounded border py-1.5 font-medium transition ${
-                      colorChoice === opt.id
-                        ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
-                        : 'border-[#2E2B28] bg-[#181715] text-[#9A938A] hover:text-[#ECE7DF]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    {/* Games, Time Mode & Opening */}
+                    <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                      <div className="grid grid-cols-2 gap-2">
+                        <div>
+                          <label className="mb-1 block text-[10.5px] text-[#9A938A]">
+                            {isNl ? 'Aantal partijen' : 'Number of games'}
+                          </label>
+                          <select
+                            value={matchTotalGames}
+                            onChange={(e) => setMatchTotalGames(Number(e.target.value))}
+                            className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
+                          >
+                            {[2, 4, 6, 10, 20].map((n) => (
+                              <option key={n} value={n}>
+                                {n} {isNl ? 'partijen' : 'games'}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[10.5px] text-[#9A938A]">
+                            {isNl ? 'Tijdmodus' : 'Time mode'}
+                          </label>
+                          <select
+                            value={matchTimeMode}
+                            onChange={(e) =>
+                              setMatchTimeMode(e.target.value as EngineMatchTimeMode)
+                            }
+                            className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
+                          >
+                            <option value="clock">
+                              {isNl ? 'Schaakklok (Inc)' : 'Chess Clock (Inc)'}
+                            </option>
+                            <option value="movetime">
+                              {isNl ? 'Vast per zet' : 'Fixed time / move'}
+                            </option>
+                          </select>
+                        </div>
+                      </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
-                  {t(lang, 'timeControl')}
-                </label>
-                <select
-                  value={timeId}
-                  onChange={(e) => setTimeId(e.target.value)}
-                  className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-                >
-                  {timeControls.map((tc) => (
-                    <option key={tc.id} value={tc.id}>
-                      {tc.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
-                  {t(lang, 'engineThinkTime')}
-                </label>
-                <select
-                  value={enginePace}
-                  onChange={(e) => setEnginePace(e.target.value as EnginePaceId)}
-                  className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-                >
-                  {enginePaces.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                      {matchTimeMode === 'clock' ? (
+                        <div>
+                          <label className="mb-1 block text-[10.5px] text-[#9A938A]">
+                            {isNl ? 'Match-klok' : 'Match clock'}
+                          </label>
+                          <select
+                            value={matchClockPreset}
+                            onChange={(e) => setMatchClockPreset(e.target.value)}
+                            className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
+                          >
+                            {matchClockPresets.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : (
+                        <div>
+                          <label className="mb-1 block text-[10.5px] text-[#9A938A]">
+                            {isNl ? 'Denktijd per zet' : 'Think time per move'}
+                          </label>
+                          <select
+                            value={matchMovetimeMs}
+                            onChange={(e) => setMatchMovetimeMs(Number(e.target.value))}
+                            className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
+                          >
+                            <option value={250}>0.25 sec (Ultra-fast)</option>
+                            <option value={500}>0.5 sec</option>
+                            <option value={1000}>1.0 sec</option>
+                            <option value={2000}>2.0 sec</option>
+                            <option value={3500}>3.5 sec</option>
+                          </select>
+                        </div>
+                      )}
 
-            <div className="rounded border border-[#2C2925] bg-[#181715] p-2.5">
-              <label className="flex cursor-pointer items-center justify-between">
-                <span className="text-[11.5px] font-medium text-[#D8D1C7]">
-                  {t(lang, 'limitStrengthLabel')}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={limitElo}
-                  onChange={(e) => setLimitElo(e.target.checked)}
-                  className="accent-[#C99A5B]"
-                />
-              </label>
-              {limitElo && (
-                <div className="mt-2">
-                  <div className="mb-1 flex justify-between font-mono text-[11px] text-[#C99A5B]">
-                    <span>{t(lang, 'targetRating')}</span>
-                    <span>{eloValue} Elo</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1350}
-                    max={2850}
-                    step={50}
-                    value={eloValue}
-                    onChange={(e) => setEloValue(Number(e.target.value))}
-                    className="w-full accent-[#C99A5B]"
-                  />
-                  <div className="mt-1 flex justify-between text-[10px] text-[#7E776E]">
-                    <span>Club (1350)</span>
-                    <span>Master (2200)</span>
-                    <span>GM (2850)</span>
-                  </div>
-                </div>
-              )}
-            </div>
+                      <div>
+                        <label className="mb-1 block text-[10.5px] text-[#9A938A]">
+                          {isNl ? 'Openingsbron' : 'Opening source'}
+                        </label>
+                        <select
+                          value={matchOpeningMode}
+                          onChange={(e) =>
+                            setMatchOpeningMode(e.target.value as EngineMatchOpeningMode)
+                          }
+                          className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
+                        >
+                          {hasOpeningBooks && (
+                            <option value="book">
+                              {isNl
+                                ? `Gepaard Polyglot-boek (${matchBookPlies} plies)`
+                                : `Paired Polyglot Book (${matchBookPlies} plies)`}
+                            </option>
+                          )}
+                          <option value="startpos">
+                            {isNl ? 'Standaard beginstelling' : 'Standard Start Position'}
+                          </option>
+                          <option value="current">
+                            {isNl ? 'Huidige bordstelling' : 'Current Board Position'}
+                          </option>
+                        </select>
+                        {matchOpeningMode === 'book' && (
+                          <div className="mt-1 flex items-center justify-between text-[10.5px] text-[#8E877E]">
+                            <span>{isNl ? 'Boekdiepte:' : 'Book depth:'}</span>
+                            <div className="flex gap-1">
+                              {[6, 8, 12].map((pl) => (
+                                <button
+                                  key={pl}
+                                  onClick={() => setMatchBookPlies(pl)}
+                                  className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+                                    matchBookPlies === pl
+                                      ? 'border-[#C99A5B] bg-[#2C251D] text-[#ECC48B]'
+                                      : 'border-[#2E2B28] bg-[#141312] text-[#9A938A]'
+                                  }`}
+                                >
+                                  {pl}p
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
 
-            <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-[#D8D1C7]">
-                  <span>{t(lang, 'playFromCurrentPos')}</span>
-                  {isProgressedPosition && (
-                    <span className="rounded bg-[#2E261B] px-1.5 py-0.5 text-[10px] font-medium text-[#E8BF84]">
-                      {currentTurn === 'w' ? t(lang, 'whiteToMoveLabel') : t(lang, 'blackToMoveLabel')}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10.5px] text-[#8E877E]">
-                  {isProgressedPosition ? t(lang, 'playFromCurrentPosHint') : t(lang, 'startingPositionLabel')}
-                </div>
+                    {/* Fairness & Adjudication Checkboxes */}
+                    <div className="space-y-1.5 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5 text-[11px]">
+                      <label className="flex cursor-pointer items-center justify-between">
+                        <span className="text-[#D8D1C7]">
+                          {isNl
+                            ? 'Wissel kleuren elke partij (gepaard)'
+                            : 'Alternate colors every game (paired)'}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={matchSwapColors}
+                          onChange={(e) => setMatchSwapColors(e.target.checked)}
+                          className="accent-[#C99A5B]"
+                        />
+                      </label>
+
+                      <label className="flex cursor-pointer items-center justify-between">
+                        <span className="text-[#D8D1C7]">
+                          {isNl
+                            ? `Gelijke Threads (${matchThreads}) & Hash (${matchHashMb} MB)`
+                            : `Equalize Threads (${matchThreads}) & Hash (${matchHashMb} MB)`}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={matchEqualizeHw}
+                          onChange={(e) => setMatchEqualizeHw(e.target.checked)}
+                          className="accent-[#C99A5B]"
+                        />
+                      </label>
+
+                      {matchEqualizeHw && (
+                        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                          <select
+                            value={matchThreads}
+                            onChange={(e) => setMatchThreads(Number(e.target.value))}
+                            className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[10.5px] text-[#CFC8BC]"
+                          >
+                            {[1, 2, 4].map((th) => (
+                              <option key={th} value={th}>
+                                {th} Thread{th > 1 ? 's' : ''}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={matchHashMb}
+                            onChange={(e) => setMatchHashMb(Number(e.target.value))}
+                            className="rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-[10.5px] text-[#CFC8BC]"
+                          >
+                            {[32, 64, 128, 256].map((mb) => (
+                              <option key={mb} value={mb}>
+                                {mb} MB Hash
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+
+                      <label className="flex cursor-pointer items-center justify-between">
+                        <span className="text-[#D8D1C7]">
+                          {isNl
+                            ? 'Remise- & opgave-adjudicatie (±7.50 / 0.10)'
+                            : 'Draw & resign adjudication (±7.50 / 0.10)'}
+                        </span>
+                        <input
+                          type="checkbox"
+                          checked={matchAdjudicateDraw && matchAdjudicateResign}
+                          onChange={(e) => {
+                            setMatchAdjudicateDraw(e.target.checked);
+                            setMatchAdjudicateResign(e.target.checked);
+                          }}
+                          className="accent-[#C99A5B]"
+                        />
+                      </label>
+                    </div>
+                  </>
+                )}
               </div>
-              <input
-                type="checkbox"
-                checked={fromCurrentPos}
-                onChange={(e) => setFromCurrentPos(e.target.checked)}
-                className="h-4 w-4 shrink-0 accent-[#C99A5B]"
-              />
-            </label>
-          </div>
+            )}
+          </>
         )}
       </div>
 
-      {/* Always-visible Sticky Action Footer during Setup */}
-      {!(playSession && playSession.active) && (
+      {/* Sticky Footer Action Button */}
+      {panelTab === 'sparring' && !(playSession && playSession.active) && (
         <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-3 py-2.5">
           <button
             disabled={!effectiveEngineId}
-            onClick={handleStart}
+            onClick={handleStartSparring}
             className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] shadow transition hover:bg-[#D6A86A] disabled:opacity-40"
           >
             <Play className="h-3.5 w-3.5" />
-            <span>{t(lang, 'startSparringBtn')}</span>
+            <span>
+              {effectiveRated
+                ? isNl
+                  ? 'Start Rated Sparring'
+                  : 'Start Rated Sparring'
+                : t(lang, 'startSparringBtn')}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {panelTab === 'match' && !engineMatch && (
+        <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-3 py-2.5">
+          <button
+            disabled={engines.length === 0}
+            onClick={handleStartMatch}
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] shadow transition hover:bg-[#D6A86A] disabled:opacity-40"
+          >
+            <Bot className="h-3.5 w-3.5" />
+            <span>{isNl ? 'Start Engine Match' : 'Start Engine Match'}</span>
           </button>
         </div>
       )}

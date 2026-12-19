@@ -1,53 +1,124 @@
-# Shamata — Comprehensive User Guide (English / International)
+# Shamata — Comprehensive User Guide (v1.2.0)
 
-Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation with a modular docking workbench and bundled **Shamata** UCI engine.
+Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen9_p26.nnue`).
 
-*(Note: This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
+*(This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
 
 ---
 
-## 1. Launching Shamata
-- **Standalone Windows Release:** Download the latest **`Shamata-*-win-x64.zip`** from GitHub Releases, extract it, and double-click **`Shamata.exe`** (includes the bundled Shamata UCI engine and **`gm2001.bin`** out of the box — no Node.js required).
-- **From Source:** Double-click **`Start Shamata.bat`** (auto-installs dependencies & builds on first run) or run `npm start`.
+## 1. Installation, First Run & Welcome Screen (Player Profile)
+- **Windows NSIS Installer (Recommended):** Download **`Shamata-Setup-<version>-win-x64.exe`** from GitHub Releases. Enables native **`.pgn` file association** (double-click `.pgn` files to open directly in Shamata), Start Menu/Desktop shortcuts, and silent in-app updates.
+- **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen9_p26.nnue`), and opening book (`gm2001.bin`).
+- **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
+- **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the logo, **What’s New in v1.2.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**), and your **Player Profile**:
+    - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
+    - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
+  - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
 
-## 2. The Modular Workbench & Presets
-Every tool in Shamata lives in a dockable panel. Drag any tab to split panels side-by-side, stack them into tabbed groups, or resize edges freely.
+---
+
+## 2. The Modular Workbench, Presets & Navigation
+Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely.
 - **Deep Analysis:** Central chessboard + evaluation bar, clickable evaluation graph below, Multi-Engine UCI studio top-right, Variation Tree & Database bottom-right.
-- **Broadcast Studio:** Built for analysts and tournament commentators: Chessboard & Evaluation Graph on the left, **Shamata Studio** (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options) + **Multi-Engine UCI** top-right, and **Move Story** (*Verhaal achter de Zet*) alongside Move Tree & Database bottom-right.
-- **Focus:** Maximized chessboard with only the Move Tree alongside.
-- **Openings & DB:** Local PGN Database, Pawn Structure Explorer, Live FIDE Masters Book, My Games Library, and Repertoire Drills.
-- **Play & Spar:** Live chess clocks, calibrated UCI or Cloud sparring opponent, Hint, Move Now, and 1-click Post-Mortem.
-- **Save Custom Layout:** Arrange panels however you like, then click **`Workspace → Save Current Layout`**.
-- **Command Palette (`Ctrl+K`):** Search and trigger any action, preset, theme, or analysis mode without touching the mouse.
+- **Broadcast Studio:** Chessboard & Evaluation Graph on the left, **Shamata Studio** (Sharpness, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, collapsible UCI Options drawer) + **Multi-Engine UCI** top-right, and **Move Story** (*Verhaal achter de Zet*) alongside Move Tree & Database bottom-right.
+- **Focus:** Maximized chessboard alongside Move Tree & Notation.
+- **Openings & DB:** Local SHDB v3 Database, Pawn Structure Explorer, Live FIDE Masters Book, My Games Library, and Repertoire Drills.
+- **Play & Spar + Engine Match:** Adaptive Player Elo (`shamata.ratingLedger.v1`), Blunder Coach, live increment clocks, and **Engine vs. Engine Match Studio** with paired Polyglot openings, ΔElo ± error & LOS %.
+- **Lichess Bot Studio:** Dedicated online Lichess BOT cockpit with OS-encrypted `safeStorage` token vault, live NDJSON event/game streams, challenge filters, presets, and real-time board sync.
+- **Custom Layouts:** Arrange panels freely and save via **`Workspace → Save Current Layout`**.
+- **Command Palette (`Ctrl+K`):** Search and run any command, preset, modal, theme, or language toggle from the keyboard.
+- **Universal `Escape` Closing:** Pressing **`Escape`** cleanly closes any open modal (Welcome, Update, Theme Studio, Download Hub, Opponent Prep, Horizon Minimax, Help Manual, Database Browser, Engine Manager, Board Setup, Command Palette) and blocks background board shortcuts while a modal is active.
+
+---
 
 ## 3. Chessboard, Themes, Textures & Visual Annotations
-- **Move pieces** by smooth centered drag-and-drop (with a golden landing ring) or click-to-move.
-- **Top-3 Engine Arrows:** The primary active engine draws its **Top 3 candidate moves** (`1`, `2`, `3`) directly on the board.
-- **Right-click** a square to highlight it; **right-click drag** from square A to B to draw custom analysis arrows (saved per move node).
-- **4 Studio Environments & Dynamic Accents:** Choose between **Dark Warm**, **Dark Cool (Midnight)**, **Light Warm (Parchment)**, and **Light Cool (Porcelain)** — accent colors harmonize automatically with your board and studio environment.
-- **10 Board Themes, 5 Piece Sets & Square Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Newspaper Print* (B&W hatching), *DGT Rosewood*, *Warm Walnut*, *Nordic Ice*, **Woodgrain & Relief**, **Polished Marble**, and custom color pickers.
-- **Studio Sound:** ChessBase-style move, capture, castle, check, promotion, and game-end sounds (toggle via **`Board → Studio Sound`**).
+- **Centered Drag & Drop / Click-to-Move:** Grabbing a piece centers it under your cursor with legal destination indicators and a clean pawn promotion dialog.
+- **Top-3 Engine Arrows:** The primary active engine draws its Top 3 candidate moves (`1`, `2`, `3`) directly on the board.
+- **Custom Shapes:** Right-click a square to toggle an amber highlight ring; right-click drag from square A to B to draw analysis arrows (saved per move node).
+- **4 Studio Environments & Dynamic Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Light Studio (Warm Parchment)**, and **Light Studio (Cool Porcelain)**.
+- **10 Board Themes (incl. Custom Studio), 5 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, and **Newspaper** textures plus live color pickers.
+- **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
 
-## 4. Shamata Engine, Move Story & Multi-Engine UCI
-Shamata comes bundled with the **Shamata** UCI engine (`shamata.exe`) and **`gm2001.bin`**, and also supports Stockfish, Leela Chess Zero (Lc0), and any local or cloud UCI engine:
-- **Shamata Studio & Move Story:** Enable **`HumanMode`** and **`BroadcastJson`** (enabled automatically in **`Workspace → Shamata Studio`**) to view live **Sharpness (0–100)**, **Objective WDL vs. Human Practical WDL**, **Engine Move vs. Human Move**, **Top-3 Candidate Moves** (with Risk, DepthJump, OppGap, and *Computer Move* badges), plus a plain-language explanation in the **Move Story** panel.
-- **Shamata UCI Options & Quick Presets:** Inside the collapsible **UCI Options** drawer in Shamata Studio, adjust `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, `TimePressure` (0–100%), or apply the **Tournament / Sparring / Studio Analysis** presets.
-- **Engine Disagreement & Reasoning:** When two active engines disagree on the best move or diverge by ≥0.40 pawns, Shamata highlights the disagreement and explains *why* (e.g., classical calculation vs. neural positional evaluation, search depth difference, or high sharpness).
-- **Open-Source Download Hub (`File → Open-Source Download Hub...`):** 1-click download and auto-install for free TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, 9 Polyglot `.bin` books, and 9 free open-source UCI engines.
+---
 
-## 5. Shamata Horizon Minimax (Auto-Tree Explorer)
-Click **`Horizon Minimax`** (or **`Analysis → Horizon Minimax`**) to expand top candidate moves, analyze sharpest opponent replies across multiple layers, detect evaluation swings, back-propagate evaluations via **Minimax**, and insert the explored tree directly into your Move Tree.
+## 4. Shamata-NNUE, Broadcast Studio, Move Story & Multi-Engine UCI
+Shamata bundles **`Shamata NNUE 0.1.0`** (`resources/engines/shamata.exe`), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen9_p26.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
+- **Live Status & Mate Scores:** Active engines display a crisp **`• LIVE`** badge alongside depth and NPS. Forced mate scores from `SHAMATA_JSON` (`|cp| >= 28000`) format cleanly as **`+M1` / `-M1`**.
+- **Shamata Studio & Move Story:** Enable `HumanMode` and `BroadcastJson` (on automatically in **Broadcast Studio**) to inspect **Sharpness (0–100)**, **Objective vs. Human Practical WDL**, **Engine vs. Human Move**, **Top-3 Candidate Moves** (*Risk*, *ΔDepth*, *OppGap*, *Fragility*, *Volatility*, *Computer Move* badges), **Raw engine log**, and readable commentary in **Move Story**.
+- **UCI Options Drawer & Quick Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
+- **Engine Disagreement & Cloud Engines:** Highlights tactical/positional disagreements between engines (≥0.40 pawns) and supports **Lichess Cloud**, **ChessDB**, and **Syzygy 7-Man Tablebases** with offline local fallback.
+- **Download Hub (`File → Download Hub...`):** 1-click installer for TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, Polyglot `.bin` books, and open-source UCI engines (architecture-aware for Windows x64 / arm64).
 
-## 6. Position X-Ray (`X`), Blind Calculation (`B`) & Threat (`T`)
-- **Position X-Ray (`X`):** Zero-latency bitboard telemetry showing square control, hanging/overloaded pieces, and strategic summary.
-- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, and engine scores while engines keep thinking silently.
-- **Threat Analysis (`T`):** Null-move search revealing the opponent's immediate threat with a dashed crimson arrow.
+---
 
-## 7. Move Tree, Persistent SHDB v3 Database, Scouting & Repertoire
-- Create unlimited nested variations, annotate with NAG glyphs (`!!`, `!`, `!?`, `?!`, `?`, `??`, etc.), toggle 2-column Grandmaster Scoresheet, and run **Quick / Deep Review** in the Evaluation Graph.
-- **SHDB v3 Disk-Backed Database:** Import large PGN collections in background workers, browse with infinite scroll in **DB Browser**, search by exact position or **Pawn Structure**, generate **Opponent Scouting Profiles**, and export printable **PDF Dossiers**.
-- **Repertoire Studio & SRS Drill:** Manage White/Black chapters, drill lines with full prefix context, train random opponent sidelines from move 1, and scan databases for novelties.
+## 5. Horizon Minimax, X-Ray (`X`), Blindfold (`B`) & Threat (`T`)
+- **Horizon Minimax (`Analysis → Horizon Minimax`):** Rebuilt recursive N-ply minimax explorer (`2/3/4 ply`) with warm persistent NNUE workers, instant cancellation, terminal mate/stalemate/draw detection, per-candidate multi-engine consensus, `forbidden` move exclusion on *Deepen Further*, clickable ply-by-ply preview stepping, `.shamata-horizon.json` save/resume, and **1-click PDF Dossier export**.
+- **Position X-Ray (`X`):** Zero-latency bitboard telemetry (passed pawns, isolated pawns, open files, center & space control, hanging pieces).
+- **Blind Calculation Mode (`B`):** Hides evaluation bar, arrows, and engine scores while engines keep computing silently.
+- **Threat Analysis (`T`):** Null-move search revealing the opponent's immediate threat with a dashed arrow.
 
-## 8. Play & Sparring + Language Switching (`EN / NL`)
-- Play against any local UCI engine (or **Cloud Engine** with local fallback) with Elo limits, clocks, Hint, Takeback, Move Now, **Spar from Current Position**, and 1-click **Post-Mortem**.
-- Switch instantaneously between **English** and **Nederlands** via **`Help → Language / Taal`** (or **`Ctrl+K`**).
+---
+
+## 6. SHDB v3 Database Browser, Polyglot Books, Scouting & Repertoire
+- **SHDB v3 Disk-Backed Database (`Ctrl+D`):**
+  - Import large PGN archives in background workers without UI freezes.
+  - Shows a clear background indexing spinner when searching by exact position or pawn structure during Stage 2 indexing.
+  - Clean, unclipped **`ECO (e.g. B90)`** filter, material/endgame pattern filters, infinite virtual scroll, live mini-board preview, and a **1-click `Show all ... games` reset button** on empty filter results.
+- **Polyglot Opening Books:** Bundled `gm2001.bin` (30,416 entries) plus support for adding custom `.bin` books.
+- **Opponent Scouting & PDF Dossiers:** Generate opening/vulnerability profiles for any player and export printable **A4 PDF Dossiers**.
+- **Repertoire Studio & SRS Drill:** Manage White/Black chapters, merge PGNs, drill lines with full prefix move-tree context, train random sidelines from move 1, and scan databases for novelties and deviations.
+
+---
+
+## 7. Adaptive Sparring, Blunder Coach, Engine Matches & Lichess Bot Studio
+- **Adaptive Player Elo & Rating Dossier:** Enable **Rated Game** in *Play & Spar* to calculate your official Player Elo after completed games (≥ 8 plies, FIDE 400-pt cap, dynamic K-factor `40 / 24 / 20 / 10`). Using Hint or Takeback automatically converts the game to Unrated. Click **Dossier** to view your SVG Elo curve, W/D/L history, starting Elo calibration, and automatic PGN profile sync.
+- **Adaptive Engine Strength & Blunder Coach:** In **Adaptive** mode, the engine automatically matches your calculated Elo (`-75 Mild`, `0 Equal`, `+75 Stretch`). In Unrated training games, **Blunder Coach** intercepts mistakes (`≥ 1.2`) or blunders (`≥ 2.2`) so you can take back immediately.
+- **Engine Match Studio:** Pit any two local UCI engines or styles against each other across paired Polyglot book lines, chess clocks or fixed movetime, equalized Threads/Hash, draw/resign adjudication, live scoreboard (`ΔElo ± err`, `LOS %`), and multi-game `.PGN` + `.PDF` export.
+- **Variation Navigation & Vector-SVG PDF Reports:** Pressing `→` at a fork opens an inline **Variation Picker** (`↑/↓ + Enter` or `1–9`); `Backspace` returns to the variation split; right-click any move for NAGs, comments, *Make new mainline*, *Horizon*, or *Spar from here*. All PDF exports (Game Analysis, Repertoire Workbook, Opponent Scouting, Horizon Dossier, Engine Match) render pure vector-SVG chess pieces with Shamata letterhead via a temp-file Electron pipeline (no 2 MB URL limit).
+- **Lichess Bot Studio (`Workspace → Lichess Bot Studio`):** Connect a Lichess `BOT` token (encrypted via Electron `safeStorage`), configure *Safe / Club / Competitive / Bullet-Turbo* presets, Polyglot book, `Move Overhead`, and challenge filters, challenge players or Lichess Stockfish AI, and watch live bot games on the main board.
+
+---
+
+## 8. Hardened PGN / FEN Import & Export
+- **Supported Import Flows:** `Ctrl+O` / `File → Open PGN File...`, **drag-and-drop** any `.pgn`/`.txt` onto the main window, **double-click `.pgn`** in Windows Explorer (single-instance lock + `second-instance` CLI handling with `workingDirectory`), or **`Ctrl+V`** paste directly from clipboard.
+- **Edge-Case Hardening:**
+  - Automatically strips UTF-8 BOM (`\uFEFF`) from Notepad and external PGN exports and handles CRLF line endings.
+  - Detects direct FEN strings cleanly before multi-game PGN parsing.
+  - Multi-game PGNs up to 250 games load into the quick switcher dropdown; larger collections display a clear notice pointing to **`+ PGN DB`**.
+  - Files larger than 25 MB are safely routed to the SHDB v3 Database Browser.
+- **Export Hardening (`Ctrl+S` & Copy PGN):**
+  - Guarantees valid Seven Tag Roster headers (`Event`, `Site`, `Date`, `Round`, `White`, `Black`, `Result: "*"` fallback) and `[SetUp "1"]` + `[FEN "..."]` for non-initial positions.
+  - Automatically applies your player profile defaults when enabled.
+  - Sanitizes Windows filenames (preventing invalid `?-?.pgn` or illegal characters).
+  - Real clipboard success/error feedback for **Copy PGN** and **Copy FEN**.
+
+---
+
+## 9. In-App Auto-Updater & Windows `.pgn` Settings
+- **Auto-Updater (`Help → Check for Updates`):** Automatically detects whether you are running the **NSIS installed build** (downloads `Shamata-Setup-<ver>-win-x64.exe` and installs silently via `/S /D=...`) or the **portable ZIP build** (downloads `Shamata-<ver>-win-x64.zip`, verifies directory writability, extracts with `.NET ZipFile`, replaces safely via `robocopy`, and relaunches).
+- **Diagnostics Log:** Both PowerShell installer/copy errors and pre-PowerShell Node errors are logged to **`%TEMP%\shamata-update-last.log`**.
+- **Default `.pgn` App Shortcut:** Click **`File → Set as Default .pgn Opener...`** to jump directly to Windows Default Apps (`ms-settings:defaultapps`).
+
+---
+
+## 10. Keyboard Shortcuts
+
+| Shortcut / Gesture | Action |
+| --- | --- |
+| `←` / `→` | Step backward / forward (opens inline Variation Picker `1–9` at forks) |
+| `↑` / `↓` | Switch variations / navigate Variation Picker |
+| `Backspace` | Jump back to variation split point |
+| `Home` / `End` | Jump to start / end of active line |
+| `Space` | Start / pause engine analysis |
+| `T` | Toggle Null-Move Threat arrow |
+| `X` | Toggle Strategic X-Ray overlay |
+| `B` | Toggle Blindfold Calculation mode |
+| `F` | Flip chessboard |
+| `Esc` | Close active modal / menu cleanly |
+| `Ctrl+K` / `Cmd+K` | Open Command Palette |
+| `Ctrl+D` | Open Database Browser |
+| `Ctrl+O` / `Ctrl+S` | Open / Save `.pgn` file |
+| `Ctrl+V` | Paste FEN or PGN from clipboard |
+| `F1` | Open Comprehensive User Guide |
+| Right-Click / Drag | Highlight square / draw analysis arrow |

@@ -272,6 +272,11 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
   const [chapterNotes, setChapterNotes] = useState('');
   const [showHint, setShowHint] = useState(false);
 
+  // Automatically hide hint whenever advancing to the next drill card / position
+  useEffect(() => {
+    setShowHint(false);
+  }, [activeDrill?.chapterId, activeDrill?.solvedMoves, activeDrill?.currentPathSan]);
+
   // Live FIDE Masters Explorer state (cached by FEN)
   const [mastersData, setMastersData] = useState<MastersApiResponse | null>(null);
   const [mastersLoading, setMastersLoading] = useState(false);
@@ -1283,7 +1288,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               </p>
 
               {activeDrill.currentPathSan && (
-                <div className="mt-1 truncate font-mono text-[10.5px] text-[#9A938A]">
+                <div className="mt-1 break-words font-mono text-[10.5px] leading-snug text-[#9A938A]">
                   {activeDrill.currentPathSan}
                 </div>
               )}

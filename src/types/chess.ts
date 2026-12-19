@@ -1,5 +1,72 @@
 export type LanguageId = 'en' | 'nl';
 export type UiThemeId = 'dark' | 'dark_cool' | 'light' | 'light_cool';
+
+export type FideTitleId = '' | 'GM' | 'IM' | 'FM' | 'CM' | 'WGM' | 'WIM' | 'WFM' | 'WCM';
+
+export interface UserPlayerProfile {
+  playerName: string;
+  elo: string;
+  title: FideTitleId;
+  defaultSite: string;
+  club: string;
+  autoApplyToPgn: boolean;
+  syncSparringElo?: boolean;
+  completedOnboarding: boolean;
+  lastSeenVersion: string;
+}
+
+export type PlayWorkerSlot = 'sparring' | 'match_a' | 'match_b' | `lichess_bot_${string}`;
+
+export interface PlayClockSpec {
+  wtimeMs: number;
+  btimeMs: number;
+  wincMs: number;
+  bincMs: number;
+}
+
+export type SparringEloMode = 'adaptive' | 'manual' | 'full';
+export type AdaptiveEloOffset = -75 | 0 | 75;
+export type BlunderCoachSensitivity = 'off' | 'mistakes' | 'blunders';
+
+export interface RatingHistoryEntry {
+  id: string;
+  timestamp: number;
+  opponentName: string;
+  opponentElo: number;
+  playerColor: PieceColor;
+  result: 'win' | 'draw' | 'loss';
+  eloBefore: number;
+  eloAfter: number;
+  delta: number;
+  kFactor: number;
+  plies: number;
+}
+
+export interface PlayerRatingLedger {
+  currentElo: number;
+  peakElo: number;
+  ratedGamesCount: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  whiteWins: number;
+  whiteDraws: number;
+  whiteLosses: number;
+  blackWins: number;
+  blackDraws: number;
+  blackLosses: number;
+  streak: number;
+  history: RatingHistoryEntry[];
+}
+
+export interface PendingCoachAlert {
+  playerMoveSan: string;
+  evalBeforeCp: number;
+  evalAfterCp: number;
+  dropCp: number;
+  engineReplyMoveUci: string;
+  bestHintSan?: string;
+}
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
 export type PieceSetId = 'atelier' | 'staunty' | 'tournament' | 'royal_wood' | 'custom_tint';
@@ -28,7 +95,13 @@ export interface CustomThemeConfig {
   accentColor: string;
   texture?: BoardTextureId;
 }
-export type WorkspacePresetId = 'analysis' | 'studio' | 'focus' | 'preparation' | 'play';
+export type WorkspacePresetId =
+  | 'analysis'
+  | 'studio'
+  | 'focus'
+  | 'preparation'
+  | 'play'
+  | 'lichess-bot';
 export type EnginePaceId = 'fast' | 'normal' | 'deep' | 'clock';
 
 export interface UciOptionDescriptor {
@@ -101,8 +174,12 @@ export interface ShamataStudioCandidate {
   obj_cp: number;
   practical_cp: number;
   risk: number;
+  fragility?: number;
+  volatility_cp?: number;
   depth_jump: number;
+  own_gap?: number;
   opp_gap: number;
+  root_nodes?: number;
   computer_move: boolean;
   reason?: string;
 }
@@ -116,8 +193,10 @@ export interface ShamataStudioReport {
   human_wdl: [number, number, number];
   engine_move: string;
   human_move: string;
+  human_mode?: boolean;
   style?: string;
   time_pressure?: number;
+  eval_net?: string;
   candidates: ShamataStudioCandidate[];
 }
 
@@ -265,6 +344,11 @@ export interface PlayConfig {
   startFromCurrentPosition: boolean;
   timeControl: { label: string; initialSec: number; incrementSec: number } | null;
   eloLimit: number | null;
+  eloMode?: SparringEloMode;
+  adaptiveOffset?: AdaptiveEloOffset;
+  rated?: boolean;
+  unratedReason?: string;
+  coachSensitivity?: BlunderCoachSensitivity;
   enginePace: EnginePaceId;
 }
 
@@ -280,6 +364,21 @@ export interface PlaySession {
   whiteTimeMs: number;
   blackTimeMs: number;
   eloLimit: number | null;
+  appliedOpponentElo?: number | null;
+  eloMode?: SparringEloMode;
+  adaptiveOffset?: AdaptiveEloOffset;
+  rated?: boolean;
+  unratedReason?: string;
+  ratingChange?: {
+    before: number;
+    after: number;
+    delta: number;
+    kFactor: number;
+    provisional: boolean;
+  };
+  coachSensitivity?: BlunderCoachSensitivity;
+  lastEvalWhiteCp?: number | null;
+  pendingCoachAlert?: PendingCoachAlert | null;
   enginePace: EnginePaceId;
   status: 'playing' | 'checkmate' | 'stalemate' | 'draw' | 'timeout' | 'resigned';
   winner?: PieceColor | 'draw';
@@ -486,6 +585,198 @@ export interface CloudEngineConfig {
   apiKey?: string;
 }
 
+export type LichessBotPresetId = 'safe' | 'club' | 'competitive' | 'bullet_turbo';
+
+export type LichessDeclineReason =
+  | 'generic'
+  | 'later'
+  | 'tooFast'
+  | 'tooSlow'
+  | 'timeControl'
+  | 'rated'
+  | 'casual'
+  | 'standard'
+  | 'variant'
+  | 'noBot'
+  | 'onlyBot';
+
+export type LichessSpeedId =
+  | 'ultraBullet'
+  | 'bullet'
+  | 'blitz'
+  | 'rapid'
+  | 'classical'
+  | 'correspondence';
+
+export interface LichessBotConfig {
+  preset: LichessBotPresetId;
+  autoConnect: boolean;
+  maxConcurrentGames: number;
+  // Engine & Strength
+  engineId: string;
+  enginePath: string;
+  engineName: string;
+  threads: number;
+  hashMb: number;
+  moveOverheadMs: number;
+  ponder: boolean;
+  syzygyPath: string;
+  eloLimit: number | null;
+  shamataStyle: string;
+  customOptions: Record<string, string | number | boolean>;
+  usePolyglotBook: boolean;
+  bookMaxPlies: number;
+  bookPickMode: 'best' | 'weighted';
+  // Challenge Filters
+  ratedMode: 'both' | 'rated' | 'casual';
+  allowedSpeeds: Record<LichessSpeedId, boolean>;
+  minInitialSec: number;
+  maxInitialSec: number;
+  minIncrementSec: number;
+  maxIncrementSec: number;
+  allowChess960: boolean;
+  allowHumans: boolean;
+  allowBots: boolean;
+  minOpponentRating: number;
+  maxOpponentRating: number;
+  whitelist: string[];
+  blacklist: string[];
+  maxGamesPerOpponentPerHour: number;
+  autoAcceptChallenges: boolean;
+  // Auto-Match (matchmaking against online Lichess bots)
+  autoMatchEnabled?: boolean;
+  autoMatchIntervalSec?: number;
+  autoMatchClock?: string;
+  autoMatchRated?: boolean;
+  autoMatchRatingDelta?: number;
+  // Behavior, Chat & Safety
+  greetingChat: string;
+  goodbyeChat: string;
+  autoResignCp: number | null;
+  autoResignPlies: number;
+  autoDrawOfferCp: number | null;
+  autoDrawMinPlies: number;
+}
+
+export interface LichessPerfStat {
+  games: number;
+  rating: number;
+  rd?: number;
+  prog?: number;
+  prov?: boolean;
+}
+
+export interface LichessAccountInfo {
+  id: string;
+  username: string;
+  title: string;
+  isBotAccount: boolean;
+  url: string;
+  online?: boolean;
+  totalGames: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  perfs: Partial<Record<LichessSpeedId | 'chess960', LichessPerfStat>>;
+  fetchedAt: number;
+}
+
+export interface LichessChallengeItem {
+  id: string;
+  direction: 'in' | 'out';
+  challengerName: string;
+  challengerTitle?: string;
+  challengerRating: number | null;
+  challengerProvisional?: boolean;
+  isChallengerBot: boolean;
+  variantKey: string;
+  rated: boolean;
+  speed: string;
+  initialSec: number | null;
+  incrementSec: number | null;
+  color: 'white' | 'black' | 'random';
+  receivedAt: number;
+  filterVerdict?: {
+    accept: boolean;
+    declineReason?: LichessDeclineReason;
+    explanation: string;
+  };
+}
+
+export interface LichessLiveGameState {
+  gameId: string;
+  rated: boolean;
+  variantKey: string;
+  speed: string;
+  botColor: PieceColor;
+  opponentName: string;
+  opponentTitle?: string;
+  opponentRating: number | null;
+  initialFen: string;
+  currentFen: string;
+  uciMoves: string[];
+  lastMoveSan: string;
+  wtimeMs: number;
+  btimeMs: number;
+  wincMs: number;
+  bincMs: number;
+  status: string;
+  winner?: 'white' | 'black';
+  engineThinking: boolean;
+  lastEvalWhiteCp: number | null;
+  lastDepth: number;
+  lastNps: number;
+  bookMoveUsed?: boolean;
+  chatMessages: Array<{ sender: string; text: string; room: string; ts: number }>;
+  startedAt: number;
+}
+
+export interface LichessCompletedGameRecord {
+  gameId: string;
+  finishedAt: number;
+  botColor: PieceColor;
+  opponentName: string;
+  opponentRating: number | null;
+  rated: boolean;
+  speed: string;
+  result: '1-0' | '0-1' | '1/2-1/2' | '*';
+  botOutcome: 'win' | 'draw' | 'loss' | 'aborted';
+  status: string;
+  plies: number;
+  pgn: string;
+}
+
+export interface LichessBotLogEntry {
+  id: string;
+  timestamp: number;
+  level: 'info' | 'warn' | 'error' | 'game';
+  category: 'auth' | 'stream' | 'challenge' | 'engine' | 'game';
+  message: string;
+}
+
+export interface LichessBotSnapshot {
+  hasSavedToken: boolean;
+  encryptionAvailable: boolean;
+  connectionStatus: 'disconnected' | 'connecting' | 'online' | 'reconnecting' | 'error';
+  pauseNewChallenges: boolean;
+  lastError: string | null;
+  account: LichessAccountInfo | null;
+  config: LichessBotConfig;
+  activeGames: LichessLiveGameState[];
+  pendingChallenges: LichessChallengeItem[];
+  recentGames: LichessCompletedGameRecord[];
+  logs: LichessBotLogEntry[];
+}
+
+export interface HardwareProfile {
+  platform: string;
+  arch: string;
+  cpuModel: string;
+  logicalCores: number;
+  totalRamMb: number;
+  freeRamMb: number;
+}
+
 export interface ShamataElectronAPI {
   discoverEngines: (customDir?: string) => Promise<DiscoveredEngine[]>;
   selectEngineExecutable: () => Promise<DiscoveredEngine | null>;
@@ -501,6 +792,7 @@ export interface ShamataElectronAPI {
   }) => Promise<void>;
   stopAnalysis: () => Promise<void>;
   playEngineMove: (payload: {
+    workerSlot?: PlayWorkerSlot;
     sessionId: string;
     engineId: string;
     enginePath: string;
@@ -508,6 +800,10 @@ export interface ShamataElectronAPI {
     uciMoves: string[];
     fen: string;
     movetimeMs: number;
+    clock?: PlayClockSpec | null;
+    threads?: number;
+    hash?: number;
+    syzygyPath?: string;
     eloLimit?: number | null;
     customOptions?: Record<string, string | number | boolean>;
     isNewGame?: boolean;
@@ -515,24 +811,35 @@ export interface ShamataElectronAPI {
     bestMove: string | null;
     scoreCp: number | null;
     scoreMate: number | null;
+    depth?: number;
+    nodes?: number;
+    nps?: number;
+    pvUci?: string[];
+    elapsedMs?: number;
+    appliedElo?: number | null;
     canceled?: boolean;
     error?: string;
   }>;
-  forcePlayMoveNow: () => Promise<void>;
-  cancelPlayMove: () => Promise<void>;
-  disposePlayEngine: () => Promise<void>;
+  forcePlayMoveNow: (slot?: PlayWorkerSlot) => Promise<void>;
+  cancelPlayMove: (slot?: PlayWorkerSlot) => Promise<void>;
+  disposePlayEngine: (slot?: PlayWorkerSlot) => Promise<void>;
   requestHintMove: (payload: {
     enginePath: string;
     fen: string;
     movetimeMs?: number;
   }) => Promise<{ bestMove: string | null; scoreCp: number | null; scoreMate: number | null }>;
   evaluatePositionTopLines: (payload: {
+    engineId?: string;
     enginePath: string;
     fen: string;
     multiPv: number;
     movetimeMs: number;
+    threads?: number;
+    hash?: number;
     syzygyPath?: string;
+    customOptions?: Record<string, string | number | boolean>;
   }) => Promise<HorizonCandidateLine[]>;
+  cancelHorizonEvaluation: () => Promise<void>;
   runBatchGameReview: (payload: {
     enginePath: string;
     items: BatchEvalRequestItem[];
@@ -544,6 +851,11 @@ export interface ShamataElectronAPI {
     callback: (progress: { completed: number; total: number }) => void
   ) => () => void;
   openPgnFile: () => Promise<{ fileName: string; content: string; tooLarge?: boolean } | null>;
+  readPgnByPath: (filePath: string) => Promise<{ fileName: string; content: string; tooLarge?: boolean; error?: string } | null>;
+  consumePendingPgn: () => Promise<string | null>;
+  onOpenPgnPath: (callback: (filePath: string) => void) => () => void;
+  openDefaultAppsSettings: () => Promise<boolean>;
+  getHardwareProfile: () => Promise<HardwareProfile>;
   savePgnFile: (payload: { defaultName: string; content: string }) => Promise<SavePgnResult>;
   exportPdf: (payload: { defaultName: string; htmlContent: string }) => Promise<SavePgnResult>;
   hubFetchCatalog: () => Promise<{
@@ -667,6 +979,7 @@ export interface ShamataElectronAPI {
     downloadUrl: string | null;
     assetName: string | null;
     assetSize: number | null;
+    assetType?: 'nsis' | 'zip' | null;
     htmlUrl: string;
     isPackaged: boolean;
     platformSupported: boolean;
@@ -684,4 +997,51 @@ export interface ShamataElectronAPI {
       message: string;
     }) => void
   ) => () => void;
+  lichessBotGetSnapshot: () => Promise<LichessBotSnapshot>;
+  lichessBotSaveToken: (token: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    account?: LichessAccountInfo | null;
+  }>;
+  lichessBotClearToken: () => Promise<LichessBotSnapshot>;
+  lichessBotVerifyAccount: () => Promise<{
+    ok: boolean;
+    error?: string;
+    account?: LichessAccountInfo | null;
+  }>;
+  lichessBotUpgradeAccount: () => Promise<{
+    ok: boolean;
+    error?: string;
+    account?: LichessAccountInfo | null;
+  }>;
+  lichessBotUpdateConfig: (patch: Partial<LichessBotConfig>) => Promise<LichessBotSnapshot>;
+  lichessBotConnect: () => Promise<{ ok: boolean; error?: string }>;
+  lichessBotDisconnect: () => Promise<LichessBotSnapshot>;
+  lichessBotSetPauseChallenges: (paused: boolean) => Promise<LichessBotSnapshot>;
+  lichessBotRespondChallenge: (payload: {
+    challengeId: string;
+    accept: boolean;
+    reason?: LichessDeclineReason;
+  }) => Promise<{ ok: boolean; error?: string }>;
+  lichessBotCreateChallenge: (payload: {
+    username: string;
+    rated: boolean;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  lichessBotChallengeAi: (payload: {
+    level: number;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  lichessBotAbortOrResign: (gameId: string) => Promise<{ ok: boolean; error?: string }>;
+  lichessBotSendChat: (payload: {
+    gameId: string;
+    text: string;
+    room?: 'player' | 'spectator';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  lichessBotClearLogs: () => Promise<LichessBotSnapshot>;
+  onLichessBotUpdate: (callback: (snapshot: LichessBotSnapshot) => void) => () => void;
 }

@@ -45,6 +45,7 @@ interface MultiEnginePanelProps {
   horizonRunning: boolean;
   horizonStatus: string | null;
   horizonBranches: HorizonBranchResult[];
+  horizonAutoInserted?: boolean;
   flipped: boolean;
   pieceSet: PieceSetId;
   boardTheme: BoardThemeId;
@@ -78,6 +79,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
   horizonRunning,
   horizonStatus,
   horizonBranches,
+  horizonAutoInserted = true,
   flipped,
   pieceSet,
   boardTheme,
@@ -316,7 +318,9 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 <Network className="h-3.5 w-3.5" />
                 <span>{t(lang, 'horizonSummaryTitle')}</span>
               </button>
-              <span className="text-[10px] text-[#A99B89]">{t(lang, 'addedToTree')}</span>
+              {horizonAutoInserted && (
+                <span className="text-[10px] text-[#A99B89]">{t(lang, 'addedToTree')}</span>
+              )}
             </div>
             <div className="space-y-1">
               {horizonBranches.map((br) => (
@@ -398,7 +402,13 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                           : config.name}
                     </span>
                     {config.enabled && state.status === 'analyzing' && (
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C99A5B]" />
+                      <span
+                        title={lang === 'nl' ? 'Live analyse' : 'Live analysis'}
+                        className="inline-flex shrink-0 items-center gap-1 rounded bg-[#C99A5B]/15 px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wider text-[#EBC288] uppercase"
+                      >
+                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#C99A5B]" />
+                        LIVE
+                      </span>
                     )}
                   </div>
 

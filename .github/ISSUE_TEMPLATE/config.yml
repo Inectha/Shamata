@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 User Guide (Documentation)
+    url: https://github.com/Inectha/Shamata/blob/main/USER_GUIDE.md
+    about: Complete walkthrough of every Shamata studio module, shortcut, and feature.
+  - name: ⬇ Download Latest Windows Release
+    url: https://github.com/Inectha/Shamata/releases/latest
+    about: Always grab the latest Shamata Setup installer or portable ZIP here.

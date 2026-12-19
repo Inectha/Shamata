@@ -1544,4 +1544,530 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
 
     expect(prettifyEngineName('shamata.exe')).toBe('Shamata');
   });
+
+  it('auditeert en valideert alle PGN/FEN import- en export-edgecases (BOM, CRLF, FEN, ontbrekende headers, geneste varianten)', () => {
+    // 1. UTF-8 BOM + CRLF + accented chars + comments + NAGs + nested variation
+    const bomPgn =
+      '\uFEFF[Event "Test Toernooi"]\r\n' +
+      '[Site "Amsterdam, NL"]\r\n' +
+      '[Date "2026.12.18"]\r\n' +
+      '[White "Jansen, Jan"]\r\n' +
+      '[Black "Grünfeld, Ernst"]\r\n' +
+      '[Result "1-0"]\r\n\r\n' +
+      '1. e4 e5 {Open spel} 2. Nf3! Nc6 3. Bb5 (3. Bc4 Bc5) 3... a6 4. Ba4 Nf6 1-0\r\n';
+    const tree = importPgnToTree(bomPgn);
+    expect(tree).not.toBeNull();
+    expect(tree!.headers.White).toBe('Jansen, Jan');
+    expect(tree!.headers.Black).toBe('Grünfeld, Ernst');
+    expect(tree!.headers.Site).toBe('Amsterdam, NL');
+
+    const exported = exportTreeToPgn(tree!);
+    expect(exported).toContain('[Event "Test Toernooi"]');
+    expect(exported).toContain('[Site "Amsterdam, NL"]');
+    expect(exported).toContain('[Round "?"]');
+    expect(exported).toContain('3. Bc4 Bc5');
+    expect(exported).toContain('Open spel');
+    expect(exported).toContain('$1');
+
+    // 2. Round-trip with missing STR headers adds compliant defaults
+    const minimalTree = createEmptyGameTree(INITIAL_FEN, {
+      Event: '',
+      Site: '',
+      Date: '',
+      Round: '',
+      White: '',
+      Black: '',
+      Result: '',
+    });
+    const minimalPgn = exportTreeToPgn(minimalTree);
+    expect(minimalPgn).toContain('[Event "?"]');
+    expect(minimalPgn).toContain('[Site "?"]');
+    expect(minimalPgn).toContain('[Date "????.??.??"]');
+    expect(minimalPgn).toContain('[Result "*"]');
+
+    // 3. Direct FEN with BOM imports cleanly and exports with SetUp "1" + FEN
+    const fenStr = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
+    const fenTree = importPgnToTree(`\uFEFF${fenStr}`);
+    expect(fenTree).not.toBeNull();
+    const fenExport = exportTreeToPgn(fenTree!);
+    expect(fenExport).toContain('[SetUp "1"]');
+    expect(fenExport).toContain(`[FEN "${fenStr}"]`);
+
+    // 4. Empty input returns null cleanly
+    expect(importPgnToTree('')).toBeNull();
+    expect(importPgnToTree('   \uFEFF  ')).toBeNull();
+  });
+
+  it('valideert herbouwde HorizonMinimax: pat/mat terminal-detectie, mixed Mate+CP consensus, forbidden-exclusie en strikte FEN-validatie', async () => {
+    const {
+      combineEngineEvaluations,
+      parseHorizonProject,
+      runHorizonTreeExploration,
+      sortHorizonBranches,
+    } = await import('../horizonExplorer');
+
+    // 1. Stalemate trap detection: White has Kb6, Qc7 vs Black Ka8; 1.Qb7# is mate, 1.Kc6?? is stalemate (0 cp!)
+    const nearMateFen = 'k7/2Q5/1K6/8/8/8/8/8 w - - 0 1';
+    const tree = createEmptyGameTree(nearMateFen);
+    let leafEngineCalls = 0;
+
+    const res = await runHorizonTreeExploration({
+      tree,
+      nodeId: tree.rootId,
+      engines: [
+        { id: 'e1', name: 'Shamata', path: 'shamata.exe', color: '#C99A5B' },
+        { id: 'e2', name: 'Stockfish', path: 'sf.exe', color: '#6FA3B8' },
+      ],
+      treeDepth: 2,
+      topCandidates: 2,
+      repliesPerCandidate: 2,
+      movetimeMs: 120,
+      consensusMode: 'average',
+      excludedCandidateUcis: ['c7c8'],
+      evaluateTopLines: async ({ enginePath, fen }) => {
+        if (fen === nearMateFen) {
+          // Engine 1 proposes Qb7# and Kc6?? (stalemate), Engine 2 also proposes excluded Qc8#
+          if (enginePath === 'shamata.exe') {
+            return [
+              { uciMove: 'c7c8', scoreCp: null, scoreMate: 1, pvUci: ['c7c8'] },
+              { uciMove: 'c7b7', scoreCp: null, scoreMate: 1, pvUci: ['c7b7'] },
+              { uciMove: 'b6c6', scoreCp: 900, scoreMate: null, pvUci: ['b6c6'] },
+            ];
+          }
+          return [
+            { uciMove: 'c7b7', scoreCp: null, scoreMate: 1, pvUci: ['c7b7'] },
+            { uciMove: 'c7a7', scoreCp: null, scoreMate: 1, pvUci: ['c7a7'] },
+          ];
+        }
+        leafEngineCalls += 1;
+        return [];
+      },
+    });
+
+    // Excluded move c7c8 must be skipped, and terminal mate/stalemate leaves require 0 leaf engine calls!
+    expect(res.branches.some((b) => b.candidateUci === 'c7c8')).toBe(false);
+    expect(leafEngineCalls).toBe(0);
+
+    const mateBranch = res.branches.find((b) => b.candidateUci === 'c7b7');
+    expect(mateBranch).toBeDefined();
+    expect(mateBranch!.minimaxMate).toBeGreaterThan(0);
+    expect(mateBranch!.engineScores?.length).toBe(2);
+
+    const staleBranch = res.branches.find((b) => b.candidateUci === 'b6c6');
+    if (staleBranch) {
+      expect(staleBranch.minimaxCp).toBe(0);
+      expect(staleBranch.minimaxMate).toBeNull();
+      expect(staleBranch.swingCp).toBeLessThan(-500);
+    }
+
+    // 2. Mixed Mate + Centipawn bounded consensus (must not explode to 50000 cp)
+    const mixed = combineEngineEvaluations(
+      [
+        { scoreCp: null, scoreMate: 3 },
+        { scoreCp: 450, scoreMate: null },
+      ],
+      'w',
+      'average'
+    );
+    expect(mixed.scoreMate).toBeNull();
+    expect(mixed.scoreCp).toBeGreaterThan(450);
+    expect(mixed.scoreCp!).toBeLessThanOrEqual(1620);
+
+    // 3. Forbidden branches sort below valid candidates
+    const sorted = sortHorizonBranches(
+      [
+        { ...res.branches[0], candidateSan: 'ForbiddenBest', minimaxCp: 500, minimaxMate: null, tag: 'forbidden' },
+        { ...res.branches[0], candidateSan: 'ValidSecond', minimaxCp: 40, minimaxMate: null, tag: 'none' },
+      ],
+      'w'
+    );
+    expect(sorted[0].candidateSan).toBe('ValidSecond');
+    expect(sorted[1].candidateSan).toBe('ForbiddenBest');
+
+    // 4. Reject corrupted FEN in parseHorizonProject
+    expect(
+      parseHorizonProject(
+        JSON.stringify({
+          format: 'shamata-horizon-v1',
+          rootFen: 'invalid-fen-string',
+          branches: [],
+        })
+      )
+    ).toBeNull();
+  });
+
+  it('berekent Shredder Spelers-Elo (FIDE 400-pt cap, dynamische K-factor), Adaptieve Elo en Blunder Coach drempels', async () => {
+    const {
+      computeAdaptiveTargetElo,
+      computeExpectedScore,
+      computeKFactor,
+      createInitialRatingLedger,
+      detectBlunderCoachDrop,
+      recordRatedGameResult,
+    } = await import('../eloRating');
+
+    // FIDE 400-pt difference cap: +900 gap equals +400 gap expected score
+    const exp400 = computeExpectedScore(1500, 1900);
+    const exp900 = computeExpectedScore(1500, 2400);
+    expect(exp900).toBeCloseTo(exp400, 6);
+    expect(computeExpectedScore(1600, 1600)).toBeCloseTo(0.5, 6);
+
+    // Dynamic K-factor progression: 40 (<10 games) -> 24 (10..29) -> 20 (>=30) -> 10 (>=2400)
+    expect(computeKFactor(0, 1500)).toBe(40);
+    expect(computeKFactor(9, 1500)).toBe(40);
+    expect(computeKFactor(12, 1800)).toBe(24);
+    expect(computeKFactor(35, 2100)).toBe(20);
+    expect(computeKFactor(15, 2450)).toBe(10);
+
+    // Record rated win against equal 1500 opponent (provisional K=40 -> +20 Elo)
+    let ledger = createInitialRatingLedger(1500);
+    const g1 = recordRatedGameResult(ledger, {
+      opponentName: 'Shamata-NNUE',
+      opponentElo: 1500,
+      playerColor: 'w',
+      result: 'win',
+      plies: 42,
+    });
+    expect(g1.change.delta).toBe(20);
+    expect(g1.updatedLedger.currentElo).toBe(1520);
+    expect(g1.updatedLedger.peakElo).toBe(1520);
+    expect(g1.updatedLedger.streak).toBe(1);
+    ledger = g1.updatedLedger;
+
+    // Adaptive opponent target Elo with -75 / 0 / +75 offsets
+    expect(computeAdaptiveTargetElo(ledger.currentElo, -75)).toBe(1445);
+    expect(computeAdaptiveTargetElo(ledger.currentElo, 0)).toBe(1520);
+    expect(computeAdaptiveTargetElo(ledger.currentElo, 75)).toBe(1595);
+
+    // Blunder Coach detection (from Black's perspective & winning-position suppression)
+    const blkBlunder = detectBlunderCoachDrop({
+      evalBeforeWhiteCp: -30, // Black slightly better (+30 for Black)
+      evalAfterWhiteCp: 240, // White now +2.40 (-240 for Black -> 270 cp drop!)
+      playerColor: 'b',
+      sensitivity: 'blunders',
+    });
+    expect(blkBlunder.triggered).toBe(true);
+    expect(blkBlunder.dropCp).toBe(270);
+
+    const stillWinning = detectBlunderCoachDrop({
+      evalBeforeWhiteCp: 1100,
+      evalAfterWhiteCp: 800, // Dropped 300 cp, but White is still +8.00 winning -> do not nag!
+      playerColor: 'w',
+      sensitivity: 'mistakes',
+    });
+    expect(stillWinning.triggered).toBe(false);
+  });
+
+  it('berekent Engine Match statistieken (ΔElo, foutmarge, LOS %), adjudicatie en multi-game PGN export', async () => {
+    const {
+      checkMatchAdjudication,
+      computeMatchStats,
+      exportEngineMatchPgn,
+      samplePairedBookOpening,
+    } = await import('../engineMatch');
+
+    const games = [
+      { gameNumber: 1, whiteContender: 'A' as const, whiteName: 'A', blackName: 'B', result: '1-0' as const, winnerContender: 'A' as const, terminationReason: 'Mate', openingSummary: 'C50', plies: 60, durationMs: 4000, pgn: '[Event "M"]\n\n1. e4 e5 1-0' },
+      { gameNumber: 2, whiteContender: 'B' as const, whiteName: 'B', blackName: 'A', result: '0-1' as const, winnerContender: 'A' as const, terminationReason: 'Resign', openingSummary: 'C50', plies: 54, durationMs: 3800, pgn: '[Event "M"]\n\n1. e4 e5 0-1' },
+      { gameNumber: 3, whiteContender: 'A' as const, whiteName: 'A', blackName: 'B', result: '1/2-1/2' as const, winnerContender: 'draw' as const, terminationReason: 'Draw', openingSummary: 'D30', plies: 84, durationMs: 5100, pgn: '[Event "M"]\n\n1. d4 d5 1/2-1/2' },
+      { gameNumber: 4, whiteContender: 'B' as const, whiteName: 'B', blackName: 'A', result: '1/2-1/2' as const, winnerContender: 'draw' as const, terminationReason: 'Draw', openingSummary: 'D30', plies: 88, durationMs: 5200, pgn: '[Event "M"]\n\n1. d4 d5 1/2-1/2' },
+    ];
+    const stats = computeMatchStats(games);
+    expect(stats.pointsA).toBe(3);
+    expect(stats.pointsB).toBe(1);
+    expect(stats.scorePctA).toBe(75);
+    expect(stats.eloDiffA).toBeGreaterThan(180);
+    expect(stats.eloErrorMargin).toBeGreaterThan(0);
+    expect(stats.losPctA).toBeGreaterThan(90);
+
+    // Draw adjudication after ply 80 when 6 plies stay within +/- 10 cp
+    const drawAdj = checkMatchAdjudication([5, -4, 8, 0, -9, 3], 84, {
+      adjudicateDraw: true,
+      adjudicateResign: true,
+    });
+    expect(drawAdj.adjudicated).toBe(true);
+    expect(drawAdj.result).toBe('1/2-1/2');
+
+    // Resign adjudication after ply 24 when 4 plies >= +750 cp
+    const resignAdj = checkMatchAdjudication([760, 810, 845, 920], 30, {
+      adjudicateDraw: true,
+      adjudicateResign: true,
+    });
+    expect(resignAdj.adjudicated).toBe(true);
+    expect(resignAdj.result).toBe('1-0');
+
+    // Paired book opening sampler
+    const sampled = await samplePairedBookOpening(
+      INITIAL_FEN,
+      2,
+      async (fen) =>
+        fen === INITIAL_FEN
+          ? [{ uci: 'e2e4', san: 'e4', weight: 100, percent: 100, learn: 0, bookName: 'gm' }]
+          : [{ uci: 'c7c5', san: 'c5', weight: 100, percent: 100, learn: 0, bookName: 'gm' }],
+      () => 0.2
+    );
+    expect(sampled.sanMoves).toEqual(['e4', 'c5']);
+
+    const multiPgn = exportEngineMatchPgn({
+      matchId: 'm1',
+      status: 'finished',
+      pauseAfterCurrentGame: false,
+      config: {} as never,
+      currentGameNumber: 4,
+      currentWhiteContender: 'B',
+      pairedOpeningFen: INITIAL_FEN,
+      pairedOpeningMovesUci: [],
+      pairedOpeningMovesSan: [],
+      games,
+      telemetry: {} as never,
+      startedAt: 0,
+    });
+    expect(multiPgn.split('[Event "M"]').length - 1).toBe(4);
+  });
+
+  it('ondersteunt variatieboom-promotie naar hoofdlijn, pad-breadcrumbs, vector-SVG PDF-rapporten en Lichess Bot challenge-filters', async () => {
+    const {
+      countSubtreeMoves,
+      formatVariationCode,
+      getActiveLineageInfo,
+      promoteVariationToMainline,
+    } = await import('../gameTree');
+    const {
+      SHAMATA_LOGO_PLACEHOLDER,
+      buildGameAnalysisPdfHtml,
+      buildRepertoirePdfHtml,
+      renderMiniBoardSvgHtml,
+    } = await import('../pdfExport');
+    const {
+      createDefaultLichessBotConfig,
+      evaluateLichessChallenge,
+      getLichessBotPresetPatch,
+    } = await import('../lichessBotConfig');
+
+    // 1. Variation codes & nested promotion to mainline
+    expect(formatVariationCode('', 1)).toBe('A');
+    expect(formatVariationCode('A', 2)).toBe('A2');
+    expect(formatVariationCode('A2', 1)).toBe('A2a');
+
+    const nestedPgn = '1. e4 e5 (1... c5 2. Nf3 d6 (2... Nc6 3. Bb5)) 2. Nf3 Nc6 *';
+    let vTree = importPgnToTree(nestedPgn)!;
+    const bb5Node = Object.values(vTree.nodes).find((n) => n.san === 'Bb5')!;
+    vTree = { ...vTree, currentNodeId: bb5Node.id };
+
+    const lineage = getActiveLineageInfo(vTree);
+    expect(lineage.isInSideVariation).toBe(true);
+    expect(lineage.forks.length).toBe(2);
+    expect(lineage.forks[0].code).toBe('A');
+    expect(lineage.forks[1].code).toBe('A1');
+    expect(countSubtreeMoves(vTree, vTree.rootId)).toBeGreaterThanOrEqual(7);
+
+    const promoted = promoteVariationToMainline(vTree, bb5Node.id);
+    const newMainSans = getMainlineNodes(promoted)
+      .slice(1)
+      .map((n) => n.san);
+    expect(newMainSans).toEqual(['e4', 'c5', 'Nf3', 'Nc6', 'Bb5']);
+
+    // 2. Vector-SVG Chess Diagram & Branded PDF Dossiers (no Unicode chess glyphs!)
+    const svg = renderMiniBoardSvgHtml(INITIAL_FEN, 200, {
+      orientation: 'b',
+      highlightSquares: ['e2', 'e4'],
+    });
+    expect(svg).toContain('<svg');
+    expect(svg).toContain('<path');
+    expect(svg).toContain('#F2D88F');
+    expect(svg).not.toContain('♔');
+
+    const gameHtml = buildGameAnalysisPdfHtml(vTree, INITIAL_FEN, 'nl');
+    expect(gameHtml).toContain(SHAMATA_LOGO_PLACEHOLDER);
+    expect(gameHtml).toContain('side-var');
+
+    const repHtml = buildRepertoirePdfHtml(
+      {
+        id: 'r1',
+        title: 'Najdorf Prep',
+        side: 'b',
+        eco: 'B90',
+        pgn: nestedPgn,
+        notes: 'Actief tegenspel op c-lijn.',
+        updatedAt: Date.now(),
+      },
+      'nl'
+    );
+    expect(repHtml).toContain('Najdorf Prep');
+    expect(repHtml).toContain('Zwart-perspectief');
+
+    // 3. Lichess Bot Presets & Official Challenge Filter Decline Reasons
+    const baseBotCfg = {
+      ...createDefaultLichessBotConfig({ id: 'sh', name: 'Shamata', path: 'shamata.exe' }),
+      ...getLichessBotPresetPatch('safe'),
+      blacklist: ['bad_actor'],
+      whitelist: ['trusted_gm'],
+    };
+
+    expect(
+      evaluateLichessChallenge(
+        {
+          challengerName: 'bad_actor',
+          challengerRating: 1800,
+          isChallengerBot: false,
+          variantKey: 'standard',
+          rated: false,
+          speed: 'blitz',
+          initialSec: 180,
+          incrementSec: 2,
+        },
+        baseBotCfg,
+        { activeGamesCount: 0, pauseNewChallenges: false }
+      ).declineReason
+    ).toBe('generic');
+
+    expect(
+      evaluateLichessChallenge(
+        {
+          challengerName: 'OtherBot',
+          challengerRating: 2200,
+          isChallengerBot: true,
+          variantKey: 'standard',
+          rated: false,
+          speed: 'blitz',
+          initialSec: 180,
+          incrementSec: 2,
+        },
+        baseBotCfg,
+        { activeGamesCount: 0, pauseNewChallenges: false }
+      ).declineReason
+    ).toBe('noBot');
+
+    expect(
+      evaluateLichessChallenge(
+        {
+          challengerName: 'ClubPlayer',
+          challengerRating: 1800,
+          isChallengerBot: false,
+          variantKey: 'atomic',
+          rated: false,
+          speed: 'blitz',
+          initialSec: 180,
+          incrementSec: 2,
+        },
+        baseBotCfg,
+        { activeGamesCount: 0, pauseNewChallenges: false }
+      ).declineReason
+    ).toBe('standard');
+
+    expect(
+      evaluateLichessChallenge(
+        {
+          challengerName: 'RatedChallenger',
+          challengerRating: 1800,
+          isChallengerBot: false,
+          variantKey: 'standard',
+          rated: true,
+          speed: 'blitz',
+          initialSec: 180,
+          incrementSec: 2,
+        },
+        baseBotCfg,
+        { activeGamesCount: 0, pauseNewChallenges: false }
+      ).declineReason
+    ).toBe('casual');
+
+    // Whitelisted friend bypasses speed/bot restrictions
+    expect(
+      evaluateLichessChallenge(
+        {
+          challengerName: 'trusted_gm',
+          challengerRating: 2650,
+          isChallengerBot: true,
+          variantKey: 'standard',
+          rated: false,
+          speed: 'bullet',
+          initialSec: 60,
+          incrementSec: 0,
+        },
+        baseBotCfg,
+        { activeGamesCount: 0, pauseNewChallenges: false }
+      ).accept
+    ).toBe(true);
+  });
+
+  it('stelt engine threads, hash en move overhead slim af op CPU/RAM en engine-type (Auto-Tune)', async () => {
+    const { computeEngineAutotune, detectEngineAutotuneKind } = await import('../engineAutotune');
+
+    expect(detectEngineAutotuneKind('Stockfish 19', 'C:\\Engines\\stockfish.exe')).toBe('cpu-nnue');
+    expect(detectEngineAutotuneKind('Shamata NNUE', 'C:\\Engines\\shamata.exe')).toBe('cpu-nnue');
+    expect(detectEngineAutotuneKind('Lc0 0.31', 'C:\\Engines\\lc0-cuda.exe')).toBe('gpu-neural');
+
+    // High-core workstation, single Lichess bot game
+    const botHigh = computeEngineAutotune({
+      hardware: {
+        platform: 'win32',
+        arch: 'x64',
+        cpuModel: 'AMD Ryzen 9',
+        logicalCores: 16,
+        totalRamMb: 32768,
+        freeRamMb: 18000,
+      },
+      engineName: 'Shamata NNUE',
+      mode: 'lichess_bot',
+      concurrentSlots: 1,
+    });
+    expect(botHigh.threads).toBe(8);
+    expect(botHigh.hashMb).toBe(1024);
+    expect(botHigh.moveOverheadMs).toBe(120);
+
+    // Dual concurrent Lichess bot games splits cores & hash safely
+    const botDual = computeEngineAutotune({
+      hardware: {
+        platform: 'win32',
+        arch: 'x64',
+        cpuModel: 'Intel i7',
+        logicalCores: 8,
+        totalRamMb: 16384,
+        freeRamMb: 8000,
+      },
+      engineName: 'Stockfish 19',
+      mode: 'lichess_bot',
+      concurrentSlots: 2,
+    });
+    expect(botDual.threads).toBe(3);
+    expect(botDual.hashMb).toBe(1024);
+    expect(botDual.moveOverheadMs).toBe(120);
+
+    // Low-spec laptop stays safe and responsive
+    const lowSpec = computeEngineAutotune({
+      hardware: {
+        platform: 'win32',
+        arch: 'x64',
+        cpuModel: 'Intel i3',
+        logicalCores: 4,
+        totalRamMb: 4096,
+        freeRamMb: 1800,
+      },
+      engineName: 'Shamata NNUE',
+      mode: 'lichess_bot',
+      concurrentSlots: 1,
+    });
+    expect(lowSpec.threads).toBe(3);
+    expect(lowSpec.hashMb).toBe(512);
+    expect(lowSpec.moveOverheadMs).toBe(180);
+
+    // GPU/Neural engine keeps CPU threads & hash modest
+    const lc0 = computeEngineAutotune({
+      hardware: {
+        platform: 'win32',
+        arch: 'x64',
+        cpuModel: 'AMD Ryzen 9',
+        logicalCores: 16,
+        totalRamMb: 32768,
+        freeRamMb: 18000,
+      },
+      engineName: 'Lc0 0.31',
+      enginePath: 'C:\\Engines\\lc0.exe',
+      mode: 'analysis',
+      concurrentSlots: 1,
+    });
+    expect(lc0.threads).toBe(2);
+    expect(lc0.hashMb).toBe(128);
+  });
 });

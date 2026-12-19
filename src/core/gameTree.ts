@@ -315,6 +315,133 @@ export function promoteVariation(tree: GameTree, nodeId: string): GameTree {
   return tree;
 }
 
+/**
+ * Promotes `nodeId` all the way to the root mainline across every fork along its ancestry.
+ */
+export function promoteVariationToMainline(tree: GameTree, nodeId: string): GameTree {
+  let updated = tree;
+  let cursor: MoveNode | undefined = updated.nodes[nodeId];
+  let nextNodes: Record<string, MoveNode> | null = null;
+
+  while (cursor && cursor.parentId) {
+    const parent: MoveNode | undefined = (nextNodes ?? updated.nodes)[cursor.parentId];
+    if (!parent) break;
+    const idx = parent.children.indexOf(cursor.id);
+    if (idx > 0) {
+      if (!nextNodes) nextNodes = { ...updated.nodes };
+      nextNodes[parent.id] = {
+        ...parent,
+        children: [cursor.id, ...parent.children.filter((cid) => cid !== cursor!.id)],
+      };
+    }
+    cursor = parent;
+  }
+
+  if (!nextNodes) return tree;
+  return {
+    ...updated,
+    nodes: nextNodes,
+  };
+}
+
+/**
+ * Counts how many moves exist inside the subtree starting at `nodeId` (inclusive, excluding root).
+ */
+export function countSubtreeMoves(tree: GameTree, nodeId: string): number {
+  if (!tree.nodes[nodeId]) return 0;
+  let count = 0;
+  const stack = [nodeId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const n = tree.nodes[id];
+    if (!n) continue;
+    if (id !== tree.rootId) count += 1;
+    for (const cid of n.children) stack.push(cid);
+  }
+  return count;
+}
+
+export function formatVariationCode(parentCode: string, siblingIndexOneBased: number): string {
+  if (!parentCode) {
+    // Top-level variation: A, B, C, ... Z, AA...
+    const letterIdx = Math.max(0, siblingIndexOneBased - 1);
+    if (letterIdx < 26) return String.fromCharCode(65 + letterIdx);
+    return `V${siblingIndexOneBased}`;
+  }
+  // Alternating letter / number hierarchy: A -> A1 -> A1a -> A1a1
+  const endsWithDigit = /\d$/.test(parentCode);
+  if (!endsWithDigit) {
+    return `${parentCode}${siblingIndexOneBased}`;
+  }
+  const lowerIdx = Math.max(0, siblingIndexOneBased - 1);
+  const suffix =
+    lowerIdx < 26 ? String.fromCharCode(97 + lowerIdx) : `.${siblingIndexOneBased}`;
+  return `${parentCode}${suffix}`;
+}
+
+export interface ActiveLineageFork {
+  forkParentId: string;
+  mainlineSiblingId: string;
+  chosenChildId: string;
+  code: string;
+  moveLabel: string;
+}
+
+export interface ActiveLineageInfo {
+  ancestorIds: Set<string>;
+  forks: ActiveLineageFork[];
+  isInSideVariation: boolean;
+  lastSplitReturnId: string | null;
+  mainlineSplitReturnId: string | null;
+}
+
+export function getActiveLineageInfo(tree: GameTree): ActiveLineageInfo {
+  const pathIds: string[] = [];
+  let cur: MoveNode | undefined = tree.nodes[tree.currentNodeId];
+  const visited = new Set<string>();
+  while (cur && !visited.has(cur.id)) {
+    visited.add(cur.id);
+    pathIds.push(cur.id);
+    cur = cur.parentId ? tree.nodes[cur.parentId] : undefined;
+  }
+  pathIds.reverse();
+
+  const ancestorIds = new Set<string>(pathIds);
+  const forks: ActiveLineageFork[] = [];
+  let currentCode = '';
+
+  for (let i = 1; i < pathIds.length; i++) {
+    const parent = tree.nodes[pathIds[i - 1]];
+    const child = tree.nodes[pathIds[i]];
+    if (!parent || !child) continue;
+    const idx = parent.children.indexOf(child.id);
+    if (idx > 0) {
+      currentCode = formatVariationCode(currentCode, idx);
+      const mNum = child.moveNumber ?? Math.ceil(child.ply / 2);
+      const moveLabel =
+        child.turnBefore === 'w' ? `${mNum}.${child.san}` : `${mNum}...${child.san}`;
+      forks.push({
+        forkParentId: parent.id,
+        mainlineSiblingId: parent.children[0] || parent.id,
+        chosenChildId: child.id,
+        code: currentCode,
+        moveLabel,
+      });
+    }
+  }
+
+  const lastFork = forks.length > 0 ? forks[forks.length - 1] : null;
+  const firstFork = forks.length > 0 ? forks[0] : null;
+
+  return {
+    ancestorIds,
+    forks,
+    isInSideVariation: forks.length > 0,
+    lastSplitReturnId: lastFork ? lastFork.mainlineSiblingId : null,
+    mainlineSplitReturnId: firstFork ? firstFork.mainlineSiblingId : null,
+  };
+}
+
 export function deleteSubtree(tree: GameTree, nodeId: string): GameTree {
   if (nodeId === tree.rootId) return createEmptyGameTree(tree.nodes[tree.rootId].fen, tree.headers);
   const target = tree.nodes[nodeId];
@@ -458,7 +585,7 @@ export function getMainlineNodes(tree: GameTree): MoveNode[] {
 }
 
 export function importPgnToTree(inputText: string): GameTree | null {
-  const trimmed = inputText.trim();
+  const trimmed = inputText.replace(/^\uFEFF/, '').trim();
   if (!trimmed) return null;
 
   // Allow direct FEN paste!
@@ -544,12 +671,23 @@ export function importPgnToTree(inputText: string): GameTree | null {
 
 export function exportTreeToPgn(tree: GameTree): string {
   const headersMap = new Map<string, string>();
+  const strDefaults: Record<string, string> = {
+    Event: '?',
+    Site: '?',
+    Date: '????.??.??',
+    Round: '?',
+    White: '?',
+    Black: '?',
+    Result: '*',
+  };
   const orderedKeys = ['Event', 'Site', 'Date', 'Round', 'White', 'Black', 'Result'];
   for (const k of orderedKeys) {
-    if (tree.headers[k]) headersMap.set(k, tree.headers[k]!);
+    const val = tree.headers[k]?.trim();
+    headersMap.set(k, val ? val : strDefaults[k]);
   }
   for (const [k, v] of Object.entries(tree.headers)) {
-    if (v && !headersMap.has(k)) headersMap.set(k, v);
+    const val = v?.trim();
+    if (val && !headersMap.has(k)) headersMap.set(k, val);
   }
 
   const root = tree.nodes[tree.rootId];

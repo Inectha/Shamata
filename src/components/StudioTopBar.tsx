@@ -10,7 +10,16 @@ import type {
 } from '../types/chess';
 import { BOARD_THEMES, PIECE_SETS } from './ChessPieces';
 
-export type PanelId = 'board' | 'engines' | 'studio' | 'story' | 'tree' | 'graph' | 'preparation' | 'play';
+export type PanelId =
+  | 'board'
+  | 'engines'
+  | 'studio'
+  | 'story'
+  | 'tree'
+  | 'graph'
+  | 'preparation'
+  | 'play'
+  | 'lichessBot';
 
 interface StudioTopBarProps {
   lang: LanguageId;
@@ -39,10 +48,12 @@ interface StudioTopBarProps {
   onOpenEngineManager: () => void;
   onOpenOpponentPrep: () => void;
   onOpenHelpManual: () => void;
+  onOpenWelcomeModal?: () => void;
   onOpenUpdateModal: () => void;
   availableUpdateVersion?: string | null;
   onNewGame: () => void;
   onOpenPgnFile: () => void;
+  onSetDefaultPgnApp?: () => void;
   onSavePgnFile: () => void;
   onSaveToLibrary: () => void;
   onCopyPgn: () => void;
@@ -119,10 +130,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onOpenEngineManager,
   onOpenOpponentPrep,
   onOpenHelpManual,
+  onOpenWelcomeModal,
   onOpenUpdateModal,
   availableUpdateVersion,
   onNewGame,
   onOpenPgnFile,
+  onSetDefaultPgnApp,
   onSavePgnFile,
   onSaveToLibrary,
   onCopyPgn,
@@ -149,6 +162,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     focus: t(lang, 'presetFocus'),
     preparation: t(lang, 'presetPreparation'),
     play: t(lang, 'presetPlay'),
+    'lichess-bot': lang === 'nl' ? 'Lichess Bot Studio' : 'Lichess Bot Studio',
   };
 
   const allPanels: Array<{ id: PanelId; label: string }> = [
@@ -160,6 +174,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'graph', label: t(lang, 'panelGraph') },
     { id: 'preparation', label: t(lang, 'panelPreparation') },
     { id: 'play', label: t(lang, 'panelPlay') },
+    { id: 'lichessBot', label: 'Lichess Bot Cockpit' },
   ];
 
   useEffect(() => {
@@ -235,6 +250,26 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           shortcut="Ctrl+O"
                           onSelect={() => runAction(onOpenPgnFile)}
                         />
+                        {onOpenWelcomeModal && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Spelersprofiel & Welkomstscherm...'
+                                : 'Player Profile & Welcome...'
+                            }
+                            onSelect={() => runAction(onOpenWelcomeModal)}
+                          />
+                        )}
+                        {onSetDefaultPgnApp && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Standaard .pgn-opener instellen...'
+                                : 'Set as Default .pgn Opener...'
+                            }
+                            onSelect={() => runAction(onSetDefaultPgnApp)}
+                          />
+                        )}
                         <MenuItem
                           label={
                             lang === 'nl'
@@ -248,8 +283,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         <MenuItem
                           label={
                             lang === 'nl'
-                              ? 'Gratis Download Hub (TWIC, Boeken, Engines)...'
-                              : 'Open-Source Download Hub (TWIC, Books, Engines)...'
+                              ? 'Download Hub (TWIC, Boeken, Engines)...'
+                              : 'Download Hub (TWIC, Books, Engines)...'
                           }
                           accent
                           onSelect={() => runAction(onOpenDownloadHub)}
@@ -420,7 +455,14 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                       <>
                         <MenuSectionLabel text={t(lang, 'workspacePresets')} />
                         {(
-                          ['analysis', 'studio', 'focus', 'preparation', 'play'] as WorkspacePresetId[]
+                          [
+                            'analysis',
+                            'studio',
+                            'focus',
+                            'preparation',
+                            'play',
+                            'lichess-bot',
+                          ] as WorkspacePresetId[]
                         ).map((pid) => (
                           <MenuItem
                             key={pid}
@@ -466,6 +508,16 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           shortcut="Ctrl+K"
                           onSelect={() => runAction(onOpenCommandPalette)}
                         />
+                        {onOpenWelcomeModal && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Welkomstscherm & Nieuw...'
+                                : "Welcome & What's New..."
+                            }
+                            onSelect={() => runAction(onOpenWelcomeModal)}
+                          />
+                        )}
                         <MenuItem
                           label={t(lang, 'checkForUpdates')}
                           onSelect={() => runAction(onOpenUpdateModal)}

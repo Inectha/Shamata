@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest a new feature or workflow improvement for Shamata
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature Summary
+      description: What would you like Shamata to do?
+    validations:
+      required: true
+  - type: textarea
+    id: use_case
+    attributes:
+      label: Why is this useful?
+      description: Describe your chess analysis, preparation, sparring, or bot workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Additional Details or Mockups
+      description: Optional screenshots, links, or design preferences.

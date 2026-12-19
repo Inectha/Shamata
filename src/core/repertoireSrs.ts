@@ -346,3 +346,42 @@ export function buildSrsDrillQueue(
     return (pa?.dueAt ?? 0) - (pb?.dueAt ?? 0);
   });
 }
+
+/**
+ * Builds an ordered drill queue strictly along one root-to-leaf variation line
+ * so users can drill any specific sideline directly from Repertoire Studio.
+ */
+export function buildLineDrillQueue(
+  chapter: Pick<RepertoireChapter, 'id' | 'side'>,
+  tree: GameTree,
+  leafNodeId: string
+): RepertoireDecisionNode[] {
+  const path = getPathNodes(tree, leafNodeId);
+  const queue: RepertoireDecisionNode[] = [];
+  const tokens: string[] = [];
+
+  for (let i = 0; i < path.length - 1; i++) {
+    const node = path[i];
+    const nextNode = path[i + 1];
+    if (!node || !nextNode) continue;
+
+    if (getTurnFromFen(node.fen) === chapter.side && nextNode.san) {
+      queue.push({
+        cardKey: makeSrsCardKey(chapter.id, node.fen),
+        chapterId: chapter.id,
+        nodeId: node.id,
+        fen: node.fen,
+        epd: normalizeEpd(node.fen),
+        pathSan: tokens.join(' '),
+        expectedSans: [nextNode.san],
+        expectedChildIds: [nextNode.id],
+      });
+    }
+
+    const tok =
+      nextNode.turnBefore === 'w' ? `${nextNode.moveNumber}.${nextNode.san}` : nextNode.san;
+    tokens.push(tok);
+  }
+
+  return queue;
+}

@@ -40,6 +40,10 @@ interface ShamataStudioPanelProps {
 }
 
 function formatCp(cp: number): string {
+  if (Math.abs(cp) >= 28000) {
+    const mateIn = Math.max(1, 29000 - Math.abs(cp));
+    return `${cp >= 0 ? '+' : '-'}M${mateIn}`;
+  }
   const pawns = cp / 100;
   return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
 }
@@ -182,6 +186,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               )}
               <span>
                 d{report.depth ?? shamataState?.depth ?? 0} · {report.style ?? styleVal}
+                {report.human_mode === false ? (isNl ? ' · Objectief' : ' · Objective') : ''}
               </span>
             </span>
           )}
@@ -621,6 +626,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <span className="shrink-0 font-mono text-[10px]">
                         ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
                         {cand.depth_jump}cp · OppGap {cand.opp_gap}cp
+                        {typeof cand.fragility === 'number' ? ` · Frag ${cand.fragility}` : ''}
+                        {typeof cand.volatility_cp === 'number' ? ` · Vol ${cand.volatility_cp}cp` : ''}
                       </span>
                     </div>
                   </div>

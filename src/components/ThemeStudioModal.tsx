@@ -124,7 +124,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             {/* Curated Board Themes */}
             <div>
               <div className="mb-2 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                {isNl ? 'Bordthema’s (9 opties incl. Eigen Thema)' : 'Board Themes (9 presets incl. Custom)'}
+                {isNl ? 'Bordthema’s (10 opties incl. Eigen Thema)' : 'Board Themes (10 presets incl. Custom)'}
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {Object.values(BOARD_THEMES).map((bt) => (

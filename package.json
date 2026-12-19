@@ -1,8 +1,8 @@
 {
   "name": "shamata",
-  "version": "1.1.11",
+  "version": "1.2.0",
   "author": "Shamata Contributors",
-  "description": "Shamata â€” Professionele UCI Schaaksuite & Analyse-werkbank",
+  "description": "Shamata — Professionele UCI Schaaksuite & Analyse-werkbank",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev:vite": "vite --port 5173 --strictPort",
@@ -32,12 +32,32 @@
         "to": "resources"
       }
     ],
+    "fileAssociations": [
+      {
+        "ext": "pgn",
+        "name": "PGN Chess Game",
+        "description": "Portable Game Notation Chess File",
+        "role": "Editor",
+        "mimeType": "application/x-chess-pgn",
+        "icon": "resources/icon.ico"
+      }
+    ],
     "win": {
       "icon": "resources/icon.ico",
       "target": [
+        "nsis",
         "zip"
       ],
       "artifactName": "${productName}-${version}-win-x64.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Shamata",
+      "artifactName": "${productName}-Setup-${version}-win-x64.${ext}"
     }
   },
   "dependencies": {

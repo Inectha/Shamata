@@ -16,8 +16,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
-import { importPgnToTree, navigateToNode } from '../core/gameTree';
+import React, { useEffect, useMemo, useState } from 'react';
+import { importPgnToTree } from '../core/gameTree';
 import {
   computeChapterSrsSummary,
   extractChapterLineSummaries,
@@ -47,6 +47,7 @@ interface RepertoireStudioModalProps {
   onDeleteChapter: (id: string) => void;
   onOpenChapterTreeAtNode: (chapter: RepertoireChapter, nodeId?: string) => void;
   onStartDrill: (chapter: RepertoireChapter, mode: 'srs' | 'random') => void;
+  onStartLineDrill?: (chapter: RepertoireChapter, leafNodeId: string) => void;
   onResetChapterSrs: (chapter: RepertoireChapter) => void;
   onScanNovelties: (chapter: RepertoireChapter) => Promise<RepertoireNoveltyScanResponse | null>;
   onLoadDatabaseGameById: (gameId: string) => void;
@@ -66,6 +67,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   onDeleteChapter,
   onOpenChapterTreeAtNode,
   onStartDrill,
+  onStartLineDrill,
   onResetChapterSrs,
   onScanNovelties,
   onLoadDatabaseGameById,
@@ -80,6 +82,39 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
+  const [confirmAction, setConfirmAction] = useState<'delete' | 'overwrite' | 'resetSrs' | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (confirmAction) {
+          setConfirmAction(null);
+        } else if (showCreateForm) {
+          setShowCreateForm(false);
+        } else {
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmAction, showCreateForm, onClose]);
+
+  const chapterDataMap = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        parsed: GameTree | null;
+        srs: ReturnType<typeof computeChapterSrsSummary> | null;
+      }
+    >();
+    for (const chap of repertoire) {
+      const parsed = importPgnToTree(chap.pgn);
+      const srs = parsed ? computeChapterSrsSummary(chap, parsed, srsStore) : null;
+      map.set(chap.id, { parsed, srs });
+    }
+    return map;
+  }, [repertoire, srsStore]);
 
   const visibleChapters = useMemo(
     () =>
@@ -96,23 +131,18 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
     [visibleChapters, selectedId, repertoire]
   );
 
-  const selectedParsedTree = useMemo(
-    () => (selectedChapter ? importPgnToTree(selectedChapter.pgn) : null),
-    [selectedChapter]
-  );
+  const selectedParsedTree = selectedChapter
+    ? chapterDataMap.get(selectedChapter.id)?.parsed ?? null
+    : null;
 
   const chapterLines = useMemo(
     () => (selectedParsedTree ? extractChapterLineSummaries(selectedParsedTree, 60) : []),
     [selectedParsedTree]
   );
 
-  const selectedSrs = useMemo(
-    () =>
-      selectedChapter && selectedParsedTree
-        ? computeChapterSrsSummary(selectedChapter, selectedParsedTree, srsStore)
-        : null,
-    [selectedChapter, selectedParsedTree, srsStore]
-  );
+  const selectedSrs = selectedChapter
+    ? chapterDataMap.get(selectedChapter.id)?.srs ?? null
+    : null;
 
   const masteryPct =
     selectedSrs && selectedSrs.totalCards > 0
@@ -240,14 +270,20 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             </div>
 
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
-              {visibleChapters.map((chap) => {
-                const parsed = importPgnToTree(chap.pgn);
-                const srs = parsed ? computeChapterSrsSummary(chap, parsed, srsStore) : null;
-                const pct =
-                  srs && srs.totalCards > 0
-                    ? Math.round((srs.masteredCount / srs.totalCards) * 100)
-                    : 0;
-                const active = selectedChapter?.id === chap.id;
+              {visibleChapters.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-[#2C2824] p-4 text-center text-[11px] text-[#8E877E]">
+                  {isNl
+                    ? 'Geen hoofdstukken voor dit filter.'
+                    : 'No chapters match this filter.'}
+                </div>
+              ) : (
+                visibleChapters.map((chap) => {
+                  const srs = chapterDataMap.get(chap.id)?.srs ?? null;
+                  const pct =
+                    srs && srs.totalCards > 0
+                      ? Math.round((srs.masteredCount / srs.totalCards) * 100)
+                      : 0;
+                  const active = selectedChapter?.id === chap.id;
 
                 return (
                   <button
@@ -255,6 +291,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     onClick={() => {
                       setSelectedId(chap.id);
                       setScanResult(null);
+                      setConfirmAction(null);
                     }}
                     className={`w-full rounded-lg border p-2.5 text-left transition ${
                       active
@@ -299,7 +336,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     )}
                   </button>
                 );
-              })}
+              })
+              )}
             </div>
           </div>
 
@@ -359,13 +397,33 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => onDeleteChapter(selectedChapter.id)}
-                      className="rounded border border-[#492A27] bg-[#261817] p-2 text-[#EA8D87] hover:bg-[#351F1D]"
-                      title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
+                    {confirmAction === 'delete' ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            onDeleteChapter(selectedChapter.id);
+                            setConfirmAction(null);
+                          }}
+                          className="rounded border border-[#8C3F3A] bg-[#5C2220] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFE0DC] hover:bg-[#732B28]"
+                        >
+                          {isNl ? 'Bevestig verwijderen' : 'Confirm delete'}
+                        </button>
+                        <button
+                          onClick={() => setConfirmAction(null)}
+                          className="rounded border border-[#38332E] bg-[#23211E] px-2 py-1.5 text-[11px] text-[#CFC8BC]"
+                        >
+                          {isNl ? 'Annuleer' : 'Cancel'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmAction('delete')}
+                        className="rounded border border-[#492A27] bg-[#261817] p-2 text-[#EA8D87] hover:bg-[#351F1D]"
+                        title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
 
                   {/* Primary Repertoire Actions */}
@@ -381,15 +439,35 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       <span>{isNl ? 'Open in Analyseboom' : 'Open in Move Tree'}</span>
                     </button>
 
-                    <button
-                      onClick={() => onUpdateChapterFromCurrentTree(selectedChapter.id)}
-                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:border-[#C99A5B]"
-                    >
-                      <RefreshCw className="h-3.5 w-3.5 text-[#C99A5B]" />
-                      <span>
-                        {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
-                      </span>
-                    </button>
+                    {confirmAction === 'overwrite' ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => {
+                            onUpdateChapterFromCurrentTree(selectedChapter.id);
+                            setConfirmAction(null);
+                          }}
+                          className="rounded border border-[#C99A5B] bg-[#3A2C1B] px-2.5 py-1.5 text-xs font-semibold text-[#F4D3A1]"
+                        >
+                          {isNl ? 'Ja, overschrijf' : 'Yes, overwrite'}
+                        </button>
+                        <button
+                          onClick={() => setConfirmAction(null)}
+                          className="rounded border border-[#38332E] bg-[#23211E] px-2 py-1.5 text-xs text-[#CFC8BC]"
+                        >
+                          {isNl ? 'Annuleer' : 'Cancel'}
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmAction('overwrite')}
+                        className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>
+                          {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
+                        </span>
+                      </button>
+                    )}
 
                     <button
                       onClick={() => {
@@ -435,14 +513,34 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     </button>
 
                     <div className="ml-auto flex items-center gap-1.5">
-                      <button
-                        onClick={() => onResetChapterSrs(selectedChapter)}
-                        title={isNl ? 'Reset SRS geheugenscores' : 'Reset SRS progress'}
-                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#9A938A] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
-                      >
-                        <RotateCcw className="h-3 w-3" />
-                        <span>Reset SRS</span>
-                      </button>
+                      {confirmAction === 'resetSrs' ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => {
+                              onResetChapterSrs(selectedChapter);
+                              setConfirmAction(null);
+                            }}
+                            className="rounded border border-[#8C3F3A] bg-[#5C2220] px-2 py-1.5 text-[11px] font-semibold text-[#FFE0DC]"
+                          >
+                            {isNl ? 'Bevestig reset' : 'Confirm reset'}
+                          </button>
+                          <button
+                            onClick={() => setConfirmAction(null)}
+                            className="rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#CFC8BC]"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmAction('resetSrs')}
+                          title={isNl ? 'Reset SRS geheugenscores' : 'Reset SRS progress'}
+                          className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#9A938A] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          <span>Reset SRS</span>
+                        </button>
+                      )}
                       <button
                         onClick={() => onExportPgn(selectedChapter)}
                         className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2.5 py-1.5 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
@@ -502,38 +600,89 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 {/* Novelty Scan Results (if triggered) */}
                 {scanResult && (
                   <div className="rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
-                    <div className="mb-1.5 flex items-center justify-between">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1.5 font-semibold text-[#E8BF84]">
                         <Sparkles className="h-4 w-4 text-[#C99A5B]" />
                         <span>
                           {isNl ? 'Nieuwtjes- & Database-scan' : 'Novelty & Database Scan'} (
                           {scanResult.scannedPositions}{' '}
-                          {isNl ? 'stellingen' : 'positions'})
+                          {isNl ? 'stellingen' : 'positions'} ·{' '}
+                          {scanResult.totalDbGames.toLocaleString()}{' '}
+                          {isNl ? 'partijen' : 'games'})
                         </span>
                       </div>
+                      <button
+                        onClick={() => setScanResult(null)}
+                        className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+                        aria-label={isNl ? 'Sluiten' : 'Close'}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    {scanResult.uncoveredDeviations.length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        {scanResult.uncoveredDeviations.slice(0, 8).map((dev, i) => (
-                          <button
-                            key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
-                            onClick={() => {
-                              onLoadDatabaseGameById(dev.sampleGameId);
-                              onClose();
-                            }}
-                            className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
-                          >
-                            <span>
-                              <strong className="font-mono text-[#E8BF84]">{dev.dbMoveSan}</strong>{' '}
-                              <span className="text-[#9A938A]">
-                                {dev.samplePlayers} ({dev.pathSan || 'start'})
-                              </span>
-                            </span>
-                            <span className="font-mono text-[10.5px] text-[#CFC8BC]">
-                              {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
-                            </span>
-                          </button>
-                        ))}
+                    {scanResult.uncoveredDeviations.length === 0 && scanResult.novelties.length === 0 ? (
+                      <p className="mt-1 text-[11.5px] text-[#86C397]">
+                        {isNl
+                          ? 'Geen ongedekte afwijkingen of nieuwtjes gevonden — je repertoire sluit volledig aan op de database.'
+                          : 'No uncovered deviations or novelties found — your repertoire matches the database cleanly.'}
+                      </p>
+                    ) : (
+                      <div className="mt-2 space-y-2">
+                        {scanResult.uncoveredDeviations.length > 0 && (
+                          <div className="space-y-1">
+                            <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
+                              {isNl
+                                ? `Ongedekte tegenstander-afwijkingen (${scanResult.uncoveredDeviations.length})`
+                                : `Uncovered Opponent Deviations (${scanResult.uncoveredDeviations.length})`}
+                            </div>
+                            {scanResult.uncoveredDeviations.slice(0, 8).map((dev, i) => (
+                              <button
+                                key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
+                                onClick={() => {
+                                  onLoadDatabaseGameById(dev.sampleGameId);
+                                  onClose();
+                                }}
+                                className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
+                              >
+                                <span>
+                                  <strong className="font-mono text-[#E8BF84]">{dev.dbMoveSan}</strong>{' '}
+                                  <span className="text-[#9A938A]">
+                                    {dev.samplePlayers} ({dev.pathSan || 'start'})
+                                  </span>
+                                </span>
+                                <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                                  {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {scanResult.novelties.length > 0 && (
+                          <div className="space-y-1">
+                            <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
+                              {isNl
+                                ? `Potentiële Nieuwtjes (${scanResult.novelties.length})`
+                                : `Potential Novelties (${scanResult.novelties.length})`}
+                            </div>
+                            {scanResult.novelties.slice(0, 6).map((nov, i) => (
+                              <button
+                                key={`${nov.nodeId}_${nov.repertoireMoveSan}_${i}`}
+                                onClick={() => {
+                                  onOpenChapterTreeAtNode(selectedChapter, nov.nodeId);
+                                  onClose();
+                                }}
+                                className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
+                              >
+                                <span>
+                                  <strong className="font-mono text-[#86C397]">{nov.repertoireMoveSan}</strong>{' '}
+                                  <span className="text-[#9A938A]">{nov.pathSan || 'start'}</span>
+                                </span>
+                                <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                                  {nov.parentDbGames}×
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -560,18 +709,17 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       </p>
                     ) : (
                       chapterLines.map((ln) => (
-                        <button
+                        <div
                           key={ln.lineNumber}
-                          onClick={() => {
-                            if (selectedParsedTree) {
-                              navigateToNode(selectedParsedTree, ln.leafNodeId);
-                            }
-                            onOpenChapterTreeAtNode(selectedChapter, ln.leafNodeId);
-                            onClose();
-                          }}
-                          className="flex w-full items-start justify-between gap-3 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-[#C99A5B]"
+                          className="flex items-start justify-between gap-2 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-[#C99A5B]"
                         >
-                          <div className="min-w-0 flex-1">
+                          <button
+                            onClick={() => {
+                              onOpenChapterTreeAtNode(selectedChapter, ln.leafNodeId);
+                              onClose();
+                            }}
+                            className="min-w-0 flex-1 text-left"
+                          >
                             <span className="mr-2 font-mono text-[10.5px] font-semibold text-[#C99A5B]">
                               {ln.lineNumber === 1
                                 ? isNl
@@ -582,11 +730,25 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             <span className="font-mono text-[11.5px] text-[#DCD5CA]">
                               {ln.lineText}
                             </span>
+                          </button>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {onStartLineDrill && (
+                              <button
+                                onClick={() => {
+                                  onStartLineDrill(selectedChapter, ln.leafNodeId);
+                                  onClose();
+                                }}
+                                className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2 py-0.5 text-[10.5px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                              >
+                                <GraduationCap className="h-3 w-3" />
+                                <span>{isNl ? 'Oefen' : 'Drill'}</span>
+                              </button>
+                            )}
+                            <span className="font-mono text-[10.5px] text-[#8E877E]">
+                              {Math.ceil(ln.plyCount / 2)}m
+                            </span>
                           </div>
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#8E877E]">
-                            {Math.ceil(ln.plyCount / 2)}m
-                          </span>
-                        </button>
+                        </div>
                       ))
                     )}
                   </div>

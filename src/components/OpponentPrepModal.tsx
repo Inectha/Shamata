@@ -17,11 +17,15 @@ import { buildOpponentScoutingPdfHtml } from '../core/pdfExport';
 import type {
   LanguageId,
   OpponentProfileResponse,
+  UserPlayerProfile,
 } from '../types/chess';
 
 interface OpponentPrepModalProps {
   lang: LanguageId;
   currentFen: string;
+  initialPlayerName?: string;
+  userProfile?: UserPlayerProfile;
+  onNotifyToast?: (text: string, tone: 'success' | 'info' | 'error') => void;
   onClose: () => void;
   onLoadGameById: (gameId: string) => void;
   onSparGameById: (gameId: string) => void;
@@ -32,6 +36,9 @@ interface OpponentPrepModalProps {
 export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
   lang,
   currentFen,
+  initialPlayerName,
+  userProfile,
+  onNotifyToast,
   onClose,
   onLoadGameById,
   onSparGameById,
@@ -39,7 +46,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
   onOpenHorizonCounterPrep,
 }) => {
   const isNl = lang === 'nl';
-  const [playerQuery, setPlayerQuery] = useState('');
+  const [playerQuery, setPlayerQuery] = useState(initialPlayerName || '');
   const [selectedColor, setSelectedColor] = useState<'all' | 'w' | 'b'>('all');
   const [suggestions, setSuggestions] = useState<
     Array<{ name: string; games: number; maxElo: number }>
@@ -80,6 +87,13 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
   };
 
   useEffect(() => {
+    if (initialPlayerName && initialPlayerName.trim()) {
+      setPlayerQuery(initialPlayerName.trim());
+      void runProfile(initialPlayerName.trim(), selectedColor);
+    }
+  }, [initialPlayerName]);
+
+  useEffect(() => {
     if (profile?.playerName) {
       void runProfile(profile.playerName, selectedColor);
     }
@@ -108,11 +122,31 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
     if (!profile || !window.shamata?.exportPdf) return;
     setExportingPdf(true);
     try {
-      const htmlContent = buildOpponentScoutingPdfHtml(profile, currentFen, lang);
-      await window.shamata.exportPdf({
-        defaultName: `scouting-${profile.playerName}.pdf`,
+      const htmlContent = buildOpponentScoutingPdfHtml(profile, currentFen, lang, {
+        userProfile,
+      });
+      const safePlayer = (profile.playerName || 'opponent')
+        .trim()
+        .replace(/[<>:"/\\|?*]+/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/[. ]+$/, '');
+      const res = await window.shamata.exportPdf({
+        defaultName: `scouting-${safePlayer || 'opponent'}.pdf`,
         htmlContent,
       });
+      if (res.saved) {
+        onNotifyToast?.(
+          isNl
+            ? 'Tegenstander Scouting Dossier geëxporteerd als PDF.'
+            : 'Opponent Scouting Dossier exported as PDF.',
+          'success'
+        );
+      } else if (!res.canceled && res.error) {
+        onNotifyToast?.(
+          isNl ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+          'error'
+        );
+      }
     } finally {
       setExportingPdf(false);
     }

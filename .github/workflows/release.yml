@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.0.0)'
+        description: 'Release tag (e.g. v1.2.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.2.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.1.1)'
+        description: 'Release tag (e.g. v1.2.1)'
         required: true
         type: string
 
@@ -38,6 +38,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Trademark Compliance Guard
+        shell: pwsh
+        run: |
+          $hits = Select-String -Path "src\**\*.ts","src\**\*.tsx","src\*.ts","src\*.tsx","electron\*.ts","README.md","USER_GUIDE.md","CHANGELOG.md" -Pattern "shredder|fritz" -CaseSensitive:$false
+          if ($hits) {
+            $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+            exit 1
+          }
+
       - name: Typecheck & Build
         run: |
           npx tsc --noEmit
@@ -47,8 +56,12 @@ jobs:
       - name: Run Tests
         run: npm test
 
-      - name: Package Standalone Windows Release
+      - name: Package Standalone Windows Release (NSIS + Portable ZIP)
         run: npm run dist:win
+
+      - name: PM Release Audit
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
 
       - name: Resolve Release Tag
         shell: pwsh
@@ -62,10 +75,14 @@ jobs:
           Write-Output "Resolved release tag: $tag"
           Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
-      - name: Create GitHub Release
+      - name: Create / Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Shamata ${{ env.RELEASE_TAG }}
           generate_release_notes: true
-          files: release/Shamata-*-win-x64.zip
+          files: |
+            release/Shamata-Setup-*-win-x64.exe
+            release/Shamata-Setup-*-win-x64.exe.blockmap
+            release/Shamata-*-win-x64.zip
+            release/latest.yml

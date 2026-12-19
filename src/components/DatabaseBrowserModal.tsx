@@ -12,6 +12,7 @@ import {
   Microscope,
   Search,
   Swords,
+  Target,
   Trash2,
   X,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ interface DatabaseBrowserModalProps {
   onRemoveDatabaseSource: (sourceId: string) => void;
   onLoadGameByIdAtPly: (gameId: string, plyIndex: number) => void;
   onSparFromGameByIdAtPly: (gameId: string, plyIndex: number) => void;
+  onScoutPlayer?: (playerName: string) => void;
 }
 
 const ROW_HEIGHT = 34;
@@ -79,6 +81,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   onRemoveDatabaseSource,
   onLoadGameByIdAtPly,
   onSparFromGameByIdAtPly,
+  onScoutPlayer,
 }) => {
   const hasElectronDb = Boolean(window.shamata?.dbQueryGames);
 
@@ -116,6 +119,33 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
     () => dbSources.find((s) => s.fileName === sourceName) ?? null,
     [dbSources, sourceName]
   );
+
+  const isPositionIndexing = useMemo(
+    () =>
+      sourceName === 'all'
+        ? dbSources.some((s) => Boolean(s.needsPositionIndex))
+        : Boolean(selectedSourceObj?.needsPositionIndex),
+    [dbSources, sourceName, selectedSourceObj]
+  );
+
+  const hasActiveFilters =
+    scope !== 'all' ||
+    query.trim() !== '' ||
+    resultFilter !== 'all' ||
+    minElo > 0 ||
+    ecoFilter.trim() !== '' ||
+    materialPattern !== 'all' ||
+    sourceName !== 'all';
+
+  const handleResetFilters = () => {
+    setSourceName('all');
+    setScope('all');
+    setQuery('');
+    setResultFilter('all');
+    setMinElo(0);
+    setEcoFilter('');
+    setMaterialPattern('all');
+  };
 
   // Immediately show newly imported PGN database in "All Games" even if the user was mid-game
   useEffect(() => {
@@ -641,7 +671,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             <option value="queen_endgame">{lang === 'nl' ? 'Dame-eindspel' : 'Queen Endgame'}</option>
           </select>
 
-          <div className="relative min-w-[200px] flex-1">
+          <div className="relative min-w-[160px] flex-1">
             <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[#7E776E]" />
             <input
               type="text"
@@ -685,7 +715,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             value={ecoFilter}
             onChange={(e) => setEcoFilter(e.target.value)}
             placeholder={t(lang, 'filterEcoPlaceholder')}
-            className="w-28 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+            className="w-[144px] shrink-0 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
           />
         </div>
 
@@ -774,13 +804,17 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             >
               {totalMatching === 0 ? (
                 <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#8E877E]">
-                  {dbImportProgress || queryLoading ? (
+                  {dbImportProgress || queryLoading || (isPositionIndexing && (scope === 'position' || scope === 'pawns')) ? (
                     <>
                       <Loader2 className="h-6 w-6 animate-spin text-[#C99A5B]" />
                       <div className="font-medium text-[#E8BF84]">
                         {dbImportProgress
                           ? t(lang, 'dbPleaseWaitLoading')
-                          : t(lang, 'dbLoadingCache')}
+                          : isPositionIndexing && (scope === 'position' || scope === 'pawns')
+                            ? lang === 'nl'
+                              ? 'Positie-index wordt op de achtergrond opgebouwd...'
+                              : 'Building position index in background...'
+                            : t(lang, 'dbLoadingCache')}
                       </div>
                       {dbImportProgress && dbImportProgress.gamesParsed > 0 && (
                         <div className="font-mono text-[11px] text-[#9A938A]">
@@ -790,7 +824,20 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                       )}
                     </>
                   ) : (
-                    <span>{t(lang, 'noMatchingGames')}</span>
+                    <>
+                      <span>{t(lang, 'noMatchingGames')}</span>
+                      {totalAll > 0 && hasActiveFilters && (
+                        <button
+                          type="button"
+                          onClick={handleResetFilters}
+                          className="mt-1 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
+                        >
+                          {lang === 'nl'
+                            ? `Toon alle ${totalAll.toLocaleString()} partijen`
+                            : `Show all ${totalAll.toLocaleString()} games`}
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               ) : (
@@ -1033,6 +1080,38 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                     <Swords className="h-3.5 w-3.5" />
                     <span>{t(lang, 'sparFromPositionBtn')}</span>
                   </button>
+                  {onScoutPlayer && (
+                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onScoutPlayer(selectedGame.white);
+                        }}
+                        className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                        title={`Scout ${selectedGame.white} in Opponent Prep`}
+                      >
+                        <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                        <span className="truncate">
+                          {lang === 'nl' ? 'Scout Wit' : 'Scout White'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onScoutPlayer(selectedGame.black);
+                        }}
+                        className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                        title={`Scout ${selectedGame.black} in Opponent Prep`}
+                      >
+                        <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                        <span className="truncate">
+                          {lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}
+                        </span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </>
             )}

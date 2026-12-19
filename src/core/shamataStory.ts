@@ -49,6 +49,11 @@ function translateReason(reason: string | undefined, isNl: boolean): string {
       ? 'opent scherpe tactische complicaties'
       : 'opens sharp tactical complications';
   }
+  if (r.includes('king attack') || r.includes('check')) {
+    return isNl
+      ? 'richt zich op een directe koningsaanval of schaak'
+      : 'targets a direct king attack or check';
+  }
   if (r.includes('solid positional')) {
     return isNl
       ? 'is een rustige, positioneel gezonde zet'
@@ -103,6 +108,13 @@ function describeCandidate(
       isNl
         ? `straft fouten van de tegenstander zwaar af (${(cand.opp_gap / 100).toFixed(2)} verschil)`
         : `punishes opponent inaccuracies heavily (${(cand.opp_gap / 100).toFixed(2)} gap)`
+    );
+  }
+  if (typeof cand.fragility === 'number' && cand.fragility >= 50) {
+    extras.push(
+      isNl
+        ? `hoge kwetsbaarheid bij één foutje (fragility ${cand.fragility}/100)`
+        : `fragile under a single slip (fragility ${cand.fragility}/100)`
     );
   }
 

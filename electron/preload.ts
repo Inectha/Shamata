@@ -12,11 +12,12 @@ const api = {
     ipcRenderer.invoke('uci:startAnalysis', payload),
   stopAnalysis: () => ipcRenderer.invoke('uci:stopAnalysis'),
   playEngineMove: (payload: unknown) => ipcRenderer.invoke('uci:playMove', payload),
-  forcePlayMoveNow: () => ipcRenderer.invoke('uci:forcePlayMoveNow'),
-  cancelPlayMove: () => ipcRenderer.invoke('uci:cancelPlayMove'),
-  disposePlayEngine: () => ipcRenderer.invoke('uci:disposePlayEngine'),
+  forcePlayMoveNow: (slot?: string) => ipcRenderer.invoke('uci:forcePlayMoveNow', slot),
+  cancelPlayMove: (slot?: string) => ipcRenderer.invoke('uci:cancelPlayMove', slot),
+  disposePlayEngine: (slot?: string) => ipcRenderer.invoke('uci:disposePlayEngine', slot),
   requestHintMove: (payload: unknown) => ipcRenderer.invoke('uci:requestHintMove', payload),
   evaluatePositionTopLines: (payload: unknown) => ipcRenderer.invoke('uci:evalTopLines', payload),
+  cancelHorizonEvaluation: () => ipcRenderer.invoke('uci:cancelHorizon'),
   runBatchGameReview: (payload: unknown) => ipcRenderer.invoke('uci:batchReview', payload),
   cancelBatchGameReview: () => ipcRenderer.invoke('uci:cancelBatch'),
   onEngineUpdate: (callback: (states: unknown[]) => void) => {
@@ -33,6 +34,15 @@ const api = {
     return () => ipcRenderer.removeListener('uci:batchProgress', handler);
   },
   openPgnFile: () => ipcRenderer.invoke('files:openPgn'),
+  readPgnByPath: (filePath: string) => ipcRenderer.invoke('files:readPgnByPath', filePath),
+  consumePendingPgn: () => ipcRenderer.invoke('files:consumePendingPgn'),
+  onOpenPgnPath: (callback: (filePath: string) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, filePath: string) => callback(filePath);
+    ipcRenderer.on('files:openPgnPath', handler);
+    return () => ipcRenderer.removeListener('files:openPgnPath', handler);
+  },
+  openDefaultAppsSettings: () => ipcRenderer.invoke('system:openDefaultAppsSettings'),
+  getHardwareProfile: () => ipcRenderer.invoke('system:getHardwareProfile'),
   savePgnFile: (payload: { defaultName: string; content: string }) =>
     ipcRenderer.invoke('files:savePgn', payload),
   exportPdf: (payload: { defaultName: string; htmlContent: string }) =>
@@ -99,6 +109,31 @@ const api = {
     ) => callback(prog);
     ipcRenderer.on('updater:progress', handler);
     return () => ipcRenderer.removeListener('updater:progress', handler);
+  },
+  lichessBotGetSnapshot: () => ipcRenderer.invoke('lichessBot:getSnapshot'),
+  lichessBotSaveToken: (token: string) => ipcRenderer.invoke('lichessBot:saveToken', token),
+  lichessBotClearToken: () => ipcRenderer.invoke('lichessBot:clearToken'),
+  lichessBotVerifyAccount: () => ipcRenderer.invoke('lichessBot:verifyAccount'),
+  lichessBotUpgradeAccount: () => ipcRenderer.invoke('lichessBot:upgradeAccount'),
+  lichessBotUpdateConfig: (patch: unknown) => ipcRenderer.invoke('lichessBot:updateConfig', patch),
+  lichessBotConnect: () => ipcRenderer.invoke('lichessBot:connect'),
+  lichessBotDisconnect: () => ipcRenderer.invoke('lichessBot:disconnect'),
+  lichessBotSetPauseChallenges: (paused: boolean) =>
+    ipcRenderer.invoke('lichessBot:setPauseChallenges', paused),
+  lichessBotRespondChallenge: (payload: unknown) =>
+    ipcRenderer.invoke('lichessBot:respondChallenge', payload),
+  lichessBotCreateChallenge: (payload: unknown) =>
+    ipcRenderer.invoke('lichessBot:createChallenge', payload),
+  lichessBotChallengeAi: (payload: unknown) =>
+    ipcRenderer.invoke('lichessBot:challengeAi', payload),
+  lichessBotAbortOrResign: (gameId: string) =>
+    ipcRenderer.invoke('lichessBot:abortOrResign', gameId),
+  lichessBotSendChat: (payload: unknown) => ipcRenderer.invoke('lichessBot:sendChat', payload),
+  lichessBotClearLogs: () => ipcRenderer.invoke('lichessBot:clearLogs'),
+  onLichessBotUpdate: (callback: (snapshot: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, snapshot: unknown) => callback(snapshot);
+    ipcRenderer.on('lichessBot:update', handler);
+    return () => ipcRenderer.removeListener('lichessBot:update', handler);
   },
 };
 

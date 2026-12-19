@@ -1,0 +1,381 @@
+import {
+  Check,
+  Database,
+  FileText,
+  Globe,
+  RefreshCw,
+  Sparkles,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import type { FideTitleId, LanguageId, UiThemeId, UserPlayerProfile } from '../types/chess';
+
+interface WelcomeModalProps {
+  open: boolean;
+  lang: LanguageId;
+  uiTheme: UiThemeId;
+  appVersion: string;
+  profile: UserPlayerProfile;
+  onChangeLanguage: (lang: LanguageId) => void;
+  onChangeUiTheme: (theme: UiThemeId) => void;
+  onSaveProfile: (next: UserPlayerProfile) => void;
+  onClose: () => void;
+}
+
+const FIDE_TITLES: FideTitleId[] = ['', 'GM', 'IM', 'FM', 'CM', 'WGM', 'WIM', 'WFM', 'WCM'];
+
+export const WelcomeModal: React.FC<WelcomeModalProps> = ({
+  open,
+  lang,
+  uiTheme,
+  appVersion,
+  profile,
+  onChangeLanguage,
+  onChangeUiTheme,
+  onSaveProfile,
+  onClose,
+}) => {
+  const isNl = lang === 'nl';
+  const [draft, setDraft] = useState<UserPlayerProfile>(profile);
+
+  useEffect(() => {
+    if (open) {
+      setDraft(profile);
+    }
+  }, [open, profile]);
+
+  if (!open) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSaveProfile({
+      ...draft,
+      playerName: draft.playerName.trim(),
+      elo: draft.elo.replace(/[^\d]/g, '').slice(0, 4),
+      defaultSite: draft.defaultSite.trim(),
+      club: draft.club.trim(),
+      completedOnboarding: true,
+      lastSeenVersion: appVersion,
+    });
+  };
+
+  const handleSkip = () => {
+    onSaveProfile({
+      ...profile,
+      completedOnboarding: true,
+      lastSeenVersion: appVersion,
+    });
+  };
+
+  const highlights = isNl
+    ? [
+        {
+          icon: Sparkles,
+          title: 'Adaptieve Elo, Blunder Coach & Engine Matches',
+          desc: 'Berekende Spelers-Elo met SVG-ratingdossier, Adaptieve tegenstander-Elo, directe Blunder-Coach en Engine vs. Engine toernooien met ΔElo & LOS%.',
+        },
+        {
+          icon: Database,
+          title: 'Herbouwde Horizon Minimax & Repertoire SRS Trainer',
+          desc: 'Warme NNUE-workers, ply-voor-ply stellingpreview, SM-2 openingstraining met beheersings-KPI’s en 1-klik database-scouting.',
+        },
+        {
+          icon: FileText,
+          title: 'Variatie-Kiezer & Vector-SVG PDF Studio',
+          desc: 'Inline pijltoets-variatiekiezer (→ / 1–9), inklapbare [A]/[A1]-zijlijnen en haarscherpe PDF-dossiers met Shamata-briefhoofd.',
+        },
+        {
+          icon: RefreshCw,
+          title: 'Lichess Bot Studio & Auto-Updater',
+          desc: 'Eigen Lichess BOT-werkruimte met versleutelde safeStorage tokenkluis, Polyglot-boekintegratie en stille Windows-updates.',
+        },
+      ]
+    : [
+        {
+          icon: Sparkles,
+          title: 'Adaptive Elo, Blunder Coach & Engine Matches',
+          desc: 'Calculated Player Elo with SVG Rating Dossier, Adaptive opponent strength, instant Blunder Coach, and Engine vs. Engine matches with ΔElo & LOS%.',
+        },
+        {
+          icon: Database,
+          title: 'Rebuilt Horizon Minimax & Repertoire SRS Trainer',
+          desc: 'Warm NNUE worker pool, interactive ply-by-ply preview, SM-2 opening drills with mastery KPIs, and 1-click database scouting.',
+        },
+        {
+          icon: FileText,
+          title: 'Variation Picker & Vector-SVG PDF Studio',
+          desc: 'Inline arrow-key variation picker (→ / 1–9), collapsible [A]/[A1] side-lines, and crisp vector-SVG PDF dossiers with Shamata letterhead.',
+        },
+        {
+          icon: RefreshCw,
+          title: 'Lichess Bot Studio & Seamless Auto-Updater',
+          desc: 'Dedicated Lichess BOT cockpit with encrypted safeStorage token vault, Polyglot book integration, and silent Windows updates.',
+        },
+      ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[#3A342E] bg-[#181715] text-[#ECE7DF] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]">
+        {/* Left Hero Column: Logo + Latest Release Info */}
+        <div className="relative flex flex-col justify-between border-b border-[#2C2824] bg-[#1C1915] p-6 md:border-r md:border-b-0">
+          <div>
+            <div className="flex items-center gap-3.5">
+              <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] border border-[#C99A5B]/55 shadow-[0_8px_24px_rgba(201,154,91,0.2)]">
+                <img
+                  src="./shamata-logo.png"
+                  alt="Shamata Logo"
+                  className="block h-full w-full scale-[1.06] object-cover"
+                />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-[#F5EFE6]">
+                    SHAMATA
+                  </h2>
+                  <span className="rounded-full border border-[#C99A5B]/45 bg-[#2A2218] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#EBC288]">
+                    v{appVersion}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#A8A095]">
+                  {isNl
+                    ? 'Grandmaster Schaakanalyse & Voorbereidingsstudio'
+                    : 'Grandmaster Chess Analysis & Preparation Studio'}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6">
+              <div className="mb-2.5 text-[10.5px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                {isNl ? `Nieuw in v${appVersion}` : `What’s New in v${appVersion}`}
+              </div>
+              <div className="space-y-2.5">
+                {highlights.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <div
+                      key={item.title}
+                      className="flex items-start gap-2.5 rounded-xl border border-[#2C2824] bg-[#161514] px-3 py-2.5"
+                    >
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#C99A5B]" />
+                      <div>
+                        <div className="text-xs font-semibold text-[#F2ECE1]">{item.title}</div>
+                        <div className="mt-0.5 text-[11px] leading-snug text-[#9A938A]">
+                          {item.desc}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#282420] pt-3 text-[11px] text-[#8E877E]">
+            <div className="flex items-center gap-1.5">
+              <Globe className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <button
+                type="button"
+                onClick={() => onChangeLanguage('en')}
+                className={`rounded px-2 py-0.5 font-medium transition ${
+                  lang === 'en'
+                    ? 'bg-[#C99A5B] text-[#161514]'
+                    : 'bg-[#22201D] text-[#CFC8BC] hover:text-[#F4EFE6]'
+                }`}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLanguage('nl')}
+                className={`rounded px-2 py-0.5 font-medium transition ${
+                  lang === 'nl'
+                    ? 'bg-[#C99A5B] text-[#161514]'
+                    : 'bg-[#22201D] text-[#CFC8BC] hover:text-[#F4EFE6]'
+                }`}
+              >
+                NL
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {(
+                [
+                  { id: 'dark' as const, label: isNl ? 'Donker' : 'Dark' },
+                  { id: 'dark_cool' as const, label: 'Midnight' },
+                  { id: 'light' as const, label: isNl ? 'Licht' : 'Light' },
+                  { id: 'light_cool' as const, label: 'Porcelain' },
+                ] as const
+              ).map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => onChangeUiTheme(th.id)}
+                  className={`rounded px-1.5 py-0.5 text-[10.5px] transition ${
+                    uiTheme === th.id
+                      ? 'border border-[#C99A5B] bg-[#292219] font-semibold text-[#EBC288]'
+                      : 'border border-transparent bg-[#22201D] text-[#9A938A] hover:text-[#ECE7DF]'
+                  }`}
+                >
+                  {th.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Player Profile Form */}
+        <form onSubmit={handleSubmit} className="flex flex-col justify-between overflow-y-auto p-6">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UserCheck className="h-5 w-5 text-[#C99A5B]" />
+                <div>
+                  <h3 className="text-sm font-semibold text-[#F4EFE6]">
+                    {isNl ? 'Spelersprofiel & PGN-gegevens' : 'Player Profile & PGN Defaults'}
+                  </h3>
+                  <p className="text-[11px] text-[#9A938A]">
+                    {isNl
+                      ? 'Wordt automatisch gebruikt bij het opslaan van partijen en sparren.'
+                      : 'Automatically fills your player metadata when saving games & sparring.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={isNl ? 'Sluiten' : 'Close'}
+                className="rounded p-1 text-[#8E877E] transition hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3 text-xs">
+              <label className="block space-y-1">
+                <span className="font-medium text-[#D8D1C7]">
+                  {isNl ? 'Naam speler (Achternaam, Voornaam)' : 'Player Name (Last, First)'}
+                </span>
+                <input
+                  type="text"
+                  value={draft.playerName}
+                  onChange={(e) => setDraft({ ...draft, playerName: e.target.value })}
+                  placeholder={isNl ? 'bijv. Jansen, Jan' : 'e.g. Smith, Alex'}
+                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-3">
+                <label className="block space-y-1">
+                  <span className="font-medium text-[#D8D1C7]">Elo Rating</span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={draft.elo}
+                    onChange={(e) =>
+                      setDraft({ ...draft, elo: e.target.value.replace(/[^\d]/g, '').slice(0, 4) })
+                    }
+                    placeholder={isNl ? 'bijv. 1950' : 'e.g. 1950'}
+                    className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 font-mono text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="font-medium text-[#D8D1C7]">
+                    {isNl ? 'FIDE-titel (optioneel)' : 'FIDE Title (optional)'}
+                  </span>
+                  <select
+                    value={draft.title}
+                    onChange={(e) => setDraft({ ...draft, title: e.target.value as FideTitleId })}
+                    className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                  >
+                    {FIDE_TITLES.map((title) => (
+                      <option key={title || 'none'} value={title}>
+                        {title || (isNl ? 'Geen titel' : 'None')}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[#D8D1C7]">
+                  {isNl ? 'Standaard plaats / Site' : 'Default Site / City'}
+                </span>
+                <input
+                  type="text"
+                  value={draft.defaultSite}
+                  onChange={(e) => setDraft({ ...draft, defaultSite: e.target.value })}
+                  placeholder={isNl ? 'bijv. Amsterdam, NL' : 'e.g. Amsterdam, NL'}
+                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                />
+              </label>
+
+              <label className="block space-y-1">
+                <span className="font-medium text-[#D8D1C7]">
+                  {isNl ? 'Schaakclub / Federatie (optioneel)' : 'Club / Federation (optional)'}
+                </span>
+                <input
+                  type="text"
+                  value={draft.club}
+                  onChange={(e) => setDraft({ ...draft, club: e.target.value })}
+                  placeholder={isNl ? 'bijv. SV Amsterdam / KNSB' : 'e.g. Local Chess Club'}
+                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                />
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#2C2824] bg-[#141312] px-3 py-2.5 text-[11px] text-[#CFC8BC]">
+                <input
+                  type="checkbox"
+                  checked={draft.autoApplyToPgn}
+                  onChange={(e) => setDraft({ ...draft, autoApplyToPgn: e.target.checked })}
+                  className="mt-0.5 accent-[#C99A5B]"
+                />
+                <span>
+                  {isNl
+                    ? 'Gebruik deze gegevens automatisch in nieuwe partijen, Spar-sessies en PGN-exports.'
+                    : 'Automatically apply these defaults to new games, Spar sessions, and PGN exports.'}
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-2.5 border-t border-[#282420] pt-4">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleSkip}
+                className="rounded-lg border border-[#34302B] bg-[#201E1C] px-3.5 py-2 text-xs font-medium text-[#B8B0A4] transition hover:border-[#4A443C] hover:text-[#ECE7DF]"
+              >
+                {profile.completedOnboarding
+                  ? isNl
+                    ? 'Annuleren'
+                    : 'Cancel'
+                  : isNl
+                    ? 'Later invullen'
+                    : 'Skip for now'}
+              </button>
+              <button
+                type="submit"
+                className="flex items-center gap-1.5 rounded-lg bg-[#C99A5B] px-4 py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D8AA6B]"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>{isNl ? 'Opslaan & Starten' : 'Save & Start Studio'}</span>
+              </button>
+            </div>
+            <p className="text-center text-[10.5px] text-[#7D766D]">
+              {isNl
+                ? 'Altijd later te wijzigen via Bestand → Spelersprofiel & Welkomstscherm.'
+                : 'Always editable later via File → Player Profile & Welcome...'}
+            </p>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};

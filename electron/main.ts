@@ -13,6 +13,11 @@ import {
   fetchOpenSourceCatalog,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
+import {
+  LichessBotService,
+  type LichessBotConfig,
+  type LichessDeclineReason,
+} from './lichessBot';
 import { PolyglotBookManager } from './polyglotBook';
 import {
   parseUciInfoLine,
@@ -23,12 +28,80 @@ import {
   type BatchEvalRequestItem,
   type DiscoveredEngine,
   type EngineConfig,
+  type PlayClockSpec,
+  type PlayWorkerSlot,
 } from './uciManager';
 
 let mainWindow: BrowserWindow | null = null;
 let uciManager: UciMultiEngineManager | null = null;
 let dbEngine: PersistentDatabaseEngine | null = null;
 let bookManager: PolyglotBookManager | null = null;
+let lichessBotService: LichessBotService | null = null;
+let forceQuitConfirmed = false;
+let pendingOpenPgnPath: string | null = null;
+
+function extractPgnPathFromArgv(argv: string[], baseDir?: string): string | null {
+  for (const raw of argv) {
+    if (!raw || raw.startsWith('-')) continue;
+    const cleaned = raw.replace(/^"+|"+$/g, '').trim();
+    if (!cleaned || !cleaned.toLowerCase().endsWith('.pgn')) continue;
+    try {
+      const resolved = baseDir ? path.resolve(baseDir, cleaned) : path.resolve(cleaned);
+      if (fs.existsSync(resolved) && fs.statSync(resolved).isFile()) {
+        return resolved;
+      }
+    } catch {
+      // ignore invalid path
+    }
+  }
+  return null;
+}
+
+function readPgnFileWithLimit(filePath: string): {
+  fileName: string;
+  content: string;
+  tooLarge?: boolean;
+  error?: string;
+} | null {
+  try {
+    const resolved = path.resolve(filePath);
+    const ext = path.extname(resolved).toLowerCase();
+    if (ext !== '.pgn' && ext !== '.txt') {
+      return {
+        fileName: path.basename(resolved),
+        content: '',
+        error: 'Alleen .pgn of .txt bestanden worden ondersteund.',
+      };
+    }
+    if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) {
+      return {
+        fileName: path.basename(resolved),
+        content: '',
+        error: 'Bestand niet gevonden.',
+      };
+    }
+    const stat = fs.statSync(resolved);
+    const MAX_SINGLE_OPEN_BYTES = 25 * 1024 * 1024;
+    if (stat.size > MAX_SINGLE_OPEN_BYTES) {
+      return {
+        fileName: path.basename(resolved),
+        content: '',
+        tooLarge: true,
+      };
+    }
+    const content = fs.readFileSync(resolved, 'utf-8').replace(/^\uFEFF/, '');
+    return {
+      fileName: path.basename(resolved),
+      content,
+    };
+  } catch (err) {
+    return {
+      fileName: path.basename(filePath || 'file.pgn'),
+      content: '',
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
 
 const DEFAULT_ENGINE_DIRS = [
   path.join(process.resourcesPath || '', 'resources', 'engines'),
@@ -45,6 +118,37 @@ const SHAMATA_DEFAULT_BOOK =
     path.join(app.getAppPath(), 'resources', 'engines', 'books', 'gm2001.bin'),
     path.join(process.cwd(), 'resources', 'engines', 'books', 'gm2001.bin'),
   ].find((p) => fs.existsSync(p)) ?? '';
+
+const SHAMATA_DEFAULT_ENGINE =
+  [
+    path.join(process.resourcesPath || '', 'resources', 'engines', 'shamata.exe'),
+    path.join(process.resourcesPath || '', 'engines', 'shamata.exe'),
+    path.join(app.getAppPath(), 'resources', 'engines', 'shamata.exe'),
+    path.join(process.cwd(), 'resources', 'engines', 'shamata.exe'),
+  ].find((p) => fs.existsSync(p)) ?? '';
+
+let cachedLogoDataUri: string | null = null;
+function getShamataLogoDataUri(): string {
+  if (cachedLogoDataUri !== null) return cachedLogoDataUri;
+  const candidate = [
+    path.join(process.resourcesPath || '', 'resources', 'icon.png'),
+    path.join(process.resourcesPath || '', 'icon.png'),
+    path.join(app.getAppPath(), 'resources', 'icon.png'),
+    path.join(process.cwd(), 'resources', 'icon.png'),
+    path.join(app.getAppPath(), 'dist', 'shamata-logo.png'),
+    path.join(process.cwd(), 'public', 'shamata-logo.png'),
+  ].find((p) => fs.existsSync(p));
+  if (!candidate) {
+    cachedLogoDataUri = '';
+    return '';
+  }
+  try {
+    cachedLogoDataUri = `data:image/png;base64,${fs.readFileSync(candidate).toString('base64')}`;
+  } catch {
+    cachedLogoDataUri = '';
+  }
+  return cachedLogoDataUri;
+}
 
 const SHAMATA_APP_ICON =
   [
@@ -152,6 +256,25 @@ function createMainWindow(): void {
     mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
+  mainWindow.on('close', (e) => {
+    if (!forceQuitConfirmed && lichessBotService?.hasActiveLiveGames() && mainWindow) {
+      const choice = dialog.showMessageBoxSync(mainWindow, {
+        type: 'warning',
+        buttons: ['Blijf spelen', 'Toch afsluiten'],
+        defaultId: 0,
+        cancelId: 0,
+        title: 'Lichess Bot heeft actieve partij(en)',
+        message:
+          'Er lopen nog live Lichess Bot-partijen. Als je Shamata nu afsluit, gaan deze partijen op tijd verloren. Wil je toch afsluiten?',
+      });
+      if (choice === 0) {
+        e.preventDefault();
+        return;
+      }
+      forceQuitConfirmed = true;
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -194,6 +317,22 @@ function getOrCreateBookManager(): PolyglotBookManager {
     }
   }
   return bookManager;
+}
+
+function getOrCreateLichessBotService(): LichessBotService {
+  if (!lichessBotService) {
+    lichessBotService = new LichessBotService({
+      defaultEnginePath: SHAMATA_DEFAULT_ENGINE,
+      getUciManager: () => getOrCreateManager(),
+      getBookManager: () => getOrCreateBookManager(),
+      onUpdate: (snapshot) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('lichessBot:update', snapshot);
+        }
+      },
+    });
+  }
+  return lichessBotService;
 }
 
 function registerIpcHandlers(): void {
@@ -303,6 +442,7 @@ function registerIpcHandlers(): void {
     async (
       _evt,
       payload: {
+        workerSlot?: PlayWorkerSlot;
         sessionId?: string;
         engineId: string;
         enginePath: string;
@@ -310,6 +450,10 @@ function registerIpcHandlers(): void {
         uciMoves?: string[];
         fen: string;
         movetimeMs?: number;
+        clock?: PlayClockSpec | null;
+        threads?: number;
+        hash?: number;
+        syzygyPath?: string;
         eloLimit?: number | null;
         customOptions?: Record<string, string | number | boolean>;
         isNewGame?: boolean;
@@ -319,16 +463,16 @@ function registerIpcHandlers(): void {
     }
   );
 
-  ipcMain.handle('uci:forcePlayMoveNow', () => {
-    getOrCreateManager().forcePlayMoveNow();
+  ipcMain.handle('uci:forcePlayMoveNow', (_evt, slot?: PlayWorkerSlot) => {
+    getOrCreateManager().forcePlayMoveNow(slot);
   });
 
-  ipcMain.handle('uci:cancelPlayMove', () => {
-    getOrCreateManager().cancelPlayMove();
+  ipcMain.handle('uci:cancelPlayMove', (_evt, slot?: PlayWorkerSlot) => {
+    getOrCreateManager().cancelPlayMove(slot);
   });
 
-  ipcMain.handle('uci:disposePlayEngine', () => {
-    getOrCreateManager().disposePlayEngine();
+  ipcMain.handle('uci:disposePlayEngine', (_evt, slot?: PlayWorkerSlot) => {
+    getOrCreateManager().disposePlayEngine(slot);
   });
 
   ipcMain.handle(
@@ -342,11 +486,25 @@ function registerIpcHandlers(): void {
     'uci:evalTopLines',
     async (
       _evt,
-      payload: { enginePath: string; fen: string; multiPv: number; movetimeMs: number }
+      payload: {
+        engineId?: string;
+        enginePath: string;
+        fen: string;
+        multiPv: number;
+        movetimeMs: number;
+        threads?: number;
+        hash?: number;
+        syzygyPath?: string;
+        customOptions?: Record<string, string | number | boolean>;
+      }
     ) => {
       return getOrCreateManager().evaluatePositionTopLines(payload);
     }
   );
+
+  ipcMain.handle('uci:cancelHorizon', () => {
+    getOrCreateManager().cancelHorizonEvaluation();
+  });
 
   ipcMain.handle(
     'uci:batchReview',
@@ -388,23 +546,49 @@ function registerIpcHandlers(): void {
       });
       if (res.canceled || res.filePaths.length === 0) return null;
       const filePath = res.filePaths[0];
-      const stat = fs.statSync(filePath);
-      const MAX_SINGLE_OPEN_BYTES = 25 * 1024 * 1024;
-      if (stat.size > MAX_SINGLE_OPEN_BYTES) {
-        return {
-          fileName: path.basename(filePath),
-          content: '',
-          tooLarge: true,
-        };
-      }
-      const content = fs.readFileSync(filePath, 'utf-8');
-      return {
-        fileName: path.basename(filePath),
-        content,
-      };
+      return readPgnFileWithLimit(filePath);
     } catch {
       return null;
     }
+  });
+
+  ipcMain.handle('files:readPgnByPath', async (_evt, filePath: string) => {
+    if (!filePath || typeof filePath !== 'string') return null;
+    return readPgnFileWithLimit(filePath);
+  });
+
+  ipcMain.handle('files:consumePendingPgn', () => {
+    const next = pendingOpenPgnPath;
+    pendingOpenPgnPath = null;
+    return next;
+  });
+
+  ipcMain.handle('system:openDefaultAppsSettings', async () => {
+    if (process.platform === 'win32') {
+      try {
+        await shell.openExternal('ms-settings:defaultapps');
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
+
+  ipcMain.handle('system:getHardwareProfile', () => {
+    const cpus = os.cpus();
+    const logicalCores = Math.max(1, cpus?.length || 1);
+    const cpuModel = (cpus?.[0]?.model || 'Unknown CPU').replace(/\s+/g, ' ').trim();
+    const totalRamMb = Math.max(512, Math.round(os.totalmem() / (1024 * 1024)));
+    const freeRamMb = Math.max(256, Math.round(os.freemem() / (1024 * 1024)));
+    return {
+      platform: process.platform,
+      arch: process.arch,
+      cpuModel,
+      logicalCores,
+      totalRamMb,
+      freeRamMb,
+    };
   });
 
   ipcMain.handle(
@@ -414,7 +598,8 @@ function registerIpcHandlers(): void {
       try {
         const rawName = (payload.defaultName || 'shamata-partij.pgn')
           .replace(/[<>:"/\\|?*]+/g, '_')
-          .replace(/\s+/g, '_');
+          .replace(/\s+/g, '_')
+          .replace(/[. ]+$/, '');
         const safeName = rawName.toLowerCase().endsWith('.pgn') ? rawName : `${rawName}.pgn`;
         const defaultDir = app.getPath('documents');
 
@@ -442,10 +627,12 @@ function registerIpcHandlers(): void {
     async (_evt, payload: { defaultName: string; htmlContent: string }) => {
       if (!mainWindow) return { saved: false, error: 'Window unavailable.' };
       let pdfWin: BrowserWindow | null = null;
+      let tmpHtmlPath = '';
       try {
         const rawName = (payload.defaultName || 'shamata-dossier.pdf')
           .replace(/[<>:"/\\|?*]+/g, '_')
-          .replace(/\s+/g, '_');
+          .replace(/\s+/g, '_')
+          .replace(/[. ]+$/, '');
         const safeName = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
         const res = await dialog.showSaveDialog(mainWindow, {
           title: 'Export Grandmaster PDF Dossier',
@@ -456,6 +643,20 @@ function registerIpcHandlers(): void {
           return { saved: false, canceled: true };
         }
 
+        const appVersion = app.getVersion();
+        const logoUri = getShamataLogoDataUri();
+        const hydratedHtml = String(payload.htmlContent || '')
+          .split('__SHAMATA_LOGO_DATA_URI__')
+          .join(logoUri)
+          .split('__SHAMATA_APP_VERSION__')
+          .join(appVersion);
+
+        tmpHtmlPath = path.join(
+          os.tmpdir(),
+          `shamata-pdf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.html`
+        );
+        fs.writeFileSync(tmpHtmlPath, hydratedHtml, 'utf-8');
+
         pdfWin = new BrowserWindow({
           show: false,
           width: 900,
@@ -465,10 +666,19 @@ function registerIpcHandlers(): void {
             javascript: false,
           },
         });
-        await pdfWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(payload.htmlContent)}`);
+        await pdfWin.loadFile(tmpHtmlPath);
         const pdfBuffer = await pdfWin.webContents.printToPDF({
           printBackground: true,
           pageSize: 'A4',
+          displayHeaderFooter: true,
+          headerTemplate: '<div></div>',
+          footerTemplate: `<div style="width:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:8.5px;color:#7A7065;padding:0 36px;display:flex;justify-content:space-between;"><span>Shamata Chess Studio v${appVersion}</span><span>Page <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+          margins: {
+            top: 0.42,
+            bottom: 0.56,
+            left: 0.42,
+            right: 0.42,
+          },
         });
         fs.writeFileSync(res.filePath, pdfBuffer);
         return { saved: true, filePath: res.filePath };
@@ -480,6 +690,13 @@ function registerIpcHandlers(): void {
       } finally {
         if (pdfWin && !pdfWin.isDestroyed()) {
           pdfWin.close();
+        }
+        if (tmpHtmlPath) {
+          try {
+            if (fs.existsSync(tmpHtmlPath)) fs.unlinkSync(tmpHtmlPath);
+          } catch {
+            // ignore cleanup errors
+          }
         }
       }
     }
@@ -633,7 +850,16 @@ function registerIpcHandlers(): void {
         }
         const tmpPath = `${res.filePath}.tmp`;
         fs.writeFileSync(tmpPath, payload.content, 'utf-8');
-        fs.renameSync(tmpPath, res.filePath);
+        try {
+          fs.renameSync(tmpPath, res.filePath);
+        } catch {
+          fs.writeFileSync(res.filePath, payload.content, 'utf-8');
+          try {
+            fs.unlinkSync(tmpPath);
+          } catch {
+            // ignore cleanup error
+          }
+        }
         return { saved: true, filePath: res.filePath };
       } catch (err) {
         return { saved: false, error: err instanceof Error ? err.message : String(err) };
@@ -902,18 +1128,151 @@ function registerIpcHandlers(): void {
     }
     return false;
   });
+
+  // Lichess Bot Studio IPC
+  ipcMain.handle('lichessBot:getSnapshot', () => {
+    return getOrCreateLichessBotService().getSnapshot();
+  });
+
+  ipcMain.handle('lichessBot:saveToken', async (_evt, token: string) => {
+    return getOrCreateLichessBotService().saveToken(String(token || ''));
+  });
+
+  ipcMain.handle('lichessBot:clearToken', () => {
+    return getOrCreateLichessBotService().clearToken();
+  });
+
+  ipcMain.handle('lichessBot:verifyAccount', async () => {
+    return getOrCreateLichessBotService().verifyAccount();
+  });
+
+  ipcMain.handle('lichessBot:upgradeAccount', async () => {
+    return getOrCreateLichessBotService().upgradeToBotAccount();
+  });
+
+  ipcMain.handle('lichessBot:updateConfig', (_evt, patch: Partial<LichessBotConfig>) => {
+    return getOrCreateLichessBotService().updateConfig(patch || {});
+  });
+
+  ipcMain.handle('lichessBot:connect', async () => {
+    return getOrCreateLichessBotService().connect();
+  });
+
+  ipcMain.handle('lichessBot:disconnect', async () => {
+    return getOrCreateLichessBotService().disconnect();
+  });
+
+  ipcMain.handle('lichessBot:setPauseChallenges', (_evt, paused: boolean) => {
+    return getOrCreateLichessBotService().setPauseChallenges(Boolean(paused));
+  });
+
+  ipcMain.handle(
+    'lichessBot:respondChallenge',
+    async (
+      _evt,
+      payload: { challengeId: string; accept: boolean; reason?: LichessDeclineReason }
+    ) => {
+      return getOrCreateLichessBotService().respondToChallenge(
+        String(payload.challengeId || ''),
+        Boolean(payload.accept),
+        payload.reason || 'generic'
+      );
+    }
+  );
+
+  ipcMain.handle(
+    'lichessBot:createChallenge',
+    async (
+      _evt,
+      payload: {
+        username: string;
+        rated: boolean;
+        clockLimitSec: number;
+        clockIncrementSec: number;
+        color: 'random' | 'white' | 'black';
+      }
+    ) => {
+      return getOrCreateLichessBotService().createOutgoingChallenge(payload);
+    }
+  );
+
+  ipcMain.handle(
+    'lichessBot:challengeAi',
+    async (
+      _evt,
+      payload: {
+        level: number;
+        clockLimitSec: number;
+        clockIncrementSec: number;
+        color: 'random' | 'white' | 'black';
+      }
+    ) => {
+      return getOrCreateLichessBotService().challengeLichessAi(payload);
+    }
+  );
+
+  ipcMain.handle('lichessBot:abortOrResign', async (_evt, gameId: string) => {
+    return getOrCreateLichessBotService().abortOrResignGame(String(gameId || ''));
+  });
+
+  ipcMain.handle(
+    'lichessBot:sendChat',
+    async (
+      _evt,
+      payload: { gameId: string; text: string; room?: 'player' | 'spectator' }
+    ) => {
+      return getOrCreateLichessBotService().sendGameChat(
+        String(payload.gameId || ''),
+        String(payload.text || ''),
+        payload.room === 'spectator' ? 'spectator' : 'player'
+      );
+    }
+  );
+
+  ipcMain.handle('lichessBot:clearLogs', () => {
+    return getOrCreateLichessBotService().clearLogs();
+  });
 }
 
-app.whenReady().then(() => {
-  registerIpcHandlers();
-  createMainWindow();
+const initialPgnArg = extractPgnPathFromArgv(process.argv.slice(app.isPackaged ? 1 : 2));
+if (initialPgnArg) {
+  pendingOpenPgnPath = initialPgnArg;
+}
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+const isVerificationRun = process.argv.some((a) => a.startsWith('--verify-screenshot='));
+const gotSingleInstanceLock = isVerificationRun ? true : app.requestSingleInstanceLock();
+
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine, workingDirectory) => {
+    const incomingPgn = extractPgnPathFromArgv(commandLine.slice(1), workingDirectory);
+    if (incomingPgn) {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('files:openPgnPath', incomingPgn);
+      } else {
+        pendingOpenPgnPath = incomingPgn;
+      }
+    }
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+    }
   });
-});
+
+  app.whenReady().then(() => {
+    registerIpcHandlers();
+    createMainWindow();
+    void getOrCreateLichessBotService().initAutoConnectIfEnabled();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createMainWindow();
+    });
+  });
+}
 
 app.on('before-quit', () => {
+  void lichessBotService?.disconnect();
   uciManager?.disposeAll();
   dbEngine?.cancelImport();
 });

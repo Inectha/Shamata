@@ -19,6 +19,7 @@ export interface UpdateCheckResult {
   downloadUrl: string | null;
   assetName: string | null;
   assetSize: number | null;
+  assetType?: 'nsis' | 'zip' | null;
   htmlUrl: string;
   isPackaged: boolean;
   platformSupported: boolean;
@@ -229,6 +230,16 @@ interface GitHubReleaseResponse {
   assets?: GitHubReleaseAsset[];
 }
 
+function isNsisInstalled(): boolean {
+  if (process.platform !== 'win32' || !app.isPackaged) return false;
+  try {
+    const installDir = path.dirname(process.execPath);
+    return fs.readdirSync(installDir).some((name) => /^uninstall.*\.exe$/i.test(name));
+  } catch {
+    return false;
+  }
+}
+
 export async function checkForUpdates(): Promise<UpdateCheckResult> {
   const currentVersion = normalizeVersion(app.getVersion());
   const fallbackUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
@@ -241,10 +252,25 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
 
     const assets = Array.isArray(release.assets) ? release.assets : [];
+    const nsisAsset =
+      assets.find((a) => /-setup-.*win-x64\.exe$/i.test(a.name)) ??
+      assets.find((a) => /setup.*\.exe$/i.test(a.name)) ??
+      assets.find((a) => a.name.toLowerCase().endsWith('.exe')) ??
+      null;
     const winZipAsset =
       assets.find((a) => a.name.toLowerCase().endsWith('-win-x64.zip')) ??
       assets.find((a) => a.name.toLowerCase().endsWith('.zip')) ??
       null;
+
+    // Prefer NSIS installer for installed builds (keeps .pgn association & shortcuts fresh);
+    // prefer portable zip for portable zip builds (or fall back to whichever asset exists).
+    const preferNsis = isNsisInstalled();
+    const chosenAsset = preferNsis ? (nsisAsset ?? winZipAsset) : (winZipAsset ?? nsisAsset);
+    const assetType: 'nsis' | 'zip' | null = chosenAsset
+      ? chosenAsset.name.toLowerCase().endsWith('.exe')
+        ? 'nsis'
+        : 'zip'
+      : null;
 
     return {
       currentVersion,
@@ -253,9 +279,10 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       releaseName: release.name || `Shamata v${latestVersion}`,
       releaseNotes: release.body || '',
       publishedAt: release.published_at || '',
-      downloadUrl: winZipAsset?.browser_download_url ?? null,
-      assetName: winZipAsset?.name ?? null,
-      assetSize: winZipAsset?.size ?? null,
+      downloadUrl: chosenAsset?.browser_download_url ?? null,
+      assetName: chosenAsset?.name ?? null,
+      assetSize: chosenAsset?.size ?? null,
+      assetType,
       htmlUrl: release.html_url || fallbackUrl,
       isPackaged: app.isPackaged,
       platformSupported,
@@ -271,6 +298,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       downloadUrl: null,
       assetName: null,
       assetSize: null,
+      assetType: null,
       htmlUrl: fallbackUrl,
       isPackaged: app.isPackaged,
       platformSupported,
@@ -295,25 +323,118 @@ export async function downloadAndInstallUpdate(
   }
 
   const safeAssetName = path.basename(assetName || 'Shamata-update.zip').replace(/[^a-zA-Z0-9._-]/g, '_');
+  const isNsisInstaller = safeAssetName.toLowerCase().endsWith('.exe');
   const stagingRoot = path.join(os.tmpdir(), 'shamata-update');
-  const zipPath = path.join(stagingRoot, safeAssetName);
+  const downloadPath = path.join(stagingRoot, safeAssetName);
   const extractDir = path.join(stagingRoot, 'extracted');
+  const logPath = path.join(os.tmpdir(), 'shamata-update-last.log');
 
   try {
     fs.rmSync(stagingRoot, { recursive: true, force: true });
-    fs.mkdirSync(extractDir, { recursive: true });
+    fs.mkdirSync(isNsisInstaller ? stagingRoot : extractDir, { recursive: true });
 
-    onProgress({ status: 'downloading', percent: 0, message: 'Downloading update...' });
-    await downloadFile(downloadUrl, zipPath, (percent) => {
+    // Pre-check directory writability for portable zip updates
+    if (!isNsisInstaller) {
+      const installDir = path.dirname(process.execPath);
+      const probeFile = path.join(installDir, `.shamata-write-test-${process.pid}`);
+      try {
+        fs.writeFileSync(probeFile, 'ok');
+        fs.unlinkSync(probeFile);
+      } catch {
+        throw new Error(
+          `Installatiemap is niet beschrijfbaar (${installDir}). Gebruik de Shamata Setup installer (.exe) of verplaats de portable map.`
+        );
+      }
+    }
+
+    onProgress({ status: 'downloading', percent: 0, message: 'Update downloaden...' });
+    await downloadFile(downloadUrl, downloadPath, (percent) => {
       onProgress({
         status: 'downloading',
-        percent: Math.round(percent * 0.8),
-        message: `Downloading update (${percent}%)...`,
+        percent: Math.round(percent * (isNsisInstaller ? 0.9 : 0.8)),
+        message: `Update downloaden (${percent}%)...`,
       });
     });
 
-    onProgress({ status: 'extracting', percent: 85, message: 'Extracting update package...' });
-    const escapedZip = zipPath.replace(/'/g, "''");
+    if (isNsisInstaller) {
+      onProgress({
+        status: 'installing',
+        percent: 95,
+        message: 'Installer starten en Shamata bijwerken...',
+      });
+      const installDir = path.dirname(process.execPath);
+      const targetExe = process.execPath;
+      const scriptPath = path.join(stagingRoot, 'apply-nsis-update.ps1');
+      const startedMarker = path.join(stagingRoot, 'updater-started.flag');
+      const psLines = [
+        `$ErrorActionPreference = 'Continue'`,
+        `$log = '${logPath.replace(/'/g, "''")}'`,
+        `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
+        `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] NSIS updater started") -ErrorAction SilentlyContinue`,
+        `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
+        `$parentPid = ${process.pid}`,
+        `for ($i = 0; $i -lt 120; $i++) {`,
+        `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+        `  Start-Sleep -Milliseconds 250`,
+        `}`,
+        `Start-Sleep -Milliseconds 300`,
+        `$installer = '${downloadPath.replace(/'/g, "''")}'`,
+        `$dst = '${installDir.replace(/'/g, "''")}'`,
+        `Write-Log "Running installer $installer /S /D=$dst"`,
+        `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -Wait -PassThru`,
+        `Write-Log "Installer exit code: $($p.ExitCode)"`,
+        `if ($p.ExitCode -eq 0 -and (Test-Path -LiteralPath '${targetExe.replace(/'/g, "''")}')) {`,
+        `  Write-Log "Relaunching updated app"`,
+        `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
+        `}`,
+        `Start-Sleep -Milliseconds 600`,
+        `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
+      ];
+      fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
+
+      const psExe = path.join(
+        process.env.SystemRoot || 'C:\\Windows',
+        'System32',
+        'WindowsPowerShell',
+        'v1.0',
+        'powershell.exe'
+      );
+      let spawnError: Error | null = null;
+      const child = spawn(
+        'cmd.exe',
+        [
+          '/d',
+          '/s',
+          '/c',
+          `start "" /MIN "${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`,
+        ],
+        { detached: true, stdio: 'ignore', windowsHide: true }
+      );
+      child.on('error', (err) => {
+        spawnError = err;
+      });
+      child.unref();
+
+      let confirmed = false;
+      for (let i = 0; i < 120; i++) {
+        if (spawnError) throw spawnError;
+        if (fs.existsSync(startedMarker)) {
+          confirmed = true;
+          break;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!confirmed) {
+        throw new Error('NSIS updater script did not start in time. Check %TEMP%\\shamata-update-last.log.');
+      }
+      setTimeout(() => {
+        app.quit();
+      }, 150);
+      return { ok: true };
+    }
+
+    onProgress({ status: 'extracting', percent: 85, message: 'Update-pakket uitpakken...' });
+    const escapedZip = downloadPath.replace(/'/g, "''");
     const escapedExtract = extractDir.replace(/'/g, "''");
     await execPowerShell(
       `try { Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${escapedZip}', '${escapedExtract}') } catch { Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedExtract}' -Force }`
@@ -325,13 +446,12 @@ export async function downloadAndInstallUpdate(
       throw new Error(`Could not find ${exeName} in the downloaded archive.`);
     }
 
-    onProgress({ status: 'installing', percent: 95, message: 'Applying update and restarting...' });
+    onProgress({ status: 'installing', percent: 95, message: 'Update toepassen en herstarten...' });
 
     const installDir = path.dirname(process.execPath);
     const targetExe = process.execPath;
     const scriptPath = path.join(stagingRoot, 'apply-update.ps1');
     const startedMarker = path.join(stagingRoot, 'updater-started.flag');
-    const logPath = path.join(os.tmpdir(), 'shamata-update-last.log');
 
     const psLines = [
       `$ErrorActionPreference = 'Continue'`,
@@ -431,6 +551,12 @@ export async function downloadAndInstallUpdate(
     return { ok: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    try {
+      const ts = new Date().toISOString();
+      fs.appendFileSync(logPath, `[${ts}] ERROR: ${message}\r\n`, 'utf8');
+    } catch {
+      // ignore logging error
+    }
     onProgress({ status: 'error', percent: 0, message });
     return { ok: false, error: message };
   }

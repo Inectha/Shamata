@@ -1,0 +1,150 @@
+<#
+.SYNOPSIS
+    Live status & automated regression audit for Shamata Chess App
+    (version, bundled NNUE engine, nets, PGN/NSIS/updater checks, encoding, docs, release artifacts).
+#>
+param()
+
+$ErrorActionPreference = 'SilentlyContinue'
+$appRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+$pkgPath = Join-Path $appRoot 'package.json'
+$pkg = if (Test-Path $pkgPath) { Get-Content $pkgPath -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+$version = if ($pkg) { [string]$pkg.version } else { 'unknown' }
+
+$engineExe = Join-Path $appRoot 'resources\engines\shamata.exe'
+$netsDir = Join-Path $appRoot 'resources\engines\nets'
+$syncWorkflow = Join-Path $appRoot '.github\workflows\sync-engine.yml'
+$uciManager = Join-Path $appRoot 'electron\uciManager.ts'
+$updaterFile = Join-Path $appRoot 'electron\updater.ts'
+$readmeFile = Join-Path $appRoot 'README.md'
+$changelogFile = Join-Path $appRoot 'CHANGELOG.md'
+$releaseDir = Join-Path $appRoot 'release'
+
+Write-Host "=== Shamata Chess App Status ===" -ForegroundColor Cyan
+Write-Host ("App Root      : {0}" -f $appRoot)
+Write-Host ("App Version   : {0}" -f $version)
+
+$warnings = @()
+
+if ($pkg) {
+    $targets = ($pkg.build.win.target -join ', ')
+    $hasPgnAssoc = [bool]($pkg.build.fileAssociations | Where-Object { $_.ext -eq 'pgn' })
+    $hasNsis = [bool]$pkg.build.nsis
+    Write-Host ("Win Targets   : {0}" -f $targets)
+    Write-Host ("NSIS Config   : {0}" -f $(if ($hasNsis) { 'OK' } else { 'MISSING' }))
+    Write-Host ("PGN Assoc     : {0}" -f $(if ($hasPgnAssoc) { 'OK (.pgn)' } else { 'MISSING' }))
+    if (-not $hasNsis) { $warnings += "package.json mist build.nsis configuratie" }
+    if (-not $hasPgnAssoc) { $warnings += "package.json mist .pgn fileAssociations" }
+}
+
+# UTF-8 BOM & mojibake check on package.json
+if (Test-Path $pkgPath) {
+    $rawBytes = [System.IO.File]::ReadAllBytes($pkgPath)
+    $hasBom = ($rawBytes.Length -ge 3 -and $rawBytes[0] -eq 0xEF -and $rawBytes[1] -eq 0xBB -and $rawBytes[2] -eq 0xBF)
+    $pkgText = [System.Text.Encoding]::UTF8.GetString($rawBytes)
+    $hasMojibake = ($pkgText -match ([char]0x00C3) -or $pkgText -match ([string][char]0x00E2 + [char]0x20AC))
+    $encStatus = if ($hasBom -or $hasMojibake) {
+        "WARN (BOM=$hasBom, Mojibake=$hasMojibake)"
+    } else {
+        'OK (UTF-8 clean)'
+    }
+    Write-Host ("Pkg Encoding  : {0}" -f $encStatus)
+    if ($hasBom -or $hasMojibake) { $warnings += "package.json encoding issue: $encStatus" }
+}
+
+if (Test-Path $engineExe) {
+    $fi = Get-Item $engineExe
+    $idLine = ("uci`nquit" | & $engineExe 2>$null | Where-Object { $_ -like 'id name *' } | Select-Object -First 1)
+    Write-Host ("Bundled Engine: {0} ({1:N0} B, {2})" -f $idLine, $fi.Length, $fi.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
+    if ($idLine -notmatch 'Shamata NNUE') { $warnings += "Bundled engine rapporteert geen 'Shamata NNUE' ($idLine)" }
+} else {
+    Write-Host "Bundled Engine: MISSING (resources\engines\shamata.exe)" -ForegroundColor Red
+    $warnings += "resources\engines\shamata.exe ontbreekt"
+}
+
+if (Test-Path $netsDir) {
+    $nets = Get-ChildItem -Path $netsDir -Filter '*.nnue' -File | Sort-Object LastWriteTime, Name -Descending
+    $nonBootstrap = @($nets | Where-Object { $_.Name.ToLower() -ne 'bootstrap.nnue' })
+    if ($nets) {
+        foreach ($n in $nets) {
+            Write-Host ("Bundled NNUE  : {0} ({1:N0} B, {2})" -f $n.Name, $n.Length, $n.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))
+        }
+    } else {
+        Write-Host "Bundled NNUE  : NONE in resources\engines\nets" -ForegroundColor Yellow
+    }
+    if ($nonBootstrap.Count -eq 0) { $warnings += "Geen niet-bootstrap .nnue netwerk in resources\engines\nets" }
+} else {
+    Write-Host "Bundled NNUE  : MISSING dir resources\engines\nets" -ForegroundColor Yellow
+    $warnings += "Map resources\engines\nets ontbreekt"
+}
+
+# Regression guards in electron/uciManager.ts & electron/updater.ts
+if (Test-Path $uciManager) {
+    $uciText = Get-Content $uciManager -Raw -Encoding UTF8
+    $hasEvalAuto = $uciText -match 'resolveBundledNnueEvalFile'
+    $hasEloGuard = $uciText -match "lower === 'uci_limitstrength' \|\| lower === 'uci_elo' \|\| lower === 'skill level'"
+    $hasBookGuard = ([regex]::Matches($uciText, "lower === 'bookfile'")).Count -ge 2
+    Write-Host ("UCI Guards    : EvalFile={0} | PlayElo={1} | BookFile={2}" -f $(if ($hasEvalAuto) {'OK'} else {'WARN'}), $(if ($hasEloGuard) {'OK'} else {'WARN'}), $(if ($hasBookGuard) {'OK'} else {'WARN'}))
+    if (-not $hasEvalAuto) { $warnings += "uciManager.ts mist resolveBundledNnueEvalFile" }
+    if (-not $hasEloGuard) { $warnings += "uciManager.ts playMove filtert UCI_LimitStrength/UCI_Elo/Skill Level niet uit customOptions" }
+    if (-not $hasBookGuard) { $warnings += "uciManager.ts mist fs.existsSync BookFile-guard in een of beide workers" }
+}
+
+if (Test-Path $updaterFile) {
+    $updText = Get-Content $updaterFile -Raw -Encoding UTF8
+    $hasNodeLog = $updText -match 'fs\.appendFileSync\(logPath'
+    Write-Host ("Updater Log   : {0}" -f $(if ($hasNodeLog) { 'OK (PS + Node errors)' } else { 'WARN (alleen PS)' }))
+    if (-not $hasNodeLog) { $warnings += "updater.ts logt Node-fouten nog niet naar shamata-update-last.log" }
+}
+
+if (Test-Path $syncWorkflow) {
+    $wfText = Get-Content $syncWorkflow -Raw -Encoding UTF8
+    $syncRepo = if ($wfText -match 'repository:\s*(\S+)') { $Matches[1] } else { 'unknown' }
+    $hasDetSort = $wfText -match 'Sort-Object\s+LastWriteTime,\s*Name\s+-Descending'
+    Write-Host ("Sync Repo     : {0} (det-sort={1})" -f $syncRepo, $(if ($hasDetSort) {'OK'} else {'WARN'}))
+    if ($syncRepo -ne 'Inectha/Shamata-NNUE') { $warnings += "sync-engine.yml wijst niet naar Inectha/Shamata-NNUE ($syncRepo)" }
+    if (-not $hasDetSort) { $warnings += "sync-engine.yml gebruikt geen deterministische .nnue sortering (LastWriteTime, Name)" }
+}
+
+# Docs sync checks
+if (Test-Path $readmeFile) {
+    $readmeText = Get-Content $readmeFile -Raw -Encoding UTF8
+    $badgeMatch = $readmeText -match ("badge/version-{0}-" -f [regex]::Escape($version))
+    $oldRepoRef = $readmeText -match 'Inectha/Shamata-Chess-Engine'
+    $docsStatus = if ($badgeMatch -and -not $oldRepoRef) { 'OK' } else { "WARN (badgeMatch=$badgeMatch, oldRepoRef=$oldRepoRef)" }
+    Write-Host ("README Sync   : {0}" -f $docsStatus)
+    if (-not $badgeMatch) { $warnings += "README.md versie-badge matcht niet met $version" }
+    if ($oldRepoRef) { $warnings += "README.md verwijst nog naar Inectha/Shamata-Chess-Engine" }
+}
+
+if (Test-Path $changelogFile) {
+    $clText = Get-Content $changelogFile -Raw -Encoding UTF8
+    $hasClVer = $clText -match ("## \[{0}\]" -f [regex]::Escape($version))
+    Write-Host ("CHANGELOG     : {0}" -f $(if ($hasClVer) { "OK ([$version])" } else { "WARN ([$version] ontbreekt)" }))
+    if (-not $hasClVer) { $warnings += "CHANGELOG.md mist sectie [$version]" }
+}
+
+if (Test-Path $releaseDir) {
+    $artifacts = Get-ChildItem -Path $releaseDir -File | Where-Object { $_.Extension -in '.exe', '.zip', '.7z' } | Sort-Object LastWriteTime -Descending
+    Write-Host "Release Files :"
+    if ($artifacts) {
+        foreach ($a in $artifacts) {
+            $staleTag = if ($a.Name -notmatch [regex]::Escape($version)) { ' [STALE]' } else { '' }
+            Write-Host ("  - {0} ({1:N1} MB, {2}){3}" -f $a.Name, ($a.Length / 1MB), $a.LastWriteTime.ToString('yyyy-MM-dd HH:mm'), $staleTag)
+            if ($staleTag) { $warnings += "Verouderd artifact in release/: $($a.Name)" }
+        }
+    } else {
+        Write-Host "  (none)"
+    }
+} else {
+    Write-Host "Release Files : (release/ directory not present)"
+}
+
+if ($warnings.Count -gt 0) {
+    Write-Host ("=== Audit Warnings ({0}) ===" -f $warnings.Count) -ForegroundColor Yellow
+    foreach ($w in $warnings) {
+        Write-Host ("  ! {0}" -f $w) -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "=== Audit Warnings (0) - CLEAN ===" -ForegroundColor Green
+}
