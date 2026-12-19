@@ -504,3 +504,69 @@ export function mergePgnIntoTree(
     addedMoves,
   };
 }
+
+export interface FolderedChapterItem {
+  id: string;
+  folderPath?: string;
+}
+
+export interface ChapterFolderGroup<T extends FolderedChapterItem> {
+  folder: string;
+  chapters: T[];
+}
+
+export function groupChaptersByFolder<T extends FolderedChapterItem>(
+  chapters: T[],
+  fallbackFolder = 'General'
+): ChapterFolderGroup<T>[] {
+  const map = new Map<string, T[]>();
+  for (const ch of chapters) {
+    const clean = (ch.folderPath ?? '')
+      .split('/')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .join(' / ');
+    const key = clean || fallbackFolder;
+    const bucket = map.get(key);
+    if (bucket) bucket.push(ch);
+    else map.set(key, [ch]);
+  }
+  return Array.from(map.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([folder, list]) => ({ folder, chapters: list }));
+}
+
+export interface NoveltyFilterableEntry {
+  gamesCount: number;
+  avgElo?: number;
+  latestYear?: number;
+}
+
+export interface NoveltyFilterOptions {
+  minGames?: number;
+  minElo?: number;
+  minYear?: number;
+}
+
+export function filterNoveltyDeviations<T extends NoveltyFilterableEntry>(
+  entries: T[],
+  opts: NoveltyFilterOptions
+): T[] {
+  const minGames = Math.max(0, opts.minGames ?? 0);
+  const minElo = Math.max(0, opts.minElo ?? 0);
+  const minYear = Math.max(0, opts.minYear ?? 0);
+  return entries.filter((item) => {
+    if (item.gamesCount < minGames) return false;
+    if (minElo > 0 && (item.avgElo ?? 0) < minElo) return false;
+    if (minYear > 0 && (item.latestYear ?? 0) < minYear) return false;
+    return true;
+  });
+}
+
+/**
+ * Transposition-shared SRS card key across chapters (v1.4 foundation).
+ * Two chapters reaching the same normalized EPD share one memory card.
+ */
+export function buildTranspositionSrsKey(fen: string): string {
+  return `tx::${normalizeEpd(fen)}`;
+}

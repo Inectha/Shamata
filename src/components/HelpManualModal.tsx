@@ -58,7 +58,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_72px_rgba(0,0,0,0.78)]"
+        className="flex h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_72px_rgba(0,0,0,0.78)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

@@ -38,3 +38,9 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
 - **Bronbug:** Extra Dockview sub-tabs (`lichessBotAccount`, `lichessBotSettings` in `App.tsx` `r. 1851–1862`) ontbreken in de `[lang]`-titel-updater (`r. 1646`) en custom layout restore (`r. 1916`).
 - **Jachtregel:** Test een live `NL ↔ EN` taalwissel in *elke* workspace en controleer dat alle zichtbare én achtergrond-tabtitels meevertalen.
 
+## 8. Theme Studio & CSS Variable Scope-Lekken (`accentColor` / contrast / drawer-layout / specificity)
+- **Bronbug:**
+  - `accentColor` (`--shamata-accent`) werkte alleen in `data-tone="cool"`, en na toevoeging van `data-custom-accent="true"` verloor de selector `(0,1,1)` het van `html[data-theme][data-tone]` `(0,2,1)` in 4 van de 8 thema's.
+  - `lightTheme.css` remapt alleen exacte utility-classes zonder opacity-suffix (`bg-[#1B1A18]/98` en `bg-[#161514]/90` bleven pikzwart in alle 3 lichte thema's!).
+- **Jachtregel:** Gebruik voor globale accent-overrides altijd minstens `html[data-theme][data-tone][data-custom-accent="true"]` specificity, en vermijd opacity-suffixes (`/90`, `/98`) op achtergrond-classes die door `lightTheme.css` geremapt moeten worden.
+

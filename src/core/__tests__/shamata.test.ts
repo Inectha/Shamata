@@ -1308,7 +1308,7 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
   it('pakt ZIP-archieven uit voor de Open-Source Download Hub en biedt alle 10 bordthema’s & 5 stukkensets', () => {
     expect(Object.keys(BOARD_THEMES).length).toBe(10);
     expect(BOARD_THEMES.custom).toBeDefined();
-    expect(PIECE_SETS.length).toBe(5);
+    expect(PIECE_SETS.length).toBe(8);
     expect(CURATED_FREE_BOOKS.length).toBeGreaterThanOrEqual(2);
     expect(CURATED_FREE_ENGINES.length).toBeGreaterThanOrEqual(9);
     expect(CURATED_FREE_BOOKS.length).toBeGreaterThanOrEqual(9);
@@ -1355,17 +1355,25 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     const { BOARD_THEMES, BOARD_TEXTURES, getSquareSurfaceStyle } = await import(
       '../../components/ChessPieces'
     );
-    expect(BOARD_TEXTURES.map((t) => t.id)).toEqual(['none', 'wood', 'marble', 'newspaper']);
+    expect(BOARD_TEXTURES.map((t) => t.id)).toEqual([
+      'none',
+      'wood',
+      'marble',
+      'linen',
+      'slate',
+      'newspaper',
+    ]);
     expect(BOARD_THEMES.newspaper).toBeDefined();
 
-    const newsDark = getSquareSurfaceStyle(BOARD_THEMES.newspaper, false, 'none');
+    const newsDark = getSquareSurfaceStyle(BOARD_THEMES.newspaper, false, 'newspaper');
     expect(String(newsDark.background)).toContain('repeating-linear-gradient(-45deg');
 
     const woodDark = getSquareSurfaceStyle(BOARD_THEMES.mahogany, false, 'wood');
-    expect(String(woodDark.background)).toContain('repeating-linear-gradient(8deg');
+    expect(String(woodDark.background)).toContain('feTurbulence');
     expect(woodDark.boxShadow).toContain('inset');
 
     const marbleLight = getSquareSurfaceStyle(BOARD_THEMES.slate, true, 'marble');
+    expect(String(marbleLight.background)).toContain('feTurbulence');
     expect(String(marbleLight.background)).toContain('linear-gradient(118deg');
     expect(BOARD_THEMES.nordic.recommendedAccent).toBe('#5E9ED6');
   });

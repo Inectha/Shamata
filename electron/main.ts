@@ -213,12 +213,22 @@ const SHAMATA_APP_ICON =
   ].find((p) => fs.existsSync(p)) || undefined;
 
 function createMainWindow(): void {
+  const isWin = process.platform === 'win32';
   mainWindow = new BrowserWindow({
     width: 1520,
     height: 940,
     minWidth: 1080,
     minHeight: 700,
-    frame: false,
+    ...(isWin
+      ? {
+          titleBarStyle: 'hidden' as const,
+          titleBarOverlay: {
+            color: '#161514',
+            symbolColor: '#CFC8BC',
+            height: 38,
+          },
+        }
+      : { frame: false }),
     backgroundColor: '#161514',
     title: isE2eHarnessActive() ? '[BUG HUNTER] Shamata' : 'Shamata',
     icon: SHAMATA_APP_ICON,
@@ -770,6 +780,92 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('win:close', () => {
     mainWindow?.close();
+  });
+
+  ipcMain.handle(
+    'win:setTitleBarOverlay',
+    (_evt, payload: { color: string; symbolColor: string }) => {
+      if (!mainWindow || mainWindow.isDestroyed()) return;
+      if (process.platform === 'win32' && typeof mainWindow.setTitleBarOverlay === 'function') {
+        try {
+          mainWindow.setTitleBarOverlay({
+            color: payload.color,
+            symbolColor: payload.symbolColor,
+            height: 38,
+          });
+        } catch {
+          // ignore on unsupported OS builds
+        }
+      }
+    }
+  );
+
+  ipcMain.handle('theme:importPieceSetFolder', async () => {
+    if (!mainWindow) return { canceled: true };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select Piece Set Folder (wK, wQ, wR, wB, wN, wP, bK... SVG/PNG)',
+      properties: ['openDirectory'],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    const dir = result.filePaths[0];
+    const allowedExt: Record<string, string> = {
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.webp': 'image/webp',
+    };
+    const keys = ['wk', 'wq', 'wr', 'wb', 'wn', 'wp', 'bk', 'bq', 'br', 'bb', 'bn', 'bp'];
+    const entries = fs.readdirSync(dir);
+    const images: Record<string, string> = {};
+    for (const file of entries) {
+      const ext = path.extname(file).toLowerCase();
+      const mime = allowedExt[ext];
+      if (!mime) continue;
+      const base = path.basename(file, path.extname(file)).toLowerCase().replace(/[^a-z]/g, '');
+      if (keys.includes(base)) {
+        const buf = fs.readFileSync(path.join(dir, file));
+        images[base] = `data:${mime};base64,${buf.toString('base64')}`;
+      }
+    }
+    if (Object.keys(images).length === 0) {
+      return {
+        canceled: false,
+        error: 'No valid piece files found (expected wK.svg/png ... bP.svg/png).',
+      };
+    }
+    return {
+      canceled: false,
+      name: path.basename(dir),
+      images,
+      count: Object.keys(images).length,
+    };
+  });
+
+  ipcMain.handle('theme:importBoardImage', async () => {
+    if (!mainWindow) return { canceled: true };
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select Custom Board Image (PNG/JPG/WEBP)',
+      properties: ['openFile'],
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp'] }],
+    });
+    if (result.canceled || result.filePaths.length === 0) {
+      return { canceled: true };
+    }
+    const filePath = result.filePaths[0];
+    const stat = fs.statSync(filePath);
+    if (stat.size > 12 * 1024 * 1024) {
+      return { canceled: false, error: 'Image is too large (max 12 MB).' };
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const mime =
+      ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';
+    const buf = fs.readFileSync(filePath);
+    return {
+      canceled: false,
+      name: path.basename(filePath),
+      dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
+    };
   });
 
   // High-speed Background Worker + Persistent PGN Database IPC

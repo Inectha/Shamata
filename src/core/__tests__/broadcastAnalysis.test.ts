@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildBroadcastAnalysisReport,
+  DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+} from '../broadcastAnalysis';
+import {
+  addMoveToTree,
+  createEmptyGameTree,
+  getMainlineNodes,
+  setNodeComment,
+} from '../gameTree';
+
+describe('broadcastAnalysis', () => {
+  it('detects turning points, computes ACPL, preserves existing comments, and emits NL/EN summaries', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveToTree(t0, 'e2', 'e4')!;
+    const t2 = addMoveToTree(t1, 'e7', 'e5')!;
+    const t3 = addMoveToTree(t2, 'g1', 'f3')!;
+    const t4 = addMoveToTree(t3, 'b8', 'c6')!;
+    const withNote = setNodeComment(t4, t4.currentNodeId, 'Main opening line');
+
+    const line = getMainlineNodes(withNote); // [root, e4, e5, Nf3, Nc6]
+    const evals = [
+      { nodeId: line[0].id, fen: line[0].fen, bestMoveUci: 'e2e4', scoreCp: 20, scoreMate: null }, // root
+      { nodeId: line[1].id, fen: line[1].fen, bestMoveUci: 'e7e5', scoreCp: 25, scoreMate: null }, // e4 good
+      { nodeId: line[2].id, fen: line[2].fen, bestMoveUci: 'g1f3', scoreCp: 145, scoreMate: null }, // e5 mistake (+120 loss for black)
+      { nodeId: line[3].id, fen: line[3].fen, bestMoveUci: 'b8c6', scoreCp: -120, scoreMate: null }, // Nf3 blunder (-265 loss for white)
+      { nodeId: line[4].id, fen: line[4].fen, bestMoveUci: 'f1b5', scoreCp: -115, scoreMate: null }, // Nc6 good
+    ];
+
+    const reportNl = buildBroadcastAnalysisReport(
+      withNote,
+      evals,
+      { ...DEFAULT_BROADCAST_ANALYSIS_CONFIG, preserveExistingComments: true },
+      'nl'
+    );
+
+    expect(reportNl.analyzedMoves).toBe(4);
+    expect(reportNl.counts.blunder).toBe(1);
+    expect(reportNl.counts.mistake).toBe(1);
+    expect(reportNl.turningPoints[0].san).toBe('Nf3');
+    expect(reportNl.turningPoints[0].classification).toBe('blunder');
+    expect(reportNl.whiteAcpl).toBeGreaterThan(0);
+    expect(reportNl.blackAcpl).toBeGreaterThan(0);
+    expect(reportNl.tree.nodes[line[4].id].comment).toContain('Main opening line');
+    expect(reportNl.summaryText.toLowerCase()).toContain('keerpunt');
+
+    const reportEn = buildBroadcastAnalysisReport(
+      withNote,
+      evals,
+      { ...DEFAULT_BROADCAST_ANALYSIS_CONFIG, side: 'w' },
+      'en'
+    );
+    expect(reportEn.analyzedMoves).toBe(2);
+    expect(reportEn.summaryText).toContain('White scored');
+  });
+
+  it('respects startMoveNumber filter and handles empty games gracefully', () => {
+    const empty = createEmptyGameTree();
+    const res = buildBroadcastAnalysisReport(
+      empty,
+      [],
+      DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+      'en'
+    );
+    expect(res.analyzedMoves).toBe(0);
+    expect(res.turningPoints).toEqual([]);
+  });
+});

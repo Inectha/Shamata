@@ -168,18 +168,11 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             <>
               <button
                 disabled={!hasActiveEngine || mainline.length <= 1}
-                onClick={() => onRunBatchReview(160)}
-                className="flex items-center gap-1 rounded border border-[#3A342E] bg-[#25221E] px-2.5 py-1 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B] disabled:opacity-40"
+                onClick={() => onRunBatchReview(600)}
+                className="flex items-center gap-1 rounded-[4px] border border-[#3A342E] bg-[#25221E] px-2.5 py-1 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B] disabled:opacity-40"
               >
                 <Sparkles className="h-3 w-3 text-[#C99A5B]" />
-                <span>{t(lang, 'quickReviewBtn')}</span>
-              </button>
-              <button
-                disabled={!hasActiveEngine || mainline.length <= 1}
-                onClick={() => onRunBatchReview(450)}
-                className="hidden rounded border border-[#3A342E] bg-[#25221E] px-2 py-1 text-[11px] text-[#B5AEA4] transition hover:border-[#C99A5B] hover:text-[#ECE7DF] disabled:opacity-40 sm:inline-block"
-              >
-                {t(lang, 'deepReviewBtn')}
+                <span>{lang === 'nl' ? 'Analyseer partij' : 'Analyze Game'}</span>
               </button>
             </>
           )}

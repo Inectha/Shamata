@@ -56,8 +56,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Dedicated playing layout with live increment clocks, UCI Elo calibration, Hint, Takeback, Move Now, and 1-click Post-Mortem analysis.',
             },
             {
-              lead: '4 Studio Environments & Dynamic Accents',
-              detail: 'Switch between Dark Studio (Warm Slate), Dark Studio (Cool Midnight), Light Studio (Warm Parchment), and Light Studio (Cool Porcelain) via Board → Interface Theme or Theme Studio. Accent colors automatically harmonize with cool or warm boards.',
+              lead: '8 Studio Environments & Universal Custom Accents',
+              detail: 'Switch between Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain, and Botanical Linen via the top bar or Theme & Style Studio. Enable a custom accent color across every light and dark theme, pick organic SVG wood/marble/slate/linen textures, choose from 8 piece sets, import local SVG/PNG piece folders or board images, and save/export/import complete JSON theme profiles. Windows 11 builds use native titleBarOverlay chrome with Snap Layouts.',
             },
             {
               lead: 'Engines Start Paused by Design',
@@ -410,9 +410,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Game Flow & Automated Review',
+          heading: 'Shamata Broadcast Analysis (Annotated Game Review)',
           paragraphs: [
-            'In the Evaluation Graph panel below the board, click Quick Review (~160 ms/move) or Deep (~450 ms/move). Shamata evaluates every mainline ply, computes White and Black Accuracy (%), classifies Brilliant / Great / Mistake / Blunder moves, plots turning points, and lets you jump directly from one Critical Moment to the next.',
+            'Open Analysis → Shamata Broadcast Analysis... or click Analyze Game in the Evaluation Graph panel. Choose Fast (200 ms), Standard (600 ms), Deep / GM (1500 ms), or Custom (100–4000 ms/move), select the active engine, filter Both Sides / White Only / Black Only, and toggle Broadcast commentary, evaluation tags, and preserving existing comments.',
+            'The modal transparently displays the active engine role and exact 4-step pipeline (Evaluation → Classification & NAGs → Broadcast Commentary → Accuracy, ACPL & Top 3 Turning Points). Cancel anytime cleanly, or press Ctrl+Z to undo.',
           ],
         },
       ],
@@ -440,6 +441,9 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + O', 'Open .PGN study/game (up to 25 MB; larger goes to DB Browser)'],
               ['Ctrl + S', 'Save full variation tree with comments/NAGs as .PGN'],
               ['Ctrl + V', 'Paste a FEN or PGN directly from clipboard'],
+              ['Ctrl + Z', 'Undo last GameTree edit (moves, comments, NAGs, subtree deletes)'],
+              ['Ctrl + Y / Ctrl + Shift + Z', 'Redo undone GameTree edit'],
+              ['Alt + 1..6', 'Toggle move annotation NAG (!, ?, !?, ?!, !!, ??) on current move'],
               ['Esc', 'Close any open modal or menu cleanly (blocks background shortcuts)'],
               ['F1', 'Open this Comprehensive User Guide'],
               ['Right-Click (Square)', 'Toggle amber highlight ring on a square'],
@@ -628,8 +632,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Speelindeling met schaakklokken, UCI Elo-kalibratie, Hint, Zet terug, Zet nu! en 1-klik Post-Mortem.',
             },
             {
-              lead: '4 Studio-omgevingen & Dynamische Accentkleuren',
-              detail: 'Wissel tussen Donker Studio (Warm), Donker Studio (Koel Nachtblauw), Licht Studio (Warm Perkament) en Licht Studio (Koel Porselein) via Bord → Interfacethema of de Thema Studio. Accentkleuren passen zich automatisch harmonieus aan.',
+              lead: '8 Studio-omgevingen & Universele Accentkleuren',
+              detail: 'Wissel tussen Warm Studio, Koel Middernacht, Bosstudie, Bourgogne Salon, Obsidian Puur, Warm Perkament, Koel Porselein en Botanisch Linnen via de menubalk of de Thema & Stijl Studio. Stel een eigen accentkleur in die in elk licht en donker thema werkt, kies organische SVG-texturen (houtnerf, marmer, leisteen, linnen, krantendruk), 8 stukkensets, laad eigen SVG/PNG stukkenset-mappen of bordafbeeldingen in, en bewaar/exporteer/importeer complete JSON-themaprofielen. Op Windows 11 wordt native titleBarOverlay-chrome met Snap Layouts gebruikt.',
             },
             {
               lead: 'Engines Starten Gepauzeerd',
@@ -982,9 +986,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Partijverloop & Automatische Review',
+          heading: 'Shamata Broadcast Analyse (Geannoteerde Partij-review)',
           paragraphs: [
-            'Klik in de Evaluatiegrafiek op Snelle Review (~160 ms/zet) of Diep (~450 ms/zet). Shamata rekent alle hoofdzetten door, berekent het nauwkeurigheidspercentage (%) voor Wit en Zwart, markeert Briljante/Sterke/Foute/Blunder-zetten en laat je langs elk Kritiek Moment springen.',
+            'Open Analyse → Shamata Broadcast Analyse... of klik op Analyseer partij in de Evaluatiegrafiek. Kies Snel (200 ms), Standaard (600 ms), Diep / GM (1500 ms) of Aangepast (100–4000 ms/zet), selecteer de engine, filter Beide kleuren / Alleen Wit / Alleen Zwart en kies of je Broadcast-commentaar, evaluatietags en bestaande eigen commentaren wilt behouden.',
+            'De modal toont transparant de actieve engine-rol en exacte 4-staps pipeline (Evaluatie → Classificatie & NAG’s → Broadcast-commentaar → Nauwkeurigheid, ACPL & Top 3 keerpunten). Annuleer direct wanneer je wilt, of draai wijzigingen terug met Ctrl+Z.',
           ],
         },
       ],
@@ -1012,6 +1017,9 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + O', 'Open .PGN partij/studie (tot 25 MB; groter gaat naar DB Browser)'],
               ['Ctrl + S', 'Volledige zettenboom inclusief annotaties opslaan als .PGN'],
               ['Ctrl + V', 'FEN of PGN direct vanaf het klembord plakken'],
+              ['Ctrl + Z', 'Laatste GameTree-bewerking ongedaan maken (zetten, commentaar, NAG’s, wissen)'],
+              ['Ctrl + Y / Ctrl + Shift + Z', 'Ongedaan gemaakte bewerking opnieuw uitvoeren'],
+              ['Alt + 1..6', 'NAG-annotatie (!, ?, !?, ?!, !!, ??) op huidige zet zetten/wissen'],
               ['Esc', 'Openstaand venster of menu sluiten (blokkeert achtergrond-sneltoetsen)'],
               ['F1', 'Deze Uitgebreide Handleiding openen'],
               ['Rechtermuis klik', 'Gouden markeringsring op een veld zetten/wissen'],

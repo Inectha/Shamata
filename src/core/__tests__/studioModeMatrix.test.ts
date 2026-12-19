@@ -83,6 +83,19 @@ describe('Studio Mode & Board Lock State Matrix (v1.2.4 regression guards)', () 
     });
     expect(matchingBotGame.isBotLiveOnBoard).toBe(true);
     expect(matchingBotGame.canMove).toBe(false);
+
+    // Prefix/substring collision must NOT lock an unrelated game
+    const prefixCollision = computeBoardInteractionState({
+      isMatchRunning: false,
+      activeBotGameId: 'BOT_GAME_12',
+      siteHeader: 'https://lichess.org/BOT_GAME_123',
+      isReviewRunning: false,
+      playSessionActive: false,
+      isAtLatestPlayNode: true,
+      turn: 'w',
+    });
+    expect(prefixCollision.isBotLiveOnBoard).toBe(false);
+    expect(prefixCollision.canMove).toBe(true);
   });
 
   it('locks board during active Engine Match or Batch Game Review', () => {

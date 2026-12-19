@@ -520,7 +520,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_stockfish',
     name: 'Stockfish (Latest Open-Source)',
-    description: 'World #1 classical NNUE chess engine (official GitHub Release).',
+    description: 'World #1 classical NNUE chess engine (official GitHub Release · CCRL ~3630+).',
     repo: 'official-stockfish/Stockfish',
     homepage: 'https://stockfishchess.org',
     assetKeyword: 'windows-x86-64',
@@ -530,7 +530,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_lc0',
     name: 'Leela Chess Zero (Lc0)',
-    description: 'Deep neural-network engine inspired by AlphaZero. Requires a separate .pb.gz weights file from lczero.org.',
+    description: 'Deep neural-network engine inspired by AlphaZero (CCRL ~3580+ w/ GPU). Requires a separate .pb.gz weights file from lczero.org.',
     repo: 'LeelaChessZero/lc0',
     homepage: 'https://lczero.org',
     assetKeyword: 'windows',
@@ -541,7 +541,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_obsidian',
     name: 'Obsidian (NNUE)',
-    description: 'Ultra-strong open-source C++ NNUE engine with sharp tactical vision.',
+    description: 'Ultra-strong open-source C++ NNUE engine with sharp tactical vision (CCRL ~3600+).',
     repo: 'gab8192/Obsidian',
     homepage: 'https://github.com/gab8192/Obsidian',
     assetKeyword: 'avx2',
@@ -551,7 +551,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_berserk',
     name: 'Berserk (NNUE)',
-    description: 'Fast, clean open-source grandmaster-strength engine.',
+    description: 'Fast, clean open-source grandmaster-strength engine (CCRL ~3580+).',
     repo: 'jhonnold/berserk',
     homepage: 'https://github.com/jhonnold/berserk',
     assetKeyword: 'avx2',
@@ -561,7 +561,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_rubichess',
     name: 'RubiChess (NNUE)',
-    description: 'Veteran CCRL top-tier open-source NNUE engine by Andreas Matthies.',
+    description: 'Veteran CCRL top-tier open-source NNUE engine by Andreas Matthies (CCRL ~3520+).',
     repo: 'Matthies/RubiChess',
     homepage: 'https://github.com/Matthies/RubiChess',
     assetKeyword: 'rubichess',
@@ -571,7 +571,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_alexandria',
     name: 'Alexandria (NNUE)',
-    description: 'Modern high-Elo bitboard NNUE engine with aggressive dynamic evaluation.',
+    description: 'Modern high-Elo bitboard NNUE engine with aggressive dynamic evaluation (CCRL ~3570+).',
     repo: 'PGG106/Alexandria',
     homepage: 'https://github.com/PGG106/Alexandria',
     assetKeyword: 'avx2',
@@ -581,7 +581,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_clover',
     name: 'Clover (NNUE)',
-    description: 'Strong open-source C++ NNUE engine with clean search & endgame accuracy.',
+    description: 'Strong open-source C++ NNUE engine with clean search & endgame accuracy (CCRL ~3560+).',
     repo: 'lucametehau/CloverEngine',
     homepage: 'https://github.com/lucametehau/CloverEngine',
     assetKeyword: 'avx2',
@@ -591,7 +591,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_stormphrax',
     name: 'Stormphrax (NNUE)',
-    description: 'High-strength UCI engine with NNUE trained from scratch.',
+    description: 'High-strength UCI engine with NNUE trained from scratch (CCRL ~3570+).',
     repo: 'Ciekce/Stormphrax',
     homepage: 'https://github.com/Ciekce/Stormphrax',
     assetKeyword: 'avx2',
@@ -601,7 +601,7 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
   {
     id: 'eng_weiss',
     name: 'Weiss (UCI)',
-    description: 'Lightweight, fast open-source UCI engine with Syzygy tablebase support.',
+    description: 'Lightweight, fast open-source UCI engine with Syzygy tablebase support (CCRL ~3420+).',
     repo: 'TerjeKir/weiss',
     homepage: 'https://github.com/TerjeKir/weiss',
     assetKeyword: 'windows',

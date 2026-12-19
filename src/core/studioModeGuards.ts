@@ -21,6 +21,13 @@ export interface BoardInteractionState {
   canMove: boolean;
 }
 
+function matchesExactGameId(siteHeader: string | undefined, gameId: string | null): boolean {
+  if (!siteHeader || !gameId) return false;
+  const escaped = gameId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp(`(?:^|[/?#\\s])${escaped}(?:$|[/?#\\s])`);
+  return pattern.test(siteHeader);
+}
+
 /**
  * Computes board lock and interaction flags for DockBoardPanel.
  * Post-sparring games (active=true, status !== 'playing') must unlock the board
@@ -29,9 +36,7 @@ export interface BoardInteractionState {
 export function computeBoardInteractionState(
   input: BoardInteractionInput
 ): BoardInteractionState {
-  const isBotLiveOnBoard = Boolean(
-    input.activeBotGameId && input.siteHeader?.includes(input.activeBotGameId)
-  );
+  const isBotLiveOnBoard = matchesExactGameId(input.siteHeader, input.activeBotGameId);
   const isPlayingSparring = Boolean(
     input.playSessionActive && input.playSessionStatus === 'playing'
   );

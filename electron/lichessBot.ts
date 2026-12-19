@@ -561,6 +561,7 @@ export class LichessBotService {
   private reconnectTimer: NodeJS.Timeout | null = null;
   private reconnectAttempts = 0;
   private autoMatchTimer: NodeJS.Timeout | null = null;
+  private autoMatchBootTimer: NodeJS.Timeout | null = null;
   private autoMatchInFlight = false;
 
   private activeGames = new Map<string, InternalActiveGame>();
@@ -962,6 +963,11 @@ export class LichessBotService {
     for (const [gameId, g] of this.activeGames.entries()) {
       g.abortController.abort();
       const slot: PlayWorkerSlot = `lichess_bot_${gameId}`;
+      try {
+        this.getUciManager().cancelPlayMove(slot);
+      } catch {
+        // ignore cancel race during teardown
+      }
       this.getUciManager().disposePlayEngine(slot);
     }
     this.activeGames.clear();
@@ -980,6 +986,10 @@ export class LichessBotService {
   }
 
   private stopAutoMatchTimer(): void {
+    if (this.autoMatchBootTimer) {
+      clearTimeout(this.autoMatchBootTimer);
+      this.autoMatchBootTimer = null;
+    }
     if (this.autoMatchTimer) {
       clearInterval(this.autoMatchTimer);
       this.autoMatchTimer = null;
@@ -1000,8 +1010,10 @@ export class LichessBotService {
     this.autoMatchTimer = setInterval(() => {
       void this.runAutoMatchTick();
     }, intervalMs);
-    // Run a gentle first check after 3 seconds
-    setTimeout(() => {
+    // Run a gentle first check after 3 seconds (tracked so disconnect cancels cleanly)
+    this.autoMatchBootTimer = setTimeout(() => {
+      this.autoMatchBootTimer = null;
+      if (!this.desiredOnline || this.connectionStatus !== 'online') return;
       void this.runAutoMatchTick();
     }, 3000);
   }
@@ -2019,7 +2031,7 @@ export class LichessBotService {
 
     const headers = [
       `[Event "Lichess ${game.state.rated ? 'Rated' : 'Casual'} ${game.state.speed}"]`,
-      `[Site "https://lichess.org/${gameId}"]`,
+      `[Site "${getLichessBase()}/${gameId}"]`,
       `[Date "${dateStr}"]`,
       `[White "${whiteName.replace(/"/g, '')}"]`,
       `[Black "${blackName.replace(/"/g, '')}"]`,

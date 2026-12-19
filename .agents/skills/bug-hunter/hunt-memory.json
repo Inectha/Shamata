@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-19T10:35:00+01:00",
+  "lastUpdated": "2026-12-19T11:05:00+01:00",
   "depthScale": {
     "L0": "Niet exploratief getest",
     "L1": "Basisflow / happy path",
@@ -39,14 +39,13 @@
       "lastSummary": "Engine discovery, UCI probe en Horizon save/load geverifieerd"
     },
     "04-lichess-bot": {
-      "depth": "L1",
-      "lastHuntedAt": "2026-12-19T09:35:00+01:00",
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-19T11:32:00+01:00",
       "selectors": ["shamata.lichessBotSaveToken", "shamata.lichessBotConnect"],
       "nextLeads": [
-        "Simuleer live gameFull + gameState stream en wissel naar andere lichess.org PGN (isBotLiveOnBoard precisie)",
-        "Test disconnect tijdens lopende engine-zet berekening"
+        "UI-knop toevoegen voor export/import van community bot-config JSON in LichessBotPanel"
       ],
-      "lastSummary": "Offline NDJSON mock connect/disconnect geverifieerd"
+      "lastSummary": "Volledig gehard: getLichessBase(), cancelPlayMove() voor dispose, autoMatchBootTimer fix, regex isBotLiveOnBoard, NL/EN tabtitels, 429 cooldown/backoff + JSON config export/import + unit tests"
     },
     "05-db-and-books": {
       "depth": "L2",

@@ -1,5 +1,6 @@
 import { Check, Command, Crown, Minus, Moon, Square, Sun, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { getUiThemeMeta, UI_THEMES } from '../core/themePresets';
 import { t } from '../core/i18n';
 import type {
   BoardThemeId,
@@ -49,6 +50,7 @@ interface StudioTopBarProps {
   onOpenBoardSetup: () => void;
   onOpenDatabaseBrowser: () => void;
   onOpenDownloadHub: () => void;
+  onOpenLiveBroadcasts?: () => void;
   onOpenThemeStudio: () => void;
   onOpenEngineManager: () => void;
   onOpenOpponentPrep: () => void;
@@ -133,6 +135,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onOpenBoardSetup,
   onOpenDatabaseBrowser,
   onOpenDownloadHub,
+  onOpenLiveBroadcasts,
   onOpenThemeStudio,
   onOpenEngineManager,
   onOpenOpponentPrep,
@@ -303,6 +306,16 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           accent
                           onSelect={() => runAction(onOpenDownloadHub)}
                         />
+                        {onOpenLiveBroadcasts && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Live Toernooien (Broadcasts)...'
+                                : 'Live Tournaments (Broadcasts)...'
+                            }
+                            onSelect={() => runAction(onOpenLiveBroadcasts)}
+                          />
+                        )}
                         <MenuItem
                           label={t(lang, 'saveAsPgn')}
                           shortcut="Ctrl+S"
@@ -370,26 +383,14 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         />
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'interfaceTheme')} />
-                        <MenuItem
-                          label={t(lang, 'uiThemeDark')}
-                          checked={uiTheme === 'dark'}
-                          onSelect={() => runAction(() => onChangeUiTheme('dark'))}
-                        />
-                        <MenuItem
-                          label={t(lang, 'uiThemeDarkCool')}
-                          checked={uiTheme === 'dark_cool'}
-                          onSelect={() => runAction(() => onChangeUiTheme('dark_cool'))}
-                        />
-                        <MenuItem
-                          label={t(lang, 'uiThemeLight')}
-                          checked={uiTheme === 'light'}
-                          onSelect={() => runAction(() => onChangeUiTheme('light'))}
-                        />
-                        <MenuItem
-                          label={t(lang, 'uiThemeLightCool')}
-                          checked={uiTheme === 'light_cool'}
-                          onSelect={() => runAction(() => onChangeUiTheme('light_cool'))}
-                        />
+                        {UI_THEMES.map((ut) => (
+                          <MenuItem
+                            key={ut.id}
+                            label={lang === 'nl' ? ut.nameNl : ut.name}
+                            checked={uiTheme === ut.id}
+                            onSelect={() => runAction(() => onChangeUiTheme(ut.id))}
+                          />
+                        ))}
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'chessPieces')} />
                         {PIECE_SETS.map((ps) => (
@@ -469,12 +470,13 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           onSelect={() => runAction(onOpenOpponentPrep)}
                         />
                         <MenuItem
-                          label={t(lang, 'quickReview')}
-                          onSelect={() => runAction(() => onRunBatchReview(160))}
-                        />
-                        <MenuItem
-                          label={t(lang, 'deepReview')}
-                          onSelect={() => runAction(() => onRunBatchReview(450))}
+                          label={
+                            lang === 'nl'
+                              ? 'Shamata Broadcast Analyse...'
+                              : 'Shamata Broadcast Analysis...'
+                          }
+                          accent
+                          onSelect={() => runAction(() => onRunBatchReview(600))}
                         />
                       </>
                     )}
@@ -660,50 +662,27 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         )}
         <button
           onClick={() => {
-            const order: UiThemeId[] = ['dark', 'dark_cool', 'light', 'light_cool'];
+            const order = UI_THEMES.map((u) => u.id);
             const next = order[(order.indexOf(uiTheme) + 1) % order.length];
             onChangeUiTheme(next);
           }}
           title={
-            uiTheme === 'dark'
-              ? t(lang, 'uiThemeDarkCool')
-              : uiTheme === 'dark_cool'
-                ? t(lang, 'uiThemeLight')
-                : uiTheme === 'light'
-                  ? t(lang, 'uiThemeLightCool')
-                  : t(lang, 'uiThemeDark')
+            (() => {
+              const order = UI_THEMES.map((u) => u.id);
+              const nextMeta = getUiThemeMeta(order[(order.indexOf(uiTheme) + 1) % order.length]);
+              return lang === 'nl' ? nextMeta.nameNl : nextMeta.name;
+            })()
           }
           className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#C99A5B]"
         >
-          {uiTheme === 'dark' || uiTheme === 'dark_cool' ? (
+          {!getUiThemeMeta(uiTheme).isLight ? (
             <Sun className="h-3.5 w-3.5" />
           ) : (
             <Moon className="h-3.5 w-3.5" />
           )}
         </button>
 
-        {isElectron && (
-          <>
-            <button
-              onClick={() => window.shamata?.windowMinimize()}
-              className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#ECE7DF]"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
-            <button
-              onClick={() => window.shamata?.windowMaximizeToggle()}
-              className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#ECE7DF]"
-            >
-              <Square className="h-3 w-3" />
-            </button>
-            <button
-              onClick={() => window.shamata?.windowClose()}
-              className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#B4443E] hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </>
-        )}
+        {isElectron && <div className="w-[138px] shrink-0" aria-hidden="true" />}
       </div>
     </header>
   );

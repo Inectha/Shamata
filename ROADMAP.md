@@ -1,0 +1,85 @@
+# Shamata Chess App — Roadmap
+
+Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.0`**).
+
+---
+
+## Afgerond & Gepusht
+
+- **`v1.2.4`:** Post-sparring bord-unlock (`canMove`), `transitionStudioMode` guards, `isBotLiveOnBoard` `gameId`-precisie, Windows 11 stille updater (`ShowWindow = 0`).
+- **`v1.2.5` (`02b0768`):** Download Hub overhaul:
+  - Security & integriteit: `resolveSafeZipPath` zip-slip guard, slimme `.exe`-selectie, expliciete `Lc0` `.pb.gz` weights-waarschuwing.
+  - UX & controle: streaming byte-progress (`Content-Length` + MB-teller), `AbortController` annulering (`hub:cancel`), capture-phase `Escape`- en backdrop-lock tijdens actieve downloads.
+  - Manifest & matching: `hub-manifest.json` (`hub:getStatus`, `hub:openFolder`, `hub:removeItem`), canonieke matching (`downloadHubMatch.ts`), engine `versionTag`/`cpuHint`, boek-categorietags, zoekbalk, *Alleen nieuw* filter, handmatig TWIC-nummer + *Laatste 4 weken* batch, en directe post-download quick actions.
+  - Tests: Vitest unit tests + Playwright E2E spec `tests/e2e/specs/07-download-hub.spec.ts`.
+- **`v1.3.0` (`5134a7b`):** Repertoire Studio overhaul & betrouwbaarheid:
+  - Opslagmigratie: `localStorage` → atomische `userData/repertoire-state.json` (`repertoire:loadState` / `repertoire:saveState`) met eenmalige migratie en `try/catch` fallbacks.
+  - Geen stille afkaplimieten meer: `extractChapterLineSummariesWithMeta` (60 lijnen) en `extractNoveltyScanPositionsWithMeta` (250 stellingen) met zichtbare waarschuwing/toast.
+  - Mode- & promotie-fixes: `handleStartRepertoireDrill` via `transitionStudioMode('drill', ...)` en promoties via `extractPromotionFromUci`.
+  - GM-workflows: zoekbalk (titel / ECO / zet), niet-destructief **Merge PGN into Chapter** (`mergePgnIntoTree`), en **Novelty & Deviation Scanner** `Min games` filters (`1+`, `3+`, `10+`).
+  - Dockview & tests: `lichessBotAccount` / `lichessBotSettings` / `lichessBotLogs` titelherstel bij custom layout restore, `05-db-and-books` (`L0` → `L2`), `46/46` Vitest tests, `10/10` unpacked E2E tests.
+- **`v1.3.0` Lokaal RC (Aesthetiek, Broadcast Analysis, GM Ergonomie & Bot Hardening):**
+  - **Windows-native chrome & Aesthetiek Overhaul:** `titleBarStyle: 'hidden'` + native `titleBarOverlay` (Snap Layouts, live theme sync), 8 app-omgevingen, universele `data-custom-accent` override (specificity fix + P1 light-theme drawer fix), organische SVG-materiaaltexturen (`feTurbulence` houtnerf/marmer/leisteen + linnen/krantendruk), 5 bordrandstijlen, 8 stukkensets, eigen lokale SVG/PNG stukkenset-map & bordafbeelding import, en JSON thema export/import.
+  - **Shamata Broadcast Analyse (`BroadcastAnalysisModal`):** Vervangt `Quick/Deep Review (160/450ms)` door transparante configuratie (Snel/Standaard/Diep/Aangepast, engine-rol, kleurfilter, non-destructieve commentaar-merge, ACPL, nauwkeurigheid, Top 3 klikbare keerpunten & NL/EN Broadcast-samenvatting).
+  - **GM Toetsenbord & Undo/Redo:** `Ctrl+Z` / `Ctrl+Y` / `Ctrl+Shift+Z` `GameTree` history-stack (`gameTreeHistory.ts`) en `Alt+1..6` NAG-annotaties.
+  - **Lichess Bot Hardening (`04-lichess-bot` `L1` → `L2`):** `getLichessBase()` URL-centralisatie, `cancelPlayMove()` vóór `disposePlayEngine()`, tracked `autoMatchBootTimer`, regex-boundary `isBotLiveOnBoard` (+ regressietest) en live NL/EN bot-tabtitels.
+  - **Help Manual Sync:** EN & NL handleiding bijgewerkt voor alle nieuwe thema’s, Broadcast Analyse en sneltoetsen.
+
+---
+
+## Afgerond in **Sprint 2** (`v1.3.x` / `v1.4` fundament, lokaal)
+
+1. **Openingsrepertoire uitbreidingen (`src/core/repertoireSrs.ts`):**
+   - Hiërarchische mapgroepering (`groupChaptersByFolder`), **Novelty Scanner** filters (`filterNoveltyDeviations`: `minGames`, `minElo`, `minYear`), en transpositie-gedeelde SRS-kaartsleutel (`buildTranspositionSrsKey`, `v1.4` fundament) (+ unit tests).
+2. **Download Hub CCRL sterkte-hints (`electron/downloadHub.ts`):**
+   - Curated CCRL Elo-indicaties toegevoegd aan alle 9 downloadbare engines.
+
+---
+
+## Afgerond in **Sprint 1** (`v1.3.x` lokaal)
+
+1. **Lichess / Chess.com speler-PGN import (`src/core/playerPgnImport.ts`):**
+   - Ondersteunt Lichess & Chess.com archief-paginatie (50–1000 partijen), tijdcontrole-filters (`bullet/blitz/rapid/classical/all`), kleurfilter, `AbortSignal`, `429` rate-limit afhandeling en exponential backoff (+ unit tests).
+2. **Live Toernooien (Broadcasts) MVP (`src/core/liveBroadcasts.ts` + `LiveBroadcastsModal.tsx`):**
+   - Centrale `DEFAULT_BROADCAST_BASE_URL`, NDJSON feed parser, ronde-PGN splitter, live auto-refresh (10s) met *Volg live / Gepauzeerd* toggle en 1-klik laden op het hoofdbord voor Shamata-NNUE analyse (+ unit tests).
+3. **Lichess Bot Studio `L2 → L3` hardening (`src/core/lichessBotConfig.ts`):**
+   - `computeBotReconnectDelayMs` (`429` cooldown + exponential backoff) en export/import van JSON bot-configuraties met hardware-clamping (+ unit tests).
+
+---
+
+## Openstaand — `v1.3.x` (P2 GM-/Clubspeler & Voorbereiding)
+
+1. **Lichess / Chess.com speler-PGN import** *(binnen Opponent Prep / Database Import)*:
+   - Laatste 200–1000 partijen van een tegenstander ophalen met paginatie, rate-limiting en tijdcontrole-filters.
+2. **Syzygy 3-4-5 tablebases / endgame-packs:**
+   - Begeleide download, schijfruimte-check en automatische `SyzygyPath` UCI-koppeling.
+3. **Openingsrepertoire uitbreidingen:**
+   - Mappen/hiërarchie (`Toernooi → Tegenstander → Kleur → Opening`).
+   - Extra Novelty Scanner filters (`minElo`, `minYear`) + 1-klik *"Voeg afwijking toe aan repertoire"*.
+   - DB-gewogen Toernooi-SRS + korte engine-uitleg bij een foute drill-zet.
+4. **Download Hub detail:**
+   - Optionele statische/curated CCRL-sterkte hints bij engines.
+
+---
+
+## Openstaand — `v1.4` (P3 Architectuur & Geavanceerd)
+
+1. **Automatische *Repertoire Health Check*** (batch-enginecheck op tactische gaten in een hoofdstuk).
+2. **Transpositie-gedeelde SRS-kaarten** over hoofdstukken heen.
+3. **Workspace-consolidatie** (6 presets opschonen op basis van de uitgevoerde overlap-audit).
+
+---
+
+## `/bug-hunter` Testdiepte-achterstand (`.agents/skills/bug-hunter/hunt-memory.json`)
+
+| Domein | Huidige diepte | Belangrijkste open leads |
+| :--- | :---: | :--- |
+| **`03-horizon-and-match`** | **`L1`** | Mid-search `cancelHorizonEvaluation` + directe Engine Match start; `.shamata-horizon.json` laden tijdens sparring |
+| **`04-lichess-bot`** | **`L2`** | Rate-limit `429` cooldown + reconnect exponential backoff; JSON bot-config export/import |
+| `01-board-and-sparring` | `L2` | Promotie-dialoog tijdens sparring + abort; `ArrowRight` variation picker met 3+ zijlijnen |
+| `02-workspaces-and-drills` | `L2` | Command Palette switch `Drill → Studio → Sparring → Analysis` zonder reload |
+| `05-db-and-books` | `L2` | 50k+ PGN Stage 2 worker cancel; Polyglot `.bin` met en-passant & rokade |
+| `06-windows-pgn-and-pdf` | `L2` | `second-instance` PGN openen met open modal; drag-and-drop corrupte/lege `.pgn` |
+| `07-auto-updater` | `L2` | Packaged updater dry-run + `%TEMP%\shamata-update-last.log` zonder schrijfrechten |
+| `09-download-hub` | `L2` | TWIC 4-weken batch met cancel op item 2; `removeHubItem` bestand + manifest-sync |
+| `08-ux-and-workflows` | `L3` | Live `NL ↔ EN` wissel op alle Dockview sub-tabs na custom layout restore |

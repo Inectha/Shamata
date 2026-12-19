@@ -29,21 +29,28 @@ import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import type {
   BoardArrow,
+  BoardFrameStyleId,
   BoardTextureId,
   BoardThemeId,
+  CoordsPlacementId,
   LanguageId,
+  LegalMoveStyleId,
   OpeningInfo,
   PieceColor,
   PieceRole,
   PieceSetId,
+  PieceShadowId,
   PlaySession,
   UiThemeId,
 } from '../types/chess';
 import {
   BOARD_THEMES,
   ChessPieceSvg,
+  getBoardFrameStyle,
+  getCustomBoardImage,
   getSquareSurfaceStyle,
   PIECE_SETS,
+  subscribeCustomBoardImage,
 } from './ChessPieces';
 
 interface ChessBoardPanelProps {
@@ -53,6 +60,14 @@ interface ChessBoardPanelProps {
   pieceSet: PieceSetId;
   boardTheme: BoardThemeId;
   boardTexture?: BoardTextureId;
+  boardTextureIntensity?: number;
+  boardFrameStyle?: BoardFrameStyleId;
+  coordsPlacement?: CoordsPlacementId;
+  pieceScale?: number;
+  pieceShadow?: PieceShadowId;
+  legalMoveStyle?: LegalMoveStyleId;
+  selectedColor?: string;
+  checkColor?: string;
   uiTheme: UiThemeId;
   showEngineArrows: boolean;
   showXRay: boolean;
@@ -149,6 +164,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   pieceSet,
   boardTheme,
   boardTexture = 'none',
+  boardTextureIntensity = 65,
+  boardFrameStyle = 'classic',
+  coordsPlacement = 'inside',
+  pieceScale = 88,
+  pieceShadow = 'soft',
+  legalMoveStyle = 'dots',
+  selectedColor = '#C99A5B',
+  checkColor = '#D2443C',
   uiTheme,
   showEngineArrows,
   showXRay,
@@ -198,6 +221,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const [boardSize, setBoardSize] = useState(520);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DragState | null>(null);
+  const [customBoardImg, setCustomBoardImg] = useState<string | null>(() => getCustomBoardImage());
+  useEffect(() => {
+    return subscribeCustomBoardImage(() => setCustomBoardImg(getCustomBoardImage()));
+  }, []);
   const [rightDragFrom, setRightDragFrom] = useState<string | null>(null);
   const [rightDragCurrent, setRightDragCurrent] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<{
@@ -607,15 +634,23 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         )}
 
         {/* Main Chessboard Frame */}
-        <div
-          ref={boardRef}
-          className="relative overflow-hidden rounded-[5px] shadow-[0_14px_38px_rgba(0,0,0,0.55)]"
-          style={{
-            width: boardSize,
-            height: boardSize,
-            border: `2px solid ${theme.border}`,
-          }}
-        >
+        <div className="relative flex flex-col items-center">
+          <div
+            ref={boardRef}
+            className="relative overflow-hidden"
+            style={{
+              width: boardSize,
+              height: boardSize,
+              ...getBoardFrameStyle(theme.border, boardFrameStyle),
+              ...(customBoardImg
+                ? {
+                    backgroundImage: `url("${customBoardImg}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                : {}),
+            }}
+          >
           <div className="grid h-full w-full grid-cols-8 grid-rows-8">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) =>
               [0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => {
@@ -651,7 +686,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     data-square={sq}
                     onPointerDown={(e) => handleSquarePointerDown(e, sq)}
                     className="relative flex items-center justify-center"
-                    style={getSquareSurfaceStyle(theme, isLight, boardTexture)}
+                    style={
+                      customBoardImg
+                        ? { background: 'transparent' }
+                        : getSquareSurfaceStyle(theme, isLight, boardTexture, boardTextureIntensity)
+                    }
                   >
                     {/* X-Ray Control Heatmap */}
                     {xRayBg && (
@@ -687,8 +726,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       <div
                         className="pointer-events-none absolute inset-0"
                         style={{
-                          backgroundColor: 'rgba(201, 154, 91, 0.45)',
-                          boxShadow: 'inset 0 0 0 2px rgba(245, 224, 188, 0.55)',
+                          backgroundColor: `${selectedColor}73`,
+                          boxShadow: `inset 0 0 0 2px ${selectedColor}aa`,
                         }}
                       />
                     )}
@@ -721,14 +760,13 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       <div
                         className="pointer-events-none absolute inset-0"
                         style={{
-                          background:
-                            'radial-gradient(circle, rgba(210, 68, 60, 0.82) 15%, rgba(210, 68, 60, 0.25) 62%, transparent 80%)',
+                          background: `radial-gradient(circle, ${checkColor}d1 15%, ${checkColor}40 62%, transparent 80%)`,
                         }}
                       />
                     )}
 
                     {/* Edge Coordinates */}
-                    {visualCol === 0 && (
+                    {coordsPlacement === 'inside' && visualCol === 0 && (
                       <span
                         className="pointer-events-none absolute top-0.5 left-1 font-mono text-[10px] font-semibold opacity-75"
                         style={{ color: isLight ? theme.coordOnLight : theme.coordOnDark }}
@@ -736,7 +774,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                         {rank + 1}
                       </span>
                     )}
-                    {visualRow === 7 && (
+                    {coordsPlacement === 'inside' && visualRow === 7 && (
                       <span
                         className="pointer-events-none absolute right-1 bottom-0.5 font-mono text-[10px] font-semibold opacity-75"
                         style={{ color: isLight ? theme.coordOnLight : theme.coordOnDark }}
@@ -747,11 +785,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
                     {/* Piece SVG */}
                     {piece && !isHiddenDuringDrag && (
-                      <div className="h-[87%] w-[87%] cursor-grab active:cursor-grabbing">
+                      <div
+                        className="cursor-grab active:cursor-grabbing"
+                        style={{ width: `${pieceScale}%`, height: `${pieceScale}%` }}
+                      >
                         <ChessPieceSvg
                           color={piece.color}
                           role={piece.role}
                           set={pieceSet}
+                          shadowStyle={pieceShadow}
                           className="h-full w-full"
                         />
                       </div>
@@ -761,7 +803,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     {target && !isDragHoverTarget && (
                       <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                         {target.isCapture ? (
-                          <div className="h-[84%] w-[84%] rounded-full border-[3.5px] border-[#221E1A]/45" />
+                          <div
+                            className={`h-[84%] w-[84%] rounded-full border-[#221E1A]/45 ${
+                              legalMoveStyle === 'subtle' ? 'border-[2.5px] opacity-65' : 'border-[3.5px]'
+                            }`}
+                          />
+                        ) : legalMoveStyle === 'ring' ? (
+                          <div className="h-[52%] w-[52%] rounded-full border-[3px] border-[#221E1A]/42" />
+                        ) : legalMoveStyle === 'subtle' ? (
+                          <div className="h-[20%] w-[20%] rounded-full bg-[#221E1A]/24" />
                         ) : (
                           <div className="h-[26%] w-[26%] rounded-full bg-[#221E1A]/38" />
                         )}
@@ -869,6 +919,31 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 ))}
               </div>
             </div>
+          )}
+        </div>
+          {coordsPlacement === 'outside' && (
+            <>
+              <div
+                className="pointer-events-none absolute top-0 bottom-0 -left-3.5 flex flex-col justify-around font-mono text-[9.5px] font-semibold text-[#8E877E]"
+                style={{ height: boardSize }}
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) => (
+                  <span key={visualRow} className="leading-none">
+                    {flipped ? visualRow + 1 : 8 - visualRow}
+                  </span>
+                ))}
+              </div>
+              <div
+                className="pointer-events-none mt-0.5 flex justify-around font-mono text-[9.5px] font-semibold text-[#8E877E]"
+                style={{ width: boardSize }}
+              >
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => (
+                  <span key={visualCol} className="leading-none">
+                    {FILES[flipped ? 7 - visualCol : visualCol]}
+                  </span>
+                ))}
+              </div>
+            </>
           )}
         </div>
       </div>

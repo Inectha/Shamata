@@ -399,3 +399,65 @@ export function evaluateLichessChallenge(
         : 'Meets all bot filters.',
   };
 }
+
+export function computeBotReconnectDelayMs(attempt: number, isRateLimited = false): number {
+  if (isRateLimited) {
+    // Lichess 429 cooldown: start at 60s, cap at 5 min
+    return Math.min(300_000, Math.round(60_000 * Math.pow(1.5, Math.min(attempt, 4))));
+  }
+  // Standard stream reconnect exponential backoff: 2s -> 4s -> 8s -> ... max 60s
+  return Math.min(60_000, Math.round(2_000 * Math.pow(2, Math.min(attempt, 5))));
+}
+
+export function exportLichessBotConfigJson(config: LichessBotConfig): string {
+  return JSON.stringify(
+    {
+      format: 'shamata-lichess-bot-config',
+      version: 1,
+      config,
+    },
+    null,
+    2
+  );
+}
+
+export function parseImportedLichessBotConfigJson(
+  jsonText: string
+): Partial<LichessBotConfig> | null {
+  try {
+    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    const raw = (
+      parsed.format === 'shamata-lichess-bot-config' &&
+      parsed.config &&
+      typeof parsed.config === 'object'
+        ? parsed.config
+        : parsed
+    ) as Partial<LichessBotConfig>;
+
+    const base = createDefaultLichessBotConfig();
+    const out: Partial<LichessBotConfig> = {
+      ...base,
+      ...raw,
+      threads:
+        typeof raw.threads === 'number' && Number.isFinite(raw.threads)
+          ? Math.max(1, Math.min(64, Math.round(raw.threads)))
+          : base.threads,
+      hashMb:
+        typeof raw.hashMb === 'number' && Number.isFinite(raw.hashMb)
+          ? Math.max(16, Math.min(16384, Math.round(raw.hashMb)))
+          : base.hashMb,
+      moveOverheadMs:
+        typeof raw.moveOverheadMs === 'number' && Number.isFinite(raw.moveOverheadMs)
+          ? Math.max(0, Math.min(2000, Math.round(raw.moveOverheadMs)))
+          : base.moveOverheadMs,
+      maxConcurrentGames:
+        typeof raw.maxConcurrentGames === 'number' && Number.isFinite(raw.maxConcurrentGames)
+          ? Math.max(1, Math.min(8, Math.round(raw.maxConcurrentGames)))
+          : base.maxConcurrentGames,
+    };
+    return out;
+  } catch {
+    return null;
+  }
+}

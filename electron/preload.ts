@@ -102,6 +102,10 @@ const api = {
   windowMinimize: () => ipcRenderer.invoke('win:minimize'),
   windowMaximizeToggle: () => ipcRenderer.invoke('win:maximizeToggle'),
   windowClose: () => ipcRenderer.invoke('win:close'),
+  setTitleBarOverlay: (payload: { color: string; symbolColor: string }) =>
+    ipcRenderer.invoke('win:setTitleBarOverlay', payload),
+  importPieceSetFolder: () => ipcRenderer.invoke('theme:importPieceSetFolder'),
+  importBoardImage: () => ipcRenderer.invoke('theme:importBoardImage'),
   updaterGetVersion: () => ipcRenderer.invoke('updater:getVersion'),
   updaterCheck: () => ipcRenderer.invoke('updater:check'),
   updaterInstall: (payload: { downloadUrl: string; assetName: string }) =>

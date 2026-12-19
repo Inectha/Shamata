@@ -1,5 +1,13 @@
 export type LanguageId = 'en' | 'nl';
-export type UiThemeId = 'dark' | 'dark_cool' | 'light' | 'light_cool';
+export type UiThemeId =
+  | 'dark'
+  | 'dark_cool'
+  | 'dark_forest'
+  | 'dark_burgundy'
+  | 'dark_oled'
+  | 'light'
+  | 'light_cool'
+  | 'light_sage';
 
 export type FideTitleId = '' | 'GM' | 'IM' | 'FM' | 'CM' | 'WGM' | 'WIM' | 'WFM' | 'WCM';
 
@@ -69,8 +77,20 @@ export interface PendingCoachAlert {
 }
 export type PieceColor = 'w' | 'b';
 export type PieceRole = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king';
-export type PieceSetId = 'atelier' | 'staunty' | 'tournament' | 'royal_wood' | 'custom_tint';
-export type BoardTextureId = 'none' | 'wood' | 'marble' | 'newspaper';
+export type PieceSetId =
+  | 'atelier'
+  | 'staunty'
+  | 'tournament'
+  | 'royal_wood'
+  | 'obsidian_gold'
+  | 'nordic_frost'
+  | 'ink_print'
+  | 'custom_tint';
+export type BoardTextureId = 'none' | 'wood' | 'marble' | 'newspaper' | 'linen' | 'slate';
+export type BoardFrameStyleId = 'none' | 'slim' | 'classic' | 'beveled' | 'gold';
+export type CoordsPlacementId = 'inside' | 'outside' | 'hidden';
+export type PieceShadowId = 'none' | 'soft' | 'deep';
+export type LegalMoveStyleId = 'dots' | 'ring' | 'subtle';
 export type BoardThemeId =
   | 'walnut'
   | 'slate'
@@ -88,12 +108,33 @@ export interface CustomThemeConfig {
   darkSquare: string;
   borderColor: string;
   highlightColor: string;
+  selectedColor?: string;
+  checkColor?: string;
   whitePieceTop: string;
   whitePieceBottom: string;
+  whitePieceStroke?: string;
   blackPieceTop: string;
   blackPieceBottom: string;
+  blackPieceStroke?: string;
   accentColor: string;
+  useCustomAccent?: boolean;
   texture?: BoardTextureId;
+  textureIntensity?: number;
+  pieceScale?: number;
+  pieceShadow?: PieceShadowId;
+  frameStyle?: BoardFrameStyleId;
+  coordsPlacement?: CoordsPlacementId;
+  legalMoveStyle?: LegalMoveStyleId;
+}
+
+export interface SavedThemeProfile {
+  id: string;
+  name: string;
+  createdAt: number;
+  uiTheme: UiThemeId;
+  boardTheme: BoardThemeId;
+  pieceSet: PieceSetId;
+  customTheme: CustomThemeConfig;
 }
 export type WorkspacePresetId =
   | 'analysis'
@@ -1036,6 +1077,20 @@ export interface ShamataElectronAPI {
   windowMinimize: () => Promise<void>;
   windowMaximizeToggle: () => Promise<void>;
   windowClose: () => Promise<void>;
+  setTitleBarOverlay?: (payload: { color: string; symbolColor: string }) => Promise<void>;
+  importPieceSetFolder?: () => Promise<{
+    canceled: boolean;
+    name?: string;
+    images?: Record<string, string>;
+    count?: number;
+    error?: string;
+  }>;
+  importBoardImage?: () => Promise<{
+    canceled: boolean;
+    name?: string;
+    dataUrl?: string;
+    error?: string;
+  }>;
   updaterGetVersion: () => Promise<string>;
   updaterCheck: () => Promise<{
     currentVersion: string;

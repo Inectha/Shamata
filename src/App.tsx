@@ -55,6 +55,13 @@ import { RepertoireStudioModal } from './components/RepertoireStudioModal';
 import { ShamataStoryPanel } from './components/ShamataStoryPanel';
 import { ShamataStudioPanel } from './components/ShamataStudioPanel';
 import { StudioTopBar, type PanelId } from './components/StudioTopBar';
+import { BroadcastAnalysisModal } from './components/BroadcastAnalysisModal';
+import { LiveBroadcastsModal } from './components/LiveBroadcastsModal';
+import {
+  buildBroadcastAnalysisReport,
+  type BroadcastAnalysisConfig,
+  type BroadcastAnalysisReport,
+} from './core/broadcastAnalysis';
 import { ThemeStudioModal } from './components/ThemeStudioModal';
 import {
   INITIAL_FEN,
@@ -164,15 +171,28 @@ import {
 } from './core/sampleGames';
 import { playChessSound } from './core/soundEffects';
 import {
+  getUiThemeMeta,
+  sanitizeCustomTheme,
+  VALID_UI_THEMES,
+} from './core/themePresets';
+import {
+  createTreeHistory,
+  recordTreeChange,
+  redoTreeHistory,
+  undoTreeHistory,
+} from './core/gameTreeHistory';
+import {
   applyShamataProfile,
   buildDefaultShamataEngineConfig,
   isShamataEngineConfig,
 } from './core/shamataProfiles';
 import type {
   BoardArrow,
+  BoardFrameStyleId,
   BoardTextureId,
   BoardThemeId,
   CloudEngineConfig,
+  CoordsPlacementId,
   CustomThemeConfig,
   DatabaseGameRecord,
   DatabaseImportProgress,
@@ -183,6 +203,8 @@ import type {
   EnginePaceId,
   GameHeaders,
   GameTree,
+  LegalMoveStyleId,
+  PieceShadowId,
   LanguageId,
   LichessBotConfig,
   LichessBotSnapshot,
@@ -309,6 +331,14 @@ interface StudioContextValue {
   pieceSet: PieceSetId;
   boardTheme: BoardThemeId;
   boardTexture: BoardTextureId;
+  boardTextureIntensity: number;
+  boardFrameStyle: BoardFrameStyleId;
+  coordsPlacement: CoordsPlacementId;
+  pieceScale: number;
+  pieceShadow: PieceShadowId;
+  legalMoveStyle: LegalMoveStyleId;
+  selectedColor: string;
+  checkColor: string;
   uiTheme: UiThemeId;
   showEngineArrows: boolean;
   showXRay: boolean;
@@ -526,6 +556,14 @@ const DockBoardPanel: React.FC = () => {
       pieceSet={s.pieceSet}
       boardTheme={s.boardTheme}
       boardTexture={s.boardTexture}
+      boardTextureIntensity={s.boardTextureIntensity}
+      boardFrameStyle={s.boardFrameStyle}
+      coordsPlacement={s.coordsPlacement}
+      pieceScale={s.pieceScale}
+      pieceShadow={s.pieceShadow}
+      legalMoveStyle={s.legalMoveStyle}
+      selectedColor={s.selectedColor}
+      checkColor={s.checkColor}
       uiTheme={s.uiTheme}
       showEngineArrows={s.showEngineArrows}
       showXRay={s.showXRay && !isActivelyPlaying}
@@ -1010,21 +1048,25 @@ export const App: React.FC = () => {
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
   const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
+  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
+  const [showLiveBroadcastsModal, setShowLiveBroadcastsModal] = useState(false);
+  const [broadcastReport, setBroadcastReport] = useState<BroadcastAnalysisReport | null>(null);
   const [dbBrowserScope, setDbBrowserScope] = useState<'all' | 'position' | 'pawns'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Appearance, Sound & GM Study Mode state
   const [uiTheme, setUiTheme] = useState<UiThemeId>(() => {
-    const saved = localStorage.getItem(STORAGE_KEYS.UI_THEME);
-    return saved === 'light' || saved === 'dark' || saved === 'dark_cool' || saved === 'light_cool'
-      ? saved
-      : 'dark';
+    const saved = localStorage.getItem(STORAGE_KEYS.UI_THEME) as UiThemeId | null;
+    return saved && VALID_UI_THEMES.has(saved) ? saved : 'dark';
   });
   useEffect(() => {
-    const isLight = uiTheme === 'light' || uiTheme === 'light_cool';
-    const isCool = uiTheme === 'dark_cool' || uiTheme === 'light_cool';
-    document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
-    document.documentElement.setAttribute('data-tone', isCool ? 'cool' : 'warm');
+    const meta = getUiThemeMeta(uiTheme);
+    document.documentElement.setAttribute('data-theme', meta.isLight ? 'light' : 'dark');
+    document.documentElement.setAttribute('data-tone', meta.toneAttr);
+    window.shamata?.setTitleBarOverlay?.({
+      color: meta.swatches[0],
+      symbolColor: meta.isLight ? '#241F1A' : '#CFC8BC',
+    });
   }, [uiTheme]);
 
   const [pieceSet, setPieceSet] = useState<PieceSetId>(
@@ -1036,7 +1078,7 @@ export const App: React.FC = () => {
   const [customTheme, setCustomTheme] = useState<CustomThemeConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.CUSTOM_THEME);
-      return saved ? { ...DEFAULT_CUSTOM_THEME, ...(JSON.parse(saved) as Partial<CustomThemeConfig>) } : DEFAULT_CUSTOM_THEME;
+      return saved ? sanitizeCustomTheme(JSON.parse(saved) as Partial<CustomThemeConfig>) : DEFAULT_CUSTOM_THEME;
     } catch {
       return DEFAULT_CUSTOM_THEME;
     }
@@ -1094,6 +1136,22 @@ export const App: React.FC = () => {
     }
     return importPgnToTree(FEATURED_STUDY_PGN) ?? createEmptyGameTree();
   });
+  const treeHistoryRef = useRef(createTreeHistory(60));
+  const prevTreeRef = useRef<GameTree>(tree);
+  const skipNextHistoryRef = useRef(false);
+  useEffect(() => {
+    if (skipNextHistoryRef.current) {
+      skipNextHistoryRef.current = false;
+      prevTreeRef.current = tree;
+      return;
+    }
+    treeHistoryRef.current = recordTreeChange(
+      treeHistoryRef.current,
+      prevTreeRef.current,
+      tree
+    );
+    prevTreeRef.current = tree;
+  }, [tree]);
   const [multiPgnList, setMultiPgnList] = useState<MultiPgnEntry[]>([]);
   const [activeMultiPgnIndex, setActiveMultiPgnIndex] = useState(0);
 
@@ -1805,7 +1863,7 @@ export const App: React.FC = () => {
     }
     const botAccountPanel = api.getPanel('lichessBotAccount');
     if (botAccountPanel) {
-      botAccountPanel.api.setTitle('Account & Ratings');
+      botAccountPanel.api.setTitle(lang === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
     }
     const botSettingsPanel = api.getPanel('lichessBotSettings');
     if (botSettingsPanel) {
@@ -1813,7 +1871,7 @@ export const App: React.FC = () => {
     }
     const botLogsPanel = api.getPanel('lichessBotLogs');
     if (botLogsPanel) {
-      botLogsPanel.api.setTitle('Log / Console');
+      botLogsPanel.api.setTitle(lang === 'nl' ? 'Logboek / Console' : 'Log / Console');
     }
   }, [lang]);
 
@@ -2031,7 +2089,7 @@ export const App: React.FC = () => {
       api.addPanel({
         id: 'lichessBotAccount',
         component: 'lichessBotAccount',
-        title: curLang === 'nl' ? 'Account & Ratings' : 'Account & Ratings',
+        title: curLang === 'nl' ? 'Account & Ratingen' : 'Account & Ratings',
         position: { referencePanel: treeP, direction: 'within' },
       });
       api.addPanel({
@@ -2043,7 +2101,7 @@ export const App: React.FC = () => {
       api.addPanel({
         id: 'lichessBotLogs',
         component: 'lichessBotLogs',
-        title: 'Log / Console',
+        title: curLang === 'nl' ? 'Logboek / Console' : 'Log / Console',
         position: { referencePanel: treeP, direction: 'within' },
       });
       api.addPanel({
@@ -2119,11 +2177,15 @@ export const App: React.FC = () => {
       for (const id of allIds) {
         api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
       }
-      api.getPanel('lichessBotAccount')?.api.setTitle('Account & Ratings');
+      api
+        .getPanel('lichessBotAccount')
+        ?.api.setTitle(langRef.current === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
       api
         .getPanel('lichessBotSettings')
         ?.api.setTitle(langRef.current === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
-      api.getPanel('lichessBotLogs')?.api.setTitle('Log / Console');
+      api
+        .getPanel('lichessBotLogs')
+        ?.api.setTitle(langRef.current === 'nl' ? 'Logboek / Console' : 'Log / Console');
       showToast(
         lang === 'nl' ? 'Bewaarde indeling hersteld.' : 'Saved workspace layout restored.',
         'info'
@@ -3810,6 +3872,59 @@ export const App: React.FC = () => {
         return;
       }
 
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !inInput) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          const res = redoTreeHistory(treeHistoryRef.current, prevTreeRef.current);
+          treeHistoryRef.current = res.history;
+          if (res.tree) {
+            skipNextHistoryRef.current = true;
+            setTree(res.tree);
+            showToast(lang === 'nl' ? 'Opnieuw uitgevoerd' : 'Redone', 'info');
+          }
+        } else {
+          const res = undoTreeHistory(treeHistoryRef.current, prevTreeRef.current);
+          treeHistoryRef.current = res.history;
+          if (res.tree) {
+            skipNextHistoryRef.current = true;
+            setTree(res.tree);
+            showToast(lang === 'nl' ? 'Ongedaan gemaakt' : 'Undone', 'info');
+          }
+        }
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y' && !inInput) {
+        e.preventDefault();
+        const res = redoTreeHistory(treeHistoryRef.current, prevTreeRef.current);
+        treeHistoryRef.current = res.history;
+        if (res.tree) {
+          skipNextHistoryRef.current = true;
+          setTree(res.tree);
+          showToast(lang === 'nl' ? 'Opnieuw uitgevoerd' : 'Redone', 'info');
+        }
+        return;
+      }
+
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !inInput) {
+        const nagByKey: Record<string, number> = {
+          '1': 1, // !
+          '2': 2, // ?
+          '3': 5, // !?
+          '4': 6, // ?!
+          '5': 3, // !!
+          '6': 4, // ??
+        };
+        const nagCode = nagByKey[e.key];
+        if (nagCode) {
+          e.preventDefault();
+          setTree((t) =>
+            t.currentNodeId === t.rootId ? t : toggleNodeNag(t, t.currentNodeId, nagCode)
+          );
+          return;
+        }
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !inInput) {
         if (
           showWelcomeModal ||
@@ -4286,11 +4401,14 @@ export const App: React.FC = () => {
     [showToast]
   );
 
-  const handleRunBatchReview = useCallback(
-    (movetimeMs: number) => {
+  const handleRunBroadcastAnalysis = useCallback(
+    (config: BroadcastAnalysisConfig) => {
       if (!window.shamata) return;
-      const primaryEngine = engineConfigs.find((e) => e.enabled) ?? engineConfigs[0];
-      if (!primaryEngine) return;
+      const chosen =
+        engineConfigs.find((e) => e.id === config.engineId && e.enabled) ??
+        engineConfigs.find((e) => e.enabled) ??
+        engineConfigs[0];
+      if (!chosen) return;
 
       const mainline = getMainlineNodes(tree);
       if (mainline.length <= 1) return;
@@ -4298,26 +4416,29 @@ export const App: React.FC = () => {
       transitionStudioMode('batch_review', async () => {
         setIsReviewRunning(true);
         setReviewProgress({ completed: 0, total: mainline.length });
-
         try {
-          const items = mainline.map((n) => ({ nodeId: n.id, fen: n.fen }));
+          const items = [
+            { nodeId: tree.rootId, fen: tree.nodes[tree.rootId].fen },
+            ...mainline.map((n) => ({ nodeId: n.id, fen: n.fen })),
+          ];
           const results = await window.shamata!.runBatchGameReview({
-            enginePath: primaryEngine.path,
+            enginePath: chosen.path,
             items,
-            movetimeMs,
+            movetimeMs: config.movetimeMs,
           });
           if (results.length > 0) {
-            const reviewed = classifyGameEvaluations(tree, results);
-            setTree(reviewed.tree);
+            const report = buildBroadcastAnalysisReport(tree, results, config, lang);
+            setTree(report.tree);
+            setBroadcastReport(report);
             setReviewSummary({
-              whiteAccuracy: reviewed.whiteAccuracy,
-              blackAccuracy: reviewed.blackAccuracy,
-              counts: reviewed.counts,
+              whiteAccuracy: report.whiteAccuracy,
+              blackAccuracy: report.blackAccuracy,
+              counts: report.rawCounts,
             });
             showToast(
               lang === 'nl'
-                ? `Partij-review voltooid (Wit ${reviewed.whiteAccuracy}% · Zwart ${reviewed.blackAccuracy}%).`
-                : `Game review complete (White ${reviewed.whiteAccuracy}% · Black ${reviewed.blackAccuracy}%).`,
+                ? `Broadcast Analyse voltooid (Wit ${report.whiteAccuracy}% · Zwart ${report.blackAccuracy}%).`
+                : `Broadcast Analysis complete (White ${report.whiteAccuracy}% · Black ${report.blackAccuracy}%).`,
               'success'
             );
           }
@@ -4331,6 +4452,13 @@ export const App: React.FC = () => {
       });
     },
     [engineConfigs, tree, lang, showToast, transitionStudioMode]
+  );
+
+  const handleRunBatchReview = useCallback(
+    (_movetimeMs: number) => {
+      setShowBroadcastModal(true);
+    },
+    []
   );
 
   const handleCancelBatchReview = useCallback(() => {
@@ -6637,6 +6765,14 @@ export const App: React.FC = () => {
     handleChangePieceSet,
     handleChangeBoardTheme,
     boardTexture: customTheme.texture ?? 'none',
+    boardTextureIntensity: customTheme.textureIntensity ?? 65,
+    boardFrameStyle: customTheme.frameStyle ?? 'classic',
+    coordsPlacement: customTheme.coordsPlacement ?? 'inside',
+    pieceScale: customTheme.pieceScale ?? 88,
+    pieceShadow: customTheme.pieceShadow ?? 'soft',
+    legalMoveStyle: customTheme.legalMoveStyle ?? 'dots',
+    selectedColor: customTheme.selectedColor ?? '#C99A5B',
+    checkColor: customTheme.checkColor ?? '#D2443C',
     handleChangeUiTheme,
     handleToggleEngineArrows: () => setShowEngineArrows((v) => !v),
     handleOpenThemeStudio: () => setShowThemeStudioModal(true),
@@ -7025,6 +7161,7 @@ export const App: React.FC = () => {
             setShowDatabaseBrowser(true);
           }}
           onOpenDownloadHub={() => setShowDownloadHubModal(true)}
+          onOpenLiveBroadcasts={() => setShowLiveBroadcastsModal(true)}
           onOpenThemeStudio={() => setShowThemeStudioModal(true)}
           onOpenEngineManager={() => setShowEngineManagerModal(true)}
           onOpenOpponentPrep={() => {
@@ -7443,6 +7580,37 @@ export const App: React.FC = () => {
         )}
 
         {/* Custom Theme & Piece Color Studio */}
+        {showLiveBroadcastsModal && (
+          <LiveBroadcastsModal
+            lang={lang}
+            onLoadPgn={(pgn, title) => {
+              handleImportPgnOrFenText(pgn);
+              if (title) {
+                showToast(
+                  lang === 'nl' ? `Live partij geladen: ${title}` : `Live game loaded: ${title}`,
+                  'success'
+                );
+              }
+            }}
+            onClose={() => setShowLiveBroadcastsModal(false)}
+          />
+        )}
+
+        {showBroadcastModal && (
+          <BroadcastAnalysisModal
+            lang={lang}
+            engines={engineConfigs}
+            totalMoves={getMainlineNodes(tree).length}
+            isRunning={isReviewRunning}
+            progress={reviewProgress}
+            report={broadcastReport}
+            onStart={handleRunBroadcastAnalysis}
+            onCancel={handleCancelBatchReview}
+            onJumpToNode={(nodeId) => setTree((t) => navigateToNode(t, nodeId))}
+            onClose={() => setShowBroadcastModal(false)}
+          />
+        )}
+
         {showThemeStudioModal && (
           <ThemeStudioModal
             lang={lang}
