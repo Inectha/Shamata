@@ -123,6 +123,8 @@ export interface RecordRatedGameInput {
   playerColor: PieceColor;
   result: 'win' | 'draw' | 'loss';
   plies: number;
+  /** True when the player used Blunder Coach / takebacks; tracks history without altering pure Elo. */
+  assisted?: boolean;
 }
 
 export interface RatedGameUpdateResult {
@@ -133,6 +135,7 @@ export interface RatedGameUpdateResult {
     delta: number;
     kFactor: number;
     provisional: boolean;
+    assisted?: boolean;
   };
 }
 
@@ -143,6 +146,39 @@ export function recordRatedGameResult(
   const eloBefore = clampPlayerElo(ledger.currentElo);
   const opponentElo = clampPlayerElo(input.opponentElo, eloBefore);
   const provisional = isProvisionalRating(ledger.ratedGamesCount);
+
+  if (input.assisted) {
+    const entry: RatingHistoryEntry & { assisted?: boolean } = {
+      id: input.id || `rg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: input.timestamp ?? Date.now(),
+      opponentName: input.opponentName.trim() || 'UCI Engine',
+      opponentElo,
+      playerColor: input.playerColor,
+      result: input.result,
+      eloBefore,
+      eloAfter: eloBefore,
+      delta: 0,
+      kFactor: 0,
+      plies: Math.max(0, Math.floor(input.plies)),
+      assisted: true,
+    };
+
+    return {
+      updatedLedger: {
+        ...ledger,
+        history: [...ledger.history, entry].slice(-200),
+      },
+      change: {
+        before: eloBefore,
+        after: eloBefore,
+        delta: 0,
+        kFactor: 0,
+        provisional,
+        assisted: true,
+      },
+    };
+  }
+
   const kFactor = computeKFactor(ledger.ratedGamesCount, eloBefore);
   const expected = computeExpectedScore(eloBefore, opponentElo);
   const actual = input.result === 'win' ? 1 : input.result === 'draw' ? 0.5 : 0;

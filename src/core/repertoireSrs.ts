@@ -492,6 +492,35 @@ export function mergePgnIntoTree(
       });
 
       if (existingChildId) {
+        const target = merged.nodes[existingChildId];
+        if (target) {
+          const nextComment =
+            !target.comment?.trim() && incChild.comment?.trim()
+              ? incChild.comment
+              : target.comment;
+          const existingNags = target.nags ?? [];
+          const incomingNags = incChild.nags ?? [];
+          const mergedNags =
+            incomingNags.length > 0
+              ? Array.from(new Set([...existingNags, ...incomingNags]))
+              : existingNags;
+          if (
+            nextComment !== target.comment ||
+            mergedNags.length !== existingNags.length
+          ) {
+            merged = {
+              ...merged,
+              nodes: {
+                ...merged.nodes,
+                [existingChildId]: {
+                  ...target,
+                  ...(nextComment !== undefined ? { comment: nextComment } : {}),
+                  nags: mergedNags,
+                },
+              },
+            };
+          }
+        }
         mergeNode(existingChildId, incChildId);
       } else {
         const promo = extractPromotionFromUci(incChild.uci);
@@ -500,6 +529,24 @@ export function mergePgnIntoTree(
           merged = updated;
           addedMoves += 1;
           const nextChildId = updated.currentNodeId;
+          const target = merged.nodes[nextChildId];
+          if (target) {
+            const hasComment = Boolean(incChild.comment && incChild.comment.trim());
+            const hasNags = Boolean(incChild.nags && incChild.nags.length > 0);
+            if (hasComment || hasNags) {
+              merged = {
+                ...merged,
+                nodes: {
+                  ...merged.nodes,
+                  [nextChildId]: {
+                    ...target,
+                    ...(hasComment ? { comment: incChild.comment } : {}),
+                    ...(hasNags ? { nags: [...(incChild.nags ?? [])] } : {}),
+                  },
+                },
+              };
+            }
+          }
           mergeNode(nextChildId, incChildId);
         }
       }

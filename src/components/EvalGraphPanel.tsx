@@ -101,6 +101,15 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
     return { linePath, areaPath };
   }, [points]);
 
+  const yAxisTicks = useMemo(
+    () => [
+      { label: '+3', topPct: 100 - evalToWhiteBarPercent(300, null) },
+      { label: '0', topPct: 50 },
+      { label: '−3', topPct: 100 - evalToWhiteBarPercent(-300, null) },
+    ],
+    []
+  );
+
   const currentIdx = mainline.findIndex((n) => n.id === tree.currentNodeId);
   const currentPoint = currentIdx >= 0 ? points[currentIdx] : null;
   const hoveredPoint = hoveredIdx !== null ? points[hoveredIdx] : null;
@@ -209,6 +218,17 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
 
               <line
                 x1="0"
+                y1={yAxisTicks[0].topPct}
+                x2="1000"
+                y2={yAxisTicks[0].topPct}
+                stroke="var(--dv-separator-border, #5C554C)"
+                strokeOpacity="0.28"
+                strokeWidth="1"
+                strokeDasharray="3 6"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1="0"
                 y1="50"
                 x2="1000"
                 y2="50"
@@ -216,6 +236,18 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 strokeOpacity="0.65"
                 strokeWidth="1"
                 strokeDasharray="6 6"
+                vectorEffect="non-scaling-stroke"
+              />
+              <line
+                x1="0"
+                y1={yAxisTicks[2].topPct}
+                x2="1000"
+                y2={yAxisTicks[2].topPct}
+                stroke="var(--dv-separator-border, #5C554C)"
+                strokeOpacity="0.28"
+                strokeWidth="1"
+                strokeDasharray="3 6"
+                vectorEffect="non-scaling-stroke"
               />
 
               {svgPaths && (
@@ -239,26 +271,6 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   />
                 </>
               )}
-
-              {points.map((pt) => {
-                if (
-                  pt.node.classification !== 'blunder' &&
-                  pt.node.classification !== 'mistake'
-                ) {
-                  return null;
-                }
-                const color = pt.node.classification === 'blunder' ? '#C85A53' : '#D27D56';
-                return (
-                  <circle
-                    key={pt.node.id}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r="4"
-                    fill={color}
-                    vectorEffect="non-scaling-stroke"
-                  />
-                );
-              })}
 
               {hoveredPoint && (
                 <line
@@ -285,6 +297,55 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 />
               )}
             </svg>
+
+            {/* Subtle HTML y-axis reference labels (+3 / 0 / -3) so text never distorts */}
+            <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
+              {yAxisTicks.map((tick) => (
+                <span
+                  key={tick.label}
+                  className="absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none text-[#8F877D]/85"
+                  style={{ top: `${tick.topPct}%` }}
+                >
+                  {tick.label}
+                </span>
+              ))}
+            </div>
+
+            {/* Non-distorted colorblind-safe HTML classification markers */}
+            <div className="pointer-events-none absolute inset-0">
+              {points.map((pt) => {
+                const cls = pt.node.classification;
+                if (cls !== 'blunder' && cls !== 'mistake' && cls !== 'inaccuracy') {
+                  return null;
+                }
+                const label = `${pt.moveLabel} (${pt.evalLabel}) — ${CLASS_LABEL[lang][cls]}`;
+                const shapeClass =
+                  cls === 'blunder'
+                    ? 'h-2.5 w-2.5 rounded-full bg-[#C85A53] ring-1 ring-[#161514]'
+                    : cls === 'mistake'
+                      ? 'h-2 w-2 rotate-45 rounded-[1px] bg-[#D27D56] ring-1 ring-[#161514]'
+                      : 'h-1.5 w-1.5 rounded-[1px] bg-[#D4AF5A] ring-1 ring-[#161514]';
+                return (
+                  <button
+                    key={pt.node.id}
+                    type="button"
+                    aria-label={label}
+                    title={label}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelectNode(pt.node.id);
+                    }}
+                    onMouseEnter={() => setHoveredIdx(pt.idx)}
+                    onMouseLeave={() => setHoveredIdx(null)}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#C99A5B] ${shapeClass}`}
+                    style={{
+                      left: `${(pt.x / 1000) * 100}%`,
+                      top: `${pt.y}%`,
+                    }}
+                  />
+                );
+              })}
+            </div>
 
             {/* Hover Tooltip Badge */}
             {hoveredPoint && (

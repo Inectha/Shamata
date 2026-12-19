@@ -1,4 +1,5 @@
 import type { BatchEvalResultItem, GameTree, LanguageId } from '../types/chess';
+import { playUciOnFen } from './chessRules';
 import {
   classifyGameEvaluations,
   getMainlineNodes,
@@ -112,6 +113,12 @@ function formatPgnEvalTag(
   const cp = scoreToCp(evalCp, evalMate);
   return `[%eval ${(cp / 100).toFixed(2)}]`;
 }
+
+const REFUTATION_THRESHOLD_RANK: Record<RefutationThresholdId, number> = {
+  inaccuracy: 1,
+  mistake: 2,
+  blunder: 3,
+};
 
 function mergeComment(existing: string | undefined, addition: string, preserve: boolean): string {
   const cleanAdd = addition.trim();
@@ -282,6 +289,28 @@ export function buildBroadcastAnalysisReport(
             ? `Onnauwkeurigheid: een scherpere voortzetting had het voordeel beter vastgehouden.`
             : `Inaccuracy: a sharper continuation would have kept tighter control.`
         );
+      }
+    }
+    const thresholdRank = REFUTATION_THRESHOLD_RANK[config.refutationThreshold] ?? 2;
+    const classificationRank =
+      classification === 'blunder'
+        ? 3
+        : classification === 'mistake'
+          ? 2
+          : classification === 'inaccuracy'
+            ? 1
+            : 0;
+    if (
+      config.insertRefutations &&
+      classificationRank >= thresholdRank &&
+      beforeEval.bestMoveUci
+    ) {
+      const bestUci = beforeEval.bestMoveUci.trim().toLowerCase();
+      const playedUci = (node.uci ?? '').trim().toLowerCase();
+      if (bestUci && bestUci !== playedUci) {
+        const bestMoveLabel =
+          playUciOnFen(beforeEval.fen, bestUci)?.san ?? beforeEval.bestMoveUci.trim();
+        parts.push(isNl ? `Beter was ${bestMoveLabel}.` : `Better was ${bestMoveLabel}.`);
       }
     }
 

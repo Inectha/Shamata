@@ -28,8 +28,34 @@ const SAMPLE_URIS: Record<SampleKey, string> = {
 };
 
 let audioCtx: AudioContext | null = null;
+let masterGain: GainNode | null = null;
+let masterVolume = 1.0;
 const decodedBuffers = new Map<SampleKey, AudioBuffer>();
 const decodingPromises = new Map<SampleKey, Promise<AudioBuffer | null>>();
+
+export function setMasterSoundVolume(volume: number): void {
+  masterVolume = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1.0;
+  if (masterGain && audioCtx) {
+    try {
+      masterGain.gain.setValueAtTime(masterVolume, audioCtx.currentTime);
+    } catch {
+      // Ignore Web Audio errors in headless environments
+    }
+  }
+}
+
+export function getMasterSoundVolume(): number {
+  return masterVolume;
+}
+
+function getMasterDestination(ctx: AudioContext): AudioNode {
+  if (!masterGain || masterGain.context !== ctx) {
+    masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(masterVolume, ctx.currentTime);
+    masterGain.connect(ctx.destination);
+  }
+  return masterGain;
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -39,9 +65,17 @@ function getAudioContext(): AudioContext | null {
   if (!Ctor) return null;
   if (!audioCtx) {
     audioCtx = new Ctor();
+    masterGain = null;
   }
   if (audioCtx.state === 'suspended') {
-    audioCtx.resume().catch(() => {});
+    try {
+      const resumeResult = audioCtx.resume();
+      if (resumeResult && typeof resumeResult.catch === 'function') {
+        resumeResult.catch(() => {});
+      }
+    } catch {
+      // Ignore autoplay or headless resume errors
+    }
   }
   return audioCtx;
 }
@@ -104,7 +138,7 @@ function playDecodedSample(
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
     src.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getMasterDestination(ctx));
     src.start(ctx.currentTime + offsetSec);
     return;
   }
@@ -115,7 +149,7 @@ function playDecodedSample(
       // Fallback to HTMLAudioElement if Web Audio decode fails
       try {
         const audio = new Audio(SAMPLE_URIS[key]);
-        audio.volume = Math.min(1, volume);
+        audio.volume = Math.max(0, Math.min(1, volume * masterVolume));
         if (offsetSec > 0) {
           setTimeout(() => void audio.play().catch(() => {}), offsetSec * 1000);
         } else {
@@ -131,7 +165,7 @@ function playDecodedSample(
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(volume, ctx.currentTime + offsetSec);
     src.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(getMasterDestination(ctx));
     src.start(ctx.currentTime + offsetSec);
   });
 }
@@ -149,7 +183,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
-  if (!enabled) return;
+  if (!enabled || masterVolume <= 0) return;
   const ctx = getAudioContext();
   if (!ctx) return;
 

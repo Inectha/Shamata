@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { addMoveAtNode, createEmptyGameTree } from '../gameTree';
+import { addMoveAtNode, createEmptyGameTree, setNodeComment } from '../gameTree';
 import {
   buildTranspositionSrsKey,
   extractRepertoireDecisionNodes,
   filterNoveltyDeviations,
   groupChaptersByFolder,
+  mergePgnIntoTree,
 } from '../repertoireSrs';
 
 describe('repertoire Sprint 2 helpers', () => {
@@ -71,5 +72,33 @@ describe('repertoire Sprint 2 helpers', () => {
     const tb3 = addMoveAtNode(tb2, tb2.currentNodeId, 'd7', 'd6')!;
     const blackCards = extractRepertoireDecisionNodes({ id: 'ch2', side: 'b' }, tb3);
     expect(blackCards[1].pathSan).toBe('15...c5 16.Nf3');
+  });
+
+  it('preserves NAGs and comments when mergePgnIntoTree inserts new moves or fills empty comments', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveAtNode(t0, t0.rootId, 'e2', 'e4')!;
+    const e4Id = t1.currentNodeId;
+    const t2 = addMoveAtNode(t1, e4Id, 'e7', 'e5')!;
+    const e5Id = t2.currentNodeId;
+    const base = setNodeComment(t2, e4Id, 'Keep existing e4 comment');
+
+    const extraPgn = '1. e4 {Incoming e4 comment} e5 {Fill e5 comment} $1 (1... c5 $1 {Sicilian sideline})';
+    const result = mergePgnIntoTree(base, extraPgn);
+
+    expect(result.ok).toBe(true);
+    expect(result.addedMoves).toBe(1);
+
+    // Existing non-empty comment is preserved
+    expect(result.tree.nodes[e4Id].comment).toBe('Keep existing e4 comment');
+    // Existing empty comment is filled from incoming PGN
+    expect(result.tree.nodes[e5Id].comment).toBe('Fill e5 comment');
+    expect(result.tree.nodes[e5Id].nags).toEqual([1]);
+
+    // Newly inserted sideline move keeps both NAGs and comment
+    const e4Children = result.tree.nodes[e4Id].children.map((id) => result.tree.nodes[id]);
+    const c5Node = e4Children.find((n) => n.san === 'c5');
+    expect(c5Node).toBeDefined();
+    expect(c5Node?.comment).toBe('Sicilian sideline');
+    expect(c5Node?.nags).toEqual([1]);
   });
 });

@@ -174,7 +174,9 @@ export function buildShamataMoveStory(
   }
 
   const objW = Math.round(report.obj_wdl[0] / 10);
+  const objD = Math.round(report.obj_wdl[1] / 10);
   const humW = Math.round(report.human_wdl[0] / 10);
+  const humD = Math.round(report.human_wdl[1] / 10);
   const objL = Math.round(report.obj_wdl[2] / 10);
   const humL = Math.round(report.human_wdl[2] / 10);
   const winDiff = humW - objW;
@@ -183,12 +185,12 @@ export function buildShamataMoveStory(
   let practicalSummary: string;
   if (Math.abs(winDiff) >= 8 || Math.abs(lossDiff) >= 8) {
     practicalSummary = isNl
-      ? `Objectief is de winstkans ${objW}% (verlieskans ${objL}%), maar in praktisch menselijk spel verschuift dit naar ${humW}% winst en ${humL}% verlies door de complexiteit op het bord.`
-      : `Objectively the win expectation is ${objW}% (loss ${objL}%), yet in practical human play this shifts to ${humW}% win and ${humL}% loss due to board complexity.`;
+      ? `Objectief is de winstkans ${objW}% (${objD}% remise, ${objL}% verlies), maar in praktisch menselijk spel verschuift dit naar ${humW}% winst (${humD}% remise, ${humL}% verlies) door de complexiteit op het bord.`
+      : `Objectively the win expectation is ${objW}% (${objD}% draw, ${objL}% loss), yet in practical human play this shifts to ${humW}% win (${humD}% draw, ${humL}% loss) due to board complexity.`;
   } else {
     practicalSummary = isNl
-      ? `De objectieve engine-evaluatie (${objW}% winst) en de praktische menselijke inschatting (${humW}% winst) liggen dicht bij elkaar.`
-      : `Objective engine chances (${objW}% win) and practical human chances (${humW}% win) closely align.`;
+      ? `De objectieve engine-evaluatie (${objW}% winst, ${objD}% remise, ${objL}% verlies) en de praktische menselijke inschatting (${humW}% winst, ${humD}% remise, ${humL}% verlies) liggen dicht bij elkaar.`
+      : `Objective engine chances (${objW}% win, ${objD}% draw, ${objL}% loss) and practical human chances (${humW}% win, ${humD}% draw, ${humL}% loss) closely align.`;
   }
 
   const engSan = toSan(fen, report.engine_move);

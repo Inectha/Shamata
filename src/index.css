@@ -173,6 +173,12 @@ html[data-theme="light"] [data-eval-bar="true"] {
   border-color: #2E2B28 !important;
 }
 
+/* Keyboard Accessibility Focus Ring */
+:focus-visible {
+  outline: 2px solid var(--shamata-accent, #C99A5B);
+  outline-offset: 2px;
+}
+
 /* ============================================================================
    Cool Studio Environments ("Cool Midnight" & "Cool Porcelain") + Dynamic Accents
    ============================================================================ */
@@ -552,6 +558,15 @@ html[data-theme="dark"][data-tone="forest"] .bg-\[\#C99A5B\] {
 html[data-theme="dark"][data-tone="forest"] .dockview-theme-shamata .dv-tab.dv-active-tab {
   box-shadow: inset 0 2px 0 0 var(--shamata-accent, #70B289) !important;
 }
+html[data-theme="dark"][data-tone="forest"] ::-webkit-scrollbar-track {
+  background: #121A16;
+}
+html[data-theme="dark"][data-tone="forest"] ::-webkit-scrollbar-thumb {
+  background: #273830;
+}
+html[data-theme="dark"][data-tone="forest"] ::-webkit-scrollbar-thumb:hover {
+  background: #364D42;
+}
 
 /* Dark Burgundy Salon */
 html[data-theme="dark"][data-tone="burgundy"],
@@ -647,6 +662,15 @@ html[data-theme="dark"][data-tone="burgundy"] .bg-\[\#C99A5B\] {
 }
 html[data-theme="dark"][data-tone="burgundy"] .dockview-theme-shamata .dv-tab.dv-active-tab {
   box-shadow: inset 0 2px 0 0 var(--shamata-accent, #D98E79) !important;
+}
+html[data-theme="dark"][data-tone="burgundy"] ::-webkit-scrollbar-track {
+  background: #1C1416;
+}
+html[data-theme="dark"][data-tone="burgundy"] ::-webkit-scrollbar-thumb {
+  background: #3C2C30;
+}
+html[data-theme="dark"][data-tone="burgundy"] ::-webkit-scrollbar-thumb:hover {
+  background: #523C42;
 }
 
 /* Dark Obsidian Pure (OLED) */
@@ -745,6 +769,15 @@ html[data-theme="dark"][data-tone="oled"] .bg-\[\#C99A5B\] {
 html[data-theme="dark"][data-tone="oled"] .dockview-theme-shamata .dv-tab.dv-active-tab {
   box-shadow: inset 0 2px 0 0 var(--shamata-accent, #D4A259) !important;
 }
+html[data-theme="dark"][data-tone="oled"] ::-webkit-scrollbar-track {
+  background: #0A0A0A;
+}
+html[data-theme="dark"][data-tone="oled"] ::-webkit-scrollbar-thumb {
+  background: #242424;
+}
+html[data-theme="dark"][data-tone="oled"] ::-webkit-scrollbar-thumb:hover {
+  background: #383838;
+}
 
 /* Light Botanical Linen (Sage) */
 html[data-theme="light"][data-tone="sage"],
@@ -820,6 +853,15 @@ html[data-theme="light"][data-tone="sage"] .text-\[\#F2DFC2\] {
 }
 html[data-theme="light"][data-tone="sage"] .dockview-theme-shamata .dv-tab.dv-active-tab {
   box-shadow: inset 0 2px 0 0 var(--shamata-accent, #3F7D59) !important;
+}
+html[data-theme="light"][data-tone="sage"] ::-webkit-scrollbar-track {
+  background: #E6ECE5;
+}
+html[data-theme="light"][data-tone="sage"] ::-webkit-scrollbar-thumb {
+  background: #B4C5B6;
+}
+html[data-theme="light"][data-tone="sage"] ::-webkit-scrollbar-thumb:hover {
+  background: #9AB09C;
 }
 
 /* ============================================================================

@@ -123,4 +123,71 @@ describe('broadcastAnalysis', () => {
     expect(report.tree.nodes[line[2].id].comment).toContain('[%eval 0.25]');
     expect(report.tree.nodes[line[1].id].nags).toEqual([]);
   });
+
+  it('honors insertRefutations and refutationThreshold while preserving existing comments', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveToTree(t0, 'e2', 'e4')!; // inaccuracy (~70cp)
+    const t2 = addMoveToTree(t1, 'e7', 'e5')!; // mistake (~130cp)
+    const t3 = addMoveToTree(t2, 'g1', 'f3')!; // blunder (~250cp)
+    const withNote = setNodeComment(t3, t3.currentNodeId, 'Original note');
+    const line = getMainlineNodes(withNote); // [root, e4, e5, Nf3]
+
+    const evals = [
+      { nodeId: line[0].id, fen: line[0].fen, bestMoveUci: 'd2d4', scoreCp: 30, scoreMate: null },
+      { nodeId: line[1].id, fen: line[1].fen, bestMoveUci: 'c7c5', scoreCp: -40, scoreMate: null }, // white loss 70 (inaccuracy)
+      { nodeId: line[2].id, fen: line[2].fen, bestMoveUci: 'b1c3', scoreCp: 90, scoreMate: null }, // black loss 130 (mistake)
+      { nodeId: line[3].id, fen: line[3].fen, bestMoveUci: 'd7d5', scoreCp: -160, scoreMate: null }, // white loss 250 (blunder)
+    ];
+
+    const withRefutations = buildBroadcastAnalysisReport(
+      withNote,
+      evals,
+      {
+        ...DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+        addEvalTags: false,
+        addBroadcastComments: false,
+        insertRefutations: true,
+        refutationThreshold: 'mistake',
+        preserveExistingComments: true,
+      },
+      'en'
+    );
+    expect(withRefutations.tree.nodes[line[1].id].comment ?? '').not.toContain('Better was');
+    expect(withRefutations.tree.nodes[line[2].id].comment).toContain('Better was c5.');
+    expect(withRefutations.tree.nodes[line[3].id].comment).toContain('Original note | Better was Nc3.');
+
+    const blunderOnly = buildBroadcastAnalysisReport(
+      withNote,
+      evals,
+      {
+        ...DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+        addEvalTags: false,
+        addBroadcastComments: false,
+        insertRefutations: true,
+        refutationThreshold: 'blunder',
+        preserveExistingComments: true,
+      },
+      'nl'
+    );
+    expect(blunderOnly.tree.nodes[line[1].id].comment ?? '').not.toContain('Beter was');
+    expect(blunderOnly.tree.nodes[line[2].id].comment ?? '').not.toContain('Beter was');
+    expect(blunderOnly.tree.nodes[line[3].id].comment).toContain('Original note | Beter was Nc3.');
+
+    const noRefutations = buildBroadcastAnalysisReport(
+      withNote,
+      evals,
+      {
+        ...DEFAULT_BROADCAST_ANALYSIS_CONFIG,
+        addEvalTags: false,
+        addBroadcastComments: false,
+        insertRefutations: false,
+        refutationThreshold: 'inaccuracy',
+        preserveExistingComments: true,
+      },
+      'en'
+    );
+    expect(noRefutations.tree.nodes[line[1].id].comment ?? '').not.toContain('Better was');
+    expect(noRefutations.tree.nodes[line[2].id].comment ?? '').not.toContain('Better was');
+    expect(noRefutations.tree.nodes[line[3].id].comment).toBe('Original note');
+  });
 });
