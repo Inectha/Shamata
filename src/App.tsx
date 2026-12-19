@@ -485,27 +485,28 @@ const DockBoardPanel: React.FC = () => {
   const curNode = s.tree.nodes[s.tree.currentNodeId];
   const turn = getTurnFromFen(s.currentFen);
   const isMatchRunning = s.engineMatch?.status === 'running';
-  const isBotLiveOnBoard =
-    s.lichessBotSnapshot.activeGames.length > 0 &&
-    Boolean(
-      s.lichessBotSnapshot.activeGames.find(
-        (g) => g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
-      )
-    ) &&
-    s.tree.headers.Site?.includes('lichess.org/');
-  const isActivelyPlaying = Boolean(
-    (s.playSession?.active && s.playSession.status === 'playing') || isMatchRunning
+  const activeBotGame =
+    s.lichessBotSnapshot.activeGames.find(
+      (g) => g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
+    ) ?? null;
+  const isBotLiveOnBoard = Boolean(
+    activeBotGame && s.tree.headers.Site?.includes(activeBotGame.gameId)
   );
+  const isPlayingSparring = Boolean(s.playSession?.active && s.playSession.status === 'playing');
+  const isActivelyPlaying = Boolean(isPlayingSparring || isMatchRunning);
   const isAtLatestPlayNode = !isActivelyPlaying || (curNode?.children.length ?? 0) === 0;
   const canMove =
     !isMatchRunning &&
     !isBotLiveOnBoard &&
-    (!s.playSession?.active ||
-      (s.playSession.status === 'playing' &&
-        !s.playSession.engineThinking &&
-        !s.playSession.pendingCoachAlert &&
-        isAtLatestPlayNode &&
-        turn === s.playSession.playerColor));
+    !s.isReviewRunning &&
+    (!isPlayingSparring ||
+      Boolean(
+        s.playSession &&
+          !s.playSession.engineThinking &&
+          !s.playSession.pendingCoachAlert &&
+          isAtLatestPlayNode &&
+          turn === s.playSession.playerColor
+      ));
 
   return (
     <ChessBoardPanel
@@ -2023,7 +2024,10 @@ export const App: React.FC = () => {
         setReviewProgress(null);
       }
 
-      if (targetMode !== 'sparring' && playSession?.active) {
+      if (
+        (targetMode !== 'sparring' && playSession?.active) ||
+        (targetMode === 'sparring' && playSession?.active && playSession.status !== 'playing')
+      ) {
         cancelAllPlayRequests();
         activePlaySessionIdRef.current = null;
         setHintArrow(null);
@@ -4083,7 +4087,7 @@ export const App: React.FC = () => {
   );
 
   const handleRunBatchReview = useCallback(
-    async (movetimeMs: number) => {
+    (movetimeMs: number) => {
       if (!window.shamata) return;
       const primaryEngine = engineConfigs.find((e) => e.enabled) ?? engineConfigs[0];
       if (!primaryEngine) return;
@@ -4091,42 +4095,42 @@ export const App: React.FC = () => {
       const mainline = getMainlineNodes(tree);
       if (mainline.length <= 1) return;
 
-      wasAnalyzingBeforeTaskRef.current = isAnalyzing;
-      window.shamata.stopAnalysis();
-      setIsReviewRunning(true);
-      setReviewProgress({ completed: 0, total: mainline.length });
+      transitionStudioMode('batch_review', async () => {
+        setIsReviewRunning(true);
+        setReviewProgress({ completed: 0, total: mainline.length });
 
-      try {
-        const items = mainline.map((n) => ({ nodeId: n.id, fen: n.fen }));
-        const results = await window.shamata.runBatchGameReview({
-          enginePath: primaryEngine.path,
-          items,
-          movetimeMs,
-        });
-        if (results.length > 0) {
-          const reviewed = classifyGameEvaluations(tree, results);
-          setTree(reviewed.tree);
-          setReviewSummary({
-            whiteAccuracy: reviewed.whiteAccuracy,
-            blackAccuracy: reviewed.blackAccuracy,
-            counts: reviewed.counts,
+        try {
+          const items = mainline.map((n) => ({ nodeId: n.id, fen: n.fen }));
+          const results = await window.shamata!.runBatchGameReview({
+            enginePath: primaryEngine.path,
+            items,
+            movetimeMs,
           });
-          showToast(
-            lang === 'nl'
-              ? `Partij-review voltooid (Wit ${reviewed.whiteAccuracy}% · Zwart ${reviewed.blackAccuracy}%).`
-              : `Game review complete (White ${reviewed.whiteAccuracy}% · Black ${reviewed.blackAccuracy}%).`,
-            'success'
-          );
+          if (results.length > 0) {
+            const reviewed = classifyGameEvaluations(tree, results);
+            setTree(reviewed.tree);
+            setReviewSummary({
+              whiteAccuracy: reviewed.whiteAccuracy,
+              blackAccuracy: reviewed.blackAccuracy,
+              counts: reviewed.counts,
+            });
+            showToast(
+              lang === 'nl'
+                ? `Partij-review voltooid (Wit ${reviewed.whiteAccuracy}% · Zwart ${reviewed.blackAccuracy}%).`
+                : `Game review complete (White ${reviewed.whiteAccuracy}% · Black ${reviewed.blackAccuracy}%).`,
+              'success'
+            );
+          }
+        } finally {
+          setIsReviewRunning(false);
+          setReviewProgress(null);
+          if (wasAnalyzingBeforeTaskRef.current) {
+            setIsAnalyzing(true);
+          }
         }
-      } finally {
-        setIsReviewRunning(false);
-        setReviewProgress(null);
-        if (wasAnalyzingBeforeTaskRef.current) {
-          setIsAnalyzing(true);
-        }
-      }
+      });
     },
-    [engineConfigs, tree, isAnalyzing, lang, showToast]
+    [engineConfigs, tree, lang, showToast, transitionStudioMode]
   );
 
   const handleCancelBatchReview = useCallback(() => {
@@ -4973,17 +4977,17 @@ export const App: React.FC = () => {
   );
 
   const handleSparFromCurrentPosition = useCallback(() => {
-    setActiveDrill(null);
-    setIsAutoPlaying(false);
-    setIsAnalyzing(false);
-    applyWorkspacePreset('play');
-    showToast(
-      lang === 'nl'
-        ? 'Huidige stelling klaargezet in Play & Spar — kies kleur/engine en start direct.'
-        : 'Current position ready in Play & Spar — pick color/engine and start playing.',
-      'info'
-    );
-  }, [applyWorkspacePreset, lang, showToast]);
+    transitionStudioMode('sparring', () => {
+      setIsAnalyzing(false);
+      applyWorkspacePreset('play');
+      showToast(
+        lang === 'nl'
+          ? 'Huidige stelling klaargezet in Play & Spar — kies kleur/engine en start direct.'
+          : 'Current position ready in Play & Spar — pick color/engine and start playing.',
+        'info'
+      );
+    });
+  }, [transitionStudioMode, applyWorkspacePreset, lang, showToast]);
 
   const handleRequestHint = useCallback(async () => {
     if (hintLoading) return;
@@ -5989,14 +5993,14 @@ export const App: React.FC = () => {
         label: isNl ? 'Werkbank: Diepe Analyse' : 'Workspace: Deep Analysis',
         category: catWorkspace,
         keywords: 'analyse analysis multi engine stockfish leela',
-        action: () => applyWorkspacePreset('analysis'),
+        action: () => transitionStudioMode('analysis', () => applyWorkspacePreset('analysis')),
       },
       {
         id: 'preset_studio',
         label: t(lang, 'presetStudio'),
         category: catWorkspace,
         keywords: 'shamata studio broadcast commentaar story sharpness',
-        action: () => applyWorkspacePreset('studio'),
+        action: () => transitionStudioMode('analysis', () => applyWorkspacePreset('studio')),
       },
       {
         id: 'preset_focus',
@@ -6005,7 +6009,7 @@ export const App: React.FC = () => {
           : 'Workspace: Focus Studio (Large Board)',
         category: catWorkspace,
         keywords: 'focus minimal board bord',
-        action: () => applyWorkspacePreset('focus'),
+        action: () => transitionStudioMode('analysis', () => applyWorkspacePreset('focus')),
       },
       {
         id: 'preset_prep',
@@ -6014,7 +6018,7 @@ export const App: React.FC = () => {
           : 'Workspace: Openings, Database & Repertoire',
         category: catWorkspace,
         keywords: 'openingen openings db masters repertoire',
-        action: () => applyWorkspacePreset('preparation'),
+        action: () => transitionStudioMode('analysis', () => applyWorkspacePreset('preparation')),
       },
       {
         id: 'preset_play',
@@ -6023,7 +6027,7 @@ export const App: React.FC = () => {
           : 'Workspace: Play, Adaptive Sparring & Engine Match',
         category: catWorkspace,
         keywords: 'spelen sparren play spar clock klok game engine match',
-        action: () => applyWorkspacePreset('play'),
+        action: () => transitionStudioMode('sparring', () => applyWorkspacePreset('play')),
       },
       {
         id: 'preset_lichess_bot',
@@ -6032,7 +6036,7 @@ export const App: React.FC = () => {
           : 'Workspace: Lichess Bot Studio (Online Bot Cockpit)',
         category: catWorkspace,
         keywords: 'lichess bot online challenge stream api cockpit',
-        action: () => applyWorkspacePreset('lichess-bot'),
+        action: () => transitionStudioMode('lichess_bot', () => applyWorkspacePreset('lichess-bot')),
       },
       {
         id: 'player_rating_dossier',
@@ -6570,11 +6574,13 @@ export const App: React.FC = () => {
           onChangeLanguage={handleChangeLanguage}
           onChangeUiTheme={handleChangeUiTheme}
           onApplyPreset={(preset) => {
-            if (preset === 'lichess-bot') {
-              transitionStudioMode('lichess_bot', () => applyWorkspacePreset(preset));
-            } else {
-              applyWorkspacePreset(preset);
-            }
+            const targetMode =
+              preset === 'lichess-bot'
+                ? 'lichess_bot'
+                : preset === 'play'
+                  ? 'sparring'
+                  : 'analysis';
+            transitionStudioMode(targetMode, () => applyWorkspacePreset(preset));
           }}
           onSaveCustomLayout={handleSaveCustomLayout}
           onRestoreCustomLayout={handleRestoreCustomLayout}
@@ -6719,29 +6725,28 @@ export const App: React.FC = () => {
               if (!drillTree) return;
               const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
               if (queue.length === 0) return;
-              cancelAllPlayRequests();
-              activePlaySessionIdRef.current = null;
-              setPlaySession(null);
-              setFlipped(chap.side === 'b');
-              const first = queue[0];
-              setTree(
-                buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
-              );
-              setActiveDrill({
-                chapterId: chap.id,
-                chapterTitle: chap.title,
-                mode: 'line',
-                drillTree,
-                cursorNodeId: first.nodeId,
-                queue,
-                queueIndex: 0,
-                currentPathSan: first.pathSan,
-                side: chap.side,
-                solvedMoves: 0,
-                totalPlayerMoves: queue.length,
-                feedback: 'waiting',
-                cardFailed: false,
-                expectedHintSan: first.expectedSans.join(' / '),
+              transitionStudioMode('drill', () => {
+                setFlipped(chap.side === 'b');
+                const first = queue[0];
+                setTree(
+                  buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
+                );
+                setActiveDrill({
+                  chapterId: chap.id,
+                  chapterTitle: chap.title,
+                  mode: 'line',
+                  drillTree,
+                  cursorNodeId: first.nodeId,
+                  queue,
+                  queueIndex: 0,
+                  currentPathSan: first.pathSan,
+                  side: chap.side,
+                  solvedMoves: 0,
+                  totalPlayerMoves: queue.length,
+                  feedback: 'waiting',
+                  cardFailed: false,
+                  expectedHintSan: first.expectedSans.join(' / '),
+                });
               });
             }}
             onResetChapterSrs={handleResetChapterSrs}
@@ -6904,35 +6909,37 @@ export const App: React.FC = () => {
               });
             }}
             onApplyToSparring={(customFen) => {
-              const defaultEng = engineConfigs[0] ?? cloudEngines[0];
-              const turnColor = getTurnFromFen(customFen);
-              applyWorkspacePreset('play');
-              if (defaultEng) {
-                startPlayWithExplicitFen(
-                  {
-                    engineId: defaultEng.id,
-                    engineKind: engineConfigs[0] ? 'local' : 'cloud',
-                    playerColor: turnColor,
-                    startFromCurrentPosition: true,
-                    timeControl: { label: '10+5', initialSec: 600, incrementSec: 5 },
-                    eloLimit: 1900,
-                    enginePace: 'normal',
-                  },
-                  customFen
-                );
-                showToast(
-                  lang === 'nl'
-                    ? 'Thematisch sparren gestart vanaf jouw stelling.'
-                    : 'Thematic sparring started from your custom position.',
-                  'success'
-                );
-              } else {
-                setTree(
-                  createEmptyGameTree(customFen, {
-                    Event: lang === 'nl' ? 'Eigen Stelling' : 'Custom Position',
-                  })
-                );
-              }
+              transitionStudioMode('sparring', () => {
+                const defaultEng = engineConfigs[0] ?? cloudEngines[0];
+                const turnColor = getTurnFromFen(customFen);
+                applyWorkspacePreset('play');
+                if (defaultEng) {
+                  startPlayWithExplicitFen(
+                    {
+                      engineId: defaultEng.id,
+                      engineKind: engineConfigs[0] ? 'local' : 'cloud',
+                      playerColor: turnColor,
+                      startFromCurrentPosition: true,
+                      timeControl: { label: '10+5', initialSec: 600, incrementSec: 5 },
+                      eloLimit: 1900,
+                      enginePace: 'normal',
+                    },
+                    customFen
+                  );
+                  showToast(
+                    lang === 'nl'
+                      ? 'Thematisch sparren gestart vanaf jouw stelling.'
+                      : 'Thematic sparring started from your custom position.',
+                    'success'
+                  );
+                } else {
+                  setTree(
+                    createEmptyGameTree(customFen, {
+                      Event: lang === 'nl' ? 'Eigen Stelling' : 'Custom Position',
+                    })
+                  );
+                }
+              });
             }}
           />
         )}

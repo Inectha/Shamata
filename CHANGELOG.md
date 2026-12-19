@@ -2,6 +2,13 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.2.4] — 2026-12-19
+
+### Fixes
+- **Post-Sparring & Post-Review Board Interaction**: Fixed `DockBoardPanel` (`canMove`) blocking piece movement when a sparring game had already ended (`playSession.active === true`, `status !== 'playing'`), allowing immediate variation exploration after finishing or reviewing a sparring game.
+- **Workspace & Drill State-Lock Prevention**: Routed all workspace preset switches (`StudioTopBar` and `CommandPaletteModal`), sparring/drill launch paths (`handleSparFromCurrentPosition`, `BoardSetupModal.onApplyToSparring`, `RepertoireStudioModal.onStartLineDrill`), and `handleRunBatchReview` through `transitionStudioMode` so finished `playSession` or `activeDrill` state never locks the board or suppresses live analysis.
+- **Lichess Bot Board Lock Precision**: Scoped `isBotLiveOnBoard` to match the active bot `gameId` in the `Site` header rather than any `lichess.org/` URL.
+
 ## [1.2.0] — 2026-12-18
 
 ### Highlights

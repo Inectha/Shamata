@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.2.3-C99A5B?style=flat-square&logo=github" alt="Version 1.2.0" />
+      <img src="https://img.shields.io/badge/version-1.2.4-C99A5B?style=flat-square&logo=github" alt="Version 1.2.4" />
     </a>
     <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -43,8 +43,8 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.2.0-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.2.0-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.2.4-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.2.4-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
 
