@@ -82,12 +82,12 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio & Multi-Engine Analysis" />
       <br />
-      <strong>Dark Studio &amp; Multi-Engine UCI</strong> — Bundled Shamata NNUE 0.1.0 + Stockfish 19, Top-3 board arrows, WDL bars, nested variations &amp; disagreement banner.
+      <strong>Dark Studio (Warm Default) &amp; Live Engine</strong> — Bundled Shamata NNUE 0.1.0, Top-3 board arrows, WDL bars &amp; nested <code>[A]/[A1]</code> variations.
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/light-studio-xray.png" alt="Cool Midnight Studio & Nested Variations" />
+      <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio (Warm Parchment) & Variation Picker" />
       <br />
-      <strong>Hierarchical Variations &amp; Breadcrumb Navigation</strong> — Cool Midnight studio with active variation breadcrumb (<code>[A] 1.d4</code>), collapsible <code>[A1]</code> sub-lines &amp; dual engines.
+      <strong>Light Studio (Warm Parchment) &amp; Variation Picker</strong> — Default daylight workspace with inline <code>→</code> Variation Picker (<code>1–9</code>) &amp; hierarchical side-lines.
     </td>
   </tr>
   <tr>
@@ -99,7 +99,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/engine-match-studio.png" alt="Engine Match Studio" />
       <br />
-      <strong>Engine Match Studio</strong> — Automated multi-game <code>Shamata</code> vs. <code>Stockfish 19</code> match with paired Polyglot book opening, live telemetry &amp; W/D/L scoreboard.
+      <strong>Engine Match Studio</strong> — Automated multi-game <code>Shamata</code> vs. <code>Shamata · 2100 Elo</code> match with paired Polyglot book opening, live telemetry &amp; W/D/L scoreboard.
     </td>
   </tr>
   <tr>
