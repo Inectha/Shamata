@@ -440,10 +440,18 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     }}
                   />
                 </div>
-                <div className="mt-1.5 flex items-center justify-between text-[10px] text-[#8E877E]">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#8E877E]">
                   <span>
                     Style: <strong className="text-[#D8D1C7]">{report.style ?? styleVal}</strong>
                   </span>
+                  {report.eval_net && (
+                    <span
+                      title={isNl ? 'Actief NNUE-netwerk' : 'Active NNUE network'}
+                      className="rounded border border-[#322E2A] bg-[#1F1D1B] px-1.5 py-0.2 font-mono text-[9.5px] text-[#C99A5B]"
+                    >
+                      {report.eval_net}
+                    </span>
+                  )}
                   <span>
                     Depth: <strong className="font-mono text-[#D8D1C7]">{report.depth ?? shamataState?.depth ?? 0}</strong>
                   </span>
@@ -559,29 +567,44 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
             {/* ObjWDL vs HumanWDL */}
             <div className="space-y-2 rounded-lg border border-[#2C2824] bg-[#181715] p-2.5">
-              {(
-                [
-                  { label: isNl ? 'Objectief WDL' : 'Objective WDL', wdl: report.obj_wdl },
-                  { label: isNl ? 'Praktisch HumanWDL' : 'Human Practical WDL', wdl: report.human_wdl },
-                ] as const
-              ).map(({ label, wdl }) => {
-                const [wPct, dPct, lPct] = formatWdlPct(wdl);
+              {(() => {
+                const objPct = formatWdlPct(report.obj_wdl);
+                const humPct = formatWdlPct(report.human_wdl);
+                const deltaW = +(Number(humPct[0]) - Number(objPct[0])).toFixed(1);
+                const deltaD = +(Number(humPct[1]) - Number(objPct[1])).toFixed(1);
+                const deltaL = +(Number(humPct[2]) - Number(objPct[2])).toFixed(1);
+                const fmtDelta = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}%`;
                 return (
-                  <div key={label} className="space-y-1">
-                    <div className="flex items-center justify-between text-[10.5px]">
-                      <span className="font-medium text-[#D8D1C7]">{label}</span>
-                      <span className="font-mono text-[#9A938A]">
-                        W {wPct}% · D {dPct}% · L {lPct}%
+                  <>
+                    {(
+                      [
+                        { label: isNl ? 'Objectief WDL' : 'Objective WDL', pct: objPct },
+                        { label: isNl ? 'Praktisch HumanWDL' : 'Human Practical WDL', pct: humPct },
+                      ] as const
+                    ).map(({ label, pct: [wPct, dPct, lPct] }) => (
+                      <div key={label} className="space-y-1">
+                        <div className="flex items-center justify-between text-[10.5px]">
+                          <span className="font-medium text-[#D8D1C7]">{label}</span>
+                          <span className="font-mono tabular-nums text-[#9A938A]">
+                            W {wPct}% · D {dPct}% · L {lPct}%
+                          </span>
+                        </div>
+                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#3B352F]/70 bg-[#262320]">
+                          <div style={{ width: `${wPct}%` }} className="bg-[#ECE7DF]" />
+                          <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
+                          <div style={{ width: `${lPct}%` }} className="bg-[#34302B]" />
+                        </div>
+                      </div>
+                    ))}
+                    <div className="flex items-center justify-between border-t border-[#2C2824] pt-1.5 text-[10px] text-[#8E877E]">
+                      <span>{isNl ? 'Praktische verschuiving (Human − Obj)' : 'Practical shift (Human − Obj)'}</span>
+                      <span className="font-mono tabular-nums text-[#C99A5B]">
+                        ΔW {fmtDelta(deltaW)} · ΔD {fmtDelta(deltaD)} · ΔL {fmtDelta(deltaL)}
                       </span>
                     </div>
-                    <div className="flex h-2 w-full overflow-hidden rounded-full bg-[#262320]">
-                      <div style={{ width: `${wPct}%` }} className="bg-[#ECE7DF]" />
-                      <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
-                      <div style={{ width: `${lPct}%` }} className="bg-[#34302B]" />
-                    </div>
-                  </div>
+                  </>
                 );
-              })}
+              })()}
             </div>
 
             {/* Top 3 Candidates */}

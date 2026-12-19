@@ -373,6 +373,7 @@ export interface RepertoireChapter {
   title: string;
   side: PieceColor;
   eco?: string;
+  folderPath?: string;
   pgn: string;
   notes: string;
   updatedAt: number;

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "lastUpdated": "2026-12-19",
+  "lastVerifiedRelease": "v1.3.3",
+  "bundledEngine": "Shamata NNUE 0.2.0",
+  "bundledNet": "gen11_c768.nnue",
+  "lessons": [
+    {
+      "id": "win-updater-sw-hide",
+      "release": "v1.3.2",
+      "area": "electron/updater.ts, electron/windowVisibility.ts, electron/main.ts",
+      "summary": "Electron 36.9.5 ready-to-show stall + SW_HIDE inheritance from hidden PS updater + missing show() on second-instance",
+      "guard": "src/core/__tests__/updaterRelaunch.test.ts"
+    },
+    {
+      "id": "ci-timeout-matrix-and-probe",
+      "release": "v1.3.3",
+      "area": "src/core/__tests__/themeParityAndReliefs.test.ts, src/core/__tests__/shamata.test.ts",
+      "summary": "windows-latest CI VM timed out 5000ms SVG matrix test and flaky concurrent probeUciEngine",
+      "guard": "30000ms timeout + 1 retry on probeUciEngine"
+    },
+    {
+      "id": "live-broadcasts-grid-clip",
+      "release": "v1.3.3",
+      "area": "src/components/LiveBroadcastsModal.tsx",
+      "summary": "Missing min-w-0 / overflow-hidden on CSS Grid items clipped second column horizontally",
+      "guard": "tests/e2e/specs/08-movetree-and-broadcasts.spec.ts"
+    },
+    {
+      "id": "opening-stm-tempo-inaccuracy",
+      "release": "v1.3.3",
+      "area": "src/core/gameTree.ts, src/core/broadcastAnalysis.ts",
+      "summary": "Shamata NNUE 0.2.0 STM tempo bonus triggered false ?! on ply <= 6 opening moves",
+      "guard": "src/core/__tests__/broadcastAnalysis.test.ts"
+    },
+    {
+      "id": "raw-pgn-tags-wall-of-data",
+      "release": "v1.3.3",
+      "area": "src/core/gameTree.ts, src/components/MoveTreePanel.tsx, src/core/pdfExport.ts",
+      "summary": "Raw [%eval]/[%clk] tags leaked into Move List UI and PDF export",
+      "guard": "formatDisplayComment + src/core/__tests__/moveTreeOverhaul.test.ts"
+    }
+  ],
+  "openLeads": [
+    "RepertoireStudioModal: wire minElo/minYear novelty filters and transposition SRS",
+    "Design QA: expand Playwright visual regression across all 8 themes + data-custom-accent + 1280x720 EN/NL",
+    "Bundle: React.lazy + Suspense for heavy modals and App.tsx domain hooks"
+  ]
+}

@@ -73,6 +73,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
     >
       <div
         className="w-full max-w-lg overflow-hidden rounded-xl border border-[#3B352F] bg-[#1C1B19] text-[#ECE7DF] shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command Palette"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >

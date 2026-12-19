@@ -130,6 +130,9 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
     >
       <div
         className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Board Setup"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}

@@ -23,6 +23,7 @@ import { importPgnToTree } from '../core/gameTree';
 import {
   computeChapterSrsSummary,
   extractChapterLineSummariesWithMeta,
+  groupChaptersByFolder,
   type SrsProgressStore,
 } from '../core/repertoireSrs';
 import type {
@@ -181,6 +182,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
             : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
+        role={embedded ? undefined : 'dialog'}
+        aria-modal={embedded ? undefined : true}
+        aria-label={embedded ? undefined : 'Repertoire Studio'}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -313,8 +317,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ? 'Geen hoofdstukken voor dit filter.'
                     : 'No chapters match this filter.'}
                 </div>
-              ) : (
-                visibleChapters.map((chap) => {
+              ) : (() => {
+                const hasFolders = visibleChapters.some((c) => Boolean(c.folderPath?.trim()));
+                const renderChapterCard = (chap: RepertoireChapter) => {
                   const srs = chapterDataMap.get(chap.id)?.srs ?? null;
                   const pct =
                     srs && srs.totalCards > 0
@@ -322,59 +327,79 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       : 0;
                   const active = selectedChapter?.id === chap.id;
 
-                return (
-                  <button
-                    key={chap.id}
-                    onClick={() => {
-                      setSelectedId(chap.id);
-                      setScanResult(null);
-                      setConfirmAction(null);
-                    }}
-                    className={`w-full rounded-lg border p-2.5 text-left transition ${
-                      active
-                        ? 'border-[#C99A5B] bg-[#252019]'
-                        : 'border-[#2A2622] bg-[#1B1A18] hover:border-[#3D3731]'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
-                          chap.side === 'w'
-                            ? 'bg-[#F2ECE1]'
-                            : 'border border-[#8C847A] bg-[#26221F]'
-                        }`}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#ECE7DF]">
-                        {chap.title}
-                      </span>
-                      {chap.eco && (
-                        <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[9.5px] text-[#C99A5B]">
-                          {chap.eco}
+                  return (
+                    <button
+                      key={chap.id}
+                      onClick={() => {
+                        setSelectedId(chap.id);
+                        setScanResult(null);
+                        setConfirmAction(null);
+                      }}
+                      className={`w-full rounded-lg border p-2.5 text-left transition ${
+                        active
+                          ? 'border-[#C99A5B] bg-[#252019]'
+                          : 'border-[#2A2622] bg-[#1B1A18] hover:border-[#3D3731]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
+                            chap.side === 'w'
+                              ? 'bg-[#F2ECE1]'
+                              : 'border border-[#8C847A] bg-[#26221F]'
+                          }`}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#ECE7DF]">
+                          {chap.title}
                         </span>
-                      )}
-                    </div>
-                    {srs && srs.totalCards > 0 && (
-                      <div className="mt-2 space-y-1">
-                        <div className="flex justify-between font-mono text-[10px] text-[#9A938A]">
-                          <span>
-                            {srs.dueCount} {isNl ? 'te doen' : 'due'}
+                        {chap.eco && (
+                          <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[9.5px] text-[#C99A5B]">
+                            {chap.eco}
                           </span>
-                          <span>
-                            {srs.masteredCount}/{srs.totalCards} ({pct}%)
-                          </span>
-                        </div>
-                        <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2622]">
-                          <div
-                            className="h-full bg-[#6FA87C] transition-all"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
+                        )}
                       </div>
-                    )}
-                  </button>
-                );
-              })
-              )}
+                      {srs && srs.totalCards > 0 && (
+                        <div className="mt-2 space-y-1">
+                          <div className="flex justify-between font-mono text-[10px] text-[#9A938A]">
+                            <span>
+                              {srs.dueCount} {isNl ? 'te doen' : 'due'}
+                            </span>
+                            <span>
+                              {srs.masteredCount}/{srs.totalCards} ({pct}%)
+                            </span>
+                          </div>
+                          <div className="h-1 w-full overflow-hidden rounded-full bg-[#2A2622]">
+                            <div
+                              className="h-full bg-[#6FA87C] transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </button>
+                  );
+                };
+
+                if (!hasFolders) {
+                  return visibleChapters.map(renderChapterCard);
+                }
+
+                return groupChaptersByFolder(
+                  visibleChapters,
+                  isNl ? 'Algemeen' : 'General'
+                ).map((group) => (
+                  <div key={group.folder} className="space-y-1">
+                    <div className="flex items-center gap-1.5 px-1.5 pt-1 text-[10px] font-semibold tracking-wide text-[#9A938A] uppercase">
+                      <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                      <span className="truncate">{group.folder}</span>
+                      <span className="ml-auto font-mono text-[9.5px] text-[#7D766D]">
+                        {group.chapters.length}
+                      </span>
+                    </div>
+                    {group.chapters.map(renderChapterCard)}
+                  </div>
+                ));
+              })()}
             </div>
           </div>
 

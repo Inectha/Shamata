@@ -121,7 +121,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[#3A342E] bg-[#181715] text-[#ECE7DF] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Welcome to Shamata"
+        className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[#3A342E] bg-[#181715] text-[#ECE7DF] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]"
+      >
         {/* Left Hero Column: Logo + Latest Release Info */}
         <div className="relative flex flex-col justify-between border-b border-[#2C2824] bg-[#1C1915] p-6 md:border-r md:border-b-0">
           <div>

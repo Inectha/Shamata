@@ -27,6 +27,7 @@ import {
 import React, { useEffect, useMemo, useState } from 'react';
 import { getTurnFromFen, INITIAL_FEN, normalizeEpd } from '../core/chessRules';
 import { computeAdaptiveTargetElo, isProvisionalRating } from '../core/eloRating';
+import { formatEval } from '../core/gmMetrics';
 import {
   computeMatchStats,
   formatContenderDisplayLabel,
@@ -1211,25 +1212,68 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     </div>
 
                     {/* W / D / L & Elo Diff Summary */}
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-1 border-t border-[#262320] pt-2 text-[10.5px] text-[#9A938A]">
-                      <span>
-                        W/D/L (A):{' '}
-                        <strong className="text-[#ECE7DF]">
-                          +{matchStats.winsA} ={matchStats.draws} −{matchStats.winsB}
-                        </strong>{' '}
-                        ({matchStats.scorePctA.toFixed(1)}%)
-                      </span>
-                      {matchStats.eloDiffA !== null && (
-                        <span className="font-mono text-[#C99A5B]">
-                          ΔElo {matchStats.eloDiffA >= 0 ? `+${matchStats.eloDiffA}` : matchStats.eloDiffA}
-                          {matchStats.eloErrorMargin !== null
-                            ? ` ±${matchStats.eloErrorMargin}`
-                            : ''}
-                          {matchStats.losPctA !== null
-                            ? ` · LOS ${matchStats.losPctA.toFixed(0)}%`
-                            : ''}
+                    <div className="mt-2 space-y-1.5 border-t border-[#262320] pt-2 text-[10.5px] text-[#9A938A]">
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span>
+                          W/D/L (A):{' '}
+                          <strong className="font-mono tabular-nums text-[#ECE7DF]">
+                            +{matchStats.winsA} ={matchStats.draws} −{matchStats.winsB}
+                          </strong>{' '}
+                          <span className="font-mono tabular-nums">
+                            ({matchStats.scorePctA.toFixed(1)}%)
+                          </span>
                         </span>
-                      )}
+                        {matchStats.eloDiffA !== null && (
+                          <span className="font-mono tabular-nums text-[#C99A5B]">
+                            ΔElo {matchStats.eloDiffA >= 0 ? `+${matchStats.eloDiffA}` : matchStats.eloDiffA}
+                            {matchStats.eloErrorMargin !== null
+                              ? ` ±${matchStats.eloErrorMargin}`
+                              : ''}
+                            {matchStats.losPctA !== null
+                              ? ` · LOS ${matchStats.losPctA.toFixed(0)}%`
+                              : ''}
+                          </span>
+                        )}
+                      </div>
+                      {(() => {
+                        const total = matchStats.winsA + matchStats.draws + matchStats.winsB;
+                        if (total <= 0) return null;
+                        const wPct = (matchStats.winsA / total) * 100;
+                        const dPct = (matchStats.draws / total) * 100;
+                        const lPct = (matchStats.winsB / total) * 100;
+                        return (
+                          <div className="space-y-1">
+                            <div
+                              className="flex h-2 w-full overflow-hidden rounded-full border border-[#3B352F]/70 bg-[#262320]"
+                              aria-label={`Win ${wPct.toFixed(0)}%, Draw ${dPct.toFixed(0)}%, Loss ${lPct.toFixed(0)}%`}
+                            >
+                              <div style={{ width: `${wPct}%` }} className="bg-[#5F9E75]" />
+                              <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
+                              <div style={{ width: `${lPct}%` }} className="bg-[#C85A53]" />
+                            </div>
+                            {matchStats.losPctA !== null && (
+                              <div className="flex items-center gap-2 text-[9.5px]">
+                                <span className="shrink-0 font-mono text-[#8E877E]">LOS</span>
+                                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full border border-[#3B352F]/60 bg-[#262320]">
+                                  <div
+                                    style={{ width: `${Math.max(0, Math.min(100, matchStats.losPctA))}%` }}
+                                    className={`h-full transition-all duration-300 ${
+                                      matchStats.losPctA >= 95 ? 'bg-[#5F9E75]' : 'bg-[#C99A5B]'
+                                    }`}
+                                  />
+                                  <div
+                                    title="95% confidence threshold"
+                                    className="pointer-events-none absolute top-0 bottom-0 left-[95%] w-[1.5px] bg-[#ECE7DF]/70"
+                                  />
+                                </div>
+                                <span className="w-8 shrink-0 text-right font-mono tabular-nums text-[#D8D1C7]">
+                                  {matchStats.losPctA.toFixed(0)}%
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -1269,9 +1313,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             ? `${Math.round(engineMatch.telemetry.nps / 1000)} kN/s`
                             : '...'}
                         </span>
-                        <span>
+                        <span className="tabular-nums">
                           {engineMatch.telemetry.evalWhiteCp !== null
-                            ? `Eval ${(engineMatch.telemetry.evalWhiteCp / 100).toFixed(2)}`
+                            ? `Eval ${formatEval(engineMatch.telemetry.evalWhiteCp, null)}`
                             : ''}
                           {engineMatch.telemetry.lastMoveSan
                             ? ` · ${engineMatch.telemetry.lastMoveSan}`
