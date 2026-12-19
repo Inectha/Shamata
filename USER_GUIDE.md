@@ -1,6 +1,6 @@
-# Shamata — Comprehensive User Guide (v1.2.0)
+# Shamata — Comprehensive User Guide (v1.3.3)
 
-Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen9_p26.nnue`).
+Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 
 *(This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
 
@@ -8,10 +8,10 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 
 ## 1. Installation, First Run & Welcome Screen (Player Profile)
 - **Windows NSIS Installer (Recommended):** Download **`Shamata-Setup-<version>-win-x64.exe`** from GitHub Releases. Enables native **`.pgn` file association** (double-click `.pgn` files to open directly in Shamata), Start Menu/Desktop shortcuts, and silent in-app updates.
-- **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen9_p26.nnue`), and opening book (`gm2001.bin`).
+- **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the logo, **What’s New in v1.2.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the logo, **What’s New in v1.3.3**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
@@ -36,14 +36,14 @@ Every tool lives in an independent dockable panel that can be dragged, split hor
 - **Centered Drag & Drop / Click-to-Move:** Grabbing a piece centers it under your cursor with legal destination indicators and a clean pawn promotion dialog.
 - **Top-3 Engine Arrows:** The primary active engine draws its Top 3 candidate moves (`1`, `2`, `3`) directly on the board.
 - **Custom Shapes:** Right-click a square to toggle an amber highlight ring; right-click drag from square A to B to draw analysis arrows (saved per move node).
-- **4 Studio Environments & Dynamic Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Light Studio (Warm Parchment)**, and **Light Studio (Cool Porcelain)**.
-- **10 Board Themes (incl. Custom Studio), 5 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, and **Newspaper** textures plus live color pickers.
+- **8 Studio Environments & Dynamic Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)**.
+- **10 Board Themes (incl. Custom Studio), 8 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures plus live color pickers.
 - **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
 
 ---
 
 ## 4. Shamata-NNUE, Broadcast Studio, Move Story & Multi-Engine UCI
-Shamata bundles **`Shamata NNUE 0.1.0`** (`resources/engines/shamata.exe`), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen9_p26.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
+Shamata bundles **`Shamata NNUE 0.2.0`** (`resources/engines/shamata.exe`), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen11_c768.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
 - **Live Status & Mate Scores:** Active engines display a crisp **`• LIVE`** badge alongside depth and NPS. Forced mate scores from `SHAMATA_JSON` (`|cp| >= 28000`) format cleanly as **`+M1` / `-M1`**.
 - **Shamata Studio & Move Story:** Enable `HumanMode` and `BroadcastJson` (on automatically in **Broadcast Studio**) to inspect **Sharpness (0–100)**, **Objective vs. Human Practical WDL**, **Engine vs. Human Move**, **Top-3 Candidate Moves** (*Risk*, *ΔDepth*, *OppGap*, *Fragility*, *Volatility*, *Computer Move* badges), **Raw engine log**, and readable commentary in **Move Story**.
 - **UCI Options Drawer & Quick Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.

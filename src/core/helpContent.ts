@@ -504,7 +504,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'First-Run Onboarding & Logo',
-              detail: 'Displays the Shamata logo, v1.2.0 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain), and an editable player profile form.',
+              detail: 'Displays the Shamata logo, v1.3.3 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain), and an editable player profile form.',
             },
             {
               lead: 'Automatic PGN Metadata',
@@ -517,7 +517,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.2.0 Highlights',
+          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.3.3 Highlights',
           bullets: [
             {
               lead: 'Bundled Shamata-NNUE + Auto EvalFile',
@@ -924,7 +924,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             },
             {
               lead: 'Thema & Kleuren Studio + Open-Source Download Hub',
-              detail: 'Open Bord → Eigen Thema & Kleuren Studio... (of via het palet-icoontje onder het bord) voor 10 bordthema’s (inclusief Krantendruk Z/W), 5 stukkensets, houtnerf-, marmer- en kranttexturen met reliëf, DGT-presets en eigen kleurkiezers met live voorbeeld. Open Bestand → Gratis Download Hub... om met één klik gratis TWIC-weekedities, klassieke grootmeester-collecties, Lichess GM-toernooien, 9 Polyglot .bin-openingsboeken en 9 gratis open-source UCI-engines (o.a. Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax en Weiss) binnen te halen en direct te installeren.',
+              detail: 'Open Bord → Eigen Thema & Kleuren Studio... (of via het palet-icoontje onder het bord) voor 10 bordthema’s (inclusief Krantendruk Z/W), 5 stukkensets, houtnerf-, marmer- en kranttexturen met reliëf, DGT-presets en eigen kleurkiezers met live voorbeeld. Open Bestand → Gratis Download Hub... om met één klik gratis TWIC-weekedities, klassieke grootmeester-collecties, Lichess GM-toernooien, 16 Polyglot .bin-openingsboeken en 12 gratis open-source UCI-engines (o.a. Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax en Weiss) binnen te halen en direct te installeren.',
             },
           ],
         },
@@ -1080,7 +1080,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Eerste-start overzicht & Logo',
-              detail: 'Toont het Shamata-logo, nieuwigheden van v1.2.0, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain) en het spelersprofiel.',
+              detail: 'Toont het Shamata-logo, nieuwigheden van v1.3.3, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain) en het spelersprofiel.',
             },
             {
               lead: 'Automatische PGN-gegevens',
@@ -1093,7 +1093,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.2.0',
+          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.3.3',
           bullets: [
             {
               lead: 'Gebundelde Shamata-NNUE + Auto EvalFile',

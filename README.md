@@ -48,7 +48,7 @@
 
 ---
 
-## What's New in v1.2.0
+## What's New in v1.3.3
 
 <table>
   <tr>
@@ -123,7 +123,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.2.0 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 4 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.3.3 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 4 studio themes.
     </td>
   </tr>
   <tr>
@@ -202,7 +202,7 @@ npm install
 npm start        # Build Electron + Vite bundle and launch desktop app
 npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package Windows NSIS Setup + portable ZIP + latest.yml
-npm test         # Run the Vitest test suite (33 tests)
+npm test         # Run the Vitest test suite (137 tests)
 ```
 *(Or double-click **`Start Shamata.bat`** on Windows to install dependencies and launch automatically.)*
 

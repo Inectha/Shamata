@@ -161,6 +161,21 @@ if (Test-Path $updaterFile) {
     if (-not $upHiddenOk) { $warnings += "electron/updater.ts mist Win32_ProcessStartup (ShowWindow=0) of exit 0 (Windows Terminal zwart scherm risico)" }
 }
 
+# Automated Doc-Sync Hygiene Check (no stale NNUE net / engine version references)
+$docFiles = @('README.md', 'USER_GUIDE.md', 'src\core\helpContent.ts')
+$staleDocHits = @()
+foreach ($rel in $docFiles) {
+    $fp = Join-Path $appRoot $rel
+    if (Test-Path $fp) {
+        $docText = Get-Content $fp -Raw -Encoding UTF8
+        if ($docText -match 'gen9_p26\.nnue|Shamata NNUE 0\.1\.0') {
+            $staleDocHits += $rel
+        }
+    }
+}
+Write-Host ("Doc Hygiene   : {0}" -f $(if ($staleDocHits.Count -eq 0) { 'OK (no stale net/engine refs)' } else { "WARN ($($staleDocHits -join ', '))" }))
+if ($staleDocHits.Count -gt 0) { $warnings += "Verouderde engine/netwerk-verwijzingen gevonden in: $($staleDocHits -join ', ')" }
+
 if ($warnings.Count -gt 0) {
     Write-Host ("=== Audit Warnings ({0}) ===" -f $warnings.Count) -ForegroundColor Yellow
     foreach ($w in $warnings) {

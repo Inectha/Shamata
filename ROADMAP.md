@@ -55,26 +55,21 @@ Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande fea
 
 ---
 
-## Openstaand — `v1.3.x` (P2 GM-/Clubspeler & Voorbereiding)
+## Openstaand — `v1.4.0` (P0/P1/P2 met tick boxes)
 
-1. **Lichess / Chess.com speler-PGN import** *(binnen Opponent Prep / Database Import)*:
-   - Laatste 200–1000 partijen van een tegenstander ophalen met paginatie, rate-limiting en tijdcontrole-filters.
-2. **Syzygy 3-4-5 tablebases / endgame-packs:**
-   - Begeleide download, schijfruimte-check en automatische `SyzygyPath` UCI-koppeling.
-3. **Openingsrepertoire uitbreidingen:**
-   - Mappen/hiërarchie (`Toernooi → Tegenstander → Kleur → Opening`).
-   - Extra Novelty Scanner filters (`minElo`, `minYear`) + 1-klik *"Voeg afwijking toe aan repertoire"*.
-   - DB-gewogen Toernooi-SRS + korte engine-uitleg bij een foute drill-zet.
-4. **Download Hub detail:**
-   - Optionele statische/curated CCRL-sterkte hints bij engines.
-
----
-
-## Openstaand — `v1.4` (P3 Architectuur & Geavanceerd)
-
-1. **Automatische *Repertoire Health Check*** (batch-enginecheck op tactische gaten in een hoofdstuk).
-2. **Transpositie-gedeelde SRS-kaarten** over hoofdstukken heen.
-3. **Workspace-consolidatie** (6 presets opschonen op basis van de uitgevoerde overlap-audit).
+- [x] `Shamata NNUE 0.2.0` + `gen11_c768.nnue` gebundeld & geverifieerd (`v1.3.2`)
+- [x] Move Tree 2-koloms GM-scoresheet + Download Hub dynamische bronnen + Live Broadcasts layoutfix (`v1.3.3`)
+- [x] `vite.config.ts` `manualChunks` + 12 lazy modals (`index-*.js` -38,5%)
+- [x] Post-release grill P0's opgelost (`5ab5d51`: lokale `<Suspense>`, Broadcast `Escape`/hotkey-guards, `pm_status.ps1` `exit 1`, `updater.ts` SHA-512, bord drag/resize, embedded `X`, Light dataviz contrast)
+- [x] `EvalGraphPanel` y-as & niet-vervormde keerpuntmarkers, `broadcastAnalysis` refutations, `mergePgnIntoTree` NAG/commentaar, `shamataStory` remise%, `eloRating` `assisted`, `soundEffects` master-volume, `:focus-visible` (`a2091f0`)
+- [x] `horizonAndMatch.test.ts` (13) + `i18nParity.test.ts` (3) — **137/137 Vitest & 14/14 E2E groen**
+- [x] Geautomatiseerde Doc-Sync regel (`AGENTS.md` §5) + `pm_status.ps1` Doc Hygiene guard
+- [ ] **Repertoire Studio:** `minElo`/`minYear` Novelty Scanner filters + 1-klik *"Voeg afwijking toe"* & transpositie-gedeelde SRS (`buildTranspositionSrsKey`)
+- [ ] **Syzygy 3-4-5 tablebases:** begeleide download, schijfruimte-check en automatische `SyzygyPath` UCI-koppeling
+- [ ] **PGN Round-Trip & Tablebase:** `startingComments` vóór de zet, `[%cal]`/`[%csl]` export/import, `openings.ts`/Polyglot `book`-herkenning, `tablebase.ts` `±85 cp` vesting-fix
+- [ ] **UX & Sessiegeheugen:** `Ctrl+K` compleetheid, `CUSTOM_LAYOUT` auto-restore bij herstart, `multiPgnList`/sparring-state persistentie, on-board lock-/statuspill
+- [ ] **E2E & Visual Regression:** `05-db-and-books` / `06-windows-pgn-and-pdf` specs, 8-thema `1280×720` EN+NL PNG-matrix (`07-sparring-match-and-bot-panels` `L0 → L2`)
+- [ ] **Engine Match:** Gauntlet / Round-Robin + SPRT early-stopping
 
 ---
 
