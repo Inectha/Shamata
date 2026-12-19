@@ -16,6 +16,7 @@ All notable changes to **Shamata** are documented in this file.
 - **Chessboard & Modal Fixes:** Fixed click-deselection (`wasAlreadySelected`), stale drag closures via refs, `ResizeObserver` eval-bar/outside-coord sizing, promotion keyboard shortcuts (`Escape`, `Q/R/N/B`), Broadcast modal `Escape`/`Ctrl+V`/hotkey guards, and hidden dead `X` close buttons in embedded Dockview tabs.
 - **Chess Domain Accuracy:** Preserved positional/eval NAGs (`$10..$19`, `$132`) during `classifyGameEvaluations`, implemented `insertRefutations`/`refutationThreshold` in `broadcastAnalysis.ts`, preserved NAGs/comments in `mergePgnIntoTree`, filtered negative NAGs from SRS drills, fixed `N...san` for Black custom-FEN starts, added `obj_wdl[1]` draw% to `shamataStory.ts`, added `assisted?: boolean` support in `eloRating.ts`, and fixed `tablebase.ts` `±400 cp` fortress & `|dtz| > 100` (`cursed-win`/`blessed-loss`) handling.
 - **Tests & Docs:** Added `horizonAndMatch.test.ts` (13) and `i18nParity.test.ts` (3) — **138/138 Vitest tests** and **14/14 Playwright E2E specs** passing; synced `USER_GUIDE.md`, `README.md`, `ROADMAP.md`, and `helpContent.ts`.
+- **Branding & Onboarding Polish:** Shipped the new high-contrast **Concept A v2** app icon/logo (`resources/icon.png`, multi-size `resources/icon.ico`, `public/shamata-logo.png`, favicon in `index.html`) and persisted `completedOnboarding` when dismissing `WelcomeModal` with `Escape`.
 
 ## [1.3.3] — 2026-12-19
 

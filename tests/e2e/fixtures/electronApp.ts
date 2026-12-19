@@ -96,8 +96,29 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
   }
 
   const page = await app.firstWindow();
+  if (!options.skipOnboardingSeed) {
+    // Seed before first render so WelcomeModal never flashes during automated audits/tests.
+    await page.addInitScript(() => {
+      try {
+        const key = 'shamata.userProfile.v1';
+        if (!window.localStorage.getItem(key)) {
+          window.localStorage.setItem(
+            key,
+            JSON.stringify({
+              completedOnboarding: true,
+              lastSeenVersion: '9.9.9',
+              autoApplyToPgn: true,
+            })
+          );
+        }
+      } catch {
+        // Ignore restricted origins before navigation
+      }
+    });
+  }
   await page.waitForLoadState('domcontentloaded');
   if (!options.skipOnboardingSeed) {
+    // Fallback in case the initial window committed before addInitScript attached.
     const seeded = await page.evaluate(() => {
       const key = 'shamata.userProfile.v1';
       if (localStorage.getItem(key)) return false;

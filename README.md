@@ -43,8 +43,8 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.3.3-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.3.3-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.4.0-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.4.0-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
 
@@ -192,7 +192,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.3.3-win-x64.exe`** (recommended) or **`Shamata-1.3.3-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata/releases/latest)**.
+1. Download **`Shamata-Setup-1.4.0-win-x64.exe`** (recommended) or **`Shamata-1.4.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata/releases/latest)**.
 2. Run the installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

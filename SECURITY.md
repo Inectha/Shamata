@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `1.3.x` / latest release | Yes |
+| `1.4.x` / latest release | Yes |
 | Older releases | No (please upgrade via in-app updater or GitHub Releases) |
 
 ## Reporting a Vulnerability

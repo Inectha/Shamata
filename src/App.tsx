@@ -3896,6 +3896,19 @@ export const App: React.FC = () => {
           return;
         }
         if (showWelcomeModal) {
+          if (!userProfile.completedOnboarding) {
+            const nextProfile: UserPlayerProfile = {
+              ...userProfile,
+              completedOnboarding: true,
+              lastSeenVersion: appVersion,
+            };
+            setUserProfile(nextProfile);
+            try {
+              localStorage.setItem(STORAGE_KEYS.USER_PROFILE, JSON.stringify(nextProfile));
+            } catch {
+              // ignore storage errors
+            }
+          }
           setShowWelcomeModal(false);
           return;
         }
@@ -4304,6 +4317,8 @@ export const App: React.FC = () => {
     handleOpenPgnFile,
     isAnalyzing,
     showWelcomeModal,
+    userProfile,
+    appVersion,
     showUpdateModal,
     showThemeStudioModal,
     showLiveBroadcastsModal,
