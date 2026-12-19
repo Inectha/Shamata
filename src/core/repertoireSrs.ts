@@ -1,3 +1,5 @@
+import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
 import { getTurnFromFen, normalizeEpd } from './chessRules';
 import {
   addMoveAtNode,
@@ -72,9 +74,56 @@ export function makeSrsCardKey(chapterId: string, fen: string): string {
  * Walks ALL branches (mainline + every nested sideline) of a repertoire tree and extracts
  * every decision point where it is the player's turn and at least one repertoire move exists.
  */
+export function canonicalTranspositionEpd(fen: string): string {
+  const parts = fen.trim().split(/\s+/);
+  if (parts.length < 4) return normalizeEpd(fen);
+  const [board, turn, castling, ep] = parts;
+  if (!ep || ep === '-') {
+    return `${board} ${turn} ${castling} -`;
+  }
+  try {
+    const setupRes = parseFen(fen);
+    if (setupRes.isOk) {
+      const posRes = Chess.fromSetup(setupRes.unwrap());
+      if (posRes.isOk) {
+        const pos = posRes.unwrap();
+        if (pos.epSquare !== undefined) {
+          const epFile = pos.epSquare % 8;
+          const pawnColor = pos.turn;
+          for (const [fromSq, dests] of pos.allDests()) {
+            const piece = pos.board.get(fromSq);
+            if (piece?.role === 'pawn' && piece.color === pawnColor && dests.has(pos.epSquare)) {
+              if ((fromSq % 8) !== epFile) {
+                return `${board} ${turn} ${castling} ${ep}`;
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch {
+    // ignore and strip ep
+  }
+  return `${board} ${turn} ${castling} -`;
+}
+
+export function resolveSrsCardProgress(
+  store: SrsProgressStore,
+  chapterId: string,
+  side: PieceColor,
+  fen: string
+): SrsCardProgress | undefined {
+  return (
+    store[buildTranspositionSrsKey(fen, side)] ??
+    store[buildTranspositionSrsKey(fen)] ??
+    store[makeSrsCardKey(chapterId, fen)]
+  );
+}
+
 export function extractRepertoireDecisionNodes(
   chapter: Pick<RepertoireChapter, 'id' | 'side'>,
-  tree: GameTree
+  tree: GameTree,
+  opts?: { useTranspositionKeys?: boolean }
 ): RepertoireDecisionNode[] {
   const results: RepertoireDecisionNode[] = [];
   const seenKeys = new Set<string>();
@@ -86,7 +135,9 @@ export function extractRepertoireDecisionNodes(
     const turn = getTurnFromFen(node.fen);
     if (turn === chapter.side) {
       const epd = normalizeEpd(node.fen);
-      const cardKey = `${chapter.id}|${epd}`;
+      const cardKey = opts?.useTranspositionKeys
+        ? buildTranspositionSrsKey(node.fen, chapter.side)
+        : `${chapter.id}|${epd}`;
       if (!seenKeys.has(cardKey)) {
         seenKeys.add(cardKey);
         const allChildNodes = node.children
@@ -498,6 +549,10 @@ export function mergePgnIntoTree(
             !target.comment?.trim() && incChild.comment?.trim()
               ? incChild.comment
               : target.comment;
+          const nextStartingComment =
+            !target.startingComment?.trim() && incChild.startingComment?.trim()
+              ? incChild.startingComment
+              : target.startingComment;
           const existingNags = target.nags ?? [];
           const incomingNags = incChild.nags ?? [];
           const mergedNags =
@@ -506,6 +561,7 @@ export function mergePgnIntoTree(
               : existingNags;
           if (
             nextComment !== target.comment ||
+            nextStartingComment !== target.startingComment ||
             mergedNags.length !== existingNags.length
           ) {
             merged = {
@@ -515,6 +571,9 @@ export function mergePgnIntoTree(
                 [existingChildId]: {
                   ...target,
                   ...(nextComment !== undefined ? { comment: nextComment } : {}),
+                  ...(nextStartingComment !== undefined
+                    ? { startingComment: nextStartingComment }
+                    : {}),
                   nags: mergedNags,
                 },
               },
@@ -620,9 +679,10 @@ export function filterNoveltyDeviations<T extends NoveltyFilterableEntry>(
 }
 
 /**
- * Transposition-shared SRS card key across chapters (v1.4 foundation).
- * Two chapters reaching the same normalized EPD share one memory card.
+ * Transposition-shared SRS card key across chapters.
+ * Two chapters of the same side reaching the same canonical EPD (ignoring illegal/ghost en-passant) share one memory card.
  */
-export function buildTranspositionSrsKey(fen: string): string {
-  return `tx::${normalizeEpd(fen)}`;
+export function buildTranspositionSrsKey(fen: string, side?: PieceColor): string {
+  const epd = canonicalTranspositionEpd(fen);
+  return side ? `tx::${side}::${epd}` : `tx::${epd}`;
 }

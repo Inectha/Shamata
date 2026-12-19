@@ -30,6 +30,7 @@ import { computeAdaptiveTargetElo, isProvisionalRating } from '../core/eloRating
 import { formatEval } from '../core/gmMetrics';
 import {
   computeMatchStats,
+  computeSprtStatus,
   formatContenderDisplayLabel,
   type EngineMatchConfig,
   type EngineMatchGameRecord,
@@ -205,6 +206,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const [matchHashMb, setMatchHashMb] = useState<number>(64);
   const [matchAdjudicateDraw, setMatchAdjudicateDraw] = useState<boolean>(true);
   const [matchAdjudicateResign, setMatchAdjudicateResign] = useState<boolean>(true);
+  const [matchSprtEnabled, setMatchSprtEnabled] = useState<boolean>(false);
+  const [matchSprtElo0, setMatchSprtElo0] = useState<number>(0);
+  const [matchSprtElo1, setMatchSprtElo1] = useState<number>(10);
 
   useEffect(() => {
     if (!contenderAEngineId && engines[0]) setContenderAEngineId(engines[0].id);
@@ -377,6 +381,16 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       sharedHashMb: matchHashMb,
       adjudicateDraw: matchAdjudicateDraw,
       adjudicateResign: matchAdjudicateResign,
+      sprt: matchSprtEnabled
+        ? {
+            enabled: true,
+            elo0: matchSprtElo0,
+            elo1: Math.max(matchSprtElo0 + 1, matchSprtElo1),
+            alpha: 0.05,
+            beta: 0.05,
+            minGames: 20,
+          }
+        : undefined,
     });
   };
 
@@ -397,6 +411,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
   const matchStats = useMemo(
     () => (engineMatch ? computeMatchStats(engineMatch.games) : null),
+    [engineMatch]
+  );
+  const matchSprt = useMemo(
+    () =>
+      engineMatch?.config.sprt?.enabled
+        ? computeSprtStatus(engineMatch.games, engineMatch.config.sprt, engineMatch.config.swapColors)
+        : null,
     [engineMatch]
   );
 
@@ -1558,7 +1579,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             onChange={(e) => setMatchTotalGames(Number(e.target.value))}
                             className="w-full rounded border border-[#35302B] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF]"
                           >
-                            {[2, 4, 6, 10, 20].map((n) => (
+                            {[2, 4, 6, 10, 20, 40, 100].map((n) => (
                               <option key={n} value={n}>
                                 {n} {isNl ? 'partijen' : 'games'}
                               </option>

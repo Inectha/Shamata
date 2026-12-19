@@ -26,6 +26,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   const [query, setQuery] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -45,6 +46,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   useEffect(() => {
     setSelectedIdx(0);
   }, [query]);
+
+  useEffect(() => {
+    const el = optionRefs.current[selectedIdx];
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [selectedIdx]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') {
@@ -87,22 +95,38 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(lang, 'commandPalettePlaceholder')}
-            className="w-full bg-transparent text-sm text-[#F4EFE6] placeholder-[#7B746B] focus:outline-none"
+            aria-autocomplete="list"
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={
+              filtered[selectedIdx] ? `cmd-opt-${filtered[selectedIdx].id}` : undefined
+            }
+            className="w-full bg-transparent text-sm text-[#F4EFE6] placeholder-[#9E968B] focus:outline-none"
           />
-          <kbd className="rounded bg-[#282522] px-1.5 py-0.5 font-mono text-[10px] text-[#8E877E]">
+          <kbd className="rounded bg-[#282522] px-1.5 py-0.5 font-mono text-[10px] text-[#9E968B]">
             Esc
           </kbd>
         </div>
 
-        <div className="max-h-80 overflow-y-auto p-1.5">
+        <div
+          id="command-palette-listbox"
+          role="listbox"
+          aria-label="Commands"
+          className="max-h-80 overflow-y-auto p-1.5"
+        >
           {filtered.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[#7E776E]">
+            <div className="py-6 text-center text-xs text-[#9E968B]">
               {t(lang, 'noCommandsFound')}
             </div>
           ) : (
             filtered.map((cmd, idx) => (
               <button
                 key={cmd.id}
+                id={`cmd-opt-${cmd.id}`}
+                ref={(el) => {
+                  optionRefs.current[idx] = el;
+                }}
+                role="option"
+                aria-selected={idx === selectedIdx}
                 onMouseEnter={() => setSelectedIdx(idx)}
                 onClick={() => {
                   onClose();
@@ -121,7 +145,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   <span>{cmd.label}</span>
                 </div>
                 {cmd.shortcut && (
-                  <kbd className="rounded bg-[#171615] px-1.5 py-0.5 font-mono text-[10.5px] text-[#8E877E]">
+                  <kbd className="rounded bg-[#171615] px-1.5 py-0.5 font-mono text-[10.5px] text-[#9E968B]">
                     {cmd.shortcut}
                   </kbd>
                 )}

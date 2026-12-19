@@ -2,6 +2,8 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { Readable } from 'stream';
+import { pipeline } from 'stream/promises';
 import * as zlib from 'zlib';
 import type { PersistentDatabaseEngine } from './databaseEngine';
 import type { PolyglotBookManager } from './polyglotBook';
@@ -63,7 +65,7 @@ export interface HubCatalog {
 
 export interface HubManifestEntry {
   id: string;
-  kind: 'pgn' | 'book' | 'engine';
+  kind: 'pgn' | 'book' | 'engine' | 'syzygy';
   title: string;
   url?: string;
   filePath?: string;
@@ -1687,5 +1689,254 @@ export async function downloadAndInstallEngine(params: {
     throw err;
   } finally {
     if (ownController) clearHubController(id, ownController);
+  }
+}
+
+export interface SyzygyHubStatus {
+  targetDir: string;
+  freeBytes: number;
+  installedBytes: number;
+  rtbwCount: number;
+  rtbzCount: number;
+  has34Complete: boolean;
+  has345Complete: boolean;
+}
+
+const SYZYGY_BASE_URL = 'https://tablebase.lichess.ovh/tables/standard/';
+
+function getFreeBytesForPath(targetPath: string): number {
+  let probe = path.resolve(targetPath);
+  while (!fs.existsSync(probe)) {
+    const parent = path.dirname(probe);
+    if (parent === probe) break;
+    probe = parent;
+  }
+  try {
+    const stats = fs.statfsSync(probe);
+    return Number(stats.bavail) * Number(stats.bsize);
+  } catch {
+    return 0;
+  }
+}
+
+export function getSyzygyHubStatus(customDir?: string): SyzygyHubStatus {
+  const targetDir = customDir?.trim()
+    ? path.resolve(customDir.trim())
+    : path.join(getHubStorageRoot(), 'syzygy');
+  const freeBytes = getFreeBytesForPath(targetDir);
+  let installedBytes = 0;
+  let rtbwCount = 0;
+  let rtbzCount = 0;
+
+  if (fs.existsSync(targetDir)) {
+    try {
+      for (const name of fs.readdirSync(targetDir)) {
+        const lower = name.toLowerCase();
+        if (!lower.endsWith('.rtbw') && !lower.endsWith('.rtbz')) continue;
+        const full = path.join(targetDir, name);
+        try {
+          const st = fs.statSync(full);
+          if (!st.isFile() || st.size <= 0) continue;
+          installedBytes += st.size;
+          if (lower.endsWith('.rtbw')) rtbwCount += 1;
+          else rtbzCount += 1;
+        } catch {
+          // ignore unreadable entry
+        }
+      }
+    } catch {
+      // ignore unreadable directory
+    }
+  }
+
+  return {
+    targetDir,
+    freeBytes,
+    installedBytes,
+    rtbwCount,
+    rtbzCount,
+    has34Complete: rtbwCount >= 35 && rtbzCount >= 35,
+    has345Complete: rtbwCount >= 145 && rtbzCount >= 145,
+  };
+}
+
+export function parseSyzygyIndexFiles(html: string, maxPieces: 4 | 5): string[] {
+  const files = new Set<string>();
+  const re = /href=["']?([KQRNBP]+v[KQRNBP]+\.rtb[wz])["'\s>]/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    const file = m[1];
+    const stem = file.replace(/\.rtb[wz]$/i, '');
+    const [lhs, rhs] = stem.split('v');
+    if (!lhs || !rhs) continue;
+    const totalPieces = lhs.length + rhs.length;
+    if (totalPieces >= 3 && totalPieces <= maxPieces) {
+      files.add(file);
+    }
+  }
+  return Array.from(files).sort();
+}
+
+export async function downloadAndInstallSyzygy(params: {
+  tier: '3-4' | '3-4-5';
+  targetDir?: string;
+  onProgress?: (percent: number, status: string) => void;
+  signal?: AbortSignal;
+}): Promise<{
+  ok: boolean;
+  canceled?: boolean;
+  targetDir: string;
+  downloadedFiles: number;
+  skippedFiles: number;
+  totalFiles: number;
+  status: SyzygyHubStatus;
+  error?: string;
+}> {
+  const tier = params.tier;
+  const itemId = `syzygy-${tier}`;
+  const targetDir = params.targetDir?.trim()
+    ? path.resolve(params.targetDir.trim())
+    : path.join(getHubStorageRoot(), 'syzygy');
+  const requiredFreeBytes = tier === '3-4-5' ? 1_300_000_000 : 25_000_000;
+  const freeBytes = getFreeBytesForPath(targetDir);
+  if (freeBytes > 0 && freeBytes < requiredFreeBytes) {
+    return {
+      ok: false,
+      targetDir,
+      downloadedFiles: 0,
+      skippedFiles: 0,
+      totalFiles: 0,
+      status: getSyzygyHubStatus(targetDir),
+      error: `Insufficient disk space (${formatBytesCompact(freeBytes)} free, need ${formatBytesCompact(requiredFreeBytes)}).`,
+    };
+  }
+
+  const ownController = params.signal ? null : registerHubController(itemId);
+  const activeSignal = params.signal ?? ownController!.signal;
+
+  try {
+    fs.mkdirSync(targetDir, { recursive: true });
+    params.onProgress?.(2, 'Fetching Syzygy table list...');
+    const idxBuf = await fetchBufferWithTimeout(SYZYGY_BASE_URL, 30000, { signal: activeSignal });
+    const maxPieces = tier === '3-4-5' ? 5 : 4;
+    const files = parseSyzygyIndexFiles(idxBuf.toString('utf-8'), maxPieces);
+    if (files.length === 0) {
+      return {
+        ok: false,
+        targetDir,
+        downloadedFiles: 0,
+        skippedFiles: 0,
+        totalFiles: 0,
+        status: getSyzygyHubStatus(targetDir),
+        error: 'Could not parse Syzygy table list from server.',
+      };
+    }
+
+    let completed = 0;
+    let downloadedFiles = 0;
+    let skippedFiles = 0;
+    const queue = [...files];
+    const concurrency = 3;
+
+    const worker = async () => {
+      while (queue.length > 0) {
+        if (activeSignal.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        const fileName = queue.shift();
+        if (!fileName) break;
+        const dest = path.join(targetDir, fileName);
+        if (fs.existsSync(dest)) {
+          try {
+            if (fs.statSync(dest).size > 0) {
+              skippedFiles += 1;
+              completed += 1;
+              const pct = Math.min(99, Math.round((completed / files.length) * 100));
+              params.onProgress?.(pct, `${completed}/${files.length} (${fileName})`);
+              continue;
+            }
+          } catch {
+            // re-download
+          }
+        }
+
+        const partPath = `${dest}.part`;
+        try {
+          const res = await fetch(`${SYZYGY_BASE_URL}${fileName}`, {
+            headers: { 'User-Agent': HUB_USER_AGENT },
+            signal: activeSignal,
+          });
+          if (!res.ok || !res.body) {
+            throw new Error(`HTTP ${res.status} downloading ${fileName}`);
+          }
+          const nodeStream = Readable.fromWeb(res.body as Parameters<typeof Readable.fromWeb>[0]);
+          const ws = fs.createWriteStream(partPath);
+          await pipeline(nodeStream, ws, { signal: activeSignal });
+          fs.renameSync(partPath, dest);
+          downloadedFiles += 1;
+        } catch (err) {
+          if (fs.existsSync(partPath)) {
+            try {
+              fs.rmSync(partPath, { force: true });
+            } catch {
+              // ignore cleanup error
+            }
+          }
+          throw err;
+        }
+
+        completed += 1;
+        const pct = Math.min(99, Math.round((completed / files.length) * 100));
+        params.onProgress?.(pct, `${completed}/${files.length} (${fileName})`);
+      }
+    };
+
+    await Promise.all(Array.from({ length: concurrency }, () => worker()));
+
+    const finalStatus = getSyzygyHubStatus(targetDir);
+    upsertHubManifestEntry({
+      id: itemId,
+      kind: 'syzygy',
+      title: tier === '3-4-5' ? 'Syzygy 3-4-5 Tablebases' : 'Syzygy 3-4 Tablebases',
+      filePath: targetDir,
+      sizeBytes: finalStatus.installedBytes,
+      installedAt: Date.now(),
+    });
+    params.onProgress?.(100, 'Ready');
+    return {
+      ok: true,
+      targetDir,
+      downloadedFiles,
+      skippedFiles,
+      totalFiles: files.length,
+      status: finalStatus,
+    };
+  } catch (err) {
+    if (
+      activeSignal.aborted ||
+      (err instanceof Error && err.name === 'AbortError')
+    ) {
+      return {
+        ok: false,
+        canceled: true,
+        targetDir,
+        downloadedFiles: 0,
+        skippedFiles: 0,
+        totalFiles: 0,
+        status: getSyzygyHubStatus(targetDir),
+        error: 'Download cancelled.',
+      };
+    }
+    return {
+      ok: false,
+      targetDir,
+      downloadedFiles: 0,
+      skippedFiles: 0,
+      totalFiles: 0,
+      status: getSyzygyHubStatus(targetDir),
+      error: err instanceof Error ? err.message : String(err),
+    };
+  } finally {
+    if (ownController) clearHubController(itemId, ownController);
   }
 }

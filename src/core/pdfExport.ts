@@ -357,6 +357,10 @@ function renderTreeBranchHtml(
       typeof cursor.evalCp === 'number' || typeof cursor.evalMate === 'number'
         ? ` <span class="eval">${escHtml(formatEval(cursor.evalCp ?? null, cursor.evalMate ?? null))}</span>`
         : '';
+    const cleanedStartingComment = formatDisplayComment(cursor.startingComment);
+    const startComStr = cleanedStartingComment
+      ? `<span class="comment">${escHtml(cleanedStartingComment)}</span> `
+      : '';
     const cleanedComment = formatDisplayComment(cursor.comment);
     const comStr = cleanedComment
       ? depth === 0
@@ -365,7 +369,7 @@ function renderTreeBranchHtml(
       : '';
 
     parts.push(
-      `${depth === 0 ? '<strong>' : ''}${escHtml(prefix)}${escHtml(cursor.san)}${escHtml(nags)}${depth === 0 ? '</strong>' : ''}${evalStr}${comStr}`
+      `${startComStr}${depth === 0 ? '<strong>' : ''}${escHtml(prefix)}${escHtml(cursor.san)}${escHtml(nags)}${depth === 0 ? '</strong>' : ''}${evalStr}${comStr}`
     );
     forceNum = Boolean(cleanedComment);
 

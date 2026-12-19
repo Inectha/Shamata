@@ -551,7 +551,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
     {
       id: 'adaptive_lichess_pdf',
       title: '13. Adaptive Elo, Engine Matches, Variation Picker, PDF Studio & Lichess Bot',
-      subtitle: 'Adaptive Elo & Blunder Coach, Engine vs. Engine matches, Variation Picker, vector-SVG PDFs & Lichess Bot cockpit',
+      subtitle: 'Adaptive Elo & Blunder Coach, Engine vs. Engine matches, Variation Picker, vector-SVG PDFs & Lichess Bot Studio',
       blocks: [
         {
           heading: 'Adaptive Player Elo, Blunder Coach & Engine Matches',
@@ -1127,7 +1127,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
     {
       id: 'adaptive_lichess_pdf',
       title: '13. Adaptieve Elo, Engine Matches, Variatie-kiezer, PDF Studio & Lichess Bot',
-      subtitle: 'Adaptieve Spelers-Elo & Blunder Coach, Engine vs. Engine matches, variatie-kiezer, vector-SVG PDF’s & Lichess Bot cockpit',
+      subtitle: 'Adaptieve Spelers-Elo & Blunder Coach, Engine vs. Engine matches, variatie-kiezer, vector-SVG PDF’s & Lichess Bot Studio',
       blocks: [
         {
           heading: 'Adaptieve Spelers-Elo, Blunder Coach & Engine Matches',

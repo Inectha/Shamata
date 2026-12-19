@@ -146,6 +146,7 @@ import {
   exportEngineMatchPgn,
   formatContenderDisplayLabel,
   samplePairedBookOpening,
+  computeSprtStatus,
   type EngineMatchConfig,
   type EngineMatchGameRecord,
   type EngineMatchState,
@@ -484,8 +485,16 @@ interface StudioContextValue {
   handleOpenRepertoireStudio: () => void;
   handleStartRepertoireDrill: (chapter: RepertoireChapter, mode?: 'line' | 'srs' | 'random') => void;
   handleScanRepertoireNovelties: (
-    chapter: RepertoireChapter
+    chapter: RepertoireChapter,
+    opts?: { minGames?: number; minElo?: number; minYear?: number }
   ) => Promise<RepertoireNoveltyScanResponse | null>;
+  handleAddDeviationToRepertoireChapter: (
+    chapterId: string,
+    nodeId: string,
+    dbMoveSan: string,
+    samplePlayers: string,
+    latestDate: string
+  ) => boolean;
   handleStopRepertoireDrill: () => void;
   handleStartPlaySession: (config: PlayConfig) => void;
   handleRematch: (swapColors: boolean) => void;
@@ -579,6 +588,29 @@ const DockBoardPanel: React.FC = () => {
     turn,
   });
 
+  let boardLockReason: string | null = null;
+  if (!canMove) {
+    if (isMatchRunning) {
+      boardLockReason = s.lang === 'nl' ? 'Engine Match actief' : 'Engine Match running';
+    } else if (isBotLiveOnBoard) {
+      boardLockReason = s.lang === 'nl' ? 'Lichess Bot live' : 'Lichess Bot live';
+    } else if (s.isReviewRunning) {
+      boardLockReason = s.lang === 'nl' ? 'Partij-analyse bezig...' : 'Game review running...';
+    } else if (s.playSession?.active && s.playSession.status === 'playing') {
+      if (!isAtLatestPlayNode) {
+        boardLockReason =
+          s.lang === 'nl' ? 'Historie — klik ›| om te spelen' : 'History — click ›| to play';
+      } else if (s.playSession.engineThinking) {
+        boardLockReason = s.lang === 'nl' ? 'Engine denkt...' : 'Engine thinking...';
+      } else if (s.playSession.pendingCoachAlert) {
+        boardLockReason = s.lang === 'nl' ? 'Coach-melding open' : 'Coach alert open';
+      } else {
+        boardLockReason =
+          s.lang === 'nl' ? 'Wachten op tegenstander...' : 'Waiting for opponent...';
+      }
+    }
+  }
+
   return (
     <ChessBoardPanel
       lang={s.lang}
@@ -618,8 +650,10 @@ const DockBoardPanel: React.FC = () => {
       opening={s.opening}
       userArrows={curNode?.userArrows ?? []}
       userHighlights={curNode?.userHighlights ?? []}
+      userHighlightColors={curNode?.userHighlightColors}
       playSession={s.playSession}
       canInteractMove={canMove}
+      boardLockReason={boardLockReason}
       onPlayMove={s.handleBoardMove}
       onUpdateUserShapes={s.handleUpdateUserShapes}
       onStepStart={s.handleStepStart}
@@ -1193,8 +1227,34 @@ export const App: React.FC = () => {
     );
     prevTreeRef.current = tree;
   }, [tree]);
-  const [multiPgnList, setMultiPgnList] = useState<MultiPgnEntry[]>([]);
-  const [activeMultiPgnIndex, setActiveMultiPgnIndex] = useState(0);
+  const [multiPgnList, setMultiPgnList] = useState<MultiPgnEntry[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { multiPgnList?: MultiPgnEntry[] };
+        if (Array.isArray(parsed.multiPgnList)) {
+          return parsed.multiPgnList.slice(0, 30);
+        }
+      }
+    } catch {
+      // ignore corrupted session storage
+    }
+    return [];
+  });
+  const [activeMultiPgnIndex, setActiveMultiPgnIndex] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { activeMultiPgnIndex?: number };
+        if (typeof parsed.activeMultiPgnIndex === 'number' && parsed.activeMultiPgnIndex >= 0) {
+          return parsed.activeMultiPgnIndex;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return 0;
+  });
 
   // UCI Engine states
   const [engineConfigs, setEngineConfigs] = useState<EngineConfig[]>(() => {
@@ -1359,7 +1419,7 @@ export const App: React.FC = () => {
           if (res.srsStore && typeof res.srsStore === 'object') {
             setSrsStore(res.srsStore as SrsProgressStore);
           }
-        } else {
+        } else if (res.ok && !res.found) {
           // One-time safe migration of existing localStorage state into userData
           void window.shamata?.repertoireSaveState?.({
             repertoire,
@@ -1386,7 +1446,24 @@ export const App: React.FC = () => {
   const [activeDrill, setActiveDrill] = useState<ActiveDrillState | null>(null);
 
   // Play & Sparring state
-  const [playSession, setPlaySession] = useState<PlaySession | null>(null);
+  const [playSession, setPlaySession] = useState<PlaySession | null>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+      if (saved) {
+        const parsed = JSON.parse(saved) as { playSession?: PlaySession | null };
+        if (parsed.playSession && parsed.playSession.active && parsed.playSession.status === 'playing') {
+          return {
+            ...parsed.playSession,
+            engineThinking: false,
+            pendingCoachAlert: null,
+          };
+        }
+      }
+    } catch {
+      // ignore corrupted session storage
+    }
+    return null;
+  });
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
 
@@ -1665,12 +1742,30 @@ export const App: React.FC = () => {
     localStorage.setItem(STORAGE_KEYS.CLOUD_ENGINES, JSON.stringify(cloudEngines));
   }, [cloudEngines]);
 
-  // Persist current study/game tree + current node + board orientation (skip ephemeral drill screens)
+  // Persist current study/game tree + current node + board orientation + safe multiPgn/playSession
   useEffect(() => {
     if (activeDrill) return;
     const persistSession = () => {
       try {
-        const payload = JSON.stringify({ tree, flipped, activePreset, savedAt: Date.now() });
+        const safePlaySession =
+          playSession && playSession.active && playSession.status === 'playing'
+            ? { ...playSession, engineThinking: false, pendingCoachAlert: null }
+            : null;
+        const cappedMultiPgn = multiPgnList.slice(0, 30);
+        const multiPgnJson = cappedMultiPgn.length > 0 ? JSON.stringify(cappedMultiPgn) : '';
+        const includeMultiPgn = cappedMultiPgn.length > 0 && multiPgnJson.length <= 350_000;
+
+        const payloadObj = {
+          tree,
+          flipped,
+          activePreset,
+          ...(includeMultiPgn
+            ? { multiPgnList: cappedMultiPgn, activeMultiPgnIndex }
+            : {}),
+          ...(safePlaySession ? { playSession: safePlaySession } : {}),
+          savedAt: Date.now(),
+        };
+        const payload = JSON.stringify(payloadObj);
         if (payload.length <= 1_500_000) {
           localStorage.setItem(STORAGE_KEYS.LAST_SESSION, payload);
         } else {
@@ -1678,6 +1773,7 @@ export const App: React.FC = () => {
             pgn: exportTreeToPgn(tree),
             flipped,
             activePreset,
+            ...(safePlaySession ? { playSession: safePlaySession } : {}),
             savedAt: Date.now(),
           });
           localStorage.setItem(STORAGE_KEYS.LAST_SESSION, compact);
@@ -1692,7 +1788,7 @@ export const App: React.FC = () => {
       clearTimeout(timer);
       window.removeEventListener('beforeunload', persistSession);
     };
-  }, [tree, flipped, activePreset, activeDrill]);
+  }, [tree, flipped, activePreset, multiPgnList, activeMultiPgnIndex, playSession, activeDrill]);
 
   const isActivelyPlayingGame = Boolean(
     (playSession?.active && playSession.status === 'playing') ||
@@ -2215,13 +2311,77 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const CUSTOM_LAYOUT_SCHEMA_VERSION = 2;
+
+  const restoreCustomLayoutOnApi = useCallback(
+    (api: DockviewApi, silent = false): boolean => {
+      const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT);
+      if (!raw) return false;
+      try {
+        const parsed = JSON.parse(raw) as { version?: number; layout?: unknown } | Record<string, unknown>;
+        const layoutJson =
+          parsed && typeof parsed === 'object' && 'layout' in parsed && parsed.version === CUSTOM_LAYOUT_SCHEMA_VERSION
+            ? parsed.layout
+            : parsed;
+        if (!layoutJson || typeof layoutJson !== 'object') return false;
+        api.fromJSON(layoutJson as Parameters<DockviewApi['fromJSON']>[0]);
+        // Validate critical board panel survived restore
+        if (!api.getPanel('board')) {
+          return false;
+        }
+        const allIds: PanelId[] = [
+          'board',
+          'engines',
+          'studio',
+          'story',
+          'tree',
+          'graph',
+          'preparation',
+          'play',
+          'engineMatch',
+          'horizon',
+          'database',
+          'opponentPrep',
+          'repertoire',
+          'lichessBot',
+        ];
+        for (const id of allIds) {
+          api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
+        }
+        api
+          .getPanel('lichessBotAccount')
+          ?.api.setTitle(langRef.current === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
+        api
+          .getPanel('lichessBotSettings')
+          ?.api.setTitle(langRef.current === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
+        api
+          .getPanel('lichessBotLogs')
+          ?.api.setTitle(langRef.current === 'nl' ? 'Logboek / Console' : 'Log / Console');
+        if (!silent) {
+          showToast(
+            lang === 'nl' ? 'Bewaarde indeling hersteld.' : 'Saved workspace layout restored.',
+            'info'
+          );
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [lang, showToast]
+  );
+
   const handleDockReady = useCallback(
     (event: DockviewReadyEvent) => {
       dockApiRef.current = event.api;
+      if (localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT)) {
+        const restored = restoreCustomLayoutOnApi(event.api, true);
+        if (restored) return;
+      }
       applyWorkspacePreset(activePreset);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applyWorkspacePreset]
+    [applyWorkspacePreset, restoreCustomLayoutOnApi]
   );
 
   const handleOpenPanel = useCallback((panelId: PanelId) => {
@@ -2244,7 +2404,10 @@ export const App: React.FC = () => {
   const handleSaveCustomLayout = useCallback(() => {
     const api = dockApiRef.current;
     if (!api) return;
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_LAYOUT, JSON.stringify(api.toJSON()));
+    localStorage.setItem(
+      STORAGE_KEYS.CUSTOM_LAYOUT,
+      JSON.stringify({ version: CUSTOM_LAYOUT_SCHEMA_VERSION, layout: api.toJSON() })
+    );
     setHasCustomSavedLayout(true);
     showToast(
       lang === 'nl' ? 'Werkbank-indeling bewaard.' : 'Workspace layout saved.',
@@ -2254,46 +2417,11 @@ export const App: React.FC = () => {
 
   const handleRestoreCustomLayout = useCallback(() => {
     const api = dockApiRef.current;
-    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT);
-    if (!api || !raw) return;
-    try {
-      api.fromJSON(JSON.parse(raw));
-      const allIds: PanelId[] = [
-      'board',
-      'engines',
-      'studio',
-      'story',
-      'tree',
-      'graph',
-      'preparation',
-      'play',
-      'engineMatch',
-      'horizon',
-      'database',
-      'opponentPrep',
-      'repertoire',
-      'lichessBot',
-    ];
-      for (const id of allIds) {
-        api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
-      }
-      api
-        .getPanel('lichessBotAccount')
-        ?.api.setTitle(langRef.current === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
-      api
-        .getPanel('lichessBotSettings')
-        ?.api.setTitle(langRef.current === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
-      api
-        .getPanel('lichessBotLogs')
-        ?.api.setTitle(langRef.current === 'nl' ? 'Logboek / Console' : 'Log / Console');
-      showToast(
-        lang === 'nl' ? 'Bewaarde indeling hersteld.' : 'Saved workspace layout restored.',
-        'info'
-      );
-    } catch {
+    if (!api) return;
+    if (!restoreCustomLayoutOnApi(api, false)) {
       applyWorkspacePreset('analysis');
     }
-  }, [applyWorkspacePreset, lang, showToast]);
+  }, [applyWorkspacePreset, restoreCustomLayoutOnApi]);
 
   /* Central Mode & Process Coordinator (Fase C) */
   const stopActiveEngineMatchNow = useCallback(() => {
@@ -5050,6 +5178,68 @@ export const App: React.FC = () => {
     });
   }, []);
 
+  const handleAddDeviationToRepertoireChapter = useCallback(
+    (
+      chapterId: string,
+      nodeId: string,
+      dbMoveSan: string,
+      samplePlayers: string,
+      latestDate: string
+    ): boolean => {
+      const chap = repertoire.find((c) => c.id === chapterId);
+      if (!chap) return false;
+      const repTree = importPgnToTree(chap.pgn);
+      if (!repTree) return false;
+      const parentNode = repTree.nodes[nodeId];
+      if (!parentNode) return false;
+      const played = playSanOnFen(parentNode.fen, dbMoveSan);
+      if (!played) return false;
+      let nextTree = addMoveAtNode(
+        repTree,
+        nodeId,
+        played.from,
+        played.to,
+        extractPromotionFromUci(played.uci)
+      );
+      if (!nextTree) return false;
+      const yearStr = latestDate ? latestDate.slice(0, 4) : '';
+      const note = samplePlayers
+        ? `${samplePlayers}${yearStr ? ` (${yearStr})` : ''}`
+        : '';
+      if (note && !nextTree.nodes[nextTree.currentNodeId]?.comment?.trim()) {
+        nextTree = setNodeComment(nextTree, nextTree.currentNodeId, note);
+      }
+      const nextPgn = exportTreeToPgn(nextTree);
+      setRepertoire((prev) =>
+        prev.map((c) => (c.id === chapterId ? { ...c, pgn: nextPgn, updatedAt: Date.now() } : c))
+      );
+      if (tree.nodes[nodeId]?.fen === parentNode.fen) {
+        const synced = addMoveAtNode(
+          tree,
+          nodeId,
+          played.from,
+          played.to,
+          extractPromotionFromUci(played.uci)
+        );
+        if (synced) {
+          setTree(
+            note && !synced.nodes[synced.currentNodeId]?.comment?.trim()
+              ? setNodeComment(synced, synced.currentNodeId, note)
+              : synced
+          );
+        }
+      }
+      showToast(
+        lang === 'nl'
+          ? `Afwijking ${dbMoveSan} toegevoegd aan "${chap.title}".`
+          : `Added deviation ${dbMoveSan} to "${chap.title}".`,
+        'success'
+      );
+      return true;
+    },
+    [lang, repertoire, showToast, tree]
+  );
+
   const handleStartRepertoireDrill = useCallback(
     (chapter: RepertoireChapter, mode: 'line' | 'srs' | 'random' = 'srs') => {
       const drillTree = importPgnToTree(chapter.pgn);
@@ -5148,7 +5338,10 @@ export const App: React.FC = () => {
   );
 
   const handleScanRepertoireNovelties = useCallback(
-    async (chapter: RepertoireChapter): Promise<RepertoireNoveltyScanResponse | null> => {
+    async (
+      chapter: RepertoireChapter,
+      opts?: { minGames?: number; minElo?: number; minYear?: number }
+    ): Promise<RepertoireNoveltyScanResponse | null> => {
       if (!window.shamata?.dbScanRepertoireNovelties) return null;
       const repTree = importPgnToTree(chapter.pgn);
       if (!repTree) return null;
@@ -5157,7 +5350,12 @@ export const App: React.FC = () => {
         chapter.side,
         250
       );
-      const res = await window.shamata.dbScanRepertoireNovelties({ positions });
+      const res = await window.shamata.dbScanRepertoireNovelties({
+        positions,
+        minGames: opts?.minGames,
+        minElo: opts?.minElo,
+        minYear: opts?.minYear,
+      });
       const truncNoteNl = truncated ? ` (eerste ${positions.length} van ${totalUniquePositions} stellingen)` : '';
       const truncNoteEn = truncated ? ` (first ${positions.length} of ${totalUniquePositions} positions)` : '';
       showToast(
@@ -6084,6 +6282,16 @@ export const App: React.FC = () => {
                 if (shouldStopAfterThis || engineMatchRef.current?.pauseAfterCurrentGame) {
                   break;
                 }
+                if (config.sprt?.enabled && engineMatchRef.current) {
+                  const sprt = computeSprtStatus(
+                    engineMatchRef.current.games,
+                    config.sprt,
+                    config.swapColors
+                  );
+                  if (sprt.status !== 'running') {
+                    break;
+                  }
+                }
               }
             } finally {
               window.shamata?.disposePlayEngine('match_a');
@@ -6091,7 +6299,11 @@ export const App: React.FC = () => {
               if (engineMatchRunIdRef.current === runId) {
                 setEngineMatch((prev) => {
                   if (!prev || prev.matchId !== matchId) return prev;
-                  const isComplete = prev.games.length >= prev.config.totalGames;
+                  const sprtDone =
+                    Boolean(prev.config.sprt?.enabled) &&
+                    computeSprtStatus(prev.games, prev.config.sprt!, prev.config.swapColors).status !==
+                      'running';
+                  const isComplete = prev.games.length >= prev.config.totalGames || sprtDone;
                   const next: EngineMatchState = {
                     ...prev,
                     status: isComplete ? 'finished' : 'stopped',
@@ -6691,11 +6903,132 @@ export const App: React.FC = () => {
         action: () => handleChangeUiTheme('light'),
       },
       {
+        id: 'ui_theme_light_cool',
+        label: isNl ? 'Interface-thema: Koel Daglicht' : 'Interface Theme: Cool Daylight',
+        category: catStyle,
+        keywords: 'light cool theme thema daglicht',
+        action: () => handleChangeUiTheme('light_cool'),
+      },
+      {
+        id: 'ui_theme_light_sage',
+        label: isNl ? 'Interface-thema: Saliegroen Licht' : 'Interface Theme: Sage Light',
+        category: catStyle,
+        keywords: 'light sage salie theme thema groen',
+        action: () => handleChangeUiTheme('light_sage'),
+      },
+      {
         id: 'ui_theme_dark',
         label: isNl ? 'Interface-thema: Donkere Studio (Leisteen)' : 'Interface Theme: Dark Studio (Warm Slate)',
         category: catStyle,
         keywords: 'dark donker theme thema slate',
         action: () => handleChangeUiTheme('dark'),
+      },
+      {
+        id: 'ui_theme_dark_cool',
+        label: isNl ? 'Interface-thema: Nachtblauw Studio' : 'Interface Theme: Cool Midnight',
+        category: catStyle,
+        keywords: 'dark cool midnight nachtblauw theme thema',
+        action: () => handleChangeUiTheme('dark_cool'),
+      },
+      {
+        id: 'ui_theme_dark_forest',
+        label: isNl ? 'Interface-thema: Donker Bos' : 'Interface Theme: Forest Night',
+        category: catStyle,
+        keywords: 'dark forest bos groen theme thema',
+        action: () => handleChangeUiTheme('dark_forest'),
+      },
+      {
+        id: 'ui_theme_dark_burgundy',
+        label: isNl ? 'Interface-thema: Bordeaux Studio' : 'Interface Theme: Burgundy Velvet',
+        category: catStyle,
+        keywords: 'dark burgundy bordeaux rood theme thema',
+        action: () => handleChangeUiTheme('dark_burgundy'),
+      },
+      {
+        id: 'ui_theme_dark_oled',
+        label: isNl ? 'Interface-thema: Puur Zwart (OLED)' : 'Interface Theme: Pure Black (OLED)',
+        category: catStyle,
+        keywords: 'dark oled zwart black theme thema',
+        action: () => handleChangeUiTheme('dark_oled'),
+      },
+      {
+        id: 'open_repertoire_studio',
+        label: isNl ? 'Open Openingsrepertoire Studio' : 'Open Repertoire Studio',
+        category: catAnalysis,
+        keywords: 'repertoire opening srs drill',
+        action: () => setShowRepertoireStudioModal(true),
+      },
+      {
+        id: 'open_database_browser',
+        label: isNl ? 'Open Database Browser' : 'Open Database Browser',
+        category: catAnalysis,
+        shortcut: 'Ctrl+D',
+        keywords: 'database pgn games search',
+        action: () => setShowDatabaseBrowser(true),
+      },
+      {
+        id: 'open_download_hub',
+        label: isNl ? 'Open Download Hub (PGN, Boeken, Engines)' : 'Open Download Hub (PGN, Books, Engines)',
+        category: catFile,
+        keywords: 'download hub polyglot engine pgn twic',
+        action: () => setShowDownloadHubModal(true),
+      },
+      {
+        id: 'open_live_broadcasts',
+        label: isNl ? 'Open Live Toernooien (Broadcasts)' : 'Open Live Broadcasts',
+        category: catAnalysis,
+        keywords: 'live broadcast tournament toernooi lichess',
+        action: () => setShowLiveBroadcastsModal(true),
+      },
+      {
+        id: 'open_opponent_prep',
+        label: isNl ? 'Open Tegenstander-voorbereiding' : 'Open Opponent Prep',
+        category: catAnalysis,
+        keywords: 'opponent prep tegenstander',
+        action: () => setShowOpponentPrepModal(true),
+      },
+      {
+        id: 'open_horizon_modal',
+        label: isNl ? 'Open Horizon Minimax Verkenner' : 'Open Horizon Minimax Explorer',
+        category: catAnalysis,
+        keywords: 'horizon minimax tree search',
+        action: () => setShowHorizonModal(true),
+      },
+      {
+        id: 'open_broadcast_analysis',
+        label: isNl ? 'Open Shamata Broadcast Analyse' : 'Open Shamata Broadcast Analysis',
+        category: catAnalysis,
+        keywords: 'broadcast analysis review acpl blunder',
+        action: () => setShowBroadcastModal(true),
+      },
+      {
+        id: 'open_engine_manager',
+        label: isNl ? 'Open Engine Manager' : 'Open Engine Manager',
+        category: catAnalysis,
+        keywords: 'engine uci shamata stockfish syzygy',
+        action: () => setShowEngineManagerModal(true),
+      },
+      {
+        id: 'open_theme_studio',
+        label: isNl ? 'Open Thema Studio' : 'Open Theme Studio',
+        category: catStyle,
+        keywords: 'theme studio custom accent colors bord',
+        action: () => setShowThemeStudioModal(true),
+      },
+      {
+        id: 'export_game_pdf',
+        label: isNl ? 'Exporteer Partij naar PDF' : 'Export Game to PDF',
+        category: catFile,
+        keywords: 'pdf export print diagram',
+        action: () => void handleExportGamePdf(),
+      },
+      {
+        id: 'open_help_manual',
+        label: isNl ? 'Open Handleiding (Help)' : 'Open Help Manual',
+        category: catFile,
+        shortcut: 'F1',
+        keywords: 'help manual handleiding shortcuts',
+        action: () => setShowHelpManualModal(true),
       },
       {
         id: 'theme_walnut',
@@ -6759,6 +7092,7 @@ export const App: React.FC = () => {
     handleChangeBoardTheme,
     handleChangeUiTheme,
     handleChangePieceSet,
+    handleExportGamePdf,
   ]);
 
   const contextValue: StudioContextValue = {
@@ -7005,6 +7339,7 @@ export const App: React.FC = () => {
     handleOpenRepertoireStudio: () => setShowRepertoireStudioModal(true),
     handleStartRepertoireDrill,
     handleScanRepertoireNovelties,
+    handleAddDeviationToRepertoireChapter,
     handleStopRepertoireDrill: () => setActiveDrill(null),
     handleStartPlaySession,
     handleRematch,
@@ -7237,6 +7572,7 @@ export const App: React.FC = () => {
               }}
               onResetChapterSrs={handleResetChapterSrs}
               onScanNovelties={handleScanRepertoireNovelties}
+              onAddDeviationToChapter={handleAddDeviationToRepertoireChapter}
               onLoadDatabaseGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
               onExportPgn={(chap) => void handleExportRepertoireChapterPgn(chap)}
               onExportPdf={(chap) => void handleExportRepertoireChapterPdf(chap)}
@@ -7469,6 +7805,7 @@ export const App: React.FC = () => {
             }}
             onResetChapterSrs={handleResetChapterSrs}
             onScanNovelties={handleScanRepertoireNovelties}
+            onAddDeviationToChapter={handleAddDeviationToRepertoireChapter}
             onLoadDatabaseGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
             onExportPgn={(chap) => void handleExportRepertoireChapterPgn(chap)}
             onExportPdf={(chap) => void handleExportRepertoireChapterPdf(chap)}
@@ -7683,6 +8020,29 @@ export const App: React.FC = () => {
             engines={engineConfigs}
             onClose={() => setShowDownloadHubModal(false)}
             onBusyChange={setDownloadHubBusy}
+            onLinkSyzygyPath={(syzygyDir) => {
+              let linked = 0;
+              setEngineConfigs((prev) =>
+                prev.map((cfg) => {
+                  const supportsSyzygy =
+                    !cfg.probedOptions ||
+                    cfg.probedOptions.length === 0 ||
+                    cfg.probedOptions.some((o) => o.name.toLowerCase() === 'syzygypath');
+                  if (!supportsSyzygy) return cfg;
+                  linked += 1;
+                  return { ...cfg, syzygyPath: syzygyDir };
+                })
+              );
+              if (linked > 0) {
+                showToast(
+                  lang === 'nl'
+                    ? `SyzygyPath gekoppeld aan ${linked} engine(s).`
+                    : `Linked SyzygyPath to ${linked} engine(s).`,
+                  'success'
+                );
+              }
+              return linked;
+            }}
             onOpenDatabaseBrowser={() => {
               setDbBrowserScope('all');
               setShowDatabaseBrowser(true);

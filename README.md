@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.4.0-C99A5B?style=flat-square&logo=github" alt="Version 1.4.0" />
+      <img src="https://img.shields.io/badge/version-1.5.0-C99A5B?style=flat-square&logo=github" alt="Version 1.5.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -23,7 +23,7 @@
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v140">What's New</a>
+    <a href="#whats-new-in-v150">What's New</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -43,8 +43,17 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.4.0-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.4.0-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.5.0-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.5.0-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+
+---
+
+## What's New in v1.5.0
+
+- **100% PGN Round-Trip Fidelity:** Preserves pre-move `startingComments`, bidirectional `[%cal]`/`[%csl]` colored arrows & square highlights (`G`/`R`/`Y`/`B`), and deep opening-book classification.
+- **Built-in Syzygy 3-4-5 Tablebases:** Guided Download Hub tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ) with disk-space check, streaming downloads, and 1-click `SyzygyPath` engine linking.
+- **Repertoire Studio & Transposition SRS:** Backend-filtered `minElo`/`minYear` Novelty Scanner, 1-click **`+ Add`** deviation insertion synced to the board, and side-aware transposition SRS (`tx::side::epd`).
+- **Engine Match SPRT & UX Polish:** Pentanomial SPRT early-stopping + live LLR bar, `CUSTOM_LAYOUT` auto-restore, non-blocking board lock pill, complete `Ctrl+K` Command Palette, and the minimalist GUI crown desktop icon.
 
 ---
 
@@ -64,7 +73,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>🤖 Lichess Bot Studio + Auto-Match</h3>
-      Dedicated dockable bot workspace with OS-encrypted <code>safeStorage</code> token vault, direct <strong>Bot-Engine &amp; Elo selector</strong> right in the Cockpit, <strong>Auto-Tune</strong>, automated online bot <strong>Auto-Match</strong> (<code>/api/bot/online</code>), live in-game chat, Polyglot books &amp; challenge filters.
+      Dedicated dockable bot workspace with OS-encrypted <code>safeStorage</code> token vault, direct <strong>Bot-Engine &amp; Elo selector</strong> right in Lichess Bot Studio, <strong>Auto-Tune</strong>, automated online bot <strong>Auto-Match</strong> (<code>/api/bot/online</code>), live in-game chat, Polyglot books &amp; challenge filters.
     </td>
     <td width="50%" valign="top">
       <h3>🌳 Variation Picker &amp; Vector-SVG PDF Studio</h3>

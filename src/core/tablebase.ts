@@ -181,6 +181,7 @@ export function buildOfflineTablebaseFallback(
       const moverCp = scoreCp * sign;
       if (moverCp >= 400) return 'win';
       if (moverCp <= -400) return 'loss';
+      if (Math.abs(moverCp) <= 25) return 'draw';
       return 'unknown';
     }
     return 'unknown';

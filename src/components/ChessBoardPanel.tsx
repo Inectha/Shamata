@@ -91,8 +91,10 @@ interface ChessBoardPanelProps {
   opening: OpeningInfo | null;
   userArrows: BoardArrow[];
   userHighlights: string[];
+  userHighlightColors?: Record<string, string>;
   playSession: PlaySession | null;
   canInteractMove?: boolean;
+  boardLockReason?: string | null;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
   onUpdateUserShapes: (arrows: BoardArrow[], highlights: string[]) => void;
   onStepStart: () => void;
@@ -196,8 +198,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   opening,
   userArrows,
   userHighlights,
+  userHighlightColors,
   playSession,
   canInteractMove = true,
+  boardLockReason = null,
   onPlayMove,
   onUpdateUserShapes,
   onStepStart,
@@ -809,12 +813,18 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     )}
 
                     {/* User right-click square highlight */}
-                    {isUserHighlighted && (
-                      <div
-                        className="pointer-events-none absolute inset-[3px] rounded-full border-2 border-[#D4A253]/85"
-                        style={{ backgroundColor: 'rgba(212, 162, 83, 0.20)' }}
-                      />
-                    )}
+                    {isUserHighlighted && (() => {
+                      const hlColor = userHighlightColors?.[sq] ?? '#D4A253';
+                      return (
+                        <div
+                          className="pointer-events-none absolute inset-[3px] rounded-full border-2"
+                          style={{
+                            borderColor: `${hlColor}d9`,
+                            backgroundColor: `${hlColor}33`,
+                          }}
+                        />
+                      );
+                    })()}
 
                     {/* Check radial crimson glow */}
                     {isCheckedKing && (
@@ -1057,9 +1067,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           className="relative flex items-center justify-between rounded-md border border-[#2A2724] bg-[#1C1B19] px-2.5 py-1"
           style={{ width: stripWidth }}
         >
-          {/* Opening ECO Display */}
+          {/* Opening ECO Display & Non-blocking Board Lock Pill */}
           <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2">
-            {opening ? (
+            {boardLockReason ? (
+              <span
+                data-testid="board-lock-pill"
+                aria-live="polite"
+                title={boardLockReason}
+                className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-[#C99A5B]/45 bg-[#2A231B] px-2 py-0.5 text-[11px] font-medium text-[#E8BE82]"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C99A5B]" />
+                <span className="truncate">{boardLockReason}</span>
+              </span>
+            ) : opening ? (
               <>
                 <span className="shrink-0 rounded bg-[#2B2620] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C99A5B]">
                   {opening.eco}

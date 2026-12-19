@@ -106,7 +106,7 @@ Vanuit het IM/GM-domein (`shamata-chess-domain-expert`) gelden vier harde invari
 ## 6. Community, Open-Source Positionering & `v1.5.0 → v2.0` Noordster
 
 - **Open-Source Authenticiteit (`shamata-community-comms` & `shamata-github-lead`):**  
-  Shamata communiceert als een eerlijk, door een schaker gebouwd open-source atelierproject (`Inectha/Shamata`) — geen marketinghype, maar concrete voorbeelden, transparante engine-beperkingen en visuele Light/Dark-vergelijkingen op `r/ComputerChess`, `r/chess`, GitHub Releases en Lichess.
+  Shamata communiceert in het **Engels** (de primaire voertaal voor de app-standaardtaal, GitHub en community) als een eerlijk, door een schaker gebouwd open-source atelierproject (`Inectha/Shamata`) — geen marketinghype, maar concrete voorbeelden, transparante engine-beperkingen en visuele Light/Dark-vergelijkingen op `r/ComputerChess`, `r/chess`, GitHub Releases en Lichess.
 - **Feedback-Loop:** Community-feedback (zoals "wall of data", broadcast-clipping of wensen voor openingsboeken/downloadbare PGN's) wordt via `shamata-community-comms` direct getrieerd naar het 15-koppige Shamata-team en vastgelegd in `ROADMAP.md`.
 - **Noordster (`v1.5.0 → v2.0`):**
   - **`v1.5.0` — Architectuur & Rust:** Move Tree & Notation Overhaul (0% ruwe tags, opgeruimde 2-koloms scoresheet), sanering naar het 4-Pijler Werkbankmodel (eliminatie van `PreparationPanel`/modal-duplicatie), on-board lock-indicator en `App.tsx`-opsplitsing.

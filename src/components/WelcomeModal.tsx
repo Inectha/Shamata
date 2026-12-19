@@ -110,7 +110,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
         {
           icon: RefreshCw,
           title: 'Lichess Bot Studio & Seamless Auto-Updater',
-          desc: 'Dedicated Lichess BOT cockpit with encrypted safeStorage token vault, Polyglot book integration, and silent Windows updates.',
+          desc: 'Dedicated Lichess Bot Studio with encrypted safeStorage token vault, Polyglot book integration, and silent Windows updates.',
         },
       ];
 

@@ -23,6 +23,7 @@ import { importPgnToTree } from '../core/gameTree';
 import {
   computeChapterSrsSummary,
   extractChapterLineSummariesWithMeta,
+  filterNoveltyDeviations,
   groupChaptersByFolder,
   type SrsProgressStore,
 } from '../core/repertoireSrs';
@@ -53,7 +54,17 @@ interface RepertoireStudioModalProps {
   onStartDrill: (chapter: RepertoireChapter, mode: 'srs' | 'random') => void;
   onStartLineDrill?: (chapter: RepertoireChapter, leafNodeId: string) => void;
   onResetChapterSrs: (chapter: RepertoireChapter) => void;
-  onScanNovelties: (chapter: RepertoireChapter) => Promise<RepertoireNoveltyScanResponse | null>;
+  onScanNovelties: (
+    chapter: RepertoireChapter,
+    opts?: { minGames?: number; minElo?: number; minYear?: number }
+  ) => Promise<RepertoireNoveltyScanResponse | null>;
+  onAddDeviationToChapter?: (
+    chapterId: string,
+    nodeId: string,
+    dbMoveSan: string,
+    samplePlayers: string,
+    latestDate: string
+  ) => boolean;
   onLoadDatabaseGameById: (gameId: string) => void;
   onExportPgn: (chapter: RepertoireChapter) => void;
   onExportPdf: (chapter: RepertoireChapter) => void;
@@ -79,6 +90,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   onStartLineDrill,
   onResetChapterSrs,
   onScanNovelties,
+  onAddDeviationToChapter,
   onLoadDatabaseGameById,
   onExportPgn,
   onExportPdf,
@@ -95,6 +107,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   const [mergePgnDraft, setMergePgnDraft] = useState('');
   const [mergeFeedback, setMergeFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [scanMinGames, setScanMinGames] = useState<1 | 3 | 10>(1);
+  const [scanMinElo, setScanMinElo] = useState<0 | 2000 | 2200 | 2400>(0);
+  const [scanMinYear, setScanMinYear] = useState<0 | 2015 | 2020 | 2024>(0);
+  const [addedDeviationKeys, setAddedDeviationKeys] = useState<Record<string, boolean>>({});
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'overwrite' | 'resetSrs' | null>(null);
@@ -576,8 +591,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       disabled={scanningId === selectedChapter.id}
                       onClick={async () => {
                         setScanningId(selectedChapter.id);
+                        setAddedDeviationKeys({});
                         try {
-                          const res = await onScanNovelties(selectedChapter);
+                          const res = await onScanNovelties(selectedChapter, {
+                            minGames: scanMinGames,
+                            minElo: scanMinElo,
+                            minYear: scanMinYear,
+                          });
                           setScanResult(res);
                         } finally {
                           setScanningId(null);
@@ -750,9 +770,17 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
 
                 {/* Novelty Scan Results (if triggered) */}
                 {scanResult && (() => {
-                  const filteredDevs = scanResult.uncoveredDeviations.filter(
-                    (d) => d.games >= scanMinGames
-                  );
+                  const mappedDevs = scanResult.uncoveredDeviations.map((d) => ({
+                    ...d,
+                    gamesCount: d.games,
+                    avgElo: d.maxElo,
+                    latestYear: d.latestDate ? parseInt(d.latestDate.slice(0, 4), 10) || 0 : 0,
+                  }));
+                  const filteredDevs = filterNoveltyDeviations(mappedDevs, {
+                    minGames: scanMinGames,
+                    minElo: scanMinElo,
+                    minYear: scanMinYear,
+                  });
                   const filteredNovs = scanResult.novelties.filter(
                     (n) => n.parentDbGames >= scanMinGames
                   );
@@ -769,7 +797,16 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           {isNl ? 'partijen' : 'games'})
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <button
+                        onClick={() => setScanResult(null)}
+                        className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+                        aria-label={isNl ? 'Sluiten' : 'Close'}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[#2A2622] pb-2">
+                      <div className="flex items-center gap-1">
                         <span className="text-[10px] text-[#8E877E]">
                           {isNl ? 'Min. partijen:' : 'Min games:'}
                         </span>
@@ -786,13 +823,40 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             {n}+
                           </button>
                         ))}
-                        <button
-                          onClick={() => setScanResult(null)}
-                          className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
-                          aria-label={isNl ? 'Sluiten' : 'Close'}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-[#8E877E]">Min Elo:</span>
+                        {([0, 2000, 2200, 2400] as const).map((elo) => (
+                          <button
+                            key={elo}
+                            onClick={() => setScanMinElo(elo)}
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                              scanMinElo === elo
+                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                            }`}
+                          >
+                            {elo === 0 ? (isNl ? 'Alle' : 'All') : `${elo}+`}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-[10px] text-[#8E877E]">
+                          {isNl ? 'Min. jaar:' : 'Min year:'}
+                        </span>
+                        {([0, 2015, 2020, 2024] as const).map((yr) => (
+                          <button
+                            key={yr}
+                            onClick={() => setScanMinYear(yr)}
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                              scanMinYear === yr
+                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                            }`}
+                          >
+                            {yr === 0 ? (isNl ? 'Alle' : 'All') : `${yr}+`}
+                          </button>
+                        ))}
                       </div>
                     </div>
                     {filteredDevs.length === 0 && filteredNovs.length === 0 ? (
@@ -810,26 +874,73 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                 ? `Ongedekte tegenstander-afwijkingen (${filteredDevs.length})`
                                 : `Uncovered Opponent Deviations (${filteredDevs.length})`}
                             </div>
-                            {filteredDevs.slice(0, 8).map((dev, i) => (
-                              <button
-                                key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
-                                onClick={() => {
-                                  onLoadDatabaseGameById(dev.sampleGameId);
-                                  onClose();
-                                }}
-                                className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
-                              >
-                                <span>
-                                  <strong className="font-mono text-[#E8BF84]">{dev.dbMoveSan}</strong>{' '}
-                                  <span className="text-[#9A938A]">
-                                    {dev.samplePlayers} ({dev.pathSan || 'start'})
-                                  </span>
-                                </span>
-                                <span className="font-mono text-[10.5px] text-[#CFC8BC]">
-                                  {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
-                                </span>
-                              </button>
-                            ))}
+                            {filteredDevs.slice(0, 8).map((dev, i) => {
+                              const devKey = `${dev.nodeId}_${dev.dbMoveSan}`;
+                              const isAdded = Boolean(addedDeviationKeys[devKey]);
+                              return (
+                                <div
+                                  key={`${devKey}_${i}`}
+                                  className="flex w-full items-center justify-between gap-2 rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 transition hover:border-[#524536]"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onLoadDatabaseGameById(dev.sampleGameId);
+                                      onClose();
+                                    }}
+                                    className="min-w-0 flex-1 truncate text-left"
+                                    title={isNl ? 'Bekijk voorbeeldpartij' : 'View sample game'}
+                                  >
+                                    <strong className="font-mono text-[#E8BF84]">
+                                      {dev.dbMoveSan}
+                                    </strong>{' '}
+                                    <span className="text-[#9A938A]">
+                                      {dev.samplePlayers} ({dev.pathSan || 'start'})
+                                    </span>
+                                  </button>
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                                      {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
+                                      {dev.maxElo > 0 ? ` · ${dev.maxElo}` : ''}
+                                    </span>
+                                    {onAddDeviationToChapter && selectedChapter && (
+                                      <button
+                                        type="button"
+                                        disabled={isAdded}
+                                        onClick={() => {
+                                          const ok = onAddDeviationToChapter(
+                                            selectedChapter.id,
+                                            dev.nodeId,
+                                            dev.dbMoveSan,
+                                            dev.samplePlayers,
+                                            dev.latestDate
+                                          );
+                                          if (ok) {
+                                            setAddedDeviationKeys((prev) => ({
+                                              ...prev,
+                                              [devKey]: true,
+                                            }));
+                                          }
+                                        }}
+                                        className={`rounded px-2 py-0.5 text-[10.5px] font-semibold transition ${
+                                          isAdded
+                                            ? 'bg-[#26382B] text-[#86C397]'
+                                            : 'bg-[#C99A5B] text-[#161514] hover:bg-[#D7AA6B]'
+                                        }`}
+                                      >
+                                        {isAdded
+                                          ? isNl
+                                            ? 'Toegevoegd ✓'
+                                            : 'Added ✓'
+                                          : isNl
+                                            ? '+ Voeg toe'
+                                            : '+ Add'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         )}
                         {filteredNovs.length > 0 && (

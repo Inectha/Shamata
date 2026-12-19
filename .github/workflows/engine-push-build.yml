@@ -8,6 +8,10 @@ on:
       - 'resources/engines/**'
   workflow_dispatch:
 
+concurrency:
+  group: engine-push-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-gui:
     if: github.actor != 'github-actions[bot]'

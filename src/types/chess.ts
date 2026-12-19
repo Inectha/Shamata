@@ -291,12 +291,14 @@ export interface MoveNode {
   children: string[];
   nags: number[];
   comment: string;
+  startingComment?: string;
   evalCp?: number | null;
   evalMate?: number | null;
   wdl?: [number, number, number];
   classification?: MoveClassification;
   userArrows?: BoardArrow[];
   userHighlights?: string[];
+  userHighlightColors?: Record<string, string>;
 }
 
 export interface GameHeaders {
@@ -1005,6 +1007,33 @@ export interface ShamataElectronAPI {
     }>;
   }>;
   hubOpenFolder: () => Promise<{ ok: boolean; path: string; error?: string }>;
+  hubGetSyzygyStatus?: (customDir?: string) => Promise<{
+    targetDir: string;
+    freeBytes: number;
+    installedBytes: number;
+    rtbwCount: number;
+    rtbzCount: number;
+    has34Complete: boolean;
+    has345Complete: boolean;
+  }>;
+  hubDownloadSyzygy?: (payload: { tier: '3-4' | '3-4-5'; targetDir?: string }) => Promise<{
+    ok: boolean;
+    canceled?: boolean;
+    targetDir: string;
+    downloadedFiles: number;
+    skippedFiles: number;
+    totalFiles: number;
+    status: {
+      targetDir: string;
+      freeBytes: number;
+      installedBytes: number;
+      rtbwCount: number;
+      rtbzCount: number;
+      has34Complete: boolean;
+      has345Complete: boolean;
+    };
+    error?: string;
+  }>;
   hubRemoveItem: (id: string) => Promise<{
     ok: boolean;
     error?: string;
@@ -1074,6 +1103,9 @@ export interface ShamataElectronAPI {
       repertoireChildSans: string[];
       isOpponentTurn: boolean;
     }>;
+    minGames?: number;
+    minElo?: number;
+    minYear?: number;
   }) => Promise<RepertoireNoveltyScanResponse>;
   horizonSaveProject: (payload: {
     defaultName: string;

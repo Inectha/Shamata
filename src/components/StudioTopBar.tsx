@@ -191,7 +191,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'database', label: 'Database Browser' },
     { id: 'opponentPrep', label: lang === 'nl' ? 'Tegenstander Scout' : 'Opponent Scout' },
     { id: 'repertoire', label: 'Repertoire Studio' },
-    { id: 'lichessBot', label: 'Lichess Bot Cockpit' },
+    { id: 'lichessBot', label: 'Lichess Bot Studio' },
   ];
 
   useEffect(() => {

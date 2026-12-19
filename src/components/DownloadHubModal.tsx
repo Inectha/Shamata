@@ -52,9 +52,10 @@ interface DownloadHubModalProps {
   onOpenDatabaseBrowser?: () => void;
   onActivateBook?: () => void;
   onUseEngine?: (eng: DiscoveredEngine) => void;
+  onLinkSyzygyPath?: (syzygyDir: string) => number;
 }
 
-type HubTab = 'pgn' | 'books' | 'engines';
+type HubTab = 'pgn' | 'books' | 'engines' | 'syzygy';
 type PgnSourceFilter =
   | 'all'
   | 'twic'
@@ -86,6 +87,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   onOpenDatabaseBrowser,
   onActivateBook,
   onUseEngine,
+  onLinkSyzygyPath,
 }) => {
   const isNl = lang === 'nl';
   const [tab, setTab] = useState<HubTab>('pgn');
@@ -125,6 +127,16 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   const [engineCpuFilter, setEngineCpuFilter] = useState<HubEngineCpuFilter>('all');
   const [customEngineRepo, setCustomEngineRepo] = useState('');
   const [customEngineKeyword, setCustomEngineKeyword] = useState('');
+  const [syzygyStatus, setSyzygyStatus] = useState<{
+    targetDir: string;
+    freeBytes: number;
+    installedBytes: number;
+    rtbwCount: number;
+    rtbzCount: number;
+    has34Complete: boolean;
+    has345Complete: boolean;
+  } | null>(null);
+  const [syzygyLinkedCount, setSyzygyLinkedCount] = useState<number | null>(null);
   const batchCancelRef = useRef(false);
 
   const manifestEntries = hubStatus?.entries ?? [];
@@ -150,12 +162,55 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   }, [busyId]);
 
   const refreshStatus = async () => {
-    if (!window.shamata?.hubGetStatus) return;
     try {
-      const st = await window.shamata.hubGetStatus();
-      setHubStatus(st);
+      if (window.shamata?.hubGetStatus) {
+        const st = await window.shamata.hubGetStatus();
+        setHubStatus(st);
+      }
+      if (window.shamata?.hubGetSyzygyStatus) {
+        const syz = await window.shamata.hubGetSyzygyStatus();
+        setSyzygyStatus(syz);
+      }
     } catch {
       // non-fatal
+    }
+  };
+
+  const handleDownloadSyzygy = async (tier: '3-4' | '3-4-5') => {
+    if (!window.shamata?.hubDownloadSyzygy || busyId) return;
+    const itemId = `syzygy-${tier}`;
+    setBusyId(itemId);
+    setProgressPct(1);
+    setProgressText(
+      `${tier === '3-4-5' ? 'Syzygy 3-4-5' : 'Syzygy 3-4'} — ${isNl ? 'Voorbereiden...' : 'Preparing...'}`
+    );
+    setErrorMsg(null);
+    setWarningMsg(null);
+    try {
+      const res = await window.shamata.hubDownloadSyzygy({ tier });
+      setSyzygyStatus(res.status);
+      if (res.canceled) {
+        setWarningMsg(isNl ? 'Syzygy-download geannuleerd.' : 'Syzygy download cancelled.');
+      } else if (res.ok) {
+        const linked = onLinkSyzygyPath ? onLinkSyzygyPath(res.targetDir) : 0;
+        if (linked > 0) setSyzygyLinkedCount(linked);
+        setDoneIds((prev) => new Set(prev).add(itemId));
+        setLastInstalledAction({
+          kind: 'syzygy',
+          label: isNl
+            ? `Syzygy ${tier} gereed (${res.status.rtbwCount} WDL + ${res.status.rtbzCount} DTZ)${linked > 0 ? ` — gekoppeld aan ${linked} engine(s)` : ''}`
+            : `Syzygy ${tier} ready (${res.status.rtbwCount} WDL + ${res.status.rtbzCount} DTZ)${linked > 0 ? ` — linked to ${linked} engine(s)` : ''}`,
+        });
+        await refreshStatus();
+      } else {
+        setErrorMsg(res.error ?? (isNl ? 'Syzygy-download mislukt.' : 'Syzygy download failed.'));
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyId(null);
+      setProgressText(null);
+      setProgressPct(0);
     }
   };
 
@@ -630,17 +685,22 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 {
                   id: 'pgn' as const,
                   icon: <Database className="h-3.5 w-3.5" />,
-                  label: isNl ? 'PGN Databases' : 'PGN Databases',
+                  label: 'PGN',
                 },
                 {
                   id: 'books' as const,
                   icon: <BookOpen className="h-3.5 w-3.5" />,
-                  label: isNl ? 'Openingsboeken (.bin)' : 'Opening Books (.bin)',
+                  label: isNl ? 'Boeken (.bin)' : 'Books (.bin)',
                 },
                 {
                   id: 'engines' as const,
                   icon: <Cpu className="h-3.5 w-3.5" />,
-                  label: isNl ? 'UCI Engines' : 'UCI Engines',
+                  label: 'Engines',
+                },
+                {
+                  id: 'syzygy' as const,
+                  icon: <HardDrive className="h-3.5 w-3.5" />,
+                  label: 'Syzygy 3-4-5',
                 },
               ] as const
             ).map((item) => (
@@ -659,27 +719,29 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E877E]" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isNl ? 'Zoeken in catalogus...' : 'Search catalog...'}
-                className="w-44 rounded-md border border-[#2E2B28] bg-[#141312] py-1 pr-2.5 pl-8 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
-              />
+          {tab !== 'syzygy' && (
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E877E]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={isNl ? 'Zoeken in catalogus...' : 'Search catalog...'}
+                  className="w-44 rounded-md border border-[#2E2B28] bg-[#141312] py-1 pr-2.5 pl-8 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                />
+              </div>
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#B5AEA4] select-none">
+                <input
+                  type="checkbox"
+                  checked={onlyMissing}
+                  onChange={(e) => setOnlyMissing(e.target.checked)}
+                  className="accent-[#C99A5B]"
+                />
+                <span>{isNl ? 'Alleen nieuw' : 'Not installed'}</span>
+              </label>
             </div>
-            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#B5AEA4] select-none">
-              <input
-                type="checkbox"
-                checked={onlyMissing}
-                onChange={(e) => setOnlyMissing(e.target.checked)}
-                className="accent-[#C99A5B]"
-              />
-              <span>{isNl ? 'Alleen nieuw' : 'Not installed'}</span>
-            </label>
-          </div>
+          )}
         </div>
 
         {/* Live Progress / Cancel Banner */}
@@ -1336,6 +1398,146 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                   {isNl
                     ? 'Geen openingsboeken gevonden voor dit filter.'
                     : 'No opening books match the current filter.'}
+                </div>
+              )}
+            </div>
+          ) : tab === 'syzygy' ? (
+            <div className="space-y-3 text-xs">
+              <div className="rounded-lg border border-[#2D2A26] bg-[#181715] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[#F2ECE1]">
+                      {isNl ? 'Syzygy Eindspel-tablebases (WDL + DTZ)' : 'Syzygy Endgame Tablebases (WDL + DTZ)'}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-[#9A938A]">
+                      {isNl
+                        ? 'Perfecte eindspelanalyse en exacte 50-zettenregel-afstand (DTZ) voor Shamata-NNUE en andere UCI-engines.'
+                        : 'Exact endgame evaluation and 50-move distance (DTZ) for Shamata-NNUE and compatible UCI engines.'}
+                    </div>
+                  </div>
+                  {syzygyStatus && (
+                    <div className="rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 font-mono text-[10.5px] text-[#CFC8BC]">
+                      {isNl ? 'Vrij:' : 'Free:'} {(syzygyStatus.freeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB ·{' '}
+                      {syzygyStatus.rtbwCount} WDL / {syzygyStatus.rtbzCount} DTZ ({formatMb(syzygyStatus.installedBytes)})
+                    </div>
+                  )}
+                </div>
+                {syzygyStatus?.targetDir && (
+                  <div className="mt-2 truncate font-mono text-[10.5px] text-[#8E877E]" title={syzygyStatus.targetDir}>
+                    {isNl ? 'Doelmap:' : 'Folder:'} {syzygyStatus.targetDir}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="flex flex-col justify-between rounded-lg border border-[#2D2A26] bg-[#1A1917] p-3.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#F2ECE1]">
+                        {isNl ? '3-4 Stukken (Snel)' : '3-4 Pieces (Fast)'}
+                      </span>
+                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-[#C99A5B]">
+                        ~7 MB · 70 files
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#9A938A]">
+                      {isNl
+                        ? 'Alle 3- en 4-stukken eindspelen (incl. K+Q vs K, K+R vs K, K+P vs K). Direct klaar.'
+                        : 'All 3- and 4-piece endgames. Quick download and minimal disk footprint.'}
+                    </p>
+                  </div>
+                  <button
+                    disabled={Boolean(busyId) || (syzygyStatus !== null && syzygyStatus.freeBytes > 0 && syzygyStatus.freeBytes < 25_000_000)}
+                    onClick={() => void handleDownloadSyzygy('3-4')}
+                    className={`mt-3 flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
+                      syzygyStatus?.has34Complete
+                        ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
+                        : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                    } disabled:opacity-45`}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      {syzygyStatus?.has34Complete
+                        ? isNl
+                          ? '3-4 Compleet (verifieer)'
+                          : '3-4 Complete (verify)'
+                        : isNl
+                          ? 'Download 3-4 Stukken'
+                          : 'Download 3-4 Pieces'}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex flex-col justify-between rounded-lg border border-[#3E352B] bg-[#1A1917] p-3.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-[#F2ECE1]">
+                        {isNl ? '3-4-5 Stukken (Volledig GM)' : '3-4-5 Pieces (Full GM)'}
+                      </span>
+                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-[#E8BF84]">
+                        ~940 MB · 290 files
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-[#9A938A]">
+                      {isNl
+                        ? 'Volledige 5-stukken eindspeldatabase (WDL+DTZ). Vereist minimaal 1.3 GB vrije schijfruimte.'
+                        : 'Complete 5-man WDL+DTZ tables. Requires at least 1.3 GB free disk space.'}
+                    </p>
+                    {syzygyStatus && syzygyStatus.freeBytes > 0 && syzygyStatus.freeBytes < 1_300_000_000 && (
+                      <p className="mt-1 text-[10.5px] text-[#E08A82]">
+                        {isNl ? 'Onvoldoende vrije schijfruimte (< 1.3 GB).' : 'Insufficient free disk space (< 1.3 GB).'}
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    disabled={Boolean(busyId) || (syzygyStatus !== null && syzygyStatus.freeBytes > 0 && syzygyStatus.freeBytes < 1_300_000_000)}
+                    onClick={() => void handleDownloadSyzygy('3-4-5')}
+                    className={`mt-3 flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
+                      syzygyStatus?.has345Complete
+                        ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
+                        : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                    } disabled:opacity-45`}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>
+                      {syzygyStatus?.has345Complete
+                        ? isNl
+                          ? '3-4-5 Compleet (verifieer)'
+                          : '3-4-5 Complete (verify)'
+                        : isNl
+                          ? 'Download 3-4-5 Stukken'
+                          : 'Download 3-4-5 Pieces'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {onLinkSyzygyPath && syzygyStatus && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2D2A26] bg-[#181715] px-3.5 py-2.5">
+                  <div className="text-[11px] text-[#CFC8BC]">
+                    {engines.length > 0
+                      ? isNl
+                        ? `${engines.length} geconfigureerde engine(s) beschikbaar voor automatische SyzygyPath-koppeling.`
+                        : `${engines.length} configured engine(s) ready for automatic SyzygyPath linking.`
+                      : isNl
+                        ? 'Nog geen engines geconfigureerd.'
+                        : 'No engines configured yet.'}
+                    {syzygyLinkedCount !== null && (
+                      <span className="ml-2 text-[#86C397]">
+                        ({isNl ? `Gekoppeld: ${syzygyLinkedCount}` : `Linked: ${syzygyLinkedCount}`})
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    disabled={engines.length === 0 || (syzygyStatus.rtbwCount === 0 && syzygyStatus.rtbzCount === 0)}
+                    onClick={() => {
+                      const count = onLinkSyzygyPath(syzygyStatus.targetDir);
+                      setSyzygyLinkedCount(count);
+                    }}
+                    className="rounded border border-[#C99A5B]/60 bg-[#2A231B] px-3 py-1 text-[11px] font-semibold text-[#E8BF84] hover:bg-[#352C22] disabled:opacity-40"
+                  >
+                    {isNl ? 'Koppel aan alle ondersteunde engines' : 'Link to all supported engines'}
+                  </button>
                 </div>
               )}
             </div>

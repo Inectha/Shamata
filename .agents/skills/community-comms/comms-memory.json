@@ -5,7 +5,7 @@
   "voiceProfile": {
     "authorHandle": "u/Pilgrim_010",
     "tone": "humble, practical, developer-to-developer, anti-AI-slop",
-    "prefer": ["short paragraphs", "honest bug acknowledgments", "thank you to testers", "balanced Light + Dark screenshots"],
+    "prefer": ["short paragraphs", "honest bug acknowledgments", "thank you to testers", "Warm Parchment (light) as default screenshot theme", "GUI top-left crown logo and Shamata typography as brand standard"],
     "avoid": ["marketing hype", "excessive em-dashes", "robotic bullet walls", "unverified Elo claims"]
   },
   "pastCampaigns": [

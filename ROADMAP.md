@@ -75,12 +75,12 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 - [x] Geautomatiseerde Doc-Sync regel (`AGENTS.md` §5) + `pm_status.ps1` Doc Hygiene guard
 - [x] `gameTree.ts` positie-NAG behoud (`$10..$19`, `$132`) & `tablebase.ts` `±400 cp` vesting-fix + `cursed-win`/`blessed-loss` (`|dtz| > 100`)
 - [x] GitHub Community Standards: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md` (`#whats-new-in-v133`, `8 studio themes`) & `bug_report.yml` (`1.3.3`)
-- [ ] **Repertoire Studio:** `minElo`/`minYear` Novelty Scanner filters + 1-klik *"Voeg afwijking toe"* & transpositie-gedeelde SRS (`buildTranspositionSrsKey`)
-- [ ] **Syzygy 3-4-5 tablebases:** begeleide download, schijfruimte-check en automatische `SyzygyPath` UCI-koppeling
-- [ ] **PGN Round-Trip:** `startingComments` vóór de zet, `[%cal]`/`[%csl]` export/import, `openings.ts`/Polyglot `book`-herkenning
-- [ ] **UX & Sessiegeheugen:** `Ctrl+K` compleetheid, `CUSTOM_LAYOUT` auto-restore bij herstart, `multiPgnList`/sparring-state persistentie, on-board lock-/statuspill
-- [ ] **E2E & Visual Regression:** `05-db-and-books` / `06-windows-pgn-and-pdf` specs, 8-thema `1280×720` EN+NL PNG-matrix (`07-sparring-match-and-bot-panels` `L0 → L2`)
-- [ ] **Engine Match:** Gauntlet / Round-Robin + SPRT early-stopping
+- [x] **Fase 1 (`P0`) — PGN Round-Trip:** `startingComment` apart op `MoveNode` (+ UI/PDF), `[%cal]`/`[%csl]` bidirectionele parse/export (`G/R/Y/B` kleurondersteuning), `openings.ts`/Polyglot `bookFens` in `classifyGameEvaluations`, inline-eval regex-fix & Vitest round-trip suite
+- [x] **Fase 1 (`P0`) — UX & Sessiegeheugen:** `CUSTOM_LAYOUT` auto-restore (`LAYOUT_SCHEMA_VERSION` + `board`-fallback), veilige sparring/`multiPgnList` persistentie (nooit locked `engineThinking`), non-blocking on-board statuspill (`aria-live`), volledige `Ctrl+K` commandolijst + ARIA/scroll/light-theme contrast
+- [x] **Fase 2 (`P1`) — Repertoire Studio:** `repertoire-state.json` corruptie-backup + Windows `renameSync` retry, `minElo`/`minYear` backend-filtering in `scanRepertoireNovelties`, 1-klik **`+ Voeg toe`** met `App.tsx`-sync, kleur-/zetveilige transpositie-SRS (`tx::side::epd` + legaal ep-veld) met migratie
+- [x] **Fase 2 (`P1`) — Syzygy 3-4-5 tablebases:** `Shamata-NNUE` `SyzygyPath`-check, streaming batch-download (`.part` + schijfruimte-check ~1.5 GB), multi-pad `;` `SyzygyPath` & dirty-check in `uciManager.ts` (incl. `runBatchGameReview`), 4e Download Hub tab (`3-4` vs `3-4-5`) + UCI-koppelknop & offline `'draw'` fallback
+- [x] **Fase 3 (`P1/P2`) — Engine Match:** `P1` Pentanomiale SPRT early-stopping (`elo0 < elo1`, afgerond paar) + `UciPlayEngine` crash/config-isolation; `P2` Gauntlet & Round-Robin met Bradley-Terry/MLE standenlijst + compacte `PlaySparPanel`/crosstable UI
+- [x] **Fase 3 (`P1/P2`) — E2E, Design QA & Community Gate:** `03-horizon-and-match` naar `L2`, `05-db-and-books` & `06-windows-pgn-and-pdf` specs (`L2`), 8-thema `1280×720` EN+NL PNG-matrix (`07-sparring-match-and-bot-panels`), volledige `shamata-design-qa` poort, én Reddit-onderzoek (`r/ComputerChess` / `r/chess`) + menselijke release-communicatie (`shamata-community-comms`, `u/Pilgrim_010`, geen AI-slop)
 
 ---
 

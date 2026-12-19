@@ -1076,6 +1076,9 @@ export class PersistentDatabaseEngine {
       repertoireChildSans: string[];
       isOpponentTurn: boolean;
     }>;
+    minGames?: number;
+    minElo?: number;
+    minYear?: number;
   }): Promise<{
     scannedPositions: number;
     totalDbGames: number;
@@ -1205,7 +1208,20 @@ export class PersistentDatabaseEngine {
       }
     }
 
-    uncoveredDeviations.sort(
+    const minGames = Math.max(0, req.minGames ?? 0);
+    const minElo = Math.max(0, req.minElo ?? 0);
+    const minYear = Math.max(0, req.minYear ?? 0);
+    const filteredDeviations = uncoveredDeviations.filter((item) => {
+      if (item.games < minGames) return false;
+      if (minElo > 0 && item.maxElo < minElo) return false;
+      if (minYear > 0) {
+        const yr = parseInt(item.latestDate.slice(0, 4), 10);
+        if (!Number.isFinite(yr) || yr < minYear) return false;
+      }
+      return true;
+    });
+
+    filteredDeviations.sort(
       (a, b) =>
         b.latestDate.localeCompare(a.latestDate) || b.games - a.games || b.maxElo - a.maxElo
     );
@@ -1214,7 +1230,7 @@ export class PersistentDatabaseEngine {
       scannedPositions: req.positions.length,
       totalDbGames: this.games.length,
       novelties: novelties.slice(0, 25),
-      uncoveredDeviations: uncoveredDeviations.slice(0, 30),
+      uncoveredDeviations: filteredDeviations.slice(0, 30),
     };
   }
 }

@@ -53,6 +53,20 @@ jobs:
       - name: Run Vitest Suite
         run: npm test
 
+      - name: SHAMATA_JSON 2.0 Bundled Engine Contract Smoke
+        shell: pwsh
+        run: |
+          $exe = "resources\engines\shamata.exe"
+          $out = "uci`nsetoption name BroadcastJson value true`nisready`nposition startpos`ngo depth 4`nquit" | & $exe
+          $jsonLine = $out | Where-Object { $_ -like "info string SHAMATA_JSON *" } | Select-Object -Last 1
+          $bestMove = $out | Where-Object { $_ -like "bestmove *" } | Select-Object -Last 1
+          if (-not $jsonLine -or -not $bestMove) { throw "Missing SHAMATA_JSON or bestmove from bundled engine" }
+          $p = $jsonLine.Substring("info string SHAMATA_JSON ".Length) | ConvertFrom-Json
+          if ($null -eq $p.headline -or $p.candidates.Count -lt 1 -or $null -eq $p.candidates[0].pv -or $null -eq $p.candidates[0].trades_queen) {
+            throw "Bundled engine SHAMATA_JSON missing v2 fields"
+          }
+          Write-Output "OK: SHAMATA_JSON 2.0 verified ($bestMove)"
+
       - name: PM Status & Bundled Engine Audit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1

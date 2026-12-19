@@ -2,6 +2,18 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.5.0] — 2026-12-19
+
+### PGN Round-Trip, Repertoire Studio & Syzygy 3-4-5
+- **100% PGN Round-Trip Fidelity:** Preserved `startingComment` separately on `MoveNode` (and rendered in MoveTree/PDF), added bidirectional `[%cal]`/`[%csl]` arrow & square-highlight parsing/serialization (`G`/`R`/`Y`/`B` colors) without duplicate tags, prevented unsigned `[1.5]` prose stripping, and added deep `openings.ts` / Polyglot `bookFens` recognition in `classifyGameEvaluations`.
+- **Repertoire Studio Overhaul:** Added `minElo` (`2000+`/`2200+`/`2400+`) and `minYear` (`2015+`/`2020+`/`2024+`) backend-filtered novelty scanning (`scanRepertoireNovelties`), 1-click **`+ Add`** deviation insertion synced to the main board, corruption backup + Windows `renameSync` retry on `repertoire-state.json`, and side-aware transposition-shared SRS (`tx::side::epd` with legal en-passant normalization).
+- **Syzygy 3-4-5 Tablebases:** Added a dedicated `Syzygy 3-4-5` tab in Download Hub with disk-space validation (`fs.statfsSync`), streaming `.part` batch downloads (`3-4` fast vs. `3-4-5` full 290-file WDL+DTZ), 1-click `SyzygyPath` linking, multi-path (`;`) & dirty-check support in `uciManager.ts` (including `runBatchGameReview`), and `'draw'` classification in offline tablebase fallback.
+
+### UX, Session Memory, Engine Match & Branding
+- **UX & Session Memory:** Added `CUSTOM_LAYOUT` auto-restore (`LAYOUT_SCHEMA_VERSION = 2` with `board`-panel validation), safe `multiPgnList` & paused `playSession` persistence, non-blocking on-board lock/status pill (`aria-live`), complete `Ctrl+K` Command Palette (all 8 studio themes, modals, PDF, Help) with `listbox`/`option` ARIA + keyboard `scrollIntoView`, and unified **Lichess Bot Studio** terminology.
+- **Engine Match Arena:** Added Pentanomial SPRT early-stopping (`computeSprtStatus`, `elo0 < elo1`, paired-game boundary) + live `SPRT` LLR progress bar, and Gauntlet / Round-Robin tournament pairings & Bradley-Terry MLE standings (`buildTournamentPairings`, `computeTournamentStandings`).
+- **Desktop Icon & Tests:** Updated desktop/app icon (`resources/icon.png`, `resources/icon.ico`, `public/shamata-logo.png`) to match the minimalist GUI crown logo; added `pgnRoundTrip.test.ts`, expanded `horizonAndMatch.test.ts`, and added E2E specs `05-db-and-books.spec.ts` & `06-windows-pgn-and-pdf.spec.ts`.
+
 ## [1.4.0] — 2026-12-19
 
 ### Performance, Security & Release Integrity

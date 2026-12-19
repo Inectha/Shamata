@@ -21,10 +21,12 @@ import type {
 import {
   INITIAL_FEN,
   isValidFen,
+  normalizeEpd,
   playMoveOnFen,
   playSanOnFen,
   playUciOnFen,
 } from './chessRules';
+import { isOpeningBookFen } from './openings';
 
 export interface NagDefinition {
   code: number;
@@ -584,6 +586,110 @@ export function getMainlineNodes(tree: GameTree): MoveNode[] {
   return list;
 }
 
+const PGN_SHAPE_COLOR_TO_HEX: Record<'G' | 'R' | 'Y' | 'B', string> = {
+  G: '#5CA66B',
+  R: '#D15B5B',
+  Y: '#D4A253',
+  B: '#5B9BD5',
+};
+
+function pgnCodeToHex(code: string | undefined): string {
+  const upper = (code ?? 'Y').toUpperCase();
+  if (upper === 'G' || upper === 'R' || upper === 'Y' || upper === 'B') {
+    return PGN_SHAPE_COLOR_TO_HEX[upper];
+  }
+  return PGN_SHAPE_COLOR_TO_HEX.Y;
+}
+
+function hexToPgnCode(color: string | undefined): 'G' | 'R' | 'Y' | 'B' {
+  const norm = (color ?? '').trim().toUpperCase();
+  if (norm === '#5CA66B' || norm.includes('GREEN')) return 'G';
+  if (norm === '#D15B5B' || norm.includes('RED')) return 'R';
+  if (norm === '#5B9BD5' || norm.includes('BLUE')) return 'B';
+  return 'Y';
+}
+
+function parsePgnShapesFromComments(comments: string[]): {
+  userArrows: BoardArrow[];
+  userHighlights: string[];
+  userHighlightColors: Record<string, string>;
+} {
+  const userArrows: BoardArrow[] = [];
+  const userHighlights: string[] = [];
+  const userHighlightColors: Record<string, string> = {};
+  const seenArrows = new Set<string>();
+  const seenHighlights = new Set<string>();
+
+  for (const raw of comments) {
+    if (!raw) continue;
+    const calMatches = raw.matchAll(/\[\s*%cal\s+([^\]]+)\]/gi);
+    for (const m of calMatches) {
+      for (const token of m[1].split(',')) {
+        const clean = token.trim();
+        const parsed = clean.match(/^([GRYB])?([a-h][1-8])([a-h][1-8])$/i);
+        if (!parsed) continue;
+        const from = parsed[2].toLowerCase();
+        const to = parsed[3].toLowerCase();
+        const color = pgnCodeToHex(parsed[1]);
+        const key = `${from}-${to}-${color}`;
+        if (seenArrows.has(key)) continue;
+        seenArrows.add(key);
+        userArrows.push({ from, to, color, opacity: 0.82, width: 15 });
+      }
+    }
+
+    const cslMatches = raw.matchAll(/\[\s*%csl\s+([^\]]+)\]/gi);
+    for (const m of cslMatches) {
+      for (const token of m[1].split(',')) {
+        const clean = token.trim();
+        const parsed = clean.match(/^([GRYB])?([a-h][1-8])$/i);
+        if (!parsed) continue;
+        const sq = parsed[2].toLowerCase();
+        const color = pgnCodeToHex(parsed[1]);
+        if (!seenHighlights.has(sq)) {
+          seenHighlights.add(sq);
+          userHighlights.push(sq);
+        }
+        userHighlightColors[sq] = color;
+      }
+    }
+  }
+
+  return { userArrows, userHighlights, userHighlightColors };
+}
+
+function serializePgnShapes(
+  arrows?: BoardArrow[],
+  highlights?: string[],
+  highlightColors?: Record<string, string>
+): string[] {
+  const tags: string[] = [];
+  if (arrows && arrows.length > 0) {
+    const tokens = arrows
+      .filter((a) => /^[a-h][1-8]$/i.test(a.from) && /^[a-h][1-8]$/i.test(a.to))
+      .map((a) => `${hexToPgnCode(a.color)}${a.from.toLowerCase()}${a.to.toLowerCase()}`);
+    if (tokens.length > 0) tags.push(`[%cal ${tokens.join(',')}]`);
+  }
+  if (highlights && highlights.length > 0) {
+    const tokens = highlights
+      .filter((sq) => /^[a-h][1-8]$/i.test(sq))
+      .map((sq) => {
+        const lower = sq.toLowerCase();
+        return `${hexToPgnCode(highlightColors?.[lower] ?? highlightColors?.[sq])}${lower}`;
+      });
+    if (tokens.length > 0) tags.push(`[%csl ${tokens.join(',')}]`);
+  }
+  return tags;
+}
+
+function stripPgnShapeTags(raw: string | undefined): string {
+  if (!raw) return '';
+  return raw
+    .replace(/\[\s*%(?:cal|csl)\s+[^\]]*\]/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 export function importPgnToTree(inputText: string): GameTree | null {
   const trimmed = inputText.replace(/^\uFEFF/, '').trim();
   if (!trimmed) return null;
@@ -607,6 +713,9 @@ export function importPgnToTree(inputText: string): GameTree | null {
     headersObj[k] = v;
   }
 
+  const rootComments = game.comments ? game.comments.map((c) => c.trim()).filter(Boolean) : [];
+  const rootShapes = parsePgnShapesFromComments(rootComments);
+
   const rootNode: MoveNode = {
     id: 'root',
     parentId: null,
@@ -616,7 +725,12 @@ export function importPgnToTree(inputText: string): GameTree | null {
     uci: '',
     children: [],
     nags: [],
-    comment: game.comments ? game.comments.join(' ').trim() : '',
+    comment: rootComments.join(' ').trim(),
+    ...(rootShapes.userArrows.length > 0 ? { userArrows: rootShapes.userArrows } : {}),
+    ...(rootShapes.userHighlights.length > 0 ? { userHighlights: rootShapes.userHighlights } : {}),
+    ...(Object.keys(rootShapes.userHighlightColors).length > 0
+      ? { userHighlightColors: rootShapes.userHighlightColors }
+      : {}),
   };
 
   const nodes: Record<string, MoveNode> = { root: rootNode };
@@ -630,12 +744,13 @@ export function importPgnToTree(inputText: string): GameTree | null {
       if (!played) continue;
 
       const id = nextNodeId();
-      const commentParts = [
-        ...(child.data.startingComments ?? []),
-        ...(child.data.comments ?? []),
-      ]
+      const startingCommentParts = (child.data.startingComments ?? [])
         .map((c) => c.trim())
         .filter(Boolean);
+      const commentParts = (child.data.comments ?? [])
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const shapes = parsePgnShapesFromComments([...startingCommentParts, ...commentParts]);
 
       const moveNode: MoveNode = {
         id,
@@ -651,6 +766,14 @@ export function importPgnToTree(inputText: string): GameTree | null {
         children: [],
         nags: child.data.nags ? [...child.data.nags] : [],
         comment: commentParts.join(' '),
+        ...(startingCommentParts.length > 0
+          ? { startingComment: startingCommentParts.join(' ') }
+          : {}),
+        ...(shapes.userArrows.length > 0 ? { userArrows: shapes.userArrows } : {}),
+        ...(shapes.userHighlights.length > 0 ? { userHighlights: shapes.userHighlights } : {}),
+        ...(Object.keys(shapes.userHighlightColors).length > 0
+          ? { userHighlightColors: shapes.userHighlightColors }
+          : {}),
       };
 
       nodes[id] = moveNode;
@@ -704,10 +827,19 @@ export function exportTreeToPgn(tree: GameTree): string {
     for (const cid of src.children) {
       const child = tree.nodes[cid];
       if (!child) continue;
+      const baseComment = stripPgnShapeTags(child.comment);
+      const shapeTags = serializePgnShapes(
+        child.userArrows,
+        child.userHighlights,
+        child.userHighlightColors
+      );
+      const combinedComment = [baseComment, ...shapeTags].filter(Boolean).join(' ').trim();
+      const startingComment = child.startingComment?.trim();
       const pgnChild = new ChildNode<PgnNodeData>({
         san: child.san,
         nags: child.nags.length > 0 ? [...child.nags] : undefined,
-        comments: child.comment.trim() ? [child.comment.trim()] : undefined,
+        startingComments: startingComment ? [startingComment] : undefined,
+        comments: combinedComment ? [combinedComment] : undefined,
       });
       targetParent.children.push(pgnChild);
       populate(cid, pgnChild);
@@ -716,9 +848,17 @@ export function exportTreeToPgn(tree: GameTree): string {
 
   populate(tree.rootId, pgnRoot);
 
+  const rootBaseComment = stripPgnShapeTags(root?.comment);
+  const rootShapeTags = serializePgnShapes(
+    root?.userArrows,
+    root?.userHighlights,
+    root?.userHighlightColors
+  );
+  const combinedRootComment = [rootBaseComment, ...rootShapeTags].filter(Boolean).join(' ').trim();
+
   const game: Game<PgnNodeData> = {
     headers: headersMap,
-    comments: root?.comment?.trim() ? [root.comment.trim()] : undefined,
+    comments: combinedRootComment ? [combinedRootComment] : undefined,
     moves: pgnRoot,
   };
 
@@ -753,7 +893,7 @@ const INLINE_EVAL_BOUNDARY_RE = new RegExp(
   'i'
 );
 const INLINE_EVAL_ANYWHERE_RE = new RegExp(
-  `\\[([+-]\\d+(?:\\.\\d+)?|\\d+\\.\\d+|${MATE_EVAL_TOKEN_SRC})\\]`,
+  `\\[([+-]\\d+(?:\\.\\d+)?|0\\.0+|${MATE_EVAL_TOKEN_SRC})\\]`,
   'i'
 );
 const STRIP_INLINE_EVAL_BOUNDARY_RE = new RegExp(
@@ -761,7 +901,7 @@ const STRIP_INLINE_EVAL_BOUNDARY_RE = new RegExp(
   'gi'
 );
 const STRIP_INLINE_EVAL_ANYWHERE_RE = new RegExp(
-  `\\[(?:[+-]\\d+(?:\\.\\d+)?|\\d+\\.\\d+|${MATE_EVAL_TOKEN_SRC})\\]`,
+  `\\[(?:[+-]\\d+(?:\\.\\d+)?|0\\.0+|${MATE_EVAL_TOKEN_SRC})\\]`,
   'gi'
 );
 
@@ -828,7 +968,8 @@ export function formatDisplayComment(raw: string | undefined): string {
 
 export function classifyGameEvaluations(
   tree: GameTree,
-  evalItems: BatchEvalResultItem[]
+  evalItems: BatchEvalResultItem[],
+  options?: { bookFens?: Set<string> }
 ): GameReviewSummary {
   const byNodeId = new Map<string, BatchEvalResultItem>();
   for (const item of evalItems) byNodeId.set(item.nodeId, item);
@@ -888,13 +1029,22 @@ export function classifyGameEvaluations(
         const nonMoveQualityNags = node.nags.filter((c) => c < 1 || c > 6);
         const withoutErrorNags = () => node.nags.filter((c) => c !== 2 && c !== 4 && c !== 6);
 
+        const isKnownBook =
+          isOpeningBookFen(node.fen) ||
+          Boolean(options?.bookFens?.has(normalizeEpd(node.fen)));
+
+        const isBookMove =
+          (node.ply <= 6 || (isKnownBook && moverWinBefore <= 68)) &&
+          moverWinAfter >= 42 &&
+          winLoss < 14;
+
         if (winLoss >= 20) {
           classification = 'blunder';
           updatedNags = [...nonMoveQualityNags, 4];
         } else if (winLoss >= 10 && (node.ply > 6 || moverWinAfter < 42 || winLoss >= 14)) {
           classification = 'mistake';
           updatedNags = [...nonMoveQualityNags, 2];
-        } else if (node.ply <= 6 && moverWinAfter >= 42 && winLoss < 14) {
+        } else if (isBookMove) {
           classification = 'book';
           updatedNags = withoutErrorNags();
         } else if (playedBest && moverWinBefore >= 25 && moverWinBefore <= 75 && winLoss < 1) {

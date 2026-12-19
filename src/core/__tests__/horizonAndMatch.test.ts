@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildTournamentPairings,
   checkMatchAdjudication,
   computeMatchStats,
+  computeSprtStatus,
+  computeTournamentStandings,
   exportEngineMatchPgn,
   formatContenderDisplayLabel,
   samplePairedBookOpening,
   type EngineMatchGameRecord,
   type EngineMatchState,
+  type TournamentGameRecord,
 } from '../engineMatch';
 import {
   DEFAULT_HORIZON_CONFIG,
@@ -308,6 +312,88 @@ describe('horizonExplorer pure helpers', () => {
     expect(parseHorizonProject('not json')).toBeNull();
     expect(parseHorizonProject(JSON.stringify({ ...project, format: 'wrong' }))).toBeNull();
     expect(parseHorizonProject(JSON.stringify({ ...project, rootFen: 'invalid-fen' }))).toBeNull();
+  });
+
+  it('computeSprtStatus computes pentanomial LLR and only stops on completed pairs after minGames', () => {
+    const mkGame = (n: number, winner: 'A' | 'B' | 'draw'): EngineMatchGameRecord => ({
+      gameNumber: n,
+      whiteContender: n % 2 === 1 ? 'A' : 'B',
+      whiteName: 'A',
+      blackName: 'B',
+      result: winner === 'A' ? '1-0' : winner === 'B' ? '0-1' : '1/2-1/2',
+      winnerContender: winner,
+      terminationReason: 'mate',
+      openingSummary: 'book',
+      plies: 40,
+      durationMs: 1000,
+      pgn: '',
+    });
+
+    const games20: EngineMatchGameRecord[] = Array.from({ length: 20 }, (_, i) =>
+      mkGame(i + 1, i % 4 === 0 ? 'draw' : 'A')
+    );
+    const res = computeSprtStatus(
+      games20,
+      { enabled: true, elo0: 0, elo1: 10, alpha: 0.05, beta: 0.05, minGames: 20 },
+      true
+    );
+    expect(res.pairsCount).toBe(10);
+    expect(res.llr).toBeGreaterThan(2.94);
+    expect(res.status).toBe('H1');
+
+    const resOdd = computeSprtStatus(
+      [...games20, mkGame(21, 'A')],
+      { enabled: true, elo0: 0, elo1: 10, alpha: 0.05, beta: 0.05, minGames: 20 },
+      true
+    );
+    expect(resOdd.status).toBe('running');
+  });
+
+  it('buildTournamentPairings and computeTournamentStandings rank Gauntlet/Round-Robin via Bradley-Terry', () => {
+    const contenders = [
+      { engineId: 'e1', name: 'Shamata', eloLimit: null },
+      { engineId: 'e2', name: 'Challenger1', eloLimit: null },
+      { engineId: 'e3', name: 'Challenger2', eloLimit: null },
+    ];
+    expect(buildTournamentPairings('gauntlet', contenders, 4)).toHaveLength(2);
+    expect(buildTournamentPairings('round-robin', contenders, 4)).toHaveLength(3);
+
+    const games: TournamentGameRecord[] = [
+      {
+        engineAId: 'e1',
+        engineBId: 'e2',
+        gameNumber: 1,
+        whiteContender: 'A',
+        whiteName: 'Shamata',
+        blackName: 'Challenger1',
+        result: '1-0',
+        winnerContender: 'A',
+        terminationReason: 'mate',
+        openingSummary: 'book',
+        plies: 30,
+        durationMs: 500,
+        pgn: '',
+      },
+      {
+        engineAId: 'e2',
+        engineBId: 'e3',
+        gameNumber: 2,
+        whiteContender: 'A',
+        whiteName: 'Challenger1',
+        blackName: 'Challenger2',
+        result: '1-0',
+        winnerContender: 'A',
+        terminationReason: 'mate',
+        openingSummary: 'book',
+        plies: 30,
+        durationMs: 500,
+        pgn: '',
+      },
+    ];
+    const standings = computeTournamentStandings(contenders, games);
+    expect(standings.map((s) => s.engineId)).toEqual(['e1', 'e2', 'e3']);
+    expect(standings[0].elo).toBeGreaterThan(standings[1].elo);
+    expect(standings[1].elo).toBeGreaterThan(standings[2].elo);
   });
 
   it('mergeHorizonBranches preserves manual tags/notes and retains older candidates', () => {

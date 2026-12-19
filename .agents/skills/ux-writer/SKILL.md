@@ -28,8 +28,9 @@ Volg deze workflow bij elke controle of herziening van teksten, foutmeldingen, `
    - Verifieer dat `src/core/helpContent.ts` (`HELP_MANUAL_CHAPTERS.en` en `.nl`) aansluit op actuele knopnamen, workspace-presets en sneltoetsen (`Ctrl+K`, `Ctrl+D`, `ArrowRight`, `Alt+1..6`).
 3. **UTF-8 Encoding & Mojibake-Scan:**
    - Controleer gewijzigde bestanden op corrupte tekens (`Ã`, `â€`, `ï¿½`) en verifieer zuiver gebruik van `—`, `±`, `∓`, `∞`, `é`, `ë`, `Δ`.
-4. **Terminologie-Consistentie:**
+4. **Terminologie-Consistentie & Feature-Naamgeving:**
    - Handhaaf vaste paren: *Hoofdvariant / Mainline*, *Zijvariant / Variation*, *Onnauwkeurigheid / Inaccuracy*, *Fout / Mistake*, *Blunder / Blunder*, *Briljant / Brilliant*, *Zet / Move*, *Halve zet / Ply*, *Scherpte / Sharpness*.
+   - **Eén naam per module/feature:** Controleer dat één module niet door elkaar onder verschillende namen in topbar, tabbladen, subtitels en modals staat (bijv. altijd **Lichess Bot Studio**, nooit wisselend *Lichess Bot Cockpit* / *Lichess Bot* / *Lichess Bot Studio*).
 
 ## 3. Laag 2 — Contextuele Taalwissel & `1280×720` Lengte-Verificatie
 1. **Live `NL ↔ EN` & Overflow-Check:**

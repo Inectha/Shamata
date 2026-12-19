@@ -86,6 +86,9 @@ const api = {
   hubGetStatus: () => ipcRenderer.invoke('hub:getStatus'),
   hubOpenFolder: () => ipcRenderer.invoke('hub:openFolder'),
   hubRemoveItem: (id: string) => ipcRenderer.invoke('hub:removeItem', id),
+  hubGetSyzygyStatus: (customDir?: string) => ipcRenderer.invoke('hub:getSyzygyStatus', customDir),
+  hubDownloadSyzygy: (payload: { tier: '3-4' | '3-4-5'; targetDir?: string }) =>
+    ipcRenderer.invoke('hub:downloadSyzygy', payload),
   repertoireLoadState: () => ipcRenderer.invoke('repertoire:loadState'),
   repertoireSaveState: (payload: { repertoire?: unknown[]; srsStore?: Record<string, unknown> }) =>
     ipcRenderer.invoke('repertoire:saveState', payload),

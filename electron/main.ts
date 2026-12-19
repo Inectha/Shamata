@@ -16,9 +16,11 @@ import {
   downloadAndInstallBook,
   downloadAndInstallEngine,
   downloadAndInstallPgn,
+  downloadAndInstallSyzygy,
   fetchOpenSourceCatalog,
   getHubStorageRoot,
   getHubStorageStatus,
+  getSyzygyHubStatus,
   removeHubItem,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
@@ -979,6 +981,9 @@ function registerIpcHandlers(): void {
           repertoireChildSans: string[];
           isOpponentTurn: boolean;
         }>;
+        minGames?: number;
+        minElo?: number;
+        minYear?: number;
       }
     ) => {
       return getOrCreateDbEngine().scanRepertoireNovelties(req);
@@ -1275,6 +1280,44 @@ function registerIpcHandlers(): void {
     return removeHubItem(id);
   });
 
+  ipcMain.handle('hub:getSyzygyStatus', (_evt, customDir?: string) => {
+    return getSyzygyHubStatus(customDir);
+  });
+
+  ipcMain.handle(
+    'hub:downloadSyzygy',
+    async (_evt, payload: { tier: '3-4' | '3-4-5'; targetDir?: string }) => {
+      try {
+        const itemId = `syzygy-${payload.tier}`;
+        return await downloadAndInstallSyzygy({
+          tier: payload.tier,
+          targetDir: payload.targetDir,
+          onProgress: (percent, status) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('hub:progress', {
+                itemId,
+                label:
+                  payload.tier === '3-4-5' ? 'Syzygy 3-4-5 Tablebases' : 'Syzygy 3-4 Tablebases',
+                percent,
+                status,
+              });
+            }
+          },
+        });
+      } catch (err) {
+        return {
+          ok: false,
+          targetDir: '',
+          downloadedFiles: 0,
+          skippedFiles: 0,
+          totalFiles: 0,
+          status: getSyzygyHubStatus(payload.targetDir),
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
   // Repertoire & SRS persistent userData storage (avoids localStorage ~5MB limit)
   const getRepertoireStatePath = () => {
     try {
@@ -1285,8 +1328,8 @@ function registerIpcHandlers(): void {
   };
 
   ipcMain.handle('repertoire:loadState', () => {
+    const p = getRepertoireStatePath();
     try {
-      const p = getRepertoireStatePath();
       if (!fs.existsSync(p)) return { ok: true, found: false };
       const parsed = JSON.parse(fs.readFileSync(p, 'utf-8')) as {
         repertoire?: unknown[];
@@ -1300,7 +1343,15 @@ function registerIpcHandlers(): void {
           parsed.srsStore && typeof parsed.srsStore === 'object' ? parsed.srsStore : undefined,
       };
     } catch (err) {
-      return { ok: false, found: false, error: err instanceof Error ? err.message : String(err) };
+      // Preserve corrupt file as a timestamped backup so UI never silently overwrites it
+      try {
+        if (fs.existsSync(p)) {
+          fs.copyFileSync(p, `${p}.corrupt-${Date.now()}.bak`);
+        }
+      } catch {
+        // ignore backup error
+      }
+      return { ok: false, found: true, error: err instanceof Error ? err.message : String(err) };
     }
   });
 
@@ -1328,7 +1379,23 @@ function registerIpcHandlers(): void {
         };
         const tmpPath = `${p}.tmp`;
         fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf-8');
-        fs.renameSync(tmpPath, p);
+        let lastErr: unknown = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          try {
+            fs.renameSync(tmpPath, p);
+            lastErr = null;
+            break;
+          } catch (renameErr: unknown) {
+            lastErr = renameErr;
+            const code = (renameErr as NodeJS.ErrnoException)?.code;
+            if (code !== 'EPERM' && code !== 'EBUSY') break;
+            const waitUntil = Date.now() + 25 * (attempt + 1);
+            while (Date.now() < waitUntil) {
+              // brief sync backoff for Windows Defender / OneDrive file locks
+            }
+          }
+        }
+        if (lastErr) throw lastErr;
         return { ok: true };
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) };

@@ -328,13 +328,18 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     const numPrefix = showNum ? (node.turnBefore === 'w' ? `${mNum}.` : `${mNum}...`) : '';
     const dotColor = node.classification ? CLASSIFICATION_DOT[node.classification] : undefined;
     const meta = extractPgnCommentMeta(node.comment);
+    const startingMeta = node.startingComment ? extractPgnCommentMeta(node.startingComment) : null;
     const evalDisplay = showEvals ? getNodeEvalDisplay(node, meta) : null;
     const clockDisplay = showClocks ? meta.clockText : undefined;
+    const startingCommentText = showComments && startingMeta ? startingMeta.cleanText : '';
     const commentText = showComments ? meta.cleanText : '';
     const isLongComment = commentText.length > 50;
 
     return (
       <React.Fragment key={node.id}>
+        {startingCommentText && (
+          <span className="mx-1 italic text-[#B3A89A]">{startingCommentText}</span>
+        )}
         <button
           ref={isCurrent ? activeMoveRef : undefined}
           data-testid={`move-node-${node.id}`}

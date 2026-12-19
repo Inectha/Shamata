@@ -112,10 +112,14 @@ const RAW_OPENINGS: RawOpeningDef[] = [
 ];
 
 let cachedOpeningMap: Map<string, OpeningInfo> | null = null;
+let cachedOpeningBookFens: Set<string> | null = null;
 
-function getOpeningMap(): Map<string, OpeningInfo> {
-  if (cachedOpeningMap) return cachedOpeningMap;
+function buildOpeningCaches(): { map: Map<string, OpeningInfo>; bookFens: Set<string> } {
+  if (cachedOpeningMap && cachedOpeningBookFens) {
+    return { map: cachedOpeningMap, bookFens: cachedOpeningBookFens };
+  }
   const map = new Map<string, OpeningInfo>();
+  const bookFens = new Set<string>();
 
   for (const def of RAW_OPENINGS) {
     let fen = INITIAL_FEN;
@@ -128,6 +132,7 @@ function getOpeningMap(): Map<string, OpeningInfo> {
         break;
       }
       fen = res.fen;
+      bookFens.add(normalizeEpd(fen));
     }
     if (ok) {
       map.set(normalizeEpd(fen), { eco: def.eco, name: def.name });
@@ -135,11 +140,16 @@ function getOpeningMap(): Map<string, OpeningInfo> {
   }
 
   cachedOpeningMap = map;
-  return map;
+  cachedOpeningBookFens = bookFens;
+  return { map, bookFens };
+}
+
+export function isOpeningBookFen(fen: string): boolean {
+  return buildOpeningCaches().bookFens.has(normalizeEpd(fen));
 }
 
 export function detectOpeningForFenSequence(fensInOrder: string[]): OpeningInfo | null {
-  const map = getOpeningMap();
+  const { map } = buildOpeningCaches();
   let latest: OpeningInfo | null = null;
   for (const fen of fensInOrder) {
     const hit = map.get(normalizeEpd(fen));

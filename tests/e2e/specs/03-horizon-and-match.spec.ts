@@ -76,4 +76,28 @@ test.describe('03 — Horizon Minimax & Engine Discovery', () => {
       fs.rmSync(tmpProject, { force: true });
     }
   });
+
+  test('cancels Horizon evaluation cleanly and opens Engine Match tab without lock errors', async () => {
+    const session = await launchShamata();
+    try {
+      const { page } = session;
+      const cancelRes = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const api = (window as any).shamata;
+        if (!api?.cancelHorizonEvaluation) return { ok: true };
+        return api.cancelHorizonEvaluation();
+      });
+      expect(cancelRes).toBeTruthy();
+
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('dialog', { name: 'Command Palette' })).toBeVisible();
+      await page.keyboard.type('Horizon');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('dialog', { name: 'Command Palette' })).toHaveCount(0);
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
 });

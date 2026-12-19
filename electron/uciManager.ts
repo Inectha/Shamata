@@ -360,6 +360,16 @@ export function parseUciInfoLine(
   };
 }
 
+function resolveValidSyzygyPath(rawPath?: string): string | null {
+  if (!rawPath || !rawPath.trim()) return null;
+  const validDirs = rawPath
+    .split(path.delimiter)
+    .map((d) => d.trim())
+    .filter((d) => Boolean(d) && fs.existsSync(d));
+  if (validDirs.length === 0) return null;
+  return validDirs.join(path.delimiter);
+}
+
 class SingleUciProcess {
   public config: EngineConfig;
   private proc: ChildProcessWithoutNullStreams | null = null;
@@ -661,11 +671,9 @@ class SingleUciProcess {
     const showWdlOpt = this.config.customOptions?.UCI_ShowWDL;
     this.setOptionIfSupported('UCI_ShowWDL', showWdlOpt === false ? 'false' : 'true');
     this.applyStudioAnalysisOptions();
-    if (this.config.syzygyPath && this.config.syzygyPath.trim()) {
-      const syz = this.config.syzygyPath.trim();
-      if (fs.existsSync(syz)) {
-        this.setOptionIfSupported('SyzygyPath', syz);
-      }
+    const syz = resolveValidSyzygyPath(this.config.syzygyPath);
+    if (syz) {
+      this.setOptionIfSupported('SyzygyPath', syz);
     }
   }
 
@@ -899,6 +907,7 @@ class PersistentUciPlayWorker {
   private lastResolvedAppliedElo: number | null = null;
   private lastThreadsApplied: number | undefined = undefined;
   private lastHashApplied: number | undefined = undefined;
+  private lastSyzygyPathApplied: string | null = null;
   private initPromise: Promise<void> | null = null;
   private readyWaiters: Array<() => void> = [];
   private activeRequest: ActivePlayRequest | null = null;
@@ -1008,8 +1017,10 @@ class PersistentUciPlayWorker {
       this.lastHashApplied = desiredHash;
     }
 
-    if (payload.syzygyPath && payload.syzygyPath.trim() && fs.existsSync(payload.syzygyPath.trim())) {
-      this.setOption('syzygypath', payload.syzygyPath.trim());
+    const validSyz = resolveValidSyzygyPath(payload.syzygyPath);
+    if (validSyz && this.lastSyzygyPathApplied !== validSyz) {
+      this.setOption('syzygypath', validSyz);
+      this.lastSyzygyPathApplied = validSyz;
     }
 
     const overheadMs =
@@ -1147,6 +1158,7 @@ class PersistentUciPlayWorker {
     this.lastResolvedAppliedElo = null;
     this.lastThreadsApplied = undefined;
     this.lastHashApplied = undefined;
+    this.lastSyzygyPathApplied = null;
     this.supportedOptions.clear();
     if (this.proc) {
       const p = this.proc;
@@ -1187,6 +1199,7 @@ class PersistentUciPlayWorker {
     this.lastResolvedAppliedElo = null;
     this.lastThreadsApplied = undefined;
     this.lastHashApplied = undefined;
+    this.lastSyzygyPathApplied = null;
 
     this.initPromise = new Promise<void>((resolve, reject) => {
       const proc = spawn(targetPath, [], {
@@ -1513,8 +1526,9 @@ class PersistentHorizonWorker {
     this.setOption('hash', Math.max(16, Math.min(1024, Math.round(payload.hash ?? 128))));
     const clampedMpv = Math.max(1, Math.min(40, Math.round(payload.multiPv || 3)));
     this.setOption('multipv', clampedMpv);
-    if (payload.syzygyPath && payload.syzygyPath.trim() && fs.existsSync(payload.syzygyPath.trim())) {
-      this.setOption('syzygypath', payload.syzygyPath.trim());
+    const validHorizonSyz = resolveValidSyzygyPath(payload.syzygyPath);
+    if (validHorizonSyz) {
+      this.setOption('syzygypath', validHorizonSyz);
     }
 
     const readyOk = await this.waitForReady(7000);
@@ -2029,7 +2043,8 @@ export class UciMultiEngineManager {
     enginePath: string,
     items: BatchEvalRequestItem[],
     movetimeMs: number,
-    onProgress: (completed: number, total: number) => void
+    onProgress: (completed: number, total: number) => void,
+    syzygyPath?: string
   ): Promise<BatchEvalResultItem[]> {
     this.cancelBatchReview();
     this.batchCancelled = false;
@@ -2113,6 +2128,10 @@ export class UciMultiEngineManager {
           }
           if (options.has('uci_showwdl')) {
             proc.stdin.write(`setoption name ${options.get('uci_showwdl')} value true\n`);
+          }
+          const validBatchSyz = resolveValidSyzygyPath(syzygyPath);
+          if (validBatchSyz && options.has('syzygypath')) {
+            proc.stdin.write(`setoption name ${options.get('syzygypath')} value ${validBatchSyz}\n`);
           }
           proc.stdin.write('isready\n');
           return;

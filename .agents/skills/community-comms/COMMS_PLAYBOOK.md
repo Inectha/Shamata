@@ -5,3 +5,4 @@
 3. **Transparantie:** Benoem opgeloste bugs eerlijk en bedank testers expliciet (*"thank you for bearing with me"*).
 4. **Geen ongeverifieerde claims:** Vermeld alleen geverifieerde features, testcijfers en URL's.
 5. **Feedback-loop:** Vertaal elke community-reactie direct naar concrete tickets in `ROADMAP.md` / `pm-memory.json`.
+6. **Voertaal (Engels-first):** Alle publieke community-posts (Reddit, Lichess, GitHub Releases/Discussions) en GitHub-documenten (`README.md`, `CHANGELOG.md`, issues) zijn in het **Engels**.
