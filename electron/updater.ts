@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { execFile, spawn } from 'child_process';
+import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as https from 'https';
 import * as os from 'os';
@@ -191,6 +191,30 @@ function execPowerShell(command: string, timeoutMs = 300000): Promise<void> {
       (err, _stdout, stderr) => {
         if (err) {
           reject(new Error(stderr?.trim() || err.message));
+          return;
+        }
+        resolve();
+      }
+    );
+  });
+}
+
+function launchDetachedPowerShell(psExe: string, scriptPath: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cmdLine = `"${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`;
+    const launchPs = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${cmdLine.replace(/'/g, "''")}' } | Select-Object -ExpandProperty ReturnValue`;
+    execFile(
+      psExe,
+      ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', launchPs],
+      { windowsHide: true, timeout: 15000 },
+      (err, stdout, stderr) => {
+        if (err) {
+          reject(new Error(stderr?.trim() || err.message));
+          return;
+        }
+        const rv = (stdout || '').trim();
+        if (rv !== '0') {
+          reject(new Error(`Win32_Process.Create returned code ${rv || 'unknown'}`));
           return;
         }
         resolve();
@@ -399,25 +423,10 @@ export async function downloadAndInstallUpdate(
         'v1.0',
         'powershell.exe'
       );
-      let spawnError: Error | null = null;
-      const child = spawn(
-        'cmd.exe',
-        [
-          '/d',
-          '/s',
-          '/c',
-          `start "" /MIN "${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`,
-        ],
-        { detached: true, stdio: 'ignore', windowsHide: true }
-      );
-      child.on('error', (err) => {
-        spawnError = err;
-      });
-      child.unref();
+      await launchDetachedPowerShell(psExe, scriptPath);
 
       let confirmed = false;
       for (let i = 0; i < 120; i++) {
-        if (spawnError) throw spawnError;
         if (fs.existsSync(startedMarker)) {
           confirmed = true;
           break;
@@ -507,32 +516,11 @@ export async function downloadAndInstallUpdate(
       'v1.0',
       'powershell.exe'
     );
-    let spawnError: Error | null = null;
-    const child = spawn(
-      'cmd.exe',
-      [
-        '/d',
-        '/s',
-        '/c',
-        `start "" /MIN "${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`,
-      ],
-      {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      }
-    );
-    child.on('error', (err) => {
-      spawnError = err;
-    });
-    child.unref();
+    await launchDetachedPowerShell(psExe, scriptPath);
 
     // Wait up to 12 seconds for PowerShell updater script to confirm it started before quitting
     let confirmed = false;
     for (let i = 0; i < 120; i++) {
-      if (spawnError) {
-        throw spawnError;
-      }
       if (fs.existsSync(startedMarker)) {
         confirmed = true;
         break;

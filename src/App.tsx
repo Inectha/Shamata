@@ -96,6 +96,7 @@ import {
   queryCloudEngine,
   resolveCloudSparringMove,
 } from './core/cloudEngine';
+import { computeHumanThinkTimeMs } from './core/humanThinkTime';
 import {
   MIN_RATED_PLIES,
   computeAdaptiveTargetElo,
@@ -846,10 +847,18 @@ export const App: React.FC = () => {
   const inFlightPlayKeyRef = useRef<string | null>(null);
   const cloudPlayAbortRef = useRef<AbortController | null>(null);
   const forceCloudFallbackRef = useRef<boolean>(false);
+  const pendingThinkCommitRef = useRef<{
+    timerId: ReturnType<typeof setTimeout>;
+    flush: () => void;
+  } | null>(null);
   const isFirstMoveOfSessionRef = useRef<boolean>(false);
   const autoSavedSessionIdsRef = useRef<Set<string>>(new Set());
 
   const cancelAllPlayRequests = useCallback(() => {
+    if (pendingThinkCommitRef.current) {
+      clearTimeout(pendingThinkCommitRef.current.timerId);
+      pendingThinkCommitRef.current = null;
+    }
     forceCloudFallbackRef.current = false;
     cloudPlayAbortRef.current?.abort();
     cloudPlayAbortRef.current = null;
@@ -2268,13 +2277,14 @@ export const App: React.FC = () => {
     const movetimeMs = computeEngineMovetimeMs(playSession.enginePace, engineClockMs);
     const isNewGame = isFirstMoveOfSessionRef.current;
     isFirstMoveOfSessionRef.current = false;
+    const requestStartedAt = Date.now();
 
     setPlaySession((prev) =>
       prev && prev.sessionId === currentSessionId
         ? {
             ...prev,
             engineThinking: true,
-            thinkingStartedAt: Date.now(),
+            thinkingStartedAt: requestStartedAt,
             engineError: undefined,
           }
         : prev
@@ -2346,6 +2356,46 @@ export const App: React.FC = () => {
       });
     };
 
+    const scheduleCommitEnginePlayMove = (bestMove: string, cloudSourceNote?: string) => {
+      const elapsedMs = Math.max(0, Date.now() - requestStartedAt);
+      const { extraDelayMs } = computeHumanThinkTimeMs({
+        fen: latestFen,
+        plyCount: uciMoves.length,
+        enginePace: playSession.enginePace,
+        engineRemainingMs: engineClockMs,
+        incrementMs: incMs,
+        elapsedMs,
+        enabled: playSession.humanThinkTime !== false,
+      });
+
+      if (extraDelayMs <= 0) {
+        commitEnginePlayMove(bestMove, cloudSourceNote);
+        return;
+      }
+
+      if (pendingThinkCommitRef.current) {
+        clearTimeout(pendingThinkCommitRef.current.timerId);
+        pendingThinkCommitRef.current = null;
+      }
+
+      const flush = () => {
+        if (pendingThinkCommitRef.current) {
+          clearTimeout(pendingThinkCommitRef.current.timerId);
+          pendingThinkCommitRef.current = null;
+        }
+        if (
+          activePlaySessionIdRef.current !== currentSessionId ||
+          inFlightPlayKeyRef.current !== requestKey
+        ) {
+          return;
+        }
+        commitEnginePlayMove(bestMove, cloudSourceNote);
+      };
+
+      const timerId = setTimeout(flush, extraDelayMs);
+      pendingThinkCommitRef.current = { timerId, flush };
+    };
+
     if (cloudEng) {
       cloudPlayAbortRef.current?.abort();
       forceCloudFallbackRef.current = false;
@@ -2385,7 +2435,7 @@ export const App: React.FC = () => {
               cloudRes.usedCloudName && cloudRes.usedCloudName !== cloudEng.name
                 ? `${langRef.current === 'nl' ? 'Cloud-aanvulling' : 'Cloud relay'}: ${cloudRes.usedCloudName}`
                 : undefined;
-            commitEnginePlayMove(cloudRes.bestMove, viaNote);
+            scheduleCommitEnginePlayMove(cloudRes.bestMove, viaNote);
             return;
           }
 
@@ -2411,7 +2461,7 @@ export const App: React.FC = () => {
               return;
             }
             if (localRes.bestMove) {
-              commitEnginePlayMove(
+              scheduleCommitEnginePlayMove(
                 localRes.bestMove,
                 langRef.current === 'nl'
                   ? `Buiten cloud-cache — ${fallbackLocal.name} neemt over`
@@ -2520,7 +2570,7 @@ export const App: React.FC = () => {
               }
             : prev
         );
-        commitEnginePlayMove(res.bestMove);
+        scheduleCommitEnginePlayMove(res.bestMove);
       })
       .catch((err) => {
         failPlayMove(
@@ -4699,6 +4749,7 @@ export const App: React.FC = () => {
         lastEvalWhiteCp: 0,
         pendingCoachAlert: null,
         enginePace: cfg.enginePace,
+        humanThinkTime: cfg.humanThinkTime !== false,
         status: 'playing',
         engineThinking: false,
       });
@@ -4755,6 +4806,7 @@ export const App: React.FC = () => {
             playSession.eloMode !== 'full',
           coachSensitivity: playSession.coachSensitivity,
           enginePace: playSession.enginePace,
+          humanThinkTime: playSession.humanThinkTime !== false,
         },
         playSession.startFen
       );
@@ -4881,6 +4933,10 @@ export const App: React.FC = () => {
   }, [playSession, tree, soundEnabled]);
 
   const handleForceEngineMoveNow = useCallback(() => {
+    if (pendingThinkCommitRef.current) {
+      pendingThinkCommitRef.current.flush();
+      return;
+    }
     if (playSession?.engineKind === 'cloud' && playSession.engineThinking && cloudPlayAbortRef.current) {
       forceCloudFallbackRef.current = true;
       cloudPlayAbortRef.current.abort();

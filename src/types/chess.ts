@@ -350,6 +350,7 @@ export interface PlayConfig {
   unratedReason?: string;
   coachSensitivity?: BlunderCoachSensitivity;
   enginePace: EnginePaceId;
+  humanThinkTime?: boolean;
 }
 
 export interface PlaySession {
@@ -380,6 +381,7 @@ export interface PlaySession {
   lastEvalWhiteCp?: number | null;
   pendingCoachAlert?: PendingCoachAlert | null;
   enginePace: EnginePaceId;
+  humanThinkTime?: boolean;
   status: 'playing' | 'checkmate' | 'stalemate' | 'draw' | 'timeout' | 'resigned';
   winner?: PieceColor | 'draw';
   reason?: string;

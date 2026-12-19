@@ -148,6 +148,21 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   const [fromCurrentPos, setFromCurrentPos] = useState<boolean>(isProgressedPosition);
   const [timeId, setTimeId] = useState('10+5');
   const [enginePace, setEnginePace] = useState<EnginePaceId>('normal');
+  const [humanThinkTime, setHumanThinkTime] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('shamata_human_think_time') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const handleToggleHumanThinkTime = (next: boolean) => {
+    setHumanThinkTime(next);
+    try {
+      localStorage.setItem('shamata_human_think_time', String(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
 
   const [eloMode, setEloMode] = useState<SparringEloMode>('adaptive');
   const [adaptiveOffset, setAdaptiveOffset] = useState<AdaptiveEloOffset>(0);
@@ -316,6 +331,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
         : ratedDisallowedReason || (isNl ? 'Vrije trainingspartij' : 'Unrated training game'),
       coachSensitivity: effectiveRated ? 'off' : coachSensitivity,
       enginePace,
+      humanThinkTime,
     });
   };
 
@@ -1072,6 +1088,25 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     </select>
                   </div>
                 </div>
+
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
+                  <div className="min-w-0">
+                    <div className="text-[11.5px] font-medium text-[#D8D1C7]">
+                      {isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}
+                    </div>
+                    <div className="text-[10.5px] text-[#8E877E]">
+                      {isNl
+                        ? 'Natuurlijk tempo per spelfase & klok (voorkomt directe zetten)'
+                        : 'Natural pacing by game phase & clock (avoids instant moves)'}
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={humanThinkTime}
+                    onChange={(e) => handleToggleHumanThinkTime(e.target.checked)}
+                    className="h-4 w-4 shrink-0 accent-[#C99A5B]"
+                  />
+                </label>
 
                 <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
                   <div className="min-w-0">
