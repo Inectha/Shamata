@@ -8,7 +8,9 @@ import {
 import { CheckCircle2, Info } from 'lucide-react';
 import { computeBoardInteractionState } from './core/studioModeGuards';
 import React, {
+  Suspense,
   createContext,
+  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -16,7 +18,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { BoardSetupModal } from './components/BoardSetupModal';
+const BoardSetupModal = lazy(() =>
+  import('./components/BoardSetupModal').then((m) => ({ default: m.BoardSetupModal }))
+);
 import { ChessBoardPanel } from './components/ChessBoardPanel';
 import { EngineMatchPanel } from './components/EngineMatchPanel';
 import {
@@ -29,14 +33,24 @@ import {
   CommandPaletteModal,
   type StudioCommand,
 } from './components/CommandPaletteModal';
-import { DatabaseBrowserModal } from './components/DatabaseBrowserModal';
-import { DownloadHubModal } from './components/DownloadHubModal';
-import { EngineManagerModal } from './components/EngineManagerModal';
+const DatabaseBrowserModal = lazy(() =>
+  import('./components/DatabaseBrowserModal').then((m) => ({ default: m.DatabaseBrowserModal }))
+);
+const DownloadHubModal = lazy(() =>
+  import('./components/DownloadHubModal').then((m) => ({ default: m.DownloadHubModal }))
+);
+const EngineManagerModal = lazy(() =>
+  import('./components/EngineManagerModal').then((m) => ({ default: m.EngineManagerModal }))
+);
 import { EvalGraphPanel } from './components/EvalGraphPanel';
-import { HelpManualModal } from './components/HelpManualModal';
+const HelpManualModal = lazy(() =>
+  import('./components/HelpManualModal').then((m) => ({ default: m.HelpManualModal }))
+);
 import { UpdateModal, type UpdateInfo } from './components/UpdateModal';
 import { WelcomeModal } from './components/WelcomeModal';
-import { HorizonMinimaxModal } from './components/HorizonMinimaxModal';
+const HorizonMinimaxModal = lazy(() =>
+  import('./components/HorizonMinimaxModal').then((m) => ({ default: m.HorizonMinimaxModal }))
+);
 import {
   LichessBotPanel,
   type LichessBotSectionId,
@@ -47,22 +61,34 @@ import {
   type VariationPickerState,
 } from './components/MoveTreePanel';
 import { MultiEnginePanel } from './components/MultiEnginePanel';
-import { OpponentPrepModal } from './components/OpponentPrepModal';
-import { PlayerRatingModal } from './components/PlayerRatingModal';
+const OpponentPrepModal = lazy(() =>
+  import('./components/OpponentPrepModal').then((m) => ({ default: m.OpponentPrepModal }))
+);
+const PlayerRatingModal = lazy(() =>
+  import('./components/PlayerRatingModal').then((m) => ({ default: m.PlayerRatingModal }))
+);
 import { PlaySparPanel } from './components/PlaySparPanel';
 import { PreparationPanel } from './components/PreparationPanel';
-import { RepertoireStudioModal } from './components/RepertoireStudioModal';
+const RepertoireStudioModal = lazy(() =>
+  import('./components/RepertoireStudioModal').then((m) => ({ default: m.RepertoireStudioModal }))
+);
 import { ShamataStoryPanel } from './components/ShamataStoryPanel';
 import { ShamataStudioPanel } from './components/ShamataStudioPanel';
 import { StudioTopBar, type PanelId } from './components/StudioTopBar';
-import { BroadcastAnalysisModal } from './components/BroadcastAnalysisModal';
-import { LiveBroadcastsModal } from './components/LiveBroadcastsModal';
+const BroadcastAnalysisModal = lazy(() =>
+  import('./components/BroadcastAnalysisModal').then((m) => ({ default: m.BroadcastAnalysisModal }))
+);
+const LiveBroadcastsModal = lazy(() =>
+  import('./components/LiveBroadcastsModal').then((m) => ({ default: m.LiveBroadcastsModal }))
+);
 import {
   buildBroadcastAnalysisReport,
   type BroadcastAnalysisConfig,
   type BroadcastAnalysisReport,
 } from './core/broadcastAnalysis';
-import { ThemeStudioModal } from './components/ThemeStudioModal';
+const ThemeStudioModal = lazy(() =>
+  import('./components/ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
+);
 import {
   INITIAL_FEN,
   createNullMoveFen,
@@ -7029,6 +7055,7 @@ export const App: React.FC = () => {
   }, [showRepertoireStudioModal, handleOpenPanel]);
 
   return (
+    <Suspense fallback={null}>
     <StudioContext.Provider value={contextValue}>
       <EmbeddedDockContext.Provider
         value={{
@@ -7712,6 +7739,7 @@ export const App: React.FC = () => {
       </div>
       </EmbeddedDockContext.Provider>
     </StudioContext.Provider>
+    </Suspense>
   );
 };
 

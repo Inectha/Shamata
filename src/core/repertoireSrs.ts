@@ -89,9 +89,14 @@ export function extractRepertoireDecisionNodes(
       const cardKey = `${chapter.id}|${epd}`;
       if (!seenKeys.has(cardKey)) {
         seenKeys.add(cardKey);
-        const childNodes = node.children
+        const allChildNodes = node.children
           .map((cid) => tree.nodes[cid])
           .filter((n): n is NonNullable<typeof n> => Boolean(n && n.san));
+        const NEGATIVE_MOVE_NAGS = new Set([2, 4, 6]); // ?, ??, ?!
+        const goodChildNodes = allChildNodes.filter(
+          (n) => !(n.nags ?? []).some((nag) => NEGATIVE_MOVE_NAGS.has(nag))
+        );
+        const childNodes = goodChildNodes.length > 0 ? goodChildNodes : allChildNodes;
         if (childNodes.length > 0) {
           results.push({
             cardKey,
@@ -111,7 +116,11 @@ export function extractRepertoireDecisionNodes(
       const child = tree.nodes[cid];
       if (!child) continue;
       const moveLabel =
-        child.turnBefore === 'w' ? `${child.moveNumber}.${child.san}` : child.san;
+        child.turnBefore === 'w'
+          ? `${child.moveNumber}.${child.san}`
+          : tokens.length === 0
+            ? `${child.moveNumber}...${child.san}`
+            : child.san;
       walk(cid, [...tokens, moveLabel]);
     }
   };

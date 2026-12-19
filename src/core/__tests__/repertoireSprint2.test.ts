@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { addMoveAtNode, createEmptyGameTree } from '../gameTree';
 import {
   buildTranspositionSrsKey,
+  extractRepertoireDecisionNodes,
   filterNoveltyDeviations,
   groupChaptersByFolder,
 } from '../repertoireSrs';
@@ -45,5 +47,29 @@ describe('repertoire Sprint 2 helpers', () => {
     );
     expect(k1).toBe(k2);
     expect(k1.startsWith('tx::')).toBe(true);
+  });
+
+  it('filters negative NAG moves (?, ??, ?!) from expectedSans and formats Black custom-FEN start as N...san', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveAtNode(t0, t0.rootId, 'e2', 'e4')!;
+    const t2 = addMoveAtNode(t1, t0.rootId, 'f2', 'f3')!;
+    const f3Id = t2.currentNodeId;
+    const withNag = {
+      ...t2,
+      nodes: {
+        ...t2.nodes,
+        [f3Id]: { ...t2.nodes[f3Id], nags: [2] }, // 1. f3?
+      },
+    };
+    const cards = extractRepertoireDecisionNodes({ id: 'ch1', side: 'w' }, withNag);
+    expect(cards[0].expectedSans).toEqual(['e4']);
+
+    const blackFen = 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 15';
+    const tb0 = createEmptyGameTree(blackFen);
+    const tb1 = addMoveAtNode(tb0, tb0.rootId, 'c7', 'c5')!;
+    const tb2 = addMoveAtNode(tb1, tb1.currentNodeId, 'g1', 'f3')!;
+    const tb3 = addMoveAtNode(tb2, tb2.currentNodeId, 'd7', 'd6')!;
+    const blackCards = extractRepertoireDecisionNodes({ id: 'ch2', side: 'b' }, tb3);
+    expect(blackCards[1].pathSan).toBe('15...c5 16.Nf3');
   });
 });

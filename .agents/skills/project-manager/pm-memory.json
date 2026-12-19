@@ -44,6 +44,6 @@
   "openLeads": [
     "RepertoireStudioModal: wire minElo/minYear novelty filters and transposition SRS",
     "Design QA: expand Playwright visual regression across all 8 themes + data-custom-accent + 1280x720 EN/NL",
-    "Bundle: React.lazy + Suspense for heavy modals and App.tsx domain hooks"
+    "App.tsx: extract domain hooks (useEngineOrchestrator, useRepertoireWorkflow, usePgnFileLifecycle)"
   ]
 }
