@@ -2,6 +2,15 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.3.0] — 2026-12-19
+
+### Opening Repertoire Studio & Reliability Overhaul
+- **Persistent `userData` Storage**: Migrated Repertoire & SRS progress from `localStorage` (~5 MB cap) to atomic `userData/repertoire-state.json` via `repertoire:loadState` / `repertoire:saveState`, with one-time safe migration and `try/catch` fallbacks.
+- **No Silent Truncation**: Added `extractChapterLineSummariesWithMeta` (60 lines) and `extractNoveltyScanPositionsWithMeta` (250 unique positions) with visible truncation banners/toasts.
+- **Drill & Promotion Fixes**: Routed `handleStartRepertoireDrill` through `transitionStudioMode('drill', ...)` and preserved pawn promotions (`extractPromotionFromUci`) in `buildPrefixTreeToNode` and drill starts.
+- **Repertoire GM Workflows**: Added chapter search bar (title / ECO / move), non-destructive **Merge PGN into Chapter** (`mergePgnIntoTree` with FEN validation & `Escape` sub-form handling), and **Novelty & Deviation Scanner** `Min games` filters (`1+`, `3+`, `10+`).
+- **Dockview & Bug-Hunter Coverage**: Restored `lichessBotAccount` / `lichessBotSettings` / `lichessBotLogs` titles on custom layout restore, advanced `05-db-and-books` (`L0` → `L2`) and `09-download-hub` (`L2`) in `hunt-memory.json`, and expanded Vitest coverage to `46/46` passing tests.
+
 ## [1.2.5] — 2026-12-19
 
 ### Download Hub Overhaul & Hardening

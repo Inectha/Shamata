@@ -1178,6 +1178,67 @@ function registerIpcHandlers(): void {
     return removeHubItem(id);
   });
 
+  // Repertoire & SRS persistent userData storage (avoids localStorage ~5MB limit)
+  const getRepertoireStatePath = () => {
+    try {
+      return path.join(app.getPath('userData'), 'repertoire-state.json');
+    } catch {
+      return path.join(os.tmpdir(), 'shamata-repertoire-state.json');
+    }
+  };
+
+  ipcMain.handle('repertoire:loadState', () => {
+    try {
+      const p = getRepertoireStatePath();
+      if (!fs.existsSync(p)) return { ok: true, found: false };
+      const parsed = JSON.parse(fs.readFileSync(p, 'utf-8')) as {
+        repertoire?: unknown[];
+        srsStore?: Record<string, unknown>;
+      };
+      return {
+        ok: true,
+        found: true,
+        repertoire: Array.isArray(parsed.repertoire) ? parsed.repertoire : undefined,
+        srsStore:
+          parsed.srsStore && typeof parsed.srsStore === 'object' ? parsed.srsStore : undefined,
+      };
+    } catch (err) {
+      return { ok: false, found: false, error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+
+  ipcMain.handle(
+    'repertoire:saveState',
+    (_evt, payload: { repertoire?: unknown[]; srsStore?: Record<string, unknown> }) => {
+      try {
+        const p = getRepertoireStatePath();
+        fs.mkdirSync(path.dirname(p), { recursive: true });
+        let existing: { repertoire?: unknown[]; srsStore?: Record<string, unknown> } = {};
+        if (fs.existsSync(p)) {
+          try {
+            existing = JSON.parse(fs.readFileSync(p, 'utf-8')) as typeof existing;
+          } catch {
+            existing = {};
+          }
+        }
+        const next = {
+          repertoire: Array.isArray(payload.repertoire) ? payload.repertoire : existing.repertoire,
+          srsStore:
+            payload.srsStore && typeof payload.srsStore === 'object'
+              ? payload.srsStore
+              : existing.srsStore,
+          updatedAt: Date.now(),
+        };
+        const tmpPath = `${p}.tmp`;
+        fs.writeFileSync(tmpPath, JSON.stringify(next, null, 2), 'utf-8');
+        fs.renameSync(tmpPath, p);
+        return { ok: true };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) };
+      }
+    }
+  );
+
   ipcMain.handle('updater:getVersion', () => app.getVersion());
 
   ipcMain.handle('updater:check', async () => {

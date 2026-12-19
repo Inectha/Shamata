@@ -78,11 +78,16 @@ import {
   buildSrsDrillQueue,
   computeChapterSrsSummary,
   extractChapterLineSummaries,
+  extractChapterLineSummariesWithMeta,
   extractNoveltyScanPositions,
+  extractNoveltyScanPositionsWithMeta,
+  extractPromotionFromUci,
   extractRepertoireDecisionNodes,
+  mergePgnIntoTree,
   recordSrsReview,
   resetChapterSrsProgress,
 } from '../repertoireSrs';
+import { PolyglotBookManager } from '../../../electron/polyglotBook';
 import {
   buildOfflineTablebaseFallback,
   countPiecesInFen,
@@ -2192,5 +2197,105 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
       engines: [],
     });
     expect(lc0Status).toEqual({ installed: true, versionTag: 'v0.31.2' });
+  });
+
+  it('bewaart promoties in buildPrefixTreeToNode, detecteert stille limieten en verifieert db/book edge cases (v1.3 P1 + 05-db-and-books)', async () => {
+    // 1. Promotion preservation in SRS prefix tree
+    expect(extractPromotionFromUci('e7e8q')).toBe('queen');
+    expect(extractPromotionFromUci('a2a1n')).toBe('knight');
+    expect(extractPromotionFromUci('e2e4')).toBeUndefined();
+
+    const promoFen = 'k7/4P3/8/8/8/8/8/4K3 w - - 0 1';
+    let promoTree = createEmptyGameTree(promoFen, { Event: 'Promo Test' });
+    promoTree = addMoveToTree(promoTree, 'e7', 'e8', 'queen')!;
+    const promotedNodeId = promoTree.currentNodeId;
+    const prefix = buildPrefixTreeToNode(promoTree, promotedNodeId, 'Promo SRS');
+    const prefixCur = prefix.nodes[prefix.currentNodeId];
+    expect(prefixCur.uci).toBe('e7e8q');
+    expect(prefixCur.san).toMatch(/^e8=Q/);
+
+    // 2. Truncation metadata for line summaries & novelty scan
+    let branchTree = createEmptyGameTree(INITIAL_FEN, { Event: 'Branch' });
+    branchTree = addMoveToTree(branchTree, 'e2', 'e4')!;
+    const afterE4 = branchTree.currentNodeId;
+    branchTree = addMoveToTree(branchTree, 'e7', 'e5')!;
+    branchTree = { ...branchTree, currentNodeId: afterE4 };
+    branchTree = addMoveToTree(branchTree, 'c7', 'c5')!;
+    branchTree = { ...branchTree, currentNodeId: afterE4 };
+    branchTree = addMoveToTree(branchTree, 'e7', 'e6')!;
+
+    const lineMeta = extractChapterLineSummariesWithMeta(branchTree, 2);
+    expect(lineMeta.lines.length).toBe(2);
+    expect(lineMeta.truncated).toBe(true);
+    expect(lineMeta.totalLines).toBe(3);
+
+    const noveltyMeta = extractNoveltyScanPositionsWithMeta(branchTree, 'w', 2);
+    expect(noveltyMeta.positions.length).toBe(2);
+    expect(noveltyMeta.truncated).toBe(true);
+    expect(noveltyMeta.totalUniquePositions).toBeGreaterThan(2);
+
+    // 3. 05-db-and-books hunt: Polyglot book empty/corrupt/remove safety
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-book-hunt-'));
+    try {
+      const bm = new PolyglotBookManager(tmpDir);
+      expect(await bm.queryPosition(INITIAL_FEN)).toEqual([]);
+
+      const badBin = path.join(tmpDir, 'corrupt.bin');
+      fs.writeFileSync(badBin, Buffer.from('not-a-polyglot-book'));
+      const badRes = bm.addBook(badBin);
+      expect(badRes.ok).toBe(false);
+
+      // Valid minimal 16-byte entry (all zeros or dummy) -> remove -> query returns []
+      const dummyBin = path.join(tmpDir, 'dummy.bin');
+      fs.writeFileSync(dummyBin, Buffer.alloc(16, 0));
+      const added = bm.addBook(dummyBin);
+      expect(added.ok).toBe(true);
+      const bookId = added.book!.id;
+      bm.removeBook(bookId);
+      expect(bm.listBooks().length).toBe(0);
+      expect(await bm.queryPosition(INITIAL_FEN)).toEqual([]);
+
+      // DB cancel safety: canceling before/during import leaves sources untouched
+      const dbEngine = new PersistentDatabaseEngine(tmpDir);
+      const pgnPath = path.join(tmpDir, 'cancel.pgn');
+      fs.writeFileSync(
+        pgnPath,
+        '[Event "T"]\n[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Nc6 *\n',
+        'utf-8'
+      );
+      const p = dbEngine.importPgnFile(pgnPath);
+      dbEngine.cancelImport();
+      const res = await p;
+      // Either completed cleanly (small file) or canceled cleanly — never throws
+      expect(typeof res.ok).toBe('boolean');
+      if (res.canceled) {
+        expect(dbEngine.listSources().length).toBe(0);
+      }
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('voegt een PGN-partij niet-destructief samen in een bestaand repertoirehoofdstuk (mergePgnIntoTree)', () => {
+    const base = importPgnToTree('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *')!;
+    const extra = '1. e4 c5 2. Nf3 d6 3. d4 cxd4 *';
+    const merged = mergePgnIntoTree(base, extra);
+    expect(merged.ok).toBe(true);
+    expect(merged.addedMoves).toBe(5); // c5, Nf3, d6, d4, cxd4
+
+    const lines = extractChapterLineSummaries(merged.tree, 10);
+    expect(lines.length).toBe(2);
+    expect(lines.some((l) => l.lineText.includes('Bb5'))).toBe(true);
+    expect(lines.some((l) => l.lineText.includes('c5'))).toBe(true);
+
+    // Re-merging same line adds 0 duplicate moves
+    const remerge = mergePgnIntoTree(merged.tree, extra);
+    expect(remerge.ok).toBe(true);
+    expect(remerge.addedMoves).toBe(0);
+
+    // Mismatched FEN is rejected safely
+    const badFen = '[FEN "4k3/8/8/8/8/8/8/4K2R w K - 0 1"]\n\n1. O-O *';
+    const mismatch = mergePgnIntoTree(base, badFen);
+    expect(mismatch.ok).toBe(false);
   });
 });

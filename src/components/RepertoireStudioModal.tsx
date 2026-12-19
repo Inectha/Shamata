@@ -4,6 +4,7 @@ import {
   Check,
   FileDown,
   FolderOpen,
+  GitMerge,
   GraduationCap,
   Layers,
   Loader2,
@@ -11,6 +12,7 @@ import {
   RefreshCw,
   RotateCcw,
   Save,
+  Search,
   Shuffle,
   Sparkles,
   Trash2,
@@ -20,7 +22,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { importPgnToTree } from '../core/gameTree';
 import {
   computeChapterSrsSummary,
-  extractChapterLineSummaries,
+  extractChapterLineSummariesWithMeta,
   type SrsProgressStore,
 } from '../core/repertoireSrs';
 import type {
@@ -54,6 +56,10 @@ interface RepertoireStudioModalProps {
   onLoadDatabaseGameById: (gameId: string) => void;
   onExportPgn: (chapter: RepertoireChapter) => void;
   onExportPdf: (chapter: RepertoireChapter) => void;
+  onMergePgnIntoChapter?: (
+    chapterId: string,
+    pgnText: string
+  ) => { ok: boolean; addedMoves: number; error?: string };
 }
 
 export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
@@ -75,13 +81,19 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   onLoadDatabaseGameById,
   onExportPgn,
   onExportPdf,
+  onMergePgnIntoChapter,
 }) => {
   const isNl = lang === 'nl';
   const [sideFilter, setSideFilter] = useState<'all' | 'w' | 'b'>('all');
+  const [chapterSearch, setChapterSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string>(repertoire[0]?.id ?? '');
   const [newTitleDraft, setNewTitleDraft] = useState('');
   const [newSideDraft, setNewSideDraft] = useState<PieceColor>('w');
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showMergeForm, setShowMergeForm] = useState(false);
+  const [mergePgnDraft, setMergePgnDraft] = useState('');
+  const [mergeFeedback, setMergeFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [scanMinGames, setScanMinGames] = useState<1 | 3 | 10>(1);
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'overwrite' | 'resetSrs' | null>(null);
@@ -93,6 +105,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         e.stopPropagation();
         if (confirmAction) {
           setConfirmAction(null);
+        } else if (showMergeForm) {
+          setShowMergeForm(false);
         } else if (showCreateForm) {
           setShowCreateForm(false);
         } else {
@@ -102,7 +116,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [embedded, confirmAction, showCreateForm, onClose]);
+  }, [embedded, confirmAction, showMergeForm, showCreateForm, onClose]);
 
   const chapterDataMap = useMemo(() => {
     const map = new Map<
@@ -120,11 +134,14 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
     return map;
   }, [repertoire, srsStore]);
 
-  const visibleChapters = useMemo(
-    () =>
-      repertoire.filter((c) => (sideFilter === 'all' ? true : c.side === sideFilter)),
-    [repertoire, sideFilter]
-  );
+  const visibleChapters = useMemo(() => {
+    const q = chapterSearch.trim().toLowerCase();
+    return repertoire.filter((c) => {
+      if (sideFilter !== 'all' && c.side !== sideFilter) return false;
+      if (q && !`${c.title} ${c.eco ?? ''} ${c.pgn ?? ''}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [repertoire, sideFilter, chapterSearch]);
 
   const selectedChapter = useMemo(
     () =>
@@ -139,10 +156,14 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
     ? chapterDataMap.get(selectedChapter.id)?.parsed ?? null
     : null;
 
-  const chapterLines = useMemo(
-    () => (selectedParsedTree ? extractChapterLineSummaries(selectedParsedTree, 60) : []),
+  const chapterLinesMeta = useMemo(
+    () =>
+      selectedParsedTree
+        ? extractChapterLineSummariesWithMeta(selectedParsedTree, 60)
+        : { lines: [], truncated: false, totalLines: 0 },
     [selectedParsedTree]
   );
+  const chapterLines = chapterLinesMeta.lines;
 
   const selectedSrs = selectedChapter
     ? chapterDataMap.get(selectedChapter.id)?.srs ?? null
@@ -251,26 +272,38 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         <div className="grid min-h-0 flex-1 grid-cols-[310px_1fr]">
           {/* Left Chapter Sidebar */}
           <div className="flex flex-col border-r border-[#2C2824] bg-[#171614]">
-            <div className="flex items-center gap-1 border-b border-[#272420] p-2.5 text-[11px]">
-              {(
-                [
-                  { id: 'all' as const, label: isNl ? 'Alle' : 'All' },
-                  { id: 'w' as const, label: isNl ? 'Wit' : 'White' },
-                  { id: 'b' as const, label: isNl ? 'Zwart' : 'Black' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setSideFilter(tab.id)}
-                  className={`flex-1 rounded py-1 font-medium transition ${
-                    sideFilter === tab.id
-                      ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'bg-[#1F1D1B] text-[#9A938A] hover:text-[#ECE7DF]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+            <div className="space-y-1.5 border-b border-[#272420] p-2.5 text-[11px]">
+              <div className="flex items-center gap-1">
+                {(
+                  [
+                    { id: 'all' as const, label: isNl ? 'Alle' : 'All' },
+                    { id: 'w' as const, label: isNl ? 'Wit' : 'White' },
+                    { id: 'b' as const, label: isNl ? 'Zwart' : 'Black' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setSideFilter(tab.id)}
+                    className={`flex-1 rounded py-1 font-medium transition ${
+                      sideFilter === tab.id
+                        ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                        : 'bg-[#1F1D1B] text-[#9A938A] hover:text-[#ECE7DF]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[#8E877E]" />
+                <input
+                  type="text"
+                  value={chapterSearch}
+                  onChange={(e) => setChapterSearch(e.target.value)}
+                  placeholder={isNl ? 'Zoek titel, ECO of zet...' : 'Search title, ECO or move...'}
+                  className="w-full rounded border border-[#2C2824] bg-[#141312] py-1 pr-2 pl-6 text-[11px] text-[#ECE7DF] placeholder-[#6E6860] focus:border-[#C99A5B] focus:outline-none"
+                />
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
@@ -495,6 +528,23 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       <span>{isNl ? 'Train Alle Zijlijnen' : 'Branch Drill'}</span>
                     </button>
 
+                    {onMergePgnIntoChapter && (
+                      <button
+                        onClick={() => {
+                          setShowMergeForm((v) => !v);
+                          setMergeFeedback(null);
+                        }}
+                        className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition ${
+                          showMergeForm
+                            ? 'border-[#C99A5B] bg-[#2C2419] text-[#F2DFC2]'
+                            : 'border-[#38332E] bg-[#23211E] text-[#ECE7DF] hover:border-[#C99A5B]'
+                        }`}
+                      >
+                        <GitMerge className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <span>{isNl ? 'PGN Samenvoegen' : 'Merge PGN'}</span>
+                      </button>
+                    )}
+
                     <button
                       disabled={scanningId === selectedChapter.id}
                       onClick={async () => {
@@ -601,11 +651,88 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   </div>
                 )}
 
+                {/* Merge PGN into Chapter Panel */}
+                {showMergeForm && onMergePgnIntoChapter && (
+                  <div className="space-y-2 rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#F4EFE6]">
+                        {isNl
+                          ? `PGN samenvoegen in "${selectedChapter.title}"`
+                          : `Merge PGN into "${selectedChapter.title}"`}
+                      </span>
+                      <button
+                        onClick={() => setShowMergeForm(false)}
+                        className="rounded p-0.5 text-[#8E877E] hover:text-[#ECE7DF]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <textarea
+                      value={mergePgnDraft}
+                      onChange={(e) => setMergePgnDraft(e.target.value)}
+                      rows={4}
+                      placeholder={
+                        isNl
+                          ? 'Plak hier een PGN-partij of zijvariant (bijv. 1. e4 c5 2. Nf3 d6 3. d4)...'
+                          : 'Paste a PGN game or variation here (e.g. 1. e4 c5 2. Nf3 d6 3. d4)...'
+                      }
+                      className="w-full rounded border border-[#322E2A] bg-[#141312] p-2 font-mono text-[11px] text-[#ECE7DF] placeholder-[#6E6860] focus:border-[#C99A5B] focus:outline-none"
+                    />
+                    <div className="flex items-center justify-between gap-2">
+                      {mergeFeedback ? (
+                        <span
+                          className={`text-[11px] ${
+                            mergeFeedback.ok ? 'text-[#86C397]' : 'text-[#F4A6A1]'
+                          }`}
+                        >
+                          {mergeFeedback.text}
+                        </span>
+                      ) : (
+                        <span className="text-[10.5px] text-[#8E877E]">
+                          {isNl
+                            ? 'Bestaande zetten en commentaren blijven intact.'
+                            : 'Existing moves and comments are preserved.'}
+                        </span>
+                      )}
+                      <button
+                        disabled={!mergePgnDraft.trim()}
+                        onClick={() => {
+                          const res = onMergePgnIntoChapter(selectedChapter.id, mergePgnDraft);
+                          if (!res.ok) {
+                            setMergeFeedback({
+                              ok: false,
+                              text: res.error || (isNl ? 'Samenvoegen mislukt.' : 'Merge failed.'),
+                            });
+                            return;
+                          }
+                          setMergePgnDraft('');
+                          setMergeFeedback({
+                            ok: true,
+                            text: isNl
+                              ? `${res.addedMoves} nieuwe zetten samengevoegd.`
+                              : `Merged ${res.addedMoves} new moves.`,
+                          });
+                        }}
+                        className="rounded bg-[#C99A5B] px-3 py-1 text-xs font-semibold text-[#161514] hover:bg-[#D7AA6B] disabled:opacity-40"
+                      >
+                        {isNl ? 'Samenvoegen' : 'Merge'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Novelty Scan Results (if triggered) */}
-                {scanResult && (
+                {scanResult && (() => {
+                  const filteredDevs = scanResult.uncoveredDeviations.filter(
+                    (d) => d.games >= scanMinGames
+                  );
+                  const filteredNovs = scanResult.novelties.filter(
+                    (n) => n.parentDbGames >= scanMinGames
+                  );
+                  return (
                   <div className="rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
-                    <div className="mb-1.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-semibold text-[#E8BF84]">
+                    <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#E8BF84]">
                         <Sparkles className="h-4 w-4 text-[#C99A5B]" />
                         <span>
                           {isNl ? 'Nieuwtjes- & Database-scan' : 'Novelty & Database Scan'} (
@@ -615,30 +742,48 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           {isNl ? 'partijen' : 'games'})
                         </span>
                       </div>
-                      <button
-                        onClick={() => setScanResult(null)}
-                        className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
-                        aria-label={isNl ? 'Sluiten' : 'Close'}
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-[#8E877E]">
+                          {isNl ? 'Min. partijen:' : 'Min games:'}
+                        </span>
+                        {([1, 3, 10] as const).map((n) => (
+                          <button
+                            key={n}
+                            onClick={() => setScanMinGames(n)}
+                            className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
+                              scanMinGames === n
+                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                            }`}
+                          >
+                            {n}+
+                          </button>
+                        ))}
+                        <button
+                          onClick={() => setScanResult(null)}
+                          className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+                          aria-label={isNl ? 'Sluiten' : 'Close'}
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                    {scanResult.uncoveredDeviations.length === 0 && scanResult.novelties.length === 0 ? (
+                    {filteredDevs.length === 0 && filteredNovs.length === 0 ? (
                       <p className="mt-1 text-[11.5px] text-[#86C397]">
                         {isNl
-                          ? 'Geen ongedekte afwijkingen of nieuwtjes gevonden — je repertoire sluit volledig aan op de database.'
-                          : 'No uncovered deviations or novelties found — your repertoire matches the database cleanly.'}
+                          ? 'Geen ongedekte afwijkingen of nieuwtjes gevonden voor dit filter.'
+                          : 'No uncovered deviations or novelties match this filter.'}
                       </p>
                     ) : (
                       <div className="mt-2 space-y-2">
-                        {scanResult.uncoveredDeviations.length > 0 && (
+                        {filteredDevs.length > 0 && (
                           <div className="space-y-1">
                             <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
                               {isNl
-                                ? `Ongedekte tegenstander-afwijkingen (${scanResult.uncoveredDeviations.length})`
-                                : `Uncovered Opponent Deviations (${scanResult.uncoveredDeviations.length})`}
+                                ? `Ongedekte tegenstander-afwijkingen (${filteredDevs.length})`
+                                : `Uncovered Opponent Deviations (${filteredDevs.length})`}
                             </div>
-                            {scanResult.uncoveredDeviations.slice(0, 8).map((dev, i) => (
+                            {filteredDevs.slice(0, 8).map((dev, i) => (
                               <button
                                 key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
                                 onClick={() => {
@@ -660,14 +805,14 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             ))}
                           </div>
                         )}
-                        {scanResult.novelties.length > 0 && (
+                        {filteredNovs.length > 0 && (
                           <div className="space-y-1">
                             <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
                               {isNl
-                                ? `Potentiële Nieuwtjes (${scanResult.novelties.length})`
-                                : `Potential Novelties (${scanResult.novelties.length})`}
+                                ? `Potentiële Nieuwtjes (${filteredNovs.length})`
+                                : `Potential Novelties (${filteredNovs.length})`}
                             </div>
-                            {scanResult.novelties.slice(0, 6).map((nov, i) => (
+                            {filteredNovs.slice(0, 6).map((nov, i) => (
                               <button
                                 key={`${nov.nodeId}_${nov.repertoireMoveSan}_${i}`}
                                 onClick={() => {
@@ -690,7 +835,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       </div>
                     )}
                   </div>
-                )}
+                  );
+                })()}
 
                 {/* Complete Variation Lines List inside Chapter */}
                 <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-3.5">
@@ -712,7 +858,15 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           : 'No moves recorded in this chapter yet.'}
                       </p>
                     ) : (
-                      chapterLines.map((ln) => (
+                      <>
+                        {chapterLinesMeta.truncated && (
+                          <div className="mb-2 rounded-lg border border-[#6E5629] bg-[#2D2314] px-3 py-1.5 text-[11px] text-[#F3D291]">
+                            {isNl
+                              ? `Eerste ${chapterLines.length} van ${chapterLinesMeta.totalLines} lijnen getoond — splits grote openingen op in sub-hoofdstukken voor volledig overzicht.`
+                              : `Showing first ${chapterLines.length} of ${chapterLinesMeta.totalLines} lines — split large openings into sub-chapters for full coverage.`}
+                          </div>
+                        )}
+                        {chapterLines.map((ln) => (
                         <div
                           key={ln.lineNumber}
                           className="flex items-start justify-between gap-2 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-[#C99A5B]"
@@ -753,7 +907,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             </span>
                           </div>
                         </div>
-                      ))
+                      ))}
+                      </>
                     )}
                   </div>
                 </div>

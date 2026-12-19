@@ -959,6 +959,17 @@ export interface ShamataElectronAPI {
       }>;
     };
   }>;
+  repertoireLoadState: () => Promise<{
+    ok: boolean;
+    found: boolean;
+    error?: string;
+    repertoire?: RepertoireChapter[];
+    srsStore?: Record<string, unknown>;
+  }>;
+  repertoireSaveState: (payload: {
+    repertoire?: RepertoireChapter[];
+    srsStore?: Record<string, unknown>;
+  }) => Promise<{ ok: boolean; error?: string }>;
   onHubDownloadProgress: (
     callback: (prog: { itemId: string; label: string; percent: number; status: string }) => void
   ) => () => void;

@@ -86,6 +86,9 @@ const api = {
   hubGetStatus: () => ipcRenderer.invoke('hub:getStatus'),
   hubOpenFolder: () => ipcRenderer.invoke('hub:openFolder'),
   hubRemoveItem: (id: string) => ipcRenderer.invoke('hub:removeItem', id),
+  repertoireLoadState: () => ipcRenderer.invoke('repertoire:loadState'),
+  repertoireSaveState: (payload: { repertoire?: unknown[]; srsStore?: Record<string, unknown> }) =>
+    ipcRenderer.invoke('repertoire:saveState', payload),
   onHubDownloadProgress: (
     callback: (prog: { itemId: string; label: string; percent: number; status: string }) => void
   ) => {

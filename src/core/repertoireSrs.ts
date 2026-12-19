@@ -1,6 +1,28 @@
 import { getTurnFromFen, normalizeEpd } from './chessRules';
-import { addMoveToTree, createEmptyGameTree, getPathNodes } from './gameTree';
-import type { GameTree, PieceColor, RepertoireChapter } from '../types/chess';
+import {
+  addMoveAtNode,
+  addMoveToTree,
+  createEmptyGameTree,
+  getPathNodes,
+  importPgnToTree,
+} from './gameTree';
+import type { GameTree, PieceColor, PieceRole, RepertoireChapter } from '../types/chess';
+
+export function extractPromotionFromUci(uci?: string): PieceRole | undefined {
+  if (!uci || uci.length !== 5) return undefined;
+  switch (uci[4].toLowerCase()) {
+    case 'q':
+      return 'queen';
+    case 'r':
+      return 'rook';
+    case 'b':
+      return 'bishop';
+    case 'n':
+      return 'knight';
+    default:
+      return undefined;
+  }
+}
 
 export interface SrsCardProgress {
   cardKey: string;
@@ -101,32 +123,36 @@ export function extractRepertoireDecisionNodes(
 /**
  * Extracts all repertoire positions for the Novelty & Theory Deviation Scanner.
  */
-export function extractNoveltyScanPositions(
+export function extractNoveltyScanPositionsWithMeta(
   tree: GameTree,
   side: PieceColor,
   maxNodes = 250
-): RepertoireNoveltyScanNode[] {
+): { positions: RepertoireNoveltyScanNode[]; truncated: boolean; totalUniquePositions: number } {
   const out: RepertoireNoveltyScanNode[] = [];
   const visited = new Set<string>();
+  let truncated = false;
 
   const walk = (nodeId: string, tokens: string[]) => {
-    if (out.length >= maxNodes) return;
     const node = tree.nodes[nodeId];
     if (!node) return;
     const epd = normalizeEpd(node.fen);
     if (!visited.has(epd)) {
       visited.add(epd);
-      const childSans = node.children
-        .map((cid) => tree.nodes[cid]?.san)
-        .filter((s): s is string => Boolean(s));
-      const turn = getTurnFromFen(node.fen);
-      out.push({
-        nodeId,
-        fen: node.fen,
-        pathSan: tokens.join(' '),
-        repertoireChildSans: childSans,
-        isOpponentTurn: turn !== side,
-      });
+      if (out.length < maxNodes) {
+        const childSans = node.children
+          .map((cid) => tree.nodes[cid]?.san)
+          .filter((s): s is string => Boolean(s));
+        const turn = getTurnFromFen(node.fen);
+        out.push({
+          nodeId,
+          fen: node.fen,
+          pathSan: tokens.join(' '),
+          repertoireChildSans: childSans,
+          isOpponentTurn: turn !== side,
+        });
+      } else {
+        truncated = true;
+      }
     }
 
     for (const cid of node.children) {
@@ -139,7 +165,15 @@ export function extractNoveltyScanPositions(
   };
 
   walk(tree.rootId, []);
-  return out;
+  return { positions: out, truncated, totalUniquePositions: visited.size };
+}
+
+export function extractNoveltyScanPositions(
+  tree: GameTree,
+  side: PieceColor,
+  maxNodes = 250
+): RepertoireNoveltyScanNode[] {
+  return extractNoveltyScanPositionsWithMeta(tree, side, maxNodes).positions;
 }
 
 /**
@@ -208,24 +242,27 @@ export interface RepertoireLineSummary {
  * Extracts a clean list of root-to-leaf variation lines inside a repertoire chapter
  * so the user can inspect, jump to, or drill any mainline or sideline.
  */
-export function extractChapterLineSummaries(
+export function extractChapterLineSummariesWithMeta(
   tree: GameTree,
   maxLines = 50
-): RepertoireLineSummary[] {
+): { lines: RepertoireLineSummary[]; truncated: boolean; totalLines: number } {
   const out: RepertoireLineSummary[] = [];
+  let totalLines = 0;
 
   const walk = (nodeId: string, tokens: string[], plies: number) => {
-    if (out.length >= maxLines) return;
     const node = tree.nodes[nodeId];
     if (!node) return;
     if (node.children.length === 0) {
       if (plies > 0) {
-        out.push({
-          lineNumber: out.length + 1,
-          leafNodeId: nodeId,
-          plyCount: plies,
-          lineText: tokens.join(' '),
-        });
+        totalLines += 1;
+        if (out.length < maxLines) {
+          out.push({
+            lineNumber: out.length + 1,
+            leafNodeId: nodeId,
+            plyCount: plies,
+            lineText: tokens.join(' '),
+          });
+        }
       }
       return;
     }
@@ -239,7 +276,14 @@ export function extractChapterLineSummaries(
   };
 
   walk(tree.rootId, [], 0);
-  return out;
+  return { lines: out, truncated: totalLines > maxLines, totalLines };
+}
+
+export function extractChapterLineSummaries(
+  tree: GameTree,
+  maxLines = 50
+): RepertoireLineSummary[] {
+  return extractChapterLineSummariesWithMeta(tree, maxLines).lines;
 }
 
 /**
@@ -260,7 +304,7 @@ export function buildPrefixTreeToNode(
   for (let i = 1; i < path.length; i++) {
     const n = path[i];
     if (n.from && n.to) {
-      out = addMoveToTree(out, n.from, n.to) ?? out;
+      out = addMoveToTree(out, n.from, n.to, extractPromotionFromUci(n.uci)) ?? out;
     }
   }
   return out;
@@ -384,4 +428,79 @@ export function buildLineDrillQueue(
   }
 
   return queue;
+}
+
+/**
+ * Merges a PGN game or variation tree into an existing repertoire GameTree without overwriting
+ * existing moves, variations, or comments.
+ */
+export function mergePgnIntoTree(
+  baseTree: GameTree,
+  extraPgn: string
+): { ok: boolean; tree: GameTree; addedMoves: number; error?: string } {
+  const incoming = importPgnToTree(extraPgn);
+  if (!incoming) {
+    return {
+      ok: false,
+      tree: baseTree,
+      addedMoves: 0,
+      error: 'Invalid or empty PGN input.',
+    };
+  }
+
+  const baseRoot = baseTree.nodes[baseTree.rootId];
+  const incRoot = incoming.nodes[incoming.rootId];
+  if (!baseRoot || !incRoot) {
+    return { ok: false, tree: baseTree, addedMoves: 0, error: 'Missing tree root node.' };
+  }
+
+  if (normalizeEpd(baseRoot.fen) !== normalizeEpd(incRoot.fen)) {
+    return {
+      ok: false,
+      tree: baseTree,
+      addedMoves: 0,
+      error: 'Starting position (FEN) does not match this chapter.',
+    };
+  }
+
+  let merged: GameTree = baseTree;
+  let addedMoves = 0;
+
+  const mergeNode = (baseNodeId: string, incNodeId: string) => {
+    const incNode = incoming.nodes[incNodeId];
+    if (!incNode) return;
+
+    for (const incChildId of incNode.children) {
+      const incChild = incoming.nodes[incChildId];
+      if (!incChild || !incChild.from || !incChild.to) continue;
+
+      const curBaseNode = merged.nodes[baseNodeId];
+      if (!curBaseNode) continue;
+
+      const existingChildId = curBaseNode.children.find((cid) => {
+        const c = merged.nodes[cid];
+        return c && (c.uci === incChild.uci || c.san === incChild.san);
+      });
+
+      if (existingChildId) {
+        mergeNode(existingChildId, incChildId);
+      } else {
+        const promo = extractPromotionFromUci(incChild.uci);
+        const updated = addMoveAtNode(merged, baseNodeId, incChild.from, incChild.to, promo);
+        if (updated) {
+          merged = updated;
+          addedMoves += 1;
+          const nextChildId = updated.currentNodeId;
+          mergeNode(nextChildId, incChildId);
+        }
+      }
+    }
+  };
+
+  mergeNode(baseTree.rootId, incoming.rootId);
+  return {
+    ok: true,
+    tree: { ...merged, currentNodeId: baseTree.rootId },
+    addedMoves,
+  };
 }

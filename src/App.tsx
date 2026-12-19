@@ -148,8 +148,10 @@ import {
   buildPrefixTreeToNode,
   buildSrsDrillQueue,
   computeChapterSrsSummary,
-  extractNoveltyScanPositions,
+  extractNoveltyScanPositionsWithMeta,
+  extractPromotionFromUci,
   makeSrsCardKey,
+  mergePgnIntoTree,
   recordSrsReview,
   resetChapterSrsProgress,
   type RepertoireDecisionNode,
@@ -1237,6 +1239,50 @@ export const App: React.FC = () => {
       return {};
     }
   });
+  const repertoireHydratedRef = useRef(false);
+
+  // Hydrate or migrate Repertoire & SRS from localStorage (~5MB cap) into userData file storage
+  useEffect(() => {
+    let cancelled = false;
+    if (!window.shamata?.repertoireLoadState) {
+      repertoireHydratedRef.current = true;
+      return;
+    }
+    void window.shamata
+      .repertoireLoadState()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && res.found) {
+          if (Array.isArray(res.repertoire)) {
+            setRepertoire(res.repertoire);
+          }
+          if (res.srsStore && typeof res.srsStore === 'object') {
+            setSrsStore(res.srsStore as SrsProgressStore);
+          }
+        } else {
+          // One-time safe migration of existing localStorage state into userData
+          void window.shamata?.repertoireSaveState?.({
+            repertoire,
+            srsStore: srsStore as unknown as Record<string, unknown>,
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) repertoireHydratedRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!repertoireHydratedRef.current || !window.shamata?.repertoireSaveState) return;
+    void window.shamata.repertoireSaveState({
+      repertoire,
+      srsStore: srsStore as unknown as Record<string, unknown>,
+    });
+  }, [repertoire, srsStore]);
   const [activeDrill, setActiveDrill] = useState<ActiveDrillState | null>(null);
 
   // Play & Sparring state
@@ -2073,6 +2119,11 @@ export const App: React.FC = () => {
       for (const id of allIds) {
         api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
       }
+      api.getPanel('lichessBotAccount')?.api.setTitle('Account & Ratings');
+      api
+        .getPanel('lichessBotSettings')
+        ?.api.setTitle(langRef.current === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
+      api.getPanel('lichessBotLogs')?.api.setTitle('Log / Console');
       showToast(
         lang === 'nl' ? 'Bewaarde indeling hersteld.' : 'Saved workspace layout restored.',
         'info'
@@ -4467,7 +4518,11 @@ export const App: React.FC = () => {
       };
       setRepertoire((prev) => {
         const updated = [nextChapter, ...prev];
-        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
         return updated;
       });
       showToast(
@@ -4591,7 +4646,11 @@ export const App: React.FC = () => {
         const updated = prev.map((c) =>
           c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c
         );
-        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
         return updated;
       });
     },
@@ -4607,7 +4666,11 @@ export const App: React.FC = () => {
             ? { ...c, pgn, eco: opening?.eco ?? c.eco, updatedAt: Date.now() }
             : c
         );
-        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
         return updated;
       });
       showToast(
@@ -4647,7 +4710,11 @@ export const App: React.FC = () => {
     };
     setRepertoire((prev) => {
       const updated = [nextChapter, ...prev];
-      localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+      try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
       return updated;
     });
     showToast(
@@ -4677,10 +4744,48 @@ export const App: React.FC = () => {
     [lang, showToast]
   );
 
+  const handleMergePgnIntoChapter = useCallback(
+    (chapterId: string, pgnText: string): { ok: boolean; addedMoves: number; error?: string } => {
+      const target = repertoire.find((c) => c.id === chapterId);
+      if (!target) {
+        return { ok: false, addedMoves: 0, error: lang === 'nl' ? 'Hoofdstuk niet gevonden.' : 'Chapter not found.' };
+      }
+      const baseTree = importPgnToTree(target.pgn) ?? createEmptyGameTree();
+      const res = mergePgnIntoTree(baseTree, pgnText);
+      if (!res.ok) {
+        return { ok: false, addedMoves: 0, error: res.error };
+      }
+      const nextPgn = exportTreeToPgn(res.tree);
+      setRepertoire((prev) => {
+        const updated = prev.map((c) =>
+          c.id === chapterId ? { ...c, pgn: nextPgn } : c
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(
+        lang === 'nl'
+          ? `${res.addedMoves} nieuwe zetten samengevoegd in "${target.title}".`
+          : `Merged ${res.addedMoves} new moves into "${target.title}".`,
+        'success'
+      );
+      return { ok: true, addedMoves: res.addedMoves };
+    },
+    [lang, repertoire, showToast]
+  );
+
   const handleDeleteRepertoireChapter = useCallback((id: string) => {
     setRepertoire((prev) => {
       const updated = prev.filter((c) => c.id !== id);
-      localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+      try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
       return updated;
     });
   }, []);
@@ -4690,95 +4795,96 @@ export const App: React.FC = () => {
       const drillTree = importPgnToTree(chapter.pgn);
       if (!drillTree) return;
 
-      cancelAllPlayRequests();
-      activePlaySessionIdRef.current = null;
-      setPlaySession(null);
-      setFlipped(chapter.side === 'b');
+      transitionStudioMode('drill', () => {
+        setFlipped(chapter.side === 'b');
 
-      if (mode === 'srs') {
-        const queue = buildSrsDrillQueue(chapter, drillTree, srsStore, 'srs');
-        if (queue.length > 0) {
-          const first = queue[0];
-          setTree(
-            buildPrefixTreeToNode(drillTree, first.nodeId, `SRS Drill: ${chapter.title}`)
-          );
-          setActiveDrill({
-            chapterId: chapter.id,
-            chapterTitle: chapter.title,
-            mode: 'srs',
-            drillTree,
-            cursorNodeId: first.nodeId,
-            queue,
-            queueIndex: 0,
-            currentPathSan: first.pathSan,
-            side: chapter.side,
-            solvedMoves: 0,
-            totalPlayerMoves: queue.length,
-            feedback: 'waiting',
-            expectedHintSan: first.expectedSans.join(' / '),
-          });
-          return;
+        if (mode === 'srs') {
+          const queue = buildSrsDrillQueue(chapter, drillTree, srsStore, 'srs');
+          if (queue.length > 0) {
+            const first = queue[0];
+            setTree(
+              buildPrefixTreeToNode(drillTree, first.nodeId, `SRS Drill: ${chapter.title}`)
+            );
+            setActiveDrill({
+              chapterId: chapter.id,
+              chapterTitle: chapter.title,
+              mode: 'srs',
+              drillTree,
+              cursorNodeId: first.nodeId,
+              queue,
+              queueIndex: 0,
+              currentPathSan: first.pathSan,
+              side: chapter.side,
+              solvedMoves: 0,
+              totalPlayerMoves: queue.length,
+              feedback: 'waiting',
+              expectedHintSan: first.expectedSans.join(' / '),
+            });
+            return;
+          }
         }
-      }
 
-      const mainline = getMainlineNodes(drillTree);
-      const totalPlayerMoves = mainline.filter(
-        (n) => n.id !== drillTree.rootId && n.turnBefore === chapter.side
-      ).length;
+        const mainline = getMainlineNodes(drillTree);
+        const totalPlayerMoves = mainline.filter(
+          (n) => n.id !== drillTree.rootId && n.turnBefore === chapter.side
+        ).length;
 
-      const startFen = drillTree.nodes[drillTree.rootId].fen;
-      let boardTree = createEmptyGameTree(startFen, {
-        Event: `${mode === 'random' ? 'Branch Drill' : 'Drill'}: ${chapter.title}`,
-        White:
-          chapter.side === 'w'
-            ? lang === 'nl'
-              ? 'Jij (Wit)'
-              : 'You (White)'
-            : 'Repertoire',
-        Black:
-          chapter.side === 'b'
-            ? lang === 'nl'
-              ? 'Jij (Zwart)'
-              : 'You (Black)'
-            : 'Repertoire',
-      });
+        const startFen = drillTree.nodes[drillTree.rootId].fen;
+        let boardTree = createEmptyGameTree(startFen, {
+          Event: `${mode === 'random' ? 'Branch Drill' : 'Drill'}: ${chapter.title}`,
+          White:
+            chapter.side === 'w'
+              ? lang === 'nl'
+                ? 'Jij (Wit)'
+                : 'You (White)'
+              : 'Repertoire',
+          Black:
+            chapter.side === 'b'
+              ? lang === 'nl'
+                ? 'Jij (Zwart)'
+                : 'You (Black)'
+              : 'Repertoire',
+        });
 
-      let cursorId = drillTree.rootId;
-      const rootDrill = drillTree.nodes[cursorId];
-      const startTurn = getTurnFromFen(startFen);
+        let cursorId = drillTree.rootId;
+        const rootDrill = drillTree.nodes[cursorId];
+        const startTurn = getTurnFromFen(startFen);
 
-      if (startTurn !== chapter.side && rootDrill.children.length > 0) {
-        const oppIdx =
-          mode === 'random' && rootDrill.children.length > 1
-            ? Math.floor(Math.random() * rootDrill.children.length)
-            : 0;
-        const firstOpp = drillTree.nodes[rootDrill.children[oppIdx]];
-        if (firstOpp && firstOpp.from && firstOpp.to) {
-          boardTree = addMoveToTree(boardTree, firstOpp.from, firstOpp.to) ?? boardTree;
-          cursorId = firstOpp.id;
+        if (startTurn !== chapter.side && rootDrill.children.length > 0) {
+          const oppIdx =
+            mode === 'random' && rootDrill.children.length > 1
+              ? Math.floor(Math.random() * rootDrill.children.length)
+              : 0;
+          const firstOpp = drillTree.nodes[rootDrill.children[oppIdx]];
+          if (firstOpp && firstOpp.from && firstOpp.to) {
+            boardTree =
+              addMoveToTree(boardTree, firstOpp.from, firstOpp.to, extractPromotionFromUci(firstOpp.uci)) ??
+              boardTree;
+            cursorId = firstOpp.id;
+          }
         }
-      }
 
-      const curDrillNode = drillTree.nodes[cursorId];
-      const hintSan = curDrillNode?.children[0]
-        ? drillTree.nodes[curDrillNode.children[0]]?.san
-        : undefined;
+        const curDrillNode = drillTree.nodes[cursorId];
+        const hintSan = curDrillNode?.children[0]
+          ? drillTree.nodes[curDrillNode.children[0]]?.san
+          : undefined;
 
-      setTree(boardTree);
-      setActiveDrill({
-        chapterId: chapter.id,
-        chapterTitle: chapter.title,
-        mode: mode === 'random' ? 'random' : 'line',
-        drillTree,
-        cursorNodeId: cursorId,
-        side: chapter.side,
-        solvedMoves: 0,
-        totalPlayerMoves: Math.max(1, totalPlayerMoves),
-        feedback: 'waiting',
-        expectedHintSan: hintSan,
+        setTree(boardTree);
+        setActiveDrill({
+          chapterId: chapter.id,
+          chapterTitle: chapter.title,
+          mode: mode === 'random' ? 'random' : 'line',
+          drillTree,
+          cursorNodeId: cursorId,
+          side: chapter.side,
+          solvedMoves: 0,
+          totalPlayerMoves: Math.max(1, totalPlayerMoves),
+          feedback: 'waiting',
+          expectedHintSan: hintSan,
+        });
       });
     },
-    [lang, srsStore, cancelAllPlayRequests]
+    [lang, srsStore, transitionStudioMode]
   );
 
   const handleScanRepertoireNovelties = useCallback(
@@ -4786,12 +4892,18 @@ export const App: React.FC = () => {
       if (!window.shamata?.dbScanRepertoireNovelties) return null;
       const repTree = importPgnToTree(chapter.pgn);
       if (!repTree) return null;
-      const positions = extractNoveltyScanPositions(repTree, chapter.side);
+      const { positions, truncated, totalUniquePositions } = extractNoveltyScanPositionsWithMeta(
+        repTree,
+        chapter.side,
+        250
+      );
       const res = await window.shamata.dbScanRepertoireNovelties({ positions });
+      const truncNoteNl = truncated ? ` (eerste ${positions.length} van ${totalUniquePositions} stellingen)` : '';
+      const truncNoteEn = truncated ? ` (first ${positions.length} of ${totalUniquePositions} positions)` : '';
       showToast(
         lang === 'nl'
-          ? `Nieuwtjes-scan klaar: ${res.novelties.length} nieuwtjes, ${res.uncoveredDeviations.length} DB-afwijkingen.`
-          : `Novelty scan complete: ${res.novelties.length} novelties, ${res.uncoveredDeviations.length} DB deviations.`,
+          ? `Nieuwtjes-scan klaar: ${res.novelties.length} nieuwtjes, ${res.uncoveredDeviations.length} DB-afwijkingen${truncNoteNl}.`
+          : `Novelty scan complete: ${res.novelties.length} novelties, ${res.uncoveredDeviations.length} DB deviations${truncNoteEn}.`,
         'info'
       );
       return res;
@@ -6808,6 +6920,7 @@ export const App: React.FC = () => {
               onImportPgnChapter={() => void handleImportPgnToRepertoire()}
               onUpdateChapterMeta={handleUpdateRepertoireChapterMeta}
               onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
+              onMergePgnIntoChapter={handleMergePgnIntoChapter}
               onDeleteChapter={handleDeleteRepertoireChapter}
               onOpenChapterTreeAtNode={(chap, nodeId) => {
                 const loaded = importPgnToTree(chap.pgn);
@@ -7032,6 +7145,7 @@ export const App: React.FC = () => {
             onImportPgnChapter={() => void handleImportPgnToRepertoire()}
             onUpdateChapterMeta={handleUpdateRepertoireChapterMeta}
             onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
+            onMergePgnIntoChapter={handleMergePgnIntoChapter}
             onDeleteChapter={handleDeleteRepertoireChapter}
             onOpenChapterTreeAtNode={(chap, nodeId) => {
               const loaded = importPgnToTree(chap.pgn);
