@@ -864,6 +864,7 @@ export const App: React.FC = () => {
   const langRef = useRef<LanguageId>(lang);
   useEffect(() => {
     langRef.current = lang;
+    window.shamata?.lichessBotSetLanguage?.(lang)?.catch?.(() => {});
   }, [lang]);
 
   const [activePreset, setActivePreset] = useState<WorkspacePresetId>('analysis');
@@ -5662,7 +5663,10 @@ export const App: React.FC = () => {
 
   const handleLichessSaveToken = useCallback(async (token: string) => {
     if (!window.shamata?.lichessBotSaveToken) {
-      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+      return {
+        ok: false,
+        error: langRef.current === 'nl' ? 'Electron IPC niet beschikbaar.' : 'Electron IPC unavailable.',
+      };
     }
     const res = await window.shamata.lichessBotSaveToken(token);
     const snap = await window.shamata.lichessBotGetSnapshot();
@@ -5683,7 +5687,10 @@ export const App: React.FC = () => {
 
   const handleLichessUpgradeAccount = useCallback(async () => {
     if (!window.shamata?.lichessBotUpgradeAccount) {
-      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+      return {
+        ok: false,
+        error: langRef.current === 'nl' ? 'Electron IPC niet beschikbaar.' : 'Electron IPC unavailable.',
+      };
     }
     const res = await window.shamata.lichessBotUpgradeAccount();
     const snap = await window.shamata.lichessBotGetSnapshot();
@@ -5698,7 +5705,10 @@ export const App: React.FC = () => {
 
   const handleLichessConnect = useCallback(async () => {
     if (!window.shamata?.lichessBotConnect) {
-      return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+      return {
+        ok: false,
+        error: langRef.current === 'nl' ? 'Electron IPC niet beschikbaar.' : 'Electron IPC unavailable.',
+      };
     }
     return window.shamata.lichessBotConnect();
   }, []);
@@ -5729,7 +5739,10 @@ export const App: React.FC = () => {
       color: 'random' | 'white' | 'black';
     }) => {
       if (!window.shamata?.lichessBotCreateChallenge) {
-        return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+        return {
+          ok: false,
+          error: langRef.current === 'nl' ? 'Electron IPC niet beschikbaar.' : 'Electron IPC unavailable.',
+        };
       }
       return window.shamata.lichessBotCreateChallenge(payload);
     },
@@ -5744,7 +5757,10 @@ export const App: React.FC = () => {
       color: 'random' | 'white' | 'black';
     }) => {
       if (!window.shamata?.lichessBotChallengeAi) {
-        return { ok: false, error: 'Electron IPC niet beschikbaar.' };
+        return {
+          ok: false,
+          error: langRef.current === 'nl' ? 'Electron IPC niet beschikbaar.' : 'Electron IPC unavailable.',
+        };
       }
       return window.shamata.lichessBotChallengeAi(payload);
     },

@@ -1232,6 +1232,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle('lichessBot:clearLogs', () => {
     return getOrCreateLichessBotService().clearLogs();
   });
+
+  ipcMain.handle('lichessBot:setLanguage', (_evt, lang: string) => {
+    return getOrCreateLichessBotService().setLanguage(lang === 'nl' ? 'nl' : 'en');
+  });
 }
 
 const initialPgnArg = extractPgnPathFromArgv(process.argv.slice(app.isPackaged ? 1 : 2));

@@ -130,6 +130,7 @@ const api = {
     ipcRenderer.invoke('lichessBot:abortOrResign', gameId),
   lichessBotSendChat: (payload: unknown) => ipcRenderer.invoke('lichessBot:sendChat', payload),
   lichessBotClearLogs: () => ipcRenderer.invoke('lichessBot:clearLogs'),
+  lichessBotSetLanguage: (lang: string) => ipcRenderer.invoke('lichessBot:setLanguage', lang),
   onLichessBotUpdate: (callback: (snapshot: unknown) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, snapshot: unknown) => callback(snapshot);
     ipcRenderer.on('lichessBot:update', handler);

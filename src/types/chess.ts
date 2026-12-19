@@ -1043,5 +1043,6 @@ export interface ShamataElectronAPI {
     room?: 'player' | 'spectator';
   }) => Promise<{ ok: boolean; error?: string }>;
   lichessBotClearLogs: () => Promise<LichessBotSnapshot>;
+  lichessBotSetLanguage?: (lang: LanguageId) => Promise<LichessBotSnapshot>;
   onLichessBotUpdate: (callback: (snapshot: LichessBotSnapshot) => void) => () => void;
 }

@@ -326,8 +326,8 @@ function createDefaultConfig(defaultEnginePath: string): LichessBotConfig {
     autoMatchClock: '180+2',
     autoMatchRated: false,
     autoMatchRatingDelta: 250,
-    greetingChat: 'Hallo! Succes en veel plezier — aangedreven door Shamata Chess Studio.',
-    goodbyeChat: 'Bedankt voor de partij!',
+    greetingChat: 'Hello! Good luck and have fun — powered by Shamata Chess Studio.',
+    goodbyeChat: 'Thanks for the game!',
     autoResignCp: null,
     autoResignPlies: 5,
     autoDrawOfferCp: null,
@@ -340,8 +340,10 @@ function evaluateChallengeFilter(
   config: LichessBotConfig,
   activeGamesCount: number,
   pauseNewChallenges: boolean,
-  recentOpponentCounts: Record<string, number>
+  recentOpponentCounts: Record<string, number>,
+  lang: 'en' | 'nl' = 'en'
 ): { accept: boolean; declineReason?: LichessDeclineReason; explanation: string } {
+  const isNl = lang === 'nl';
   const challengerLower = (challenge.challengerName || '').trim().toLowerCase();
   const whitelistSet = new Set(
     (config.whitelist || []).map((u) => u.trim().toLowerCase()).filter(Boolean)
@@ -354,21 +356,27 @@ function evaluateChallengeFilter(
     return {
       accept: false,
       declineReason: 'generic',
-      explanation: `Uitdager '${challenge.challengerName}' staat op de blokkeerlijst.`,
+      explanation: isNl
+        ? `Uitdager '${challenge.challengerName}' staat op de blokkeerlijst.`
+        : `Challenger '${challenge.challengerName}' is on the blacklist.`,
     };
   }
   if (pauseNewChallenges) {
     return {
       accept: false,
       declineReason: 'later',
-      explanation: 'Bot accepteert tijdelijk geen nieuwe uitdagingen.',
+      explanation: isNl
+        ? 'Bot accepteert tijdelijk geen nieuwe uitdagingen.'
+        : 'Bot is temporarily not accepting new challenges.',
     };
   }
   if (activeGamesCount >= Math.max(1, config.maxConcurrentGames)) {
     return {
       accept: false,
       declineReason: 'later',
-      explanation: `Max gelijktijdige partijen bereikt (${activeGamesCount}/${config.maxConcurrentGames}).`,
+      explanation: isNl
+        ? `Max gelijktijdige partijen bereikt (${activeGamesCount}/${config.maxConcurrentGames}).`
+        : `Max concurrent games reached (${activeGamesCount}/${config.maxConcurrentGames}).`,
     };
   }
 
@@ -382,7 +390,9 @@ function evaluateChallengeFilter(
     return {
       accept: false,
       declineReason: 'later',
-      explanation: `Uurlimiet per tegenstander bereikt (${config.maxGamesPerOpponentPerHour}/uur).`,
+      explanation: isNl
+        ? `Uurlimiet per tegenstander bereikt (${config.maxGamesPerOpponentPerHour}/uur).`
+        : `Hourly limit per opponent reached (${config.maxGamesPerOpponentPerHour}/hour).`,
     };
   }
 
@@ -391,7 +401,9 @@ function evaluateChallengeFilter(
     return {
       accept: false,
       declineReason: config.allowChess960 ? 'variant' : 'standard',
-      explanation: `Variant '${challenge.variantKey}' is uitgeschakeld.`,
+      explanation: isNl
+        ? `Variant '${challenge.variantKey}' is uitgeschakeld.`
+        : `Variant '${challenge.variantKey}' is disabled.`,
     };
   }
 
@@ -399,14 +411,18 @@ function evaluateChallengeFilter(
     return {
       accept: false,
       declineReason: 'noBot',
-      explanation: 'Bot-tegenstanders zijn uitgeschakeld.',
+      explanation: isNl
+        ? 'Bot-tegenstanders zijn uitgeschakeld.'
+        : 'Bot opponents are disabled.',
     };
   }
   if (!challenge.isChallengerBot && !config.allowHumans && !isWhitelisted) {
     return {
       accept: false,
       declineReason: 'onlyBot',
-      explanation: 'Alleen bot-tegenstanders toegestaan.',
+      explanation: isNl
+        ? 'Alleen bot-tegenstanders toegestaan.'
+        : 'Only bot opponents allowed.',
     };
   }
 
@@ -414,14 +430,18 @@ function evaluateChallengeFilter(
     return {
       accept: false,
       declineReason: 'rated',
-      explanation: 'Alleen Rated uitdagingen toegestaan.',
+      explanation: isNl
+        ? 'Alleen Rated uitdagingen toegestaan.'
+        : 'Only Rated challenges allowed.',
     };
   }
   if (config.ratedMode === 'casual' && challenge.rated) {
     return {
       accept: false,
       declineReason: 'casual',
-      explanation: 'Alleen Casual uitdagingen toegestaan.',
+      explanation: isNl
+        ? 'Alleen Casual uitdagingen toegestaan.'
+        : 'Only Casual challenges allowed.',
     };
   }
 
@@ -437,7 +457,9 @@ function evaluateChallengeFilter(
       return {
         accept: false,
         declineReason: reason,
-        explanation: `Tijdcontrole '${challenge.speed}' staat uit.`,
+        explanation: isNl
+          ? `Tijdcontrole '${challenge.speed}' staat uit.`
+          : `Time control '${challenge.speed}' is disabled.`,
       };
     }
 
@@ -446,14 +468,18 @@ function evaluateChallengeFilter(
         return {
           accept: false,
           declineReason: 'tooFast',
-          explanation: `Starttijd (${challenge.initialSec}s) < minimum (${config.minInitialSec}s).`,
+          explanation: isNl
+            ? `Starttijd (${challenge.initialSec}s) < minimum (${config.minInitialSec}s).`
+            : `Initial time (${challenge.initialSec}s) < minimum (${config.minInitialSec}s).`,
         };
       }
       if (challenge.initialSec > config.maxInitialSec) {
         return {
           accept: false,
           declineReason: 'tooSlow',
-          explanation: `Starttijd (${challenge.initialSec}s) > maximum (${config.maxInitialSec}s).`,
+          explanation: isNl
+            ? `Starttijd (${challenge.initialSec}s) > maximum (${config.maxInitialSec}s).`
+            : `Initial time (${challenge.initialSec}s) > maximum (${config.maxInitialSec}s).`,
         };
       }
     }
@@ -466,7 +492,9 @@ function evaluateChallengeFilter(
         return {
           accept: false,
           declineReason: 'timeControl',
-          explanation: `Increment (${challenge.incrementSec}s) buiten bereik.`,
+          explanation: isNl
+            ? `Increment (${challenge.incrementSec}s) buiten bereik.`
+            : `Increment (${challenge.incrementSec}s) out of range.`,
         };
       }
     }
@@ -479,7 +507,9 @@ function evaluateChallengeFilter(
         return {
           accept: false,
           declineReason: 'generic',
-          explanation: `Rating (${challenge.challengerRating}) buiten [${config.minOpponentRating}–${config.maxOpponentRating}].`,
+          explanation: isNl
+            ? `Rating (${challenge.challengerRating}) buiten [${config.minOpponentRating}–${config.maxOpponentRating}].`
+            : `Rating (${challenge.challengerRating}) outside [${config.minOpponentRating}–${config.maxOpponentRating}].`,
         };
       }
     }
@@ -488,8 +518,12 @@ function evaluateChallengeFilter(
   return {
     accept: true,
     explanation: isWhitelisted
-      ? 'Whitelisted speler — geaccepteerd.'
-      : 'Voldoet aan alle bot-filters.',
+      ? isNl
+        ? 'Whitelisted speler — geaccepteerd.'
+        : 'Whitelisted player — accepted.'
+      : isNl
+        ? 'Voldoet aan alle bot-filters.'
+        : 'Meets all bot filters.',
   };
 }
 
@@ -532,6 +566,16 @@ export class LichessBotService {
   private opponentFinishTimestamps: Array<{ opponentLower: string; ts: number }> = [];
   private logs: LichessBotLogEntry[] = [];
   private logSeq = 1;
+  private lang: 'en' | 'nl' = 'en';
+
+  private tr(en: string, nl: string): string {
+    return this.lang === 'nl' ? nl : en;
+  }
+
+  public setLanguage(lang: string): LichessBotSnapshot {
+    this.lang = lang === 'nl' ? 'nl' : 'en';
+    return this.getSnapshot();
+  }
 
   constructor(opts: {
     defaultEnginePath: string;
@@ -588,7 +632,7 @@ export class LichessBotService {
   }> {
     const token = (rawToken || '').trim();
     if (!token || token.length < 10) {
-      return { ok: false, error: 'Ongeldig Lichess API-token.' };
+      return { ok: false, error: this.tr('Invalid Lichess API token.', 'Ongeldig Lichess API-token.') };
     }
 
     this.memoryToken = token;
@@ -597,12 +641,14 @@ export class LichessBotService {
         const encrypted = safeStorage.encryptString(token);
         fs.writeFileSync(this.tokenFilePath, encrypted);
       } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
         this.addLog(
           'warn',
           'auth',
-          `Token kon niet versleuteld op schijf worden opgeslagen (alleen sessie-geheugen): ${
-            err instanceof Error ? err.message : String(err)
-          }`
+          this.tr(
+            `Could not store token encrypted on disk (session memory only): ${detail}`,
+            `Token kon niet versleuteld op schijf worden opgeslagen (alleen sessie-geheugen): ${detail}`
+          )
         );
       }
     }
@@ -625,7 +671,11 @@ export class LichessBotService {
       // ignore
     }
     this.savePersistedState();
-    this.addLog('info', 'auth', 'Lichess API-token veilig gewist.');
+    this.addLog(
+      'info',
+      'auth',
+      this.tr('Lichess API token securely cleared.', 'Lichess API-token veilig gewist.')
+    );
     this.broadcast();
     return this.getSnapshot();
   }
@@ -656,8 +706,11 @@ export class LichessBotService {
       'info',
       'challenge',
       this.pauseNewChallenges
-        ? 'Nieuwe uitdagingen gepauzeerd (lopende partijen worden uitgespeeld).'
-        : 'Uitdagingen weer hervat.'
+        ? this.tr(
+            'New challenges paused (active games will finish).',
+            'Nieuwe uitdagingen gepauzeerd (lopende partijen worden uitgespeeld).'
+          )
+        : this.tr('Challenges resumed.', 'Uitdagingen weer hervat.')
     );
     this.syncAutoMatchTimer();
     this.broadcast();
@@ -677,7 +730,7 @@ export class LichessBotService {
   }> {
     const token = this.getDecryptedToken();
     if (!token) {
-      return { ok: false, error: 'Geen Lichess API-token ingesteld.' };
+      return { ok: false, error: this.tr('No Lichess API token configured.', 'Geen Lichess API-token ingesteld.') };
     }
 
     try {
@@ -692,8 +745,14 @@ export class LichessBotService {
       if (!res.ok) {
         const msg =
           res.status === 401
-            ? 'Ongeldig of ingetrokken Lichess API-token (HTTP 401).'
-            : `Lichess account-controle mislukt (HTTP ${res.status}).`;
+            ? this.tr(
+                'Invalid or revoked Lichess API token (HTTP 401).',
+                'Ongeldig of ingetrokken Lichess API-token (HTTP 401).'
+              )
+            : this.tr(
+                `Lichess account verification failed (HTTP ${res.status}).`,
+                `Lichess account-controle mislukt (HTTP ${res.status}).`
+              );
         this.lastError = msg;
         this.addLog('error', 'auth', msg);
         this.broadcast();
@@ -750,16 +809,23 @@ export class LichessBotService {
       this.addLog(
         'info',
         'auth',
-        `Verbonden met Lichess-account @${account.username} (${
-          account.isBotAccount ? 'BOT-account geverifieerd' : 'Standaard account — nog geen BOT'
-        }).`
+        this.tr(
+          `Connected to Lichess account @${account.username} (${
+            account.isBotAccount ? 'BOT account verified' : 'Standard account — not yet a BOT'
+          }).`,
+          `Verbonden met Lichess-account @${account.username} (${
+            account.isBotAccount ? 'BOT-account geverifieerd' : 'Standaard account — nog geen BOT'
+          }).`
+        )
       );
       this.broadcast();
       return { ok: true, account };
     } catch (err) {
-      const msg = `Netwerkfout bij verbinden met Lichess: ${
-        err instanceof Error ? err.message : String(err)
-      }`;
+      const detail = err instanceof Error ? err.message : String(err);
+      const msg = this.tr(
+        `Network error connecting to Lichess: ${detail}`,
+        `Netwerkfout bij verbinden met Lichess: ${detail}`
+      );
       this.lastError = msg;
       this.addLog('error', 'auth', msg);
       this.broadcast();
@@ -773,7 +839,9 @@ export class LichessBotService {
     account?: LichessAccountInfo | null;
   }> {
     const token = this.getDecryptedToken();
-    if (!token) return { ok: false, error: 'Geen Lichess API-token ingesteld.' };
+    if (!token) {
+      return { ok: false, error: this.tr('No Lichess API token configured.', 'Geen Lichess API-token ingesteld.') };
+    }
 
     try {
       const res = await fetch(`${LICHESS_BASE}/api/bot/account/upgrade`, {
@@ -785,15 +853,27 @@ export class LichessBotService {
       });
       if (!res.ok) {
         const errBody = await res.text().catch(() => '');
-        const msg = `BOT-upgrade geweigerd door Lichess (HTTP ${res.status}): ${
-          errBody || 'Account heeft mogelijk al gespeelde partijen of mist bot:play scope.'
-        }`;
+        const msg = this.tr(
+          `BOT upgrade rejected by Lichess (HTTP ${res.status}): ${
+            errBody || 'Account may already have played games or is missing the bot:play scope.'
+          }`,
+          `BOT-upgrade geweigerd door Lichess (HTTP ${res.status}): ${
+            errBody || 'Account heeft mogelijk al gespeelde partijen of mist bot:play scope.'
+          }`
+        );
         this.lastError = msg;
         this.addLog('error', 'auth', msg);
         this.broadcast();
         return { ok: false, error: msg };
       }
-      this.addLog('info', 'auth', 'Account succesvol opgewaardeerd naar officieel Lichess BOT-account!');
+      this.addLog(
+        'info',
+        'auth',
+        this.tr(
+          'Account successfully upgraded to official Lichess BOT account!',
+          'Account succesvol opgewaardeerd naar officieel Lichess BOT-account!'
+        )
+      );
       return this.verifyAccount();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -807,7 +887,10 @@ export class LichessBotService {
   public async connect(): Promise<{ ok: boolean; error?: string }> {
     const token = this.getDecryptedToken();
     if (!token) {
-      const msg = 'Sla eerst een geldig Lichess API-token (met bot:play scope) op.';
+      const msg = this.tr(
+        'Please save a valid Lichess API token (with bot:play scope) first.',
+        'Sla eerst een geldig Lichess API-token (met bot:play scope) op.'
+      );
       this.lastError = msg;
       this.broadcast();
       return { ok: false, error: msg };
@@ -817,7 +900,10 @@ export class LichessBotService {
       if (this.defaultEnginePath && fs.existsSync(this.defaultEnginePath)) {
         this.config.enginePath = this.defaultEnginePath;
       } else {
-        const msg = 'Geselecteerde lokale UCI-engine niet gevonden op schijf.';
+        const msg = this.tr(
+          'Selected local UCI engine not found on disk.',
+          'Geselecteerde lokale UCI-engine niet gevonden op schijf.'
+        );
         this.lastError = msg;
         this.addLog('error', 'engine', msg);
         this.broadcast();
@@ -831,7 +917,10 @@ export class LichessBotService {
     }
 
     if (this.account && !this.account.isBotAccount) {
-      const msg = `Account @${this.account.username} heeft nog geen BOT-titel. Gebruik een nieuw account zonder gespeelde partijen en klik op "Upgrade naar BOT".`;
+      const msg = this.tr(
+        `Account @${this.account.username} does not have a BOT title yet. Use a fresh account with no played games and click "Upgrade to BOT".`,
+        `Account @${this.account.username} heeft nog geen BOT-titel. Gebruik een nieuw account zonder gespeelde partijen en klik op "Upgrade naar BOT".`
+      );
       this.lastError = msg;
       this.connectionStatus = 'error';
       this.addLog('error', 'auth', msg);
@@ -875,7 +964,14 @@ export class LichessBotService {
     this.activeGames.clear();
     this.pendingChallenges.clear();
     this.connectionStatus = 'disconnected';
-    this.addLog('info', 'stream', 'Lichess Bot offline gezet en engine-workers vrijgegeven.');
+    this.addLog(
+      'info',
+      'stream',
+      this.tr(
+        'Lichess Bot set offline and engine workers released.',
+        'Lichess Bot offline gezet en engine-workers vrijgegeven.'
+      )
+    );
     this.broadcast();
     return this.getSnapshot();
   }
@@ -996,7 +1092,10 @@ export class LichessBotService {
         this.addLog(
           'info',
           'challenge',
-          `Auto-Match: geen geschikte online bot gevonden binnen ±${delta} Elo (${speedKey}).`
+          this.tr(
+            `Auto-Match: no suitable online bot found within ±${delta} Elo (${speedKey}).`,
+            `Auto-Match: geen geschikte online bot gevonden binnen ±${delta} Elo (${speedKey}).`
+          )
         );
         return;
       }
@@ -1005,7 +1104,10 @@ export class LichessBotService {
       this.addLog(
         'info',
         'challenge',
-        `Auto-Match: daagt online bot @${pick.username}${pick.rating ? ` (${pick.rating})` : ''} uit (${clockStr}, ${this.config.autoMatchRated ? 'Rated' : 'Casual'}).`
+        this.tr(
+          `Auto-Match: challenging online bot @${pick.username}${pick.rating ? ` (${pick.rating})` : ''} (${clockStr}, ${this.config.autoMatchRated ? 'Rated' : 'Casual'}).`,
+          `Auto-Match: daagt online bot @${pick.username}${pick.rating ? ` (${pick.rating})` : ''} uit (${clockStr}, ${this.config.autoMatchRated ? 'Rated' : 'Casual'}).`
+        )
       );
       await this.createOutgoingChallenge({
         username: pick.username,
@@ -1027,7 +1129,7 @@ export class LichessBotService {
     reason: LichessDeclineReason = 'generic'
   ): Promise<{ ok: boolean; error?: string }> {
     const token = this.getDecryptedToken();
-    if (!token) return { ok: false, error: 'Geen token.' };
+    if (!token) return { ok: false, error: this.tr('No token.', 'Geen token.') };
 
     try {
       const url = accept
@@ -1053,8 +1155,11 @@ export class LichessBotService {
         'info',
         'challenge',
         accept
-          ? `Uitdaging ${challengeId} geaccepteerd.`
-          : `Uitdaging ${challengeId} geweigerd (${reason}).`
+          ? this.tr(`Challenge ${challengeId} accepted.`, `Uitdaging ${challengeId} geaccepteerd.`)
+          : this.tr(
+              `Challenge ${challengeId} declined (${reason}).`,
+              `Uitdaging ${challengeId} geweigerd (${reason}).`
+            )
       );
       this.broadcast();
       return { ok: true };
@@ -1071,9 +1176,9 @@ export class LichessBotService {
     color: 'random' | 'white' | 'black';
   }): Promise<{ ok: boolean; error?: string }> {
     const token = this.getDecryptedToken();
-    if (!token) return { ok: false, error: 'Geen Lichess API-token ingesteld.' };
+    if (!token) return { ok: false, error: this.tr('No Lichess API token configured.', 'Geen Lichess API-token ingesteld.') };
     const target = (payload.username || '').trim();
-    if (!target) return { ok: false, error: 'Vul een Lichess gebruikersnaam in.' };
+    if (!target) return { ok: false, error: this.tr('Enter a Lichess username.', 'Vul een Lichess gebruikersnaam in.') };
 
     try {
       const form = new URLSearchParams({
@@ -1097,7 +1202,10 @@ export class LichessBotService {
       );
       if (!res.ok) {
         const txt = await res.text().catch(() => '');
-        const msg = `Uitdagen van @${target} mislukt (HTTP ${res.status}): ${txt}`;
+        const msg = this.tr(
+          `Failed to challenge @${target} (HTTP ${res.status}): ${txt}`,
+          `Uitdagen van @${target} mislukt (HTTP ${res.status}): ${txt}`
+        );
         this.addLog('warn', 'challenge', msg);
         this.broadcast();
         return { ok: false, error: msg };
@@ -1105,9 +1213,14 @@ export class LichessBotService {
       this.addLog(
         'info',
         'challenge',
-        `Uitdaging verstuurd naar @${target} (${payload.clockLimitSec / 60}+${payload.clockIncrementSec}, ${
-          payload.rated ? 'Rated' : 'Casual'
-        }).`
+        this.tr(
+          `Challenge sent to @${target} (${payload.clockLimitSec / 60}+${payload.clockIncrementSec}, ${
+            payload.rated ? 'Rated' : 'Casual'
+          }).`,
+          `Uitdaging verstuurd naar @${target} (${payload.clockLimitSec / 60}+${payload.clockIncrementSec}, ${
+            payload.rated ? 'Rated' : 'Casual'
+          }).`
+        )
       );
       this.broadcast();
       return { ok: true };
@@ -1145,12 +1258,22 @@ export class LichessBotService {
       });
       if (!res.ok) {
         const txt = await res.text().catch(() => '');
-        const msg = `Testpartij tegen Lichess AI mislukt (HTTP ${res.status}): ${txt}`;
+        const msg = this.tr(
+          `Test game against Lichess AI failed (HTTP ${res.status}): ${txt}`,
+          `Testpartij tegen Lichess AI mislukt (HTTP ${res.status}): ${txt}`
+        );
         this.addLog('warn', 'challenge', msg);
         this.broadcast();
         return { ok: false, error: msg };
       }
-      this.addLog('info', 'challenge', `Testpartij gestart tegen Lichess Stockfish Level ${lvl}.`);
+      this.addLog(
+        'info',
+        'challenge',
+        this.tr(
+          `Test game started against Lichess Stockfish Level ${lvl}.`,
+          `Testpartij gestart tegen Lichess Stockfish Level ${lvl}.`
+        )
+      );
       this.broadcast();
       return { ok: true };
     } catch (err) {
@@ -1160,7 +1283,7 @@ export class LichessBotService {
 
   public async abortOrResignGame(gameId: string): Promise<{ ok: boolean; error?: string }> {
     const token = this.getDecryptedToken();
-    if (!token) return { ok: false, error: 'Geen token.' };
+    if (!token) return { ok: false, error: this.tr('No token.', 'Geen token.') };
     const active = this.activeGames.get(gameId);
     const action = active && active.state.uciMoves.length < 2 ? 'abort' : 'resign';
 
@@ -1184,7 +1307,14 @@ export class LichessBotService {
           return { ok: false, error: `HTTP ${fallback.status}` };
         }
       }
-      this.addLog('warn', 'game', `Partij ${gameId} handmatig beëindigd (${action}).`);
+      this.addLog(
+        'warn',
+        'game',
+        this.tr(
+          `Game ${gameId} manually ended (${action}).`,
+          `Partij ${gameId} handmatig beëindigd (${action}).`
+        )
+      );
       this.broadcast();
       return { ok: true };
     } catch (err) {
@@ -1199,7 +1329,9 @@ export class LichessBotService {
   ): Promise<{ ok: boolean; error?: string }> {
     const token = this.getDecryptedToken();
     const clean = (text || '').trim().slice(0, 140);
-    if (!token || !clean) return { ok: false, error: 'Leeg bericht of geen token.' };
+    if (!token || !clean) {
+      return { ok: false, error: this.tr('Empty message or no token.', 'Leeg bericht of geen token.') };
+    }
 
     try {
       const form = new URLSearchParams({ room, text: clean });
@@ -1241,7 +1373,12 @@ export class LichessBotService {
       });
 
       if (!res.ok || !res.body) {
-        throw new Error(`Event-stream geweigerd (HTTP ${res.status}).`);
+        throw new Error(
+          this.tr(
+            `Event stream rejected (HTTP ${res.status}).`,
+            `Event-stream geweigerd (HTTP ${res.status}).`
+          )
+        );
       }
 
       this.reconnectAttempts = 0;
@@ -1256,7 +1393,9 @@ export class LichessBotService {
       });
 
       if (this.desiredOnline && !ac.signal.aborted) {
-        this.scheduleReconnect('Event-stream gesloten door server.');
+        this.scheduleReconnect(
+          this.tr('Event stream closed by server.', 'Event-stream gesloten door server.')
+        );
       }
     } catch (err) {
       if (ac.signal.aborted || !this.desiredOnline) return;
@@ -1274,7 +1413,10 @@ export class LichessBotService {
     this.addLog(
       'warn',
       'stream',
-      `${reason} Herverbinden over ${delaySec}s (poging ${this.reconnectAttempts})...`
+      this.tr(
+        `${reason} Reconnecting in ${delaySec}s (attempt ${this.reconnectAttempts})...`,
+        `${reason} Herverbinden over ${delaySec}s (poging ${this.reconnectAttempts})...`
+      )
     );
     this.broadcast();
 
@@ -1335,7 +1477,8 @@ export class LichessBotService {
         this.config,
         this.activeGames.size,
         this.pauseNewChallenges,
-        this.getRecentOpponentCountsLastHour()
+        this.getRecentOpponentCountsLastHour(),
+        this.lang
       );
       item.filterVerdict = verdict;
 
@@ -1362,7 +1505,10 @@ export class LichessBotService {
         this.addLog(
           'info',
           'challenge',
-          `Nieuwe uitdaging in wachtrij van @${item.challengerName} (${verdict.explanation})`
+          this.tr(
+            `New queued challenge from @${item.challengerName} (${verdict.explanation})`,
+            `Nieuwe uitdaging in wachtrij van @${item.challengerName} (${verdict.explanation})`
+          )
         );
         this.broadcast();
       }
@@ -1373,7 +1519,14 @@ export class LichessBotService {
       const ch = (evt.challenge || {}) as Record<string, unknown>;
       const id = String(ch.id || '');
       if (id && this.pendingChallenges.delete(id)) {
-        this.addLog('info', 'challenge', `Uitdaging ${id} geannuleerd/geweigerd.`);
+        this.addLog(
+          'info',
+          'challenge',
+          this.tr(
+            `Challenge ${id} canceled/declined.`,
+            `Uitdaging ${id} geannuleerd/geweigerd.`
+          )
+        );
         this.broadcast();
       }
       return;
@@ -1454,7 +1607,10 @@ export class LichessBotService {
     this.addLog(
       'game',
       'game',
-      `Partij ${gameId} gestart als ${botColor === 'w' ? 'Wit' : 'Zwart'} tegen @${initialState.opponentName}.`
+      this.tr(
+        `Game ${gameId} started as ${botColor === 'w' ? 'White' : 'Black'} vs @${initialState.opponentName}.`,
+        `Partij ${gameId} gestart als ${botColor === 'w' ? 'Wit' : 'Zwart'} tegen @${initialState.opponentName}.`
+      )
     );
     this.broadcast();
 
@@ -1480,12 +1636,14 @@ export class LichessBotService {
       });
     } catch (err) {
       if (!ac.signal.aborted) {
+        const detail = err instanceof Error ? err.message : String(err);
         this.addLog(
           'warn',
           'game',
-          `Game-stream ${gameId} onderbroken: ${
-            err instanceof Error ? err.message : String(err)
-          }`
+          this.tr(
+            `Game stream ${gameId} interrupted: ${detail}`,
+            `Game-stream ${gameId} onderbroken: ${detail}`
+          )
         );
       }
     } finally {
@@ -1634,7 +1792,10 @@ export class LichessBotService {
             this.addLog(
               'game',
               'engine',
-              `[${game.state.gameId}] Boekzet: ${chosen.san} (${chosen.uci})`
+              this.tr(
+                `[${game.state.gameId}] Book move: ${chosen.san} (${chosen.uci})`,
+                `[${game.state.gameId}] Boekzet: ${chosen.san} (${chosen.uci})`
+              )
             );
             await this.postMoveToLichess(game.state.gameId, chosen.uci, false);
             return;
@@ -1714,7 +1875,10 @@ export class LichessBotService {
         this.addLog(
           'info',
           'game',
-          `[${game.state.gameId}] Auto-opgave bij ${(botEvalCp / 100).toFixed(2)} over ${game.consecutiveLowEvalPlies} zetten.`
+          this.tr(
+            `[${game.state.gameId}] Auto-resign at ${(botEvalCp / 100).toFixed(2)} over ${game.consecutiveLowEvalPlies} moves.`,
+            `[${game.state.gameId}] Auto-opgave bij ${(botEvalCp / 100).toFixed(2)} over ${game.consecutiveLowEvalPlies} zetten.`
+          )
         );
         await this.abortOrResignGame(game.state.gameId);
         return;
@@ -1742,7 +1906,10 @@ export class LichessBotService {
       this.addLog(
         'error',
         'engine',
-        `[${game.state.gameId}] Engine gaf geen zet terug: ${res.error || 'onbekend'}`
+        this.tr(
+          `[${game.state.gameId}] Engine returned no move: ${res.error || 'unknown'}`,
+          `[${game.state.gameId}] Engine gaf geen zet terug: ${res.error || 'onbekend'}`
+        )
       );
       this.broadcast();
       return;
@@ -1751,11 +1918,18 @@ export class LichessBotService {
     this.addLog(
       'game',
       'engine',
-      `[${game.state.gameId}] Zet ${res.bestMove} (D${res.depth || 0}, ${
-        game.state.lastEvalWhiteCp !== null
-          ? (game.state.lastEvalWhiteCp / 100).toFixed(2)
-          : '—'
-      }, ${res.elapsedMs || 0}ms)`
+      this.tr(
+        `[${game.state.gameId}] Move ${res.bestMove} (D${res.depth || 0}, ${
+          game.state.lastEvalWhiteCp !== null
+            ? (game.state.lastEvalWhiteCp / 100).toFixed(2)
+            : '—'
+        }, ${res.elapsedMs || 0}ms)`,
+        `[${game.state.gameId}] Zet ${res.bestMove} (D${res.depth || 0}, ${
+          game.state.lastEvalWhiteCp !== null
+            ? (game.state.lastEvalWhiteCp / 100).toFixed(2)
+            : '—'
+        }, ${res.elapsedMs || 0}ms)`
+      )
     );
     await this.postMoveToLichess(game.state.gameId, res.bestMove, offerDraw);
   }
@@ -1783,7 +1957,10 @@ export class LichessBotService {
       this.addLog(
         'warn',
         'game',
-        `[${gameId}] Lichess weigerde zet ${uciMove} (HTTP ${res.status}): ${txt}`
+        this.tr(
+          `[${gameId}] Lichess rejected move ${uciMove} (HTTP ${res.status}): ${txt}`,
+          `[${gameId}] Lichess weigerde zet ${uciMove} (HTTP ${res.status}): ${txt}`
+        )
       );
       this.broadcast();
     }
@@ -1878,7 +2055,10 @@ export class LichessBotService {
     this.addLog(
       'game',
       'game',
-      `Partij ${gameId} tegen @${game.state.opponentName} voltooid: ${result} (${finalStatus}).`
+      this.tr(
+        `Game ${gameId} vs @${game.state.opponentName} completed: ${result} (${finalStatus}).`,
+        `Partij ${gameId} tegen @${game.state.opponentName} voltooid: ${result} (${finalStatus}).`
+      )
     );
     this.broadcast();
   }

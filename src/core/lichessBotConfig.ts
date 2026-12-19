@@ -1,4 +1,5 @@
 import type {
+  LanguageId,
   LichessBotConfig,
   LichessBotPresetId,
   LichessChallengeItem,
@@ -58,8 +59,8 @@ export function createDefaultLichessBotConfig(defaultEngine?: {
     autoMatchClock: '180+2',
     autoMatchRated: false,
     autoMatchRatingDelta: 250,
-    greetingChat: 'Hallo! Succes en veel plezier — aangedreven door Shamata Chess Studio.',
-    goodbyeChat: 'Bedankt voor de partij!',
+    greetingChat: 'Hello! Good luck and have fun — powered by Shamata Chess Studio.',
+    goodbyeChat: 'Thanks for the game!',
     autoResignCp: null,
     autoResignPlies: 5,
     autoDrawOfferCp: null,
@@ -196,8 +197,10 @@ export function evaluateLichessChallenge(
     | 'incrementSec'
   >,
   config: LichessBotConfig,
-  ctx: ChallengeFilterContext
+  ctx: ChallengeFilterContext,
+  lang: LanguageId = 'en'
 ): ChallengeFilterVerdict {
+  const isNl = lang === 'nl';
   const challengerLower = (challenge.challengerName || '').trim().toLowerCase();
   const whitelistSet = new Set(
     (config.whitelist || []).map((u) => u.trim().toLowerCase()).filter(Boolean)
@@ -210,7 +213,9 @@ export function evaluateLichessChallenge(
     return {
       accept: false,
       declineReason: 'generic',
-      explanation: `Uitdager '${challenge.challengerName}' staat op de blokkeerlijst.`,
+      explanation: isNl
+        ? `Uitdager '${challenge.challengerName}' staat op de blokkeerlijst.`
+        : `Challenger '${challenge.challengerName}' is on the blacklist.`,
     };
   }
 
@@ -218,7 +223,9 @@ export function evaluateLichessChallenge(
     return {
       accept: false,
       declineReason: 'later',
-      explanation: 'Bot accepteert tijdelijk geen nieuwe uitdagingen (gepauzeerd).',
+      explanation: isNl
+        ? 'Bot accepteert tijdelijk geen nieuwe uitdagingen (gepauzeerd).'
+        : 'Bot is temporarily not accepting new challenges (paused).',
     };
   }
 
@@ -226,7 +233,9 @@ export function evaluateLichessChallenge(
     return {
       accept: false,
       declineReason: 'later',
-      explanation: `Maximum gelijktijdige partijen bereikt (${ctx.activeGamesCount}/${config.maxConcurrentGames}).`,
+      explanation: isNl
+        ? `Maximum gelijktijdige partijen bereikt (${ctx.activeGamesCount}/${config.maxConcurrentGames}).`
+        : `Maximum concurrent games reached (${ctx.activeGamesCount}/${config.maxConcurrentGames}).`,
     };
   }
 
@@ -243,7 +252,9 @@ export function evaluateLichessChallenge(
       return {
         accept: false,
         declineReason: 'later',
-        explanation: `Uurlimiet per tegenstander bereikt (${recentCount}/${config.maxGamesPerOpponentPerHour}).`,
+        explanation: isNl
+          ? `Uurlimiet per tegenstander bereikt (${recentCount}/${config.maxGamesPerOpponentPerHour}).`
+          : `Hourly limit per opponent reached (${recentCount}/${config.maxGamesPerOpponentPerHour}).`,
       };
     }
   }
@@ -257,7 +268,9 @@ export function evaluateLichessChallenge(
       return {
         accept: false,
         declineReason: config.allowChess960 ? 'variant' : 'standard',
-        explanation: `Variant '${challenge.variantKey}' is uitgeschakeld.`,
+        explanation: isNl
+          ? `Variant '${challenge.variantKey}' is uitgeschakeld.`
+          : `Variant '${challenge.variantKey}' is disabled.`,
       };
     }
   }
@@ -267,14 +280,18 @@ export function evaluateLichessChallenge(
     return {
       accept: false,
       declineReason: 'noBot',
-      explanation: 'Uitdagingen van andere bots zijn uitgeschakeld.',
+      explanation: isNl
+        ? 'Uitdagingen van andere bots zijn uitgeschakeld.'
+        : 'Challenges from other bots are disabled.',
     };
   }
   if (!challenge.isChallengerBot && !config.allowHumans && !isWhitelisted) {
     return {
       accept: false,
       declineReason: 'onlyBot',
-      explanation: 'Alleen bot-tegenstanders zijn momenteel toegestaan.',
+      explanation: isNl
+        ? 'Alleen bot-tegenstanders zijn momenteel toegestaan.'
+        : 'Only bot opponents are currently allowed.',
     };
   }
 
@@ -283,14 +300,18 @@ export function evaluateLichessChallenge(
     return {
       accept: false,
       declineReason: 'rated',
-      explanation: 'Bot accepteert momenteel alleen Rated partijen.',
+      explanation: isNl
+        ? 'Bot accepteert momenteel alleen Rated partijen.'
+        : 'Bot currently accepts Rated games only.',
     };
   }
   if (config.ratedMode === 'casual' && challenge.rated) {
     return {
       accept: false,
       declineReason: 'casual',
-      explanation: 'Bot accepteert momenteel alleen Vrijblijvende (Casual) partijen.',
+      explanation: isNl
+        ? 'Bot accepteert momenteel alleen Vrijblijvende (Casual) partijen.'
+        : 'Bot currently accepts Casual games only.',
     };
   }
 
@@ -309,7 +330,9 @@ export function evaluateLichessChallenge(
       return {
         accept: false,
         declineReason: reason,
-        explanation: `Tijdcontrole '${challenge.speed}' staat niet aan.`,
+        explanation: isNl
+          ? `Tijdcontrole '${challenge.speed}' staat niet aan.`
+          : `Time control '${challenge.speed}' is not enabled.`,
       };
     }
 
@@ -318,14 +341,18 @@ export function evaluateLichessChallenge(
         return {
           accept: false,
           declineReason: 'tooFast',
-          explanation: `Starttijd (${challenge.initialSec}s) korter dan minimum (${config.minInitialSec}s).`,
+          explanation: isNl
+            ? `Starttijd (${challenge.initialSec}s) korter dan minimum (${config.minInitialSec}s).`
+            : `Initial time (${challenge.initialSec}s) is shorter than minimum (${config.minInitialSec}s).`,
         };
       }
       if (challenge.initialSec > config.maxInitialSec) {
         return {
           accept: false,
           declineReason: 'tooSlow',
-          explanation: `Starttijd (${challenge.initialSec}s) langer dan maximum (${config.maxInitialSec}s).`,
+          explanation: isNl
+            ? `Starttijd (${challenge.initialSec}s) langer dan maximum (${config.maxInitialSec}s).`
+            : `Initial time (${challenge.initialSec}s) is longer than maximum (${config.maxInitialSec}s).`,
         };
       }
     }
@@ -338,7 +365,9 @@ export function evaluateLichessChallenge(
         return {
           accept: false,
           declineReason: 'timeControl',
-          explanation: `Increment (${challenge.incrementSec}s) valt buiten [${config.minIncrementSec}s – ${config.maxIncrementSec}s].`,
+          explanation: isNl
+            ? `Increment (${challenge.incrementSec}s) valt buiten [${config.minIncrementSec}s – ${config.maxIncrementSec}s].`
+            : `Increment (${challenge.incrementSec}s) is outside [${config.minIncrementSec}s – ${config.maxIncrementSec}s].`,
         };
       }
     }
@@ -351,7 +380,9 @@ export function evaluateLichessChallenge(
         return {
           accept: false,
           declineReason: 'generic',
-          explanation: `Rating (${challenge.challengerRating}) valt buiten [${config.minOpponentRating} – ${config.maxOpponentRating}].`,
+          explanation: isNl
+            ? `Rating (${challenge.challengerRating}) valt buiten [${config.minOpponentRating} – ${config.maxOpponentRating}].`
+            : `Rating (${challenge.challengerRating}) is outside [${config.minOpponentRating} – ${config.maxOpponentRating}].`,
         };
       }
     }
@@ -360,7 +391,11 @@ export function evaluateLichessChallenge(
   return {
     accept: true,
     explanation: isWhitelisted
-      ? 'Uitdager staat op whitelist (geaccepteerd).'
-      : 'Voldoet aan alle bot-filters.',
+      ? isNl
+        ? 'Uitdager staat op whitelist (geaccepteerd).'
+        : 'Challenger is whitelisted (accepted).'
+      : isNl
+        ? 'Voldoet aan alle bot-filters.'
+        : 'Meets all bot filters.',
   };
 }
