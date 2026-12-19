@@ -221,6 +221,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const [boardSize, setBoardSize] = useState(520);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DragState | null>(null);
+  const draggingRef = useRef<DragState | null>(null);
+  draggingRef.current = dragging;
   const [customBoardImg, setCustomBoardImg] = useState<string | null>(() => getCustomBoardImage());
   useEffect(() => {
     return subscribeCustomBoardImage(() => setCustomBoardImg(getCustomBoardImage()));
@@ -249,6 +251,31 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     setPendingPromotion(null);
     setDragging(null);
   }, [fen]);
+
+  useEffect(() => {
+    if (!pendingPromotion) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setPendingPromotion(null);
+        return;
+      }
+      const key = e.key.toLowerCase();
+      const roleMap: Record<string, PieceRole> = {
+        q: 'queen',
+        r: 'rook',
+        n: 'knight',
+        b: 'bishop',
+      };
+      if (roleMap[key]) {
+        e.preventDefault();
+        onPlayMove(pendingPromotion.from, pendingPromotion.to, roleMap[key]);
+        setPendingPromotion(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [pendingPromotion, onPlayMove]);
 
   // Measure panel space to keep board perfectly square & centered
   useEffect(() => {
@@ -316,11 +343,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   };
 
   // Smooth global pointer tracking for centered, glitch-free piece dragging
+  const isDragging = dragging !== null;
   useEffect(() => {
-    if (!dragging) return;
+    if (!isDragging) return;
 
     const handlePointerMove = (e: PointerEvent) => {
-      const dist = Math.hypot(e.clientX - dragging.startX, e.clientY - dragging.startY);
+      const active = draggingRef.current;
+      if (!active) return;
+      const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
       const hoverSq = getSquareAtClientPoint(e.clientX, e.clientY);
       setDragging((prev) => {
         if (!prev) return null;
@@ -335,22 +365,31 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     };
 
     const handlePointerUp = (e: PointerEvent) => {
-      const targetSq = getSquareAtClientPoint(e.clientX, e.clientY);
-      if (dragging.moved && targetSq && targetSq !== dragging.square) {
-        attemptMove(dragging.square, targetSq);
+      const active = draggingRef.current;
+      if (active) {
+        const targetSq = getSquareAtClientPoint(e.clientX, e.clientY);
+        if (active.moved && targetSq && targetSq !== active.square) {
+          attemptMove(active.square, targetSq);
+        }
       }
+      setDragging(null);
+    };
+
+    const handleBlur = () => {
       setDragging(null);
     };
 
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerUp);
+    window.addEventListener('blur', handleBlur);
     return () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
+      window.removeEventListener('blur', handleBlur);
     };
-  });
+  }, [isDragging]);
 
   // Smooth global pointer tracking for right-click arrows & square highlights
   useEffect(() => {
@@ -634,7 +673,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         )}
 
         {/* Main Chessboard Frame */}
-        <div className="relative flex flex-col items-center">
+        <div
+          className={`relative flex flex-col items-center ${
+            coordsPlacement === 'outside' ? 'ml-3.5' : ''
+          }`}
+        >
           <div
             ref={boardRef}
             className="relative overflow-hidden"
@@ -792,7 +835,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     {/* Piece SVG */}
                     {piece && !isHiddenDuringDrag && (
                       <div
-                        className="cursor-grab active:cursor-grabbing"
+                        className={
+                          canInteractMove && piece.color === turn
+                            ? 'cursor-grab active:cursor-grabbing'
+                            : 'cursor-default'
+                        }
                         style={{ width: `${pieceScale}%`, height: `${pieceScale}%` }}
                       >
                         <ChessPieceSvg
@@ -805,24 +852,37 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       </div>
                     )}
 
-                    {/* Legal Move Indicator */}
-                    {target && !isDragHoverTarget && (
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                        {target.isCapture ? (
-                          <div
-                            className={`h-[84%] w-[84%] rounded-full border-[#221E1A]/45 ${
-                              legalMoveStyle === 'subtle' ? 'border-[2.5px] opacity-65' : 'border-[3.5px]'
-                            }`}
-                          />
-                        ) : legalMoveStyle === 'ring' ? (
-                          <div className="h-[52%] w-[52%] rounded-full border-[3px] border-[#221E1A]/42" />
-                        ) : legalMoveStyle === 'subtle' ? (
-                          <div className="h-[20%] w-[20%] rounded-full bg-[#221E1A]/24" />
-                        ) : (
-                          <div className="h-[26%] w-[26%] rounded-full bg-[#221E1A]/38" />
-                        )}
-                      </div>
-                    )}
+                    {/* Legal Move Indicator (luminance-adaptive per square) */}
+                    {target && !isDragHoverTarget && (() => {
+                      const indicatorColor = isLight ? theme.coordOnLight : theme.coordOnDark;
+                      return (
+                        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                          {target.isCapture ? (
+                            <div
+                              className={`h-[84%] w-[84%] rounded-full ${
+                                legalMoveStyle === 'subtle' ? 'border-[2.5px] opacity-55' : 'border-[3.5px] opacity-60'
+                              }`}
+                              style={{ borderColor: indicatorColor }}
+                            />
+                          ) : legalMoveStyle === 'ring' ? (
+                            <div
+                              className="h-[52%] w-[52%] rounded-full border-[3px] opacity-55"
+                              style={{ borderColor: indicatorColor }}
+                            />
+                          ) : legalMoveStyle === 'subtle' ? (
+                            <div
+                              className="h-[20%] w-[20%] rounded-full opacity-35"
+                              style={{ backgroundColor: indicatorColor }}
+                            />
+                          ) : (
+                            <div
+                              className="h-[26%] w-[26%] rounded-full opacity-45"
+                              style={{ backgroundColor: indicatorColor }}
+                            />
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })
@@ -891,6 +951,29 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
                     fill={arrow.color}
                   />
+                  {arrow.label && (
+                    <g>
+                      <circle
+                        cx={sx + ux * 18}
+                        cy={sy + uy * 18}
+                        r={15}
+                        fill="#161514"
+                        stroke={arrow.color}
+                        strokeWidth={3}
+                      />
+                      <text
+                        x={sx + ux * 18}
+                        y={sy + uy * 18 + 5.5}
+                        textAnchor="middle"
+                        fill="#F4EFE6"
+                        fontSize={17}
+                        fontWeight={700}
+                        fontFamily="Consolas, monospace"
+                      >
+                        {arrow.label}
+                      </text>
+                    </g>
+                  )}
                 </g>
               );
             })}

@@ -5,13 +5,18 @@ description: Execute final Design QA verification on Shamata Chess App across 12
 
 # Design QA Workflow
 
-Volg dit draaiboek om elke visuele of UX-wijziging objectief af te tekenen voor **Top Team: Schaakapp Design**.
+Volg dit draaiboek om elke visuele, CSS- of UX-wijziging objectief af te tekenen als eindpoort van **1 Gezamenlijk Shamata Team** (alle 13 `shamata-*` specialisten).
 
-## 1. Pre-Audit
-1. Lees `.agents/skills/visual-designer/design-memory.json`, `.agents/skills/visual-designer/DESIGN_PLAYBOOK.md` en `CHANGELOG.md`.
-2. Controleer welke componenten, thema's en viewports geraakt zijn.
+## 1. Verplichte Pre-Audit Loop (Zelflerend Startpunt)
+1. Lees altijd eerst:
+   - `.agents/skills/visual-designer/design-memory.json` (visuele dekking `L0`–`L3` per domein)
+   - `.agents/skills/visual-designer/DESIGN_PLAYBOOK.md` (bewezen CSS-, Light-theme- en layout-valkuilen)
+   - `.agents/skills/bug-hunter/HUNT_PLAYBOOK.md` (state-lekkage en runtime-patronen)
+   - `CHANGELOG.md` (recent gewijzigde schermen en modals)
+2. Bepaal het missie-profiel (`pr-visual-gate`, `multi-theme-matrix-qa`, `pre-release-design-gate`) en lijst de getroffen componenten, thema's en modals.
 
-## 2. Verplichte Kwaliteitspoort (Code & Build)
+## 2. Laag 1 — Verplichte Kwaliteitspoort (Typechecks, Build & Unit Tests)
+Draai eerst alle deterministische gates:
 ```powershell
 .\node_modules\.bin\tsc.cmd --noEmit
 .\node_modules\.bin\tsc.cmd -p tsconfig.electron.json --noEmit
@@ -19,13 +24,30 @@ Volg dit draaiboek om elke visuele of UX-wijziging objectief af te tekenen voor 
 npm.cmd run build
 npm.cmd test
 ```
+Verifieer expliciet dat `themePresets.test.ts`, `themeParityAndReliefs.test.ts` en `moveTreeOverhaul.test.ts` slagen voordat Playwright start.
 
-## 3. Playwright Screenshots & Layout-Audit (`1280×720` & `1400×900`)
-1. Draai `launchShamata` op `1280×720` en `1400×900` in **Dark** (`dark` + relevante tone) en **Light** (`light`, `light_cool`, `light_sage`) + `data-custom-accent="true"`.
-2. Voer `auditLayoutOverflow()` uit (verwacht: `[]`) en controleer `[data-testid="move-tree-scroll"]` overflow (`<= 2px`) en `assertNoRuntimeErrors()`.
-3. Sla PNG-screenshots op in `test-results/visual-designer/<timestamp>/` en inspecteer **elke** PNG direct met `read_file` op clipping, `min-w-0`-defecten, donkere eilanden in Light Theme, tekstoverlap en bord/stuk-contrast.
-4. Test waar relevant live `NL ↔ EN` taalwissel, `Escape` in modals en basis-bordinteractie.
+## 3. Laag 2 — Playwright Screenshots, Overflow-Audit & Echte PNG-Inspectie
+Gebruik `launchShamata` uit `tests/e2e/fixtures/electronApp.ts`:
+1. **Viewport-matrix:** Draai `1280×720` (minimum desktop) en `1400×900` (studio-referentie).
+2. **Thema-matrix:** Test minimaal **Dark** (`dark` + doelvarianten `dark_cool`/`dark_forest`/`dark_burgundy`/`dark_oled`) en **Light** (`light`, `light_cool`, `light_sage`) plus `data-custom-accent="true"`.
+3. **Automatische Guards:**
+   - `auditLayoutOverflow()` === `[]` (controleer knoppen, `.dv-tab`, `[role="tab"]`, toolbars)
+   - `[data-testid="move-tree-scroll"]` horizontale overflow (`scrollWidth - clientWidth <= 2`)
+   - `assertNoRuntimeErrors()` === 0 `consoleErrors` / `pageErrors`
+   - Gerichte Playwright suites: `npm.cmd run test:e2e:smoke` en waar relevant `npx.cmd playwright test tests/e2e/specs/06-workspace-and-concept-audit.spec.ts tests/e2e/specs/08-movetree-and-broadcasts.spec.ts`.
+4. **Echte PNG-Inspectie (`read_file`):**
+   - Sla PNG's op in `test-results/visual-designer/<timestamp>/`.
+   - Open **elke** PNG direct met `read_file` en toets op:
+     - Clipping / ontbrekende `min-w-0` / `truncate` in kaarten en Dockview-tabs
+     - Donkere eilanden in Light Theme (ongemapte `/opacity` utilities vs. `src/lightTheme.css`)
+     - Bordtextuur-continuïteit, Staunton-stukcontrast en `[data-eval-bar="true"]` leesbaarheid
+     - `MoveTreePanel.tsx` rust (0 ruwe `[%eval]`/`[%clk]`/`[%cal]` tags) en `titleBarOverlay` kleurmatch
+5. **Interactie-Sanity:** Controleer live `NL ↔ EN` taalwissel (`src/core/i18n.ts`), `Escape`-sluiting in modals en werkende bordzetten.
 
-## 4. Rapportage & Zelfverbetering
-- Rapporteer **PASS / FAIL** met bewijs aan `shamata-design-lead` (en escaleer functionele/console-bugs naar `shamata-bug-hunter`).
-- Werk `design-memory.json` en `DESIGN_PLAYBOOK.md` bij met elke nieuw gevangen visuele defectklasse.
+## 4. Rapportage, 1-Team Handoff & Zelfverbetering
+1. Stel een objectief **Design QA Rapport** op met PASS/FAIL per criterium (`1280×720`, `1400×900`, Dark/Light/Custom Accent, `auditLayoutOverflow()`, `tsc`/`build`/`test`, PNG-paden) en defectlijst (`Design-P0`/`P1`/`P2`).
+2. **1 Gezamenlijk Shamata Team handoff:**
+   - Rapporteer **PASS / FAIL** aan `shamata-design-lead` en `shamata-app-pm`.
+   - Stuur visuele/token-defecten terug naar `shamata-visual-designer` en `shamata-design-systems` (en dataviz/copy-issues naar `shamata-data-viz` / `shamata-ux-writer`).
+   - Draag runtime-fouten, state-lekkage of functionele bugs direct over aan `shamata-bug-hunter`.
+3. Werk `.agents/skills/visual-designer/DESIGN_PLAYBOOK.md` en `design-memory.json` bij met nieuw gevangen defectklassen.

@@ -72,10 +72,11 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      onClick={onClose}
+      onClick={isRunning ? undefined : onClose}
     >
       <div
         role="dialog"
+        aria-modal="true"
         aria-label={isNl ? 'Shamata Broadcast Analyse' : 'Shamata Broadcast Analysis'}
         onClick={(e) => e.stopPropagation()}
         className="flex w-full max-w-[540px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"

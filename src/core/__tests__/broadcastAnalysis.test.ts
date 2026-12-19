@@ -99,4 +99,28 @@ describe('broadcastAnalysis', () => {
       expect(report.tree.nodes[node.id].nags).toEqual([]);
     }
   });
+
+  it('emits standard [%eval] tags, preserves nags when annotateNags=false, and formats mate scores as #N', () => {
+    const t0 = createEmptyGameTree();
+    const t1 = addMoveToTree(t0, 'e2', 'e4')!;
+    const t2 = addMoveToTree(t1, 'e7', 'e5')!;
+    const line = getMainlineNodes(t2);
+    const evals = [
+      { nodeId: line[0].id, fen: line[0].fen, bestMoveUci: 'e2e4', scoreCp: null, scoreMate: 3 },
+      { nodeId: line[1].id, fen: line[1].fen, bestMoveUci: 'e7e5', scoreCp: null, scoreMate: -2 },
+      { nodeId: line[2].id, fen: line[2].fen, bestMoveUci: 'd2d4', scoreCp: 25, scoreMate: null },
+    ];
+
+    const report = buildBroadcastAnalysisReport(
+      t2,
+      evals,
+      { ...DEFAULT_BROADCAST_ANALYSIS_CONFIG, annotateNags: false, addEvalTags: true },
+      'en'
+    );
+
+    expect(report.tree.nodes[line[1].id].comment).toContain('[%eval #-2]');
+    expect(report.tree.nodes[line[1].id].comment).toContain('#3 → -#2');
+    expect(report.tree.nodes[line[2].id].comment).toContain('[%eval 0.25]');
+    expect(report.tree.nodes[line[1].id].nags).toEqual([]);
+  });
 });

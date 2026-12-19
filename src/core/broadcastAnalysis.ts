@@ -92,6 +92,27 @@ function formatEvalShort(cp: number): string {
   return cp >= 0 ? `+${pawns}` : pawns;
 }
 
+function formatEvalDisplay(
+  evalCp: number | null | undefined,
+  evalMate: number | null | undefined
+): string {
+  if (typeof evalMate === 'number' && evalMate !== 0) {
+    return evalMate > 0 ? `#${evalMate}` : `-#${Math.abs(evalMate)}`;
+  }
+  return formatEvalShort(scoreToCp(evalCp, evalMate));
+}
+
+function formatPgnEvalTag(
+  evalCp: number | null | undefined,
+  evalMate: number | null | undefined
+): string {
+  if (typeof evalMate === 'number' && evalMate !== 0) {
+    return `[%eval #${evalMate}]`;
+  }
+  const cp = scoreToCp(evalCp, evalMate);
+  return `[%eval ${(cp / 100).toFixed(2)}]`;
+}
+
 function mergeComment(existing: string | undefined, addition: string, preserve: boolean): string {
   const cleanAdd = addition.trim();
   if (!cleanAdd) return existing ?? '';
@@ -109,6 +130,16 @@ export function buildBroadcastAnalysisReport(
   const isNl = lang === 'nl';
   const reviewed = classifyGameEvaluations(originalTree, results);
   let workingTree = reviewed.tree;
+
+  if (!config.annotateNags) {
+    const nextNodes = { ...workingTree.nodes };
+    for (const [id, orig] of Object.entries(originalTree.nodes)) {
+      if (nextNodes[id]) {
+        nextNodes[id] = { ...nextNodes[id], nags: [...(orig.nags ?? [])] };
+      }
+    }
+    workingTree = { ...workingTree, nodes: nextNodes };
+  }
 
   const evalByNodeId = new Map<string, BatchEvalResultItem>();
   for (const r of results) {
@@ -194,6 +225,9 @@ export function buildBroadcastAnalysisReport(
       counts.good += 1;
     }
 
+    const beforeLabel = formatEvalDisplay(beforeEval.scoreCp, beforeEval.scoreMate);
+    const afterLabel = formatEvalDisplay(afterEval.scoreCp, afterEval.scoreMate);
+
     if (classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder') {
       const headline = isNl
         ? `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}: ${
@@ -202,14 +236,14 @@ export function buildBroadcastAnalysisReport(
               : classification === 'mistake'
                 ? 'serieuze fout'
                 : 'onnauwkeurigheid'
-          } (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)})`
+          } (${beforeLabel} → ${afterLabel})`
         : `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}: ${
             classification === 'blunder'
               ? 'decisive blunder'
               : classification === 'mistake'
                 ? 'serious mistake'
                 : 'inaccuracy'
-          } (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)})`;
+          } (${beforeLabel} → ${afterLabel})`;
 
       turningCandidates.push({
         nodeId: node.id,
@@ -224,23 +258,23 @@ export function buildBroadcastAnalysisReport(
       });
     }
 
-    // Build optional Shamata Broadcast commentary & [%eval] tag
+    // Build optional Shamata Broadcast commentary & standard PGN [%eval] tag
     const parts: string[] = [];
     if (config.addEvalTags) {
-      parts.push(`[${formatEvalShort(afterCp)}]`);
+      parts.push(formatPgnEvalTag(afterEval.scoreCp, afterEval.scoreMate));
     }
     if (config.addBroadcastComments) {
       if (classification === 'blunder') {
         parts.push(
           isNl
-            ? `Keerpunt: ${node.san} geeft de stelling weg (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)}).`
-            : `Turning point: ${node.san} gives away the position (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)}).`
+            ? `Keerpunt: ${node.san} geeft de stelling weg (${beforeLabel} → ${afterLabel}).`
+            : `Turning point: ${node.san} gives away the position (${beforeLabel} → ${afterLabel}).`
         );
       } else if (classification === 'mistake') {
         parts.push(
           isNl
-            ? `Fout: ${node.san} verliest terrein (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)}).`
-            : `Mistake: ${node.san} concedes significant ground (${formatEvalShort(beforeCp)} → ${formatEvalShort(afterCp)}).`
+            ? `Fout: ${node.san} verliest terrein (${beforeLabel} → ${afterLabel}).`
+            : `Mistake: ${node.san} concedes significant ground (${beforeLabel} → ${afterLabel}).`
         );
       } else if (classification === 'inaccuracy' && lossCp >= 65) {
         parts.push(

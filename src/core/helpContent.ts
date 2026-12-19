@@ -348,7 +348,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             },
             {
               lead: 'Custom Theme Studio & Open-Source Download Hub',
-              detail: 'Open Board → Custom Theme & Color Studio... (or click the Palette icon beneath the board) to choose from 10 board themes (including Newspaper Print B&W), 5 piece styles, woodgrain/marble/newspaper square textures & relief, DGT Rosewood & color presets, or pick custom colors for squares, pieces, and UI accents with live preview. Open File → Open-Source Download Hub... to download & auto-install free TWIC weekly PGNs, PGN Mentor GM archives, Lichess GM Broadcasts, 9 Polyglot .bin books, and 9 free open-source UCI engines (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) in 1 click.',
+              detail: 'Open Board → Custom Theme & Color Studio... (or click the Palette icon beneath the board) to choose from 10 board themes (including Newspaper Print B&W), 5 piece styles, woodgrain/marble/newspaper square textures & relief, DGT Rosewood & color presets, or pick custom colors for squares, pieces, and UI accents with live preview. Open File → Open-Source Download Hub... to download & auto-install free TWIC weekly PGNs, PGN Mentor GM archives, Lichess GM Broadcasts, 16 Polyglot .bin books, and 12 free open-source UCI engines (Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax, Weiss) in 1 click.',
             },
           ],
         },
@@ -521,7 +521,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Bundled Shamata-NNUE + Auto EvalFile',
-              detail: 'Automatically loads the newest non-bootstrap .nnue network (gen9_p26.nnue) across live Studio analysis, Sparring, Horizon Minimax, and Batch Game Review. Active engines show a LIVE badge and format mate scores cleanly as +M1 / -M1.',
+              detail: 'Automatically loads the newest non-bootstrap .nnue network (gen11_c768.nnue) across live Studio analysis, Sparring, Horizon Minimax, and Batch Game Review. Active engines show a LIVE badge and format mate scores cleanly as +M1 / -M1.',
             },
             {
               lead: 'Persistent Sparring Elo Protection',
@@ -1097,7 +1097,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Gebundelde Shamata-NNUE + Auto EvalFile',
-              detail: 'Laadt automatisch het nieuwste niet-bootstrap .nnue-netwerk (gen9_p26.nnue) in live analyse, Sparring, Horizon Minimax en Batch Game Review. Actieve engines tonen een LIVE-badge en matscores als +M1 / -M1.',
+              detail: 'Laadt automatisch het nieuwste niet-bootstrap .nnue-netwerk (gen11_c768.nnue) in live analyse, Sparring, Horizon Minimax en Batch Game Review. Actieve engines tonen een LIVE-badge en matscores als +M1 / -M1.',
             },
             {
               lead: 'Betrouwbare Sparring Elo-limiet',

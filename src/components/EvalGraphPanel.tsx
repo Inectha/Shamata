@@ -212,7 +212,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 y1="50"
                 x2="1000"
                 y2="50"
-                stroke="#3A352F"
+                stroke="var(--dv-separator-border, #5C554C)"
+                strokeOpacity="0.65"
                 strokeWidth="1"
                 strokeDasharray="6 6"
               />
@@ -278,8 +279,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   y1="0"
                   x2={currentPoint.x}
                   y2="100"
-                  stroke="#F2ECE1"
-                  strokeWidth="1.5"
+                  stroke="var(--dv-activegroup-visiblepanel-tab-color, #C99A5B)"
+                  strokeWidth="1.75"
                   vectorEffect="non-scaling-stroke"
                 />
               )}
