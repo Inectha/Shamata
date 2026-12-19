@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "lastUpdated": "2026-12-19",
+  "channels": ["r/ComputerChess", "r/chess", "GitHub Releases", "GitHub Discussions"],
+  "voiceProfile": {
+    "authorHandle": "u/Pilgrim_010",
+    "tone": "humble, practical, developer-to-developer, anti-AI-slop",
+    "prefer": ["short paragraphs", "honest bug acknowledgments", "thank you to testers", "balanced Light + Dark screenshots"],
+    "avoid": ["marketing hype", "excessive em-dashes", "robotic bullet walls", "unverified Elo claims"]
+  },
+  "pastCampaigns": [
+    {
+      "version": "v1.1.4",
+      "channel": "r/ComputerChess",
+      "url": "https://www.reddit.com/r/ComputerChess/comments/1yj5kpy/i_built_a_free_opensource_chess_analysis_gui_uci/",
+      "lesson": "Humble personal-project framing resonated well; follow-up posts should reference this thread and thank testers."
+    },
+    {
+      "version": "v1.4.0",
+      "channel": "GitHub Releases",
+      "url": "https://github.com/Inectha/Shamata/releases/tag/v1.4.0",
+      "lesson": "Concept A v2 icon/logo, Shamata NNUE 0.2.0 (gen11_c768.nnue), -38.5% lazy bundle, SHA-512 updater, and 138/138 Vitest + 14/14 E2E."
+    }
+  ]
+}

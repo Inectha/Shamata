@@ -1,6 +1,7 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.3`**).
+Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.3`**).  
+Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en de `v1.5.0 → v2.0` Noordster.
 
 ---
 
