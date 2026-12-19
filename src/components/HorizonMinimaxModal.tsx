@@ -151,6 +151,7 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
   };
 
   useEffect(() => {
+    if (embedded) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
@@ -165,7 +166,7 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmAction, running, onClose]);
+  }, [embedded, confirmAction, running, onClose]);
 
   const selectedEngineIds = useMemo(() => {
     const valid = config.engineIds.filter((id) => engines.some((e) => e.id === id));
@@ -351,36 +352,37 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
               </button>
             </div>
 
-            {confirmAction === 'closeRunning' ? (
-              <div className="flex items-center gap-1 rounded border border-[#8C3F3A] bg-[#361D1B] px-2 py-1 text-[11px]">
-                <span className="text-[#FFE0DC]">
-                  {isNl ? 'Verkenning afbreken?' : 'Abort exploration?'}
-                </span>
+            {!embedded &&
+              (confirmAction === 'closeRunning' ? (
+                <div className="flex items-center gap-1 rounded border border-[#8C3F3A] bg-[#361D1B] px-2 py-1 text-[11px]">
+                  <span className="text-[#FFE0DC]">
+                    {isNl ? 'Verkenning afbreken?' : 'Abort exploration?'}
+                  </span>
+                  <button
+                    onClick={() => {
+                      setConfirmAction(null);
+                      onStopExplore();
+                      onClose();
+                    }}
+                    className="rounded bg-[#C85A53] px-2 py-0.5 font-semibold text-white"
+                  >
+                    {isNl ? 'Stop & Sluit' : 'Stop & Close'}
+                  </button>
+                  <button
+                    onClick={() => setConfirmAction(null)}
+                    className="px-1 text-[#CFC8BC]"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
                 <button
-                  onClick={() => {
-                    setConfirmAction(null);
-                    onStopExplore();
-                    onClose();
-                  }}
-                  className="rounded bg-[#C85A53] px-2 py-0.5 font-semibold text-white"
+                  onClick={handleRequestClose}
+                  className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
                 >
-                  {isNl ? 'Stop & Sluit' : 'Stop & Close'}
+                  <X className="h-4 w-4" />
                 </button>
-                <button
-                  onClick={() => setConfirmAction(null)}
-                  className="px-1 text-[#CFC8BC]"
-                >
-                  ✕
-                </button>
-              </div>
-            ) : (
-              <button
-                onClick={handleRequestClose}
-                className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+              ))}
           </div>
         </div>
 

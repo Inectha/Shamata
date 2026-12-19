@@ -226,7 +226,7 @@ function createMainWindow(): void {
           titleBarOverlay: {
             color: '#161514',
             symbolColor: '#CFC8BC',
-            height: 38,
+            height: 36,
           },
         }
       : { frame: false }),

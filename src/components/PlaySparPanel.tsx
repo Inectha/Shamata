@@ -1244,7 +1244,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         return (
                           <div className="space-y-1">
                             <div
-                              className="flex h-2 w-full overflow-hidden rounded-full border border-[#3B352F]/70 bg-[#262320]"
+                              className="flex h-2 w-full overflow-hidden rounded-full border border-[#5C554C]/55 bg-[#262320]"
                               aria-label={`Win ${wPct.toFixed(0)}%, Draw ${dPct.toFixed(0)}%, Loss ${lPct.toFixed(0)}%`}
                             >
                               <div style={{ width: `${wPct}%` }} className="bg-[#5F9E75]" />
@@ -1254,7 +1254,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             {matchStats.losPctA !== null && (
                               <div className="flex items-center gap-2 text-[9.5px]">
                                 <span className="shrink-0 font-mono text-[#8E877E]">LOS</span>
-                                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full border border-[#3B352F]/60 bg-[#262320]">
+                                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full border border-[#5C554C]/50 bg-[#262320]">
                                   <div
                                     style={{ width: `${Math.max(0, Math.min(100, matchStats.losPctA))}%` }}
                                     className={`h-full transition-all duration-300 ${
@@ -1263,7 +1263,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                                   />
                                   <div
                                     title="95% confidence threshold"
-                                    className="pointer-events-none absolute top-0 bottom-0 left-[95%] w-[1.5px] bg-[#ECE7DF]/70"
+                                    className="pointer-events-none absolute top-0 bottom-0 left-[95%] w-[1.5px] bg-[var(--dv-activegroup-visiblepanel-tab-color,#ECE7DF)] opacity-75"
                                   />
                                 </div>
                                 <span className="w-8 shrink-0 text-right font-mono tabular-nums text-[#D8D1C7]">

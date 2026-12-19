@@ -480,18 +480,18 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                         {t(lang, 'black')} {(wdl[2] / 10).toFixed(1)}%
                       </span>
                     </div>
-                    <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-[#2A2724]">
+                    <div className="flex h-1.5 w-full overflow-hidden rounded-full border border-[#5C554C]/50 bg-[#2A2724]">
                       <div
                         style={{ width: `${wdl[0] / 10}%` }}
-                        className="bg-[#E6DDD0] transition-all duration-300"
+                        className="border-r border-[#8E877E]/60 bg-[#F5F2EC] transition-all duration-300"
                       />
                       <div
                         style={{ width: `${wdl[1] / 10}%` }}
-                        className="bg-[#6F6A63] transition-all duration-300"
+                        className="bg-[#7D766D] transition-all duration-300"
                       />
                       <div
                         style={{ width: `${wdl[2] / 10}%` }}
-                        className="bg-[#2B2723] transition-all duration-300"
+                        className="bg-[#2F2B26] transition-all duration-300"
                       />
                     </div>
                   </div>

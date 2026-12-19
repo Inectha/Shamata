@@ -90,9 +90,25 @@ jobs:
             Set-Content README.md $readme -NoNewline -Encoding utf8
           }
 
+          if (Test-Path CHANGELOG.md) {
+            $cl = Get-Content CHANGELOG.md -Raw -Encoding utf8
+            $date = Get-Date -Format 'yyyy-MM-dd'
+            $emDash = [char]0x2014
+            $netLabel = if ($bestNet) { $bestNet.Name } else { 'unchanged' }
+            $entry = "## [$newVersion] $emDash $date`n`n### Automated Engine Sync`n- **Bundled Engine Update**: Synced ``resources/engines/shamata.exe`` and ``resources/engines/nets/$netLabel`` from ``Inectha/Shamata-NNUE``.`n`n"
+            if ($cl -notmatch "## \[$([regex]::Escape($newVersion))\]") {
+              if ($cl -match '(?m)^## \[') {
+                $cl = [regex]::new('(?m)^## \[').Replace($cl, "$entry## [", 1)
+              } else {
+                $cl = $cl.TrimEnd() + "`n`n" + $entry.TrimEnd() + "`n"
+              }
+              Set-Content CHANGELOG.md $cl -NoNewline -Encoding utf8
+            }
+          }
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add resources/engines/ package.json README.md
+          git add resources/engines/ package.json README.md CHANGELOG.md
           git commit -m "chore: sync Shamata-NNUE engine ($newTag)"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           git push origin HEAD:refs/heads/main

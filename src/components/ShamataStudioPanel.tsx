@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { playUciOnFen } from '../core/chessRules';
+import { formatEval } from '../core/gmMetrics';
 import {
   applyShamataProfile,
   isShamataEngineConfig,
@@ -39,13 +40,12 @@ interface ShamataStudioPanelProps {
   onPlayUciMove?: (uci: string) => void;
 }
 
-function formatCp(cp: number): string {
+function formatStudioCp(cp: number): string {
   if (Math.abs(cp) >= 28000) {
     const mateIn = Math.max(1, 29000 - Math.abs(cp));
-    return `${cp >= 0 ? '+' : '-'}M${mateIn}`;
+    return formatEval(null, cp >= 0 ? mateIn : -mateIn);
   }
-  const pawns = cp / 100;
-  return `${pawns >= 0 ? '+' : ''}${pawns.toFixed(2)}`;
+  return formatEval(cp, null);
 }
 
 function formatWdlPct(wdl: [number, number, number]): [string, string, string] {
@@ -62,6 +62,13 @@ function sharpnessColor(sharpness: number): string {
   if (sharpness >= 55) return '#E0A24F';
   if (sharpness >= 30) return '#C99A5B';
   return '#6BA884';
+}
+
+function sharpnessBadgeStyle(sharpness: number): string {
+  if (sharpness >= 75) return 'border-[#8C3F3A] bg-[#2D1A19] text-[#F2A49E]';
+  if (sharpness >= 55) return 'border-[#8C6B34] bg-[#2B2316] text-[#F0C886]';
+  if (sharpness >= 30) return 'border-[#C99A5B]/55 bg-[#262018] text-[#EBC288]';
+  return 'border-[#3B6B4F] bg-[#192A20] text-[#9BE0B6]';
 }
 
 function riskBadgeStyle(risk: number): string {
@@ -422,11 +429,9 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     <span>Sharpness</span>
                   </span>
                   <span
-                    className="rounded px-1.5 py-0.5 font-mono text-[10.5px] font-semibold"
-                    style={{
-                      color: sharpnessColor(report.sharpness),
-                      backgroundColor: 'rgba(201,154,91,0.12)',
-                    }}
+                    className={`rounded border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold ${sharpnessBadgeStyle(
+                      report.sharpness
+                    )}`}
                   >
                     {report.sharpness_label} ({report.sharpness}/100)
                   </span>
@@ -589,10 +594,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                             W {wPct}% · D {dPct}% · L {lPct}%
                           </span>
                         </div>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#3B352F]/70 bg-[#262320]">
-                          <div style={{ width: `${wPct}%` }} className="bg-[#ECE7DF]" />
+                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#5C554C]/55 bg-[#262320]">
+                          <div style={{ width: `${wPct}%` }} className="border-r border-[#8E877E]/60 bg-[#F5F2EC]" />
                           <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
-                          <div style={{ width: `${lPct}%` }} className="bg-[#34302B]" />
+                          <div style={{ width: `${lPct}%` }} className="bg-[#2F2B26]" />
                         </div>
                       </div>
                     ))}
@@ -625,7 +630,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                           {idx + 1}. {uciToSan(cand.move)}
                         </span>
                         <span className="font-mono text-[10.5px] text-[#9A938A]">
-                          Obj {formatCp(cand.obj_cp)} · Prac {formatCp(cand.practical_cp)}
+                          Obj {formatStudioCp(cand.obj_cp)} · Prac {formatStudioCp(cand.practical_cp)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">

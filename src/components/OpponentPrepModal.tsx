@@ -225,12 +225,14 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
                 </button>
               </>
             )}
-            <button
-              onClick={onClose}
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
-            >
-              <X className="h-4 w-4" />
-            </button>
+            {!embedded && (
+              <button
+                onClick={onClose}
+                className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 

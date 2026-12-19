@@ -834,6 +834,13 @@ html[data-theme="light"][data-tone="sage"] .bg-\[\#29231B\],
 html[data-theme="light"][data-tone="sage"] .bg-\[\#2A2218\] {
   background-color: #DCE9DE !important;
 }
+html[data-theme="light"][data-tone="sage"] .bg-\[\#201E1C\],
+html[data-theme="light"][data-tone="sage"] .bg-\[\#221F1D\],
+html[data-theme="light"][data-tone="sage"] .bg-\[\#24211E\],
+html[data-theme="light"][data-tone="sage"] .bg-\[\#262320\],
+html[data-theme="light"][data-tone="sage"] .bg-\[\#2A2622\] {
+  background-color: #E2EAE1 !important;
+}
 html[data-theme="light"][data-tone="sage"] .border-\[\#2E2B28\],
 html[data-theme="light"][data-tone="sage"] .border-\[\#2C2824\],
 html[data-theme="light"][data-tone="sage"] .border-\[\#2C2925\],
@@ -879,16 +886,24 @@ html[data-theme][data-tone][data-custom-accent="true"] .dockview-theme-shamata .
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#C99A5B\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#E8BF84\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#EBC288\],
+html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#ECC48B\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#F0CB90\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#F2DFC2\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#DFB678\] {
   color: var(--shamata-accent) !important;
 }
+html[data-theme][data-tone][data-custom-accent="true"] .hover\:text-\[\#C99A5B\]:hover {
+  color: var(--shamata-accent) !important;
+}
 html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\] {
   background-color: var(--shamata-accent) !important;
 }
-html[data-theme][data-tone][data-custom-accent="true"] .border-\[\#C99A5B\] {
+html[data-theme][data-tone][data-custom-accent="true"] .border-\[\#C99A5B\],
+html[data-theme][data-tone][data-custom-accent="true"] .hover\:border-\[\#C99A5B\]:hover {
   border-color: var(--shamata-accent) !important;
+}
+html[data-theme][data-tone][data-custom-accent="true"] .hover\:border-\[\#C99A5B\]\/55:hover {
+  border-color: color-mix(in srgb, var(--shamata-accent) 55%, transparent) !important;
 }
 html[data-theme][data-tone][data-custom-accent="true"] .border-\[\#C99A5B\]\/40,
 html[data-theme][data-tone][data-custom-accent="true"] .border-\[\#C99A5B\]\/45,

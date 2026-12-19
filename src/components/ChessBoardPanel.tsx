@@ -155,6 +155,7 @@ interface DragState {
   y: number;
   moved: boolean;
   hoverSquare: string | null;
+  wasAlreadySelected: boolean;
 }
 
 export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
@@ -281,18 +282,20 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+    const extraW =
+      (effectiveShowEvalBar ? 36 : 0) + (coordsPlacement === 'outside' ? 14 : 0);
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
-        const availW = Math.max(260, width - 64);
-        const availH = Math.max(260, height - 128);
+        const availW = Math.max(248, width - 28 - extraW);
+        const availH = Math.max(248, height - 128);
         const size = Math.floor(Math.min(availW, availH) / 8) * 8;
         setBoardSize(Math.max(248, size));
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [effectiveShowEvalBar, coordsPlacement]);
 
   const legalTargets = useMemo(() => {
     const activeSq = dragging?.square ?? selectedSquare;
@@ -342,6 +345,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     return true;
   };
 
+  const getSquareRef = useRef(getSquareAtClientPoint);
+  getSquareRef.current = getSquareAtClientPoint;
+  const attemptMoveRef = useRef(attemptMove);
+  attemptMoveRef.current = attemptMove;
+
   // Smooth global pointer tracking for centered, glitch-free piece dragging
   const isDragging = dragging !== null;
   useEffect(() => {
@@ -351,7 +359,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       const active = draggingRef.current;
       if (!active) return;
       const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
-      const hoverSq = getSquareAtClientPoint(e.clientX, e.clientY);
+      const hoverSq = getSquareRef.current(e.clientX, e.clientY);
       setDragging((prev) => {
         if (!prev) return null;
         return {
@@ -367,9 +375,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     const handlePointerUp = (e: PointerEvent) => {
       const active = draggingRef.current;
       if (active) {
-        const targetSq = getSquareAtClientPoint(e.clientX, e.clientY);
+        const targetSq = getSquareRef.current(e.clientX, e.clientY);
         if (active.moved && targetSq && targetSq !== active.square) {
-          attemptMove(active.square, targetSq);
+          attemptMoveRef.current(active.square, targetSq);
+        } else if (!active.moved && active.wasAlreadySelected) {
+          setSelectedSquare(null);
         }
       }
       setDragging(null);
@@ -471,6 +481,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     if (piece && piece.color === turn && canInteractMove) {
       e.preventDefault();
       // Clicking the already selected square deselects on release if not dragged, or starts a drag
+      const wasAlreadySelected = selectedSquare === square;
       setSelectedSquare(square);
       setDragging({
         square,
@@ -482,6 +493,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         y: e.clientY,
         moved: false,
         hoverSquare: square,
+        wasAlreadySelected,
       });
     } else {
       setSelectedSquare(null);

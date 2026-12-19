@@ -41,10 +41,11 @@ jobs:
           }
           Write-Output "OK: 0 protected trademark references found."
 
-      - name: Typecheck (Renderer & Electron)
+      - name: Typecheck (Renderer, Electron & E2E)
         run: |
           npx tsc --noEmit
           npx tsc -p tsconfig.electron.json --noEmit
+          npx tsc -p tsconfig.e2e.json --noEmit
 
       - name: Production Build (Electron + Vite)
         run: npm run build

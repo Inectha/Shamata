@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import { getE2eLoopbackUpdaterApiUrl, isE2eLoopbackDownloadAllowed } from './e2eHarness';
 import { execFile } from 'child_process';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as http from 'http';
 import * as https from 'https';
@@ -500,6 +501,65 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   }
 }
 
+export function parseLatestYmlSha512(ymlContent: string, assetName: string): string | null {
+  if (!ymlContent || !assetName) return null;
+  const target = assetName.trim();
+  const lines = ymlContent.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const urlMatch = /^\s*-?\s*url:\s*['"]?([^'"\s]+)['"]?\s*$/.exec(lines[i]);
+    if (urlMatch && urlMatch[1] === target) {
+      for (let j = i + 1; j < Math.min(lines.length, i + 6); j++) {
+        if (/^\s*-\s*url:/.test(lines[j])) break;
+        const shaMatch = /^\s*sha512:\s*['"]?([^'"\s]+)['"]?\s*$/.exec(lines[j]);
+        if (shaMatch) return shaMatch[1];
+      }
+    }
+  }
+  // Fallback for single-file latest.yml with top-level path/sha512
+  const pathMatch = /^path:\s*['"]?([^'"\s]+)['"]?\s*$/m.exec(ymlContent);
+  const topSha = /^sha512:\s*['"]?([^'"\s]+)['"]?\s*$/m.exec(ymlContent);
+  if (pathMatch && topSha && pathMatch[1] === target) {
+    return topSha[1];
+  }
+  return null;
+}
+
+export function verifyFileSha512(filePath: string, expectedBase64: string): boolean {
+  const actual = crypto.createHash('sha512').update(fs.readFileSync(filePath)).digest('base64');
+  return actual === expectedBase64.trim();
+}
+
+async function fetchTextOptional(url: string, redirectsLeft = 4): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const client = url.startsWith('https://') ? https : http;
+      const req = client.get(url, { headers: { 'User-Agent': USER_AGENT } }, (res) => {
+        const status = res.statusCode ?? 0;
+        if ((status === 301 || status === 302 || status === 307 || status === 308) && res.headers.location && redirectsLeft > 0) {
+          res.resume();
+          resolve(fetchTextOptional(res.headers.location, redirectsLeft - 1));
+          return;
+        }
+        if (status < 200 || status >= 300) {
+          res.resume();
+          resolve(null);
+          return;
+        }
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+      });
+      req.setTimeout(5000, () => {
+        req.destroy();
+        resolve(null);
+      });
+      req.on('error', () => resolve(null));
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
 export async function downloadAndInstallUpdate(
   downloadUrl: string,
   assetName: string,
@@ -548,6 +608,23 @@ export async function downloadAndInstallUpdate(
         message: `Update downloaden (${percent}%)...`,
       });
     });
+
+    // Verify SHA-512 checksum against sibling latest.yml when published alongside the release
+    if (isNsisInstaller) {
+      const slashIdx = downloadUrl.lastIndexOf('/');
+      if (slashIdx > 0) {
+        const latestYmlUrl = `${downloadUrl.slice(0, slashIdx)}/latest.yml`;
+        const ymlText = await fetchTextOptional(latestYmlUrl);
+        if (ymlText) {
+          const expectedSha = parseLatestYmlSha512(ymlText, safeAssetName);
+          if (expectedSha && !verifyFileSha512(downloadPath, expectedSha)) {
+            throw new Error(
+              `SHA-512 verificatie mislukt voor ${safeAssetName}. De download is mogelijk beschadigd.`
+            );
+          }
+        }
+      }
+    }
 
     if (isNsisInstaller) {
       onProgress({

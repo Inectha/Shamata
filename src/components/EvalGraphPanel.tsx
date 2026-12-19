@@ -254,7 +254,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 <>
                   <path
                     d={svgPaths.areaPath}
-                    fill="rgba(229, 221, 208, 0.24)"
+                    fill="var(--dv-activegroup-visiblepanel-tab-color, #9A938A)"
+                    fillOpacity="0.14"
                     clipPath="url(#shamata-white-half)"
                   />
                   <path
@@ -321,10 +322,10 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 const label = `${pt.moveLabel} (${pt.evalLabel}) — ${CLASS_LABEL[lang][cls]}`;
                 const shapeClass =
                   cls === 'blunder'
-                    ? 'h-2.5 w-2.5 rounded-full bg-[#C85A53] ring-1 ring-[#161514]'
+                    ? 'h-2.5 w-2.5 rounded-full bg-[#C85A53] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
                     : cls === 'mistake'
-                      ? 'h-2 w-2 rotate-45 rounded-[1px] bg-[#D27D56] ring-1 ring-[#161514]'
-                      : 'h-1.5 w-1.5 rounded-[1px] bg-[#D4AF5A] ring-1 ring-[#161514]';
+                      ? 'h-2 w-2 rotate-45 rounded-[1px] bg-[#D27D56] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
+                      : 'h-1.5 w-1.5 rounded-[1px] bg-[#D4AF5A] ring-1 ring-[var(--dv-group-view-background-color,#161514)]';
                 return (
                   <button
                     key={pt.node.id}
@@ -337,7 +338,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     }}
                     onMouseEnter={() => setHoveredIdx(pt.idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
-                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#C99A5B] ${shapeClass}`}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform hover:scale-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent,#C99A5B)] ${shapeClass}`}
                     style={{
                       left: `${(pt.x / 1000) * 100}%`,
                       top: `${pt.y}%`,
@@ -355,7 +356,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   left:
                     hoveredPoint.x > 750
                       ? undefined
-                      : `${Math.max(1, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
+                      : `${Math.max(6, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
                   right:
                     hoveredPoint.x > 750
                       ? `${Math.max(1, ((1000 - hoveredPoint.x) / 1000) * 100 + 1.5)}%`

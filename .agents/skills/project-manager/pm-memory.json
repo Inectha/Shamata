@@ -39,6 +39,13 @@
       "area": "src/core/gameTree.ts, src/components/MoveTreePanel.tsx, src/core/pdfExport.ts",
       "summary": "Raw [%eval]/[%clk] tags leaked into Move List UI and PDF export",
       "guard": "formatDisplayComment + src/core/__tests__/moveTreeOverhaul.test.ts"
+    },
+    {
+      "id": "grill-p0-batch-v140",
+      "release": "v1.4.0-dev",
+      "area": "electron/updater.ts, pm_status.ps1, src/App.tsx, ChessBoardPanel.tsx, EvalGraphPanel.tsx",
+      "summary": "Fixed root Suspense, Broadcast modal Escape/hotkey leak, pm_status exit 1, sync-engine CHANGELOG bump, updater SHA-512 check, click-deselect, stale drag refs, embedded X buttons, and Light/custom-accent dataviz contrast",
+      "guard": "137/137 vitest + 14/14 Playwright E2E + pm_status.ps1 exit 1"
     }
   ],
   "openLeads": [

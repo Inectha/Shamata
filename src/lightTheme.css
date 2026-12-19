@@ -402,3 +402,5 @@ html[data-theme="light"] .text-\[\#F4B0AA\] { color: #8c1d15 !important; }
 html[data-theme="light"] .text-\[\#F4B4AF\] { color: #8c1d15 !important; }
 html[data-theme="light"] .text-\[\#F6B0AA\] { color: #8c1d15 !important; }
 html[data-theme="light"] .text-\[\#FFE0DC\] { color: #7a1811 !important; }
+html[data-theme="light"] .bg-\[\#1C1A17\]\/95 { background-color: rgba(236, 233, 228, 0.95) !important; }
+html[data-theme="light"] .border-\[\#C85A53\]\/65 { border-color: rgba(182, 66, 58, 0.65) !important; }

@@ -270,6 +270,7 @@ test.describe('08 — Move Tree Overhaul, Live Broadcasts, Theme Reset & Lichess
       await expect(tourList.getByText('FIDE Grand Swiss 2026')).toBeVisible();
 
       await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
       session.assertNoRuntimeErrors();
     } finally {
       await session.close();

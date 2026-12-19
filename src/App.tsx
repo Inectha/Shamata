@@ -1092,10 +1092,20 @@ export const App: React.FC = () => {
   });
   useEffect(() => {
     const meta = getUiThemeMeta(uiTheme);
+    const titleBarBgByTheme: Record<UiThemeId, string> = {
+      dark: '#161514',
+      dark_cool: '#10161E',
+      dark_forest: '#101714',
+      dark_burgundy: '#191214',
+      dark_oled: '#050505',
+      light: '#efedeb',
+      light_cool: '#EBF0F6',
+      light_sage: '#EBF0EA',
+    };
     document.documentElement.setAttribute('data-theme', meta.isLight ? 'light' : 'dark');
     document.documentElement.setAttribute('data-tone', meta.toneAttr);
     window.shamata?.setTitleBarOverlay?.({
-      color: meta.swatches[0],
+      color: titleBarBgByTheme[uiTheme] ?? meta.swatches[0],
       symbolColor: meta.isLight ? '#241F1A' : '#CFC8BC',
     });
   }, [uiTheme]);
@@ -3897,6 +3907,16 @@ export const App: React.FC = () => {
           setShowThemeStudioModal(false);
           return;
         }
+        if (showLiveBroadcastsModal) {
+          setShowLiveBroadcastsModal(false);
+          return;
+        }
+        if (showBroadcastModal) {
+          if (!isReviewRunning) {
+            setShowBroadcastModal(false);
+          }
+          return;
+        }
         if (showDownloadHubModal) {
           if (!downloadHubBusy) {
             setShowDownloadHubModal(false);
@@ -4020,6 +4040,8 @@ export const App: React.FC = () => {
           showWelcomeModal ||
           showUpdateModal ||
           showThemeStudioModal ||
+          showLiveBroadcastsModal ||
+          showBroadcastModal ||
           showDownloadHubModal ||
           showOpponentPrepModal ||
           showRepertoireStudioModal ||
@@ -4047,6 +4069,8 @@ export const App: React.FC = () => {
         showWelcomeModal ||
         showUpdateModal ||
         showThemeStudioModal ||
+        showLiveBroadcastsModal ||
+        showBroadcastModal ||
         showDownloadHubModal ||
         showOpponentPrepModal ||
         showRepertoireStudioModal ||
@@ -4282,6 +4306,9 @@ export const App: React.FC = () => {
     showWelcomeModal,
     showUpdateModal,
     showThemeStudioModal,
+    showLiveBroadcastsModal,
+    showBroadcastModal,
+    isReviewRunning,
     showDownloadHubModal,
     downloadHubBusy,
     showOpponentPrepModal,
@@ -7055,11 +7082,11 @@ export const App: React.FC = () => {
   }, [showRepertoireStudioModal, handleOpenPanel]);
 
   return (
-    <Suspense fallback={null}>
     <StudioContext.Provider value={contextValue}>
       <EmbeddedDockContext.Provider
         value={{
           renderHorizon: () => (
+            <Suspense fallback={null}>
             <HorizonMinimaxModal
               embedded
               lang={lang}
@@ -7088,8 +7115,10 @@ export const App: React.FC = () => {
               onOpenProject={() => void handleOpenHorizonProject()}
               onClose={() => {}}
             />
+            </Suspense>
           ),
           renderDatabase: () => (
+            <Suspense fallback={null}>
             <DatabaseBrowserModal
               embedded
               lang={lang}
@@ -7113,8 +7142,10 @@ export const App: React.FC = () => {
                 handleOpenPanel('opponentPrep');
               }}
             />
+            </Suspense>
           ),
           renderOpponentPrep: () => (
+            <Suspense fallback={null}>
             <OpponentPrepModal
               embedded
               lang={lang}
@@ -7134,8 +7165,10 @@ export const App: React.FC = () => {
               }}
               onOpenHorizonCounterPrep={() => handleOpenPanel('horizon')}
             />
+            </Suspense>
           ),
           renderRepertoire: () => (
+            <Suspense fallback={null}>
             <RepertoireStudioModal
               embedded
               lang={lang}
@@ -7193,6 +7226,7 @@ export const App: React.FC = () => {
               onExportPgn={(chap) => void handleExportRepertoireChapterPgn(chap)}
               onExportPdf={(chap) => void handleExportRepertoireChapterPdf(chap)}
             />
+            </Suspense>
           ),
         }}
       >
@@ -7307,6 +7341,7 @@ export const App: React.FC = () => {
 
         {/* Horizon Minimax Studio Modal */}
         {showHorizonModal && (
+          <Suspense fallback={null}>
           <HorizonMinimaxModal
             lang={lang}
             currentFen={horizonRootFen ?? currentFen}
@@ -7334,10 +7369,12 @@ export const App: React.FC = () => {
             onOpenProject={() => void handleOpenHorizonProject()}
             onClose={() => setShowHorizonModal(false)}
           />
+          </Suspense>
         )}
 
         {/* Opponent Scouting & Tournament Prep Modal */}
         {showOpponentPrepModal && (
+          <Suspense fallback={null}>
           <OpponentPrepModal
             lang={lang}
             currentFen={currentFen}
@@ -7359,10 +7396,12 @@ export const App: React.FC = () => {
             }}
             onOpenHorizonCounterPrep={() => setShowHorizonModal(true)}
           />
+          </Suspense>
         )}
 
         {/* Grandmaster Repertoire Studio Modal */}
         {showRepertoireStudioModal && (
+          <Suspense fallback={null}>
           <RepertoireStudioModal
             lang={lang}
             repertoire={repertoire}
@@ -7419,10 +7458,12 @@ export const App: React.FC = () => {
             onExportPgn={(chap) => void handleExportRepertoireChapterPgn(chap)}
             onExportPdf={(chap) => void handleExportRepertoireChapterPdf(chap)}
           />
+          </Suspense>
         )}
 
         {/* Dedicated UCI Engine Manager & Options Modal */}
         {showEngineManagerModal && (
+          <Suspense fallback={null}>
           <EngineManagerModal
             lang={lang}
             engines={engineConfigs}
@@ -7437,15 +7478,18 @@ export const App: React.FC = () => {
             onProbeEngine={handleProbeEngine}
             onSelectSyzygyDir={handleSelectSyzygyDir}
           />
+          </Suspense>
         )}
 
         {/* Exhaustive Searchable User Guide & Help Manual (F1) */}
         {showHelpManualModal && (
+          <Suspense fallback={null}>
           <HelpManualModal
             lang={lang}
             onChangeLanguage={handleChangeLanguage}
             onClose={() => setShowHelpManualModal(false)}
           />
+          </Suspense>
         )}
 
         <WelcomeModal
@@ -7480,6 +7524,7 @@ export const App: React.FC = () => {
 
         {/* ChessBase-style Full Database Browser Modal (Ctrl+D) */}
         {showDatabaseBrowser && (
+          <Suspense fallback={null}>
           <DatabaseBrowserModal
             lang={lang}
             currentBoardFen={currentFen}
@@ -7502,10 +7547,12 @@ export const App: React.FC = () => {
               setShowOpponentPrepModal(true);
             }}
           />
+          </Suspense>
         )}
 
         {/* Player Elo & Rating Dossier Modal */}
         {showPlayerRatingModal && (
+          <Suspense fallback={null}>
           <PlayerRatingModal
             lang={lang}
             ledger={ratingLedger}
@@ -7515,6 +7562,7 @@ export const App: React.FC = () => {
             onResetRatingHistory={handleResetRatingHistory}
             onClose={() => setShowPlayerRatingModal(false)}
           />
+          </Suspense>
         )}
 
         {/* Mode Transition Confirmation Dialog (Fase C) */}
@@ -7545,6 +7593,7 @@ export const App: React.FC = () => {
 
         {/* Interactive Board Setup / Position Editor Modal */}
         {showBoardSetupModal && (
+          <Suspense fallback={null}>
           <BoardSetupModal
             lang={lang}
             initialFen={currentFen}
@@ -7606,10 +7655,12 @@ export const App: React.FC = () => {
               });
             }}
           />
+          </Suspense>
         )}
 
         {/* Open-Source & Free Chess Resource Download Hub */}
         {showDownloadHubModal && (
+          <Suspense fallback={null}>
           <DownloadHubModal
             lang={lang}
             dbSources={dbSources}
@@ -7668,10 +7719,12 @@ export const App: React.FC = () => {
               );
             }}
           />
+          </Suspense>
         )}
 
         {/* Custom Theme & Piece Color Studio */}
         {showLiveBroadcastsModal && (
+          <Suspense fallback={null}>
           <LiveBroadcastsModal
             lang={lang}
             onLoadPgn={(pgn, title) => {
@@ -7685,9 +7738,11 @@ export const App: React.FC = () => {
             }}
             onClose={() => setShowLiveBroadcastsModal(false)}
           />
+          </Suspense>
         )}
 
         {showBroadcastModal && (
+          <Suspense fallback={null}>
           <BroadcastAnalysisModal
             lang={lang}
             engines={engineConfigs}
@@ -7700,9 +7755,11 @@ export const App: React.FC = () => {
             onJumpToNode={(nodeId) => setTree((t) => navigateToNode(t, nodeId))}
             onClose={() => setShowBroadcastModal(false)}
           />
+          </Suspense>
         )}
 
         {showThemeStudioModal && (
+          <Suspense fallback={null}>
           <ThemeStudioModal
             lang={lang}
             uiTheme={uiTheme}
@@ -7715,6 +7772,7 @@ export const App: React.FC = () => {
             onChangeCustomTheme={setCustomTheme}
             onClose={() => setShowThemeStudioModal(false)}
           />
+          </Suspense>
         )}
 
         {/* Warm Studio Toast Notification */}
@@ -7739,7 +7797,6 @@ export const App: React.FC = () => {
       </div>
       </EmbeddedDockContext.Provider>
     </StudioContext.Provider>
-    </Suspense>
   );
 };
 

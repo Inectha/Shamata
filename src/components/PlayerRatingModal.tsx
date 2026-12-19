@@ -287,7 +287,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       y1={y}
                       x2={svgChart.width - svgChart.padRight}
                       y2={y}
-                      stroke="#2B2824"
+                      stroke="var(--dv-separator-border, #5C554C)"
                       strokeDasharray="3 3"
                       strokeWidth="1"
                     />
@@ -295,7 +295,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       x={svgChart.padLeft - 8}
                       y={y + 3.5}
                       textAnchor="end"
-                      fill="#8E877E"
+                      fill="var(--dv-activegroup-hiddenpanel-tab-color, #8E877E)"
                       fontSize="10"
                       fontFamily="monospace"
                     >
@@ -308,7 +308,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
               {svgChart.coords.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke="#C99A5B"
+                  stroke="var(--shamata-accent, #C99A5B)"
                   strokeWidth="2.4"
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -322,8 +322,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                     cx={c.x}
                     cy={c.y}
                     r={idx === svgChart.coords.length - 1 ? 4.2 : 2.8}
-                    fill={idx === svgChart.coords.length - 1 ? '#ECC48B' : '#C99A5B'}
-                    stroke="#141312"
+                    fill={
+                      idx === svgChart.coords.length - 1
+                        ? 'var(--dv-activegroup-visiblepanel-tab-color, #C99A5B)'
+                        : 'var(--shamata-accent, #C99A5B)'
+                    }
+                    stroke="var(--dv-group-view-background-color, #141312)"
                     strokeWidth="1.2"
                   >
                     <title>{`${c.label}: ${c.elo} Elo`}</title>

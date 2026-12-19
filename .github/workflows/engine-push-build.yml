@@ -25,6 +25,17 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Trademark Compliance Guard
+        shell: pwsh
+        run: |
+          $hits = Select-String -Path "src\**\*.ts","src\**\*.tsx","src\*.ts","src\*.tsx","electron\*.ts","README.md","USER_GUIDE.md","CHANGELOG.md" -Pattern "shredder|fritz" -CaseSensitive:$false
+          if ($hits) {
+            Write-Error "Protected trademark references detected:"
+            $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
+            exit 1
+          }
+          Write-Output "OK: 0 protected trademark references found."
+
       - name: Typecheck & Build
         run: |
           npx tsc --noEmit
@@ -36,6 +47,10 @@ jobs:
 
       - name: Package Standalone Windows Build
         run: npm run dist:win
+
+      - name: PM Status & Bundled Engine Audit
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File .\.agents\skills\project-manager\scripts\pm_status.ps1
 
       - name: Upload GUI Build Artifact
         uses: actions/upload-artifact@v4

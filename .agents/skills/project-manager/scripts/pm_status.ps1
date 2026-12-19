@@ -166,6 +166,7 @@ if ($warnings.Count -gt 0) {
     foreach ($w in $warnings) {
         Write-Host ("  ! {0}" -f $w) -ForegroundColor Yellow
     }
+    exit 1
 } else {
     Write-Host "=== Audit Warnings (0) - CLEAN ===" -ForegroundColor Green
 }

@@ -23,3 +23,6 @@ Dit playbook legt elke ontdekte release-, updater-, engine-sync- en CI-les blijv
 
 6. **Screenshots & Git-hygiëne (v1.3.3)**
    - *Regel:* Controleer vóór elke release-commit altijd `git status --short` zodat `docs/screenshots/*.png` (gebruikt door `README.md`) niet per ongeluk als verwijderd worden gecommit.
+
+7. **Post-Release Grill-Sessie & Tick-Box Roadmap**
+   - *Regel:* Na iedere release coördineert `shamata-app-pm` een kritische grill-sessie met alle 13 `shamata-*` specialisten om openstaande gaten, risico's en UX-fricties scherp te krijgen en direct om te zetten in een roadmap met Markdown tick boxes (`- [x]` / `- [ ]`).
