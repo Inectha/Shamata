@@ -1,6 +1,6 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.3.3`**).  
+Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.4.0`**).  
 Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en de `v1.5.0 → v2.0` Noordster.
 
 ---
@@ -53,6 +53,14 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
    - Centrale `DEFAULT_BROADCAST_BASE_URL`, NDJSON feed parser, ronde-PGN splitter, live auto-refresh (10s) met *Volg live / Gepauzeerd* toggle en 1-klik laden op het hoofdbord voor Shamata-NNUE analyse (+ unit tests).
 3. **Lichess Bot Studio `L2 → L3` hardening (`src/core/lichessBotConfig.ts`):**
    - `computeBotReconnectDelayMs` (`429` cooldown + exponential backoff) en export/import van JSON bot-configuraties met hardware-clamping (+ unit tests).
+
+---
+
+## Openstaand — `v1.4.1` Fase A (GUI ↔ NNUE & CI Hardening)
+
+- [x] **`SHAMATA_JSON` 2.0-pariteit (`electron/uciManager.ts` + `src/types/chess.ts`):** `tb_hit`, `move_budget_ms`, `ponder_hit`, `headline`, `trades_queen` en `pv` veilig geparset + Vitest v1/v2 unit test
+- [x] **`sync-engine.yml` Hardening:** `concurrency` (`sync-engine`), `RUSTFLAGS="-C target-cpu=x86-64-v3"`, deterministische `.nnue`-selectie via `network.rs` (+ naam-fallback), `shamata.exe` `BroadcastJson` `go depth 4` rooktest & SHA-256 logging
+- [x] **PM Memory & Roadmap Sync:** `pm-memory.json` bijgewerkt voor `v1.4.0` / `v1.4.1` & 26-koppig Shamata Unified Team
 
 ---
 

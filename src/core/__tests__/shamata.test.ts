@@ -1385,6 +1385,43 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     expect(BOARD_THEMES.nordic.recommendedAccent).toBe('#5E9ED6');
   });
 
+  it('parset SHAMATA_JSON v1 en v2-velden (tb_hit, headline, move_budget_ms, ponder_hit, pv, trades_queen) veilig', async () => {
+    const { parseShamataStudioJson } = await import('../../../electron/uciManager');
+
+    const v1Line =
+      'info string SHAMATA_JSON {"live":true,"depth":6,"sharpness":42,"sharpness_label":"Balanced","obj_wdl":[320,520,160],"human_wdl":[350,480,170],"engine_move":"e2e4","human_move":"e2e4","candidates":[{"move":"e2e4","obj_cp":28,"practical_cp":25,"risk":18,"depth_jump":5,"opp_gap":12,"computer_move":true}]}';
+    const v1 = parseShamataStudioJson(v1Line);
+    expect(v1).not.toBeNull();
+    expect(v1!.tb_hit).toBeUndefined();
+    expect(v1!.move_budget_ms).toBeUndefined();
+    expect(v1!.ponder_hit).toBeUndefined();
+    expect(v1!.headline).toBeUndefined();
+    expect(v1!.candidates[0].trades_queen).toBeUndefined();
+    expect(v1!.candidates[0].pv).toBeUndefined();
+
+    const v2Line =
+      'info string SHAMATA_JSON {"live":false,"depth":12,"sharpness":74,"sharpness_label":"Sharp","obj_wdl":[610,310,80],"human_wdl":[540,320,140],"engine_move":"d1h5","human_move":"g1f3","human_mode":true,"style":"Attack","time_pressure":15,"eval_net":"gen11_c768.nnue","tb_hit":true,"move_budget_ms":1450,"ponder_hit":false,"headline":"Tactical queen sortie forces weakness","candidates":[{"move":"d1h5","obj_cp":135,"practical_cp":110,"risk":64,"fragility":48,"volatility_cp":35,"depth_jump":22,"own_gap":18,"opp_gap":95,"root_nodes":42000,"computer_move":true,"trades_queen":false,"pv":["d1h5","g7g6","h5e5"],"reason":"Direct king-side initiative"}]}';
+    const v2 = parseShamataStudioJson(v2Line);
+    expect(v2).not.toBeNull();
+    expect(v2!.tb_hit).toBe(true);
+    expect(v2!.move_budget_ms).toBe(1450);
+    expect(v2!.ponder_hit).toBe(false);
+    expect(v2!.headline).toBe('Tactical queen sortie forces weakness');
+    expect(v2!.candidates[0].trades_queen).toBe(false);
+    expect(v2!.candidates[0].pv).toEqual(['d1h5', 'g7g6', 'h5e5']);
+
+    const malformedV2Line =
+      'info string SHAMATA_JSON {"sharpness":50,"obj_wdl":[333,334,333],"human_wdl":[333,334,333],"engine_move":"e2e4","human_move":"e2e4","tb_hit":"yes","move_budget_ms":"fast","ponder_hit":1,"headline":"","candidates":[{"move":"e2e4","obj_cp":10,"practical_cp":10,"risk":10,"depth_jump":0,"opp_gap":0,"computer_move":true,"trades_queen":"no","pv":["e2e4",123,""]}]}';
+    const malformed = parseShamataStudioJson(malformedV2Line);
+    expect(malformed).not.toBeNull();
+    expect(malformed!.tb_hit).toBeUndefined();
+    expect(malformed!.move_budget_ms).toBeUndefined();
+    expect(malformed!.ponder_hit).toBeUndefined();
+    expect(malformed!.headline).toBeUndefined();
+    expect(malformed!.candidates[0].trades_queen).toBeUndefined();
+    expect(malformed!.candidates[0].pv).toEqual(['e2e4']);
+  });
+
   it('parset SHAMATA_JSON, past Shamata-profielen toe en ontvangt live Studio-updates van shamata-0.15.0.exe', async () => {
     const { parseShamataStudioJson } = await import('../../../electron/uciManager');
     const {

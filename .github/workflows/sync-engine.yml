@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: sync-engine
+  cancel-in-progress: false
+
 jobs:
   sync-engine:
     runs-on: windows-latest
@@ -39,6 +43,8 @@ jobs:
 
       - name: Build latest Shamata NNUE engine release binary
         working-directory: shamata-engine
+        env:
+          RUSTFLAGS: "-C target-cpu=x86-64-v3"
         run: cargo build --release --bin shamata
 
       - name: Copy engine binary & NNUE network and bump patch version if changed
@@ -53,10 +59,31 @@ jobs:
           $netsSrc = "..\shamata-engine\nets"
           $netsDst = "resources\engines\nets"
           New-Item -ItemType Directory -Path $netsDst -Force | Out-Null
-          $bestNet = Get-ChildItem -Path $netsSrc -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -ne "bootstrap.nnue" } |
-            Sort-Object LastWriteTime, Name -Descending |
-            Select-Object -First 1
+
+          $bestNet = $null
+          $networkRs = "..\shamata-engine\src\nnue\network.rs"
+          if (Test-Path $networkRs) {
+            $netRsText = Get-Content $networkRs -Raw -Encoding utf8
+            if ($netRsText -match 'include_bytes!\([^)]*?/nets/([^/"\)]+\.nnue)"\)') {
+              $embeddedName = $Matches[1]
+              if ($embeddedName.ToLower() -ne "bootstrap.nnue") {
+                $candidatePath = Join-Path $netsSrc $embeddedName
+                if (Test-Path $candidatePath) {
+                  $bestNet = Get-Item $candidatePath
+                  Write-Output "Resolved active embedded NNUE from network.rs: $($bestNet.Name)"
+                }
+              }
+            }
+          }
+          if (-not $bestNet) {
+            $bestNet = Get-ChildItem -Path $netsSrc -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name.ToLower() -ne "bootstrap.nnue" } |
+              Sort-Object Name -Descending |
+              Select-Object -First 1
+            if ($bestNet) {
+              Write-Output "Resolved NNUE via deterministic name fallback: $($bestNet.Name)"
+            }
+          }
           if ($bestNet) {
             Get-ChildItem -Path $netsDst -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
               Where-Object { $_.Name -ne $bestNet.Name } |
@@ -64,6 +91,39 @@ jobs:
             Copy-Item $bestNet.FullName (Join-Path $netsDst $bestNet.Name) -Force
             Write-Output "Synced NNUE network: $($bestNet.Name)"
           }
+
+          $exeHash = (Get-FileHash $destExe -Algorithm SHA256).Hash.ToLower()
+          Write-Output "Engine SHA-256: $exeHash"
+          if ($bestNet) {
+            $netHash = (Get-FileHash (Join-Path $netsDst $bestNet.Name) -Algorithm SHA256).Hash.ToLower()
+            Write-Output "NNUE SHA-256 ($($bestNet.Name)): $netHash"
+          }
+
+          $smokeCmds = @(
+            "uci",
+            "setoption name BroadcastJson value true",
+            "position startpos",
+            "go depth 4",
+            "quit"
+          ) -join "`n"
+          $smokeOut = ($smokeCmds | & $destExe 2>&1) -join "`n"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "shamata.exe smoke test exited with code $LASTEXITCODE"
+            exit 1
+          }
+          if ($smokeOut -notmatch '(?m)^uciok\b') {
+            Write-Error "shamata.exe smoke test failed: missing uciok"
+            exit 1
+          }
+          if ($smokeOut -notmatch 'SHAMATA_JSON') {
+            Write-Error "shamata.exe smoke test failed: missing SHAMATA_JSON"
+            exit 1
+          }
+          if ($smokeOut -notmatch '(?m)^bestmove\s+[a-h][1-8][a-h][1-8]') {
+            Write-Error "shamata.exe smoke test failed: missing bestmove"
+            exit 1
+          }
+          Write-Output "shamata.exe smoke test passed (uciok + SHAMATA_JSON + bestmove)."
 
           $diff = git status --porcelain resources/engines/
           if (-not $diff) {

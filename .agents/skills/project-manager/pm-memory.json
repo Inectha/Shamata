@@ -1,9 +1,17 @@
 {
-  "version": 1,
+  "version": 2,
   "lastUpdated": "2026-12-19",
-  "lastVerifiedRelease": "v1.3.3",
+  "lastVerifiedRelease": "v1.4.0",
+  "nextReleaseTarget": "v1.4.1",
   "bundledEngine": "Shamata NNUE 0.2.0",
   "bundledNet": "gen11_c768.nnue",
+  "unifiedTeam": {
+    "totalSpecialists": 26,
+    "guiSpecialists": 15,
+    "nnueSpecialists": 11,
+    "coLeads": ["shamata-app-pm", "shamata-pm"],
+    "bridge": "shamata-uci-gui-bridge"
+  },
   "lessons": [
     {
       "id": "win-updater-sw-hide",
@@ -42,10 +50,17 @@
     },
     {
       "id": "grill-p0-batch-v140",
-      "release": "v1.4.0-dev",
+      "release": "v1.4.0",
       "area": "electron/updater.ts, pm_status.ps1, src/App.tsx, ChessBoardPanel.tsx, EvalGraphPanel.tsx",
-      "summary": "Fixed root Suspense, Broadcast modal Escape/hotkey leak, pm_status exit 1, sync-engine CHANGELOG bump, updater SHA-512 check, click-deselect, stale drag refs, embedded X buttons, and Light/custom-accent dataviz contrast",
-      "guard": "137/137 vitest + 14/14 Playwright E2E + pm_status.ps1 exit 1"
+      "summary": "Shipped v1.4.0 with lazy modals (-38.5% chunk), SHA-512 updater check, EvalGraph/dataviz contrast, chess domain fixes, and Concept A v2 branding",
+      "guard": "138/138 vitest + 14/14 Playwright E2E + pm_status.ps1 clean"
+    },
+    {
+      "id": "shamata-json-v2-and-sync-hardening",
+      "release": "v1.4.1-fase-a",
+      "area": "electron/uciManager.ts, src/types/chess.ts, .github/workflows/sync-engine.yml, pm_status.ps1",
+      "summary": "Added SHAMATA_JSON 2.0 optional fields (tb_hit, move_budget_ms, ponder_hit, headline, trades_queen, pv) and hardened sync-engine.yml (concurrency, x86-64-v3 RUSTFLAGS, network.rs NNUE resolution, BroadcastJson go depth 4 smoke test)",
+      "guard": "src/core/__tests__/shamata.test.ts + pm_status.ps1"
     }
   ],
   "openLeads": [

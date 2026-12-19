@@ -222,6 +222,8 @@ export interface ShamataStudioCandidate {
   opp_gap: number;
   root_nodes?: number;
   computer_move: boolean;
+  trades_queen?: boolean;
+  pv?: string[];
   reason?: string;
 }
 
@@ -238,6 +240,10 @@ export interface ShamataStudioReport {
   style?: string;
   time_pressure?: number;
   eval_net?: string;
+  tb_hit?: boolean;
+  move_budget_ms?: number;
+  ponder_hit?: boolean;
+  headline?: string;
   candidates: ShamataStudioCandidate[];
 }
 

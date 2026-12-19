@@ -100,10 +100,12 @@ if (Test-Path $updaterFile) {
 if (Test-Path $syncWorkflow) {
     $wfText = Get-Content $syncWorkflow -Raw -Encoding UTF8
     $syncRepo = if ($wfText -match 'repository:\s*(\S+)') { $Matches[1] } else { 'unknown' }
-    $hasDetSort = $wfText -match 'Sort-Object\s+LastWriteTime,\s*Name\s+-Descending'
-    Write-Host ("Sync Repo     : {0} (det-sort={1})" -f $syncRepo, $(if ($hasDetSort) {'OK'} else {'WARN'}))
+    $hasDetSort = ($wfText -match 'network\.rs') -and ($wfText -match 'Sort-Object\s+Name\s+-Descending')
+    $hasSmoke = ($wfText -match 'BroadcastJson value true') -and ($wfText -match 'SHAMATA_JSON')
+    Write-Host ("Sync Repo     : {0} (net-resolve={1}, smoke={2})" -f $syncRepo, $(if ($hasDetSort) {'OK'} else {'WARN'}), $(if ($hasSmoke) {'OK'} else {'WARN'}))
     if ($syncRepo -ne 'Inectha/Shamata-NNUE') { $warnings += "sync-engine.yml wijst niet naar Inectha/Shamata-NNUE ($syncRepo)" }
-    if (-not $hasDetSort) { $warnings += "sync-engine.yml gebruikt geen deterministische .nnue sortering (LastWriteTime, Name)" }
+    if (-not $hasDetSort) { $warnings += "sync-engine.yml gebruikt geen deterministische .nnue selectie (network.rs + Name fallback)" }
+    if (-not $hasSmoke) { $warnings += "sync-engine.yml mist shamata.exe rooktest (BroadcastJson + SHAMATA_JSON)" }
 }
 
 # Docs sync checks

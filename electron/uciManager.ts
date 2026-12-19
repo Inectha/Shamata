@@ -60,6 +60,8 @@ export interface ShamataStudioCandidate {
   opp_gap: number;
   root_nodes?: number;
   computer_move: boolean;
+  trades_queen?: boolean;
+  pv?: string[];
   reason?: string;
 }
 
@@ -76,6 +78,10 @@ export interface ShamataStudioReport {
   style?: string;
   time_pressure?: number;
   eval_net?: string;
+  tb_hit?: boolean;
+  move_budget_ms?: number;
+  ponder_hit?: boolean;
+  headline?: string;
   candidates: ShamataStudioCandidate[];
 }
 
@@ -182,6 +188,16 @@ export function parseShamataStudioJson(line: string): ShamataStudioReport | null
       style: parsed.style ? String(parsed.style) : undefined,
       time_pressure: typeof parsed.time_pressure === 'number' ? parsed.time_pressure : undefined,
       eval_net: parsed.eval_net ? String(parsed.eval_net) : undefined,
+      tb_hit: typeof parsed.tb_hit === 'boolean' ? parsed.tb_hit : undefined,
+      move_budget_ms:
+        typeof parsed.move_budget_ms === 'number' && Number.isFinite(parsed.move_budget_ms)
+          ? parsed.move_budget_ms
+          : undefined,
+      ponder_hit: typeof parsed.ponder_hit === 'boolean' ? parsed.ponder_hit : undefined,
+      headline:
+        typeof parsed.headline === 'string' && parsed.headline.length > 0
+          ? parsed.headline
+          : undefined,
       candidates: Array.isArray(parsed.candidates)
         ? parsed.candidates.slice(0, 5).map((c) => ({
             move: String(c.move || ''),
@@ -195,6 +211,10 @@ export function parseShamataStudioJson(line: string): ShamataStudioReport | null
             opp_gap: Number(c.opp_gap ?? 0),
             root_nodes: typeof c.root_nodes === 'number' ? c.root_nodes : undefined,
             computer_move: Boolean(c.computer_move),
+            trades_queen: typeof c.trades_queen === 'boolean' ? c.trades_queen : undefined,
+            pv: Array.isArray(c.pv)
+              ? c.pv.filter((m): m is string => typeof m === 'string' && m.length > 0)
+              : undefined,
             reason: c.reason ? String(c.reason) : undefined,
           }))
         : [],
