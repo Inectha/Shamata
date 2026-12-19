@@ -6,6 +6,7 @@ import {
   type DockviewTheme,
 } from 'dockview';
 import { CheckCircle2, Info } from 'lucide-react';
+import { computeBoardInteractionState } from './core/studioModeGuards';
 import React, {
   createContext,
   useCallback,
@@ -17,6 +18,7 @@ import React, {
 } from 'react';
 import { BoardSetupModal } from './components/BoardSetupModal';
 import { ChessBoardPanel } from './components/ChessBoardPanel';
+import { EngineMatchPanel } from './components/EngineMatchPanel';
 import {
   applyCustomThemeCssVars,
   BOARD_THEMES,
@@ -472,6 +474,13 @@ interface StudioContextValue {
 }
 
 const StudioContext = createContext<StudioContextValue | null>(null);
+interface EmbeddedDockRenderers {
+  renderHorizon: () => React.ReactNode;
+  renderDatabase: () => React.ReactNode;
+  renderOpponentPrep: () => React.ReactNode;
+  renderRepertoire: () => React.ReactNode;
+}
+const EmbeddedDockContext = createContext<EmbeddedDockRenderers | null>(null);
 
 function useStudio(): StudioContextValue {
   const ctx = useContext(StudioContext);
@@ -489,24 +498,23 @@ const DockBoardPanel: React.FC = () => {
     s.lichessBotSnapshot.activeGames.find(
       (g) => g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
     ) ?? null;
-  const isBotLiveOnBoard = Boolean(
-    activeBotGame && s.tree.headers.Site?.includes(activeBotGame.gameId)
-  );
-  const isPlayingSparring = Boolean(s.playSession?.active && s.playSession.status === 'playing');
-  const isActivelyPlaying = Boolean(isPlayingSparring || isMatchRunning);
-  const isAtLatestPlayNode = !isActivelyPlaying || (curNode?.children.length ?? 0) === 0;
-  const canMove =
-    !isMatchRunning &&
-    !isBotLiveOnBoard &&
-    !s.isReviewRunning &&
-    (!isPlayingSparring ||
-      Boolean(
-        s.playSession &&
-          !s.playSession.engineThinking &&
-          !s.playSession.pendingCoachAlert &&
-          isAtLatestPlayNode &&
-          turn === s.playSession.playerColor
-      ));
+  const isAtLatestPlayNode =
+    !s.playSession?.active ||
+    s.playSession.status !== 'playing' ||
+    (curNode?.children.length ?? 0) === 0;
+  const { isBotLiveOnBoard, isActivelyPlaying, canMove } = computeBoardInteractionState({
+    isMatchRunning,
+    activeBotGameId: activeBotGame?.gameId ?? null,
+    siteHeader: s.tree.headers.Site,
+    isReviewRunning: s.isReviewRunning,
+    playSessionActive: Boolean(s.playSession?.active),
+    playSessionStatus: s.playSession?.status,
+    playSessionEngineThinking: s.playSession?.engineThinking,
+    playSessionPendingCoachAlert: Boolean(s.playSession?.pendingCoachAlert),
+    playSessionPlayerColor: s.playSession?.playerColor,
+    isAtLatestPlayNode,
+    turn,
+  });
 
   return (
     <ChessBoardPanel
@@ -700,6 +708,7 @@ const DockPlayPanel: React.FC = () => {
   const s = useStudio();
   return (
     <PlaySparPanel
+      mode="sparring"
       lang={s.lang}
       currentFen={s.currentFen}
       engines={s.engineConfigs}
@@ -732,6 +741,61 @@ const DockPlayPanel: React.FC = () => {
       onExportMatchPdf={s.handleExportMatchPdf}
     />
   );
+};
+
+const DockEngineMatchPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <EngineMatchPanel
+      lang={s.lang}
+      currentFen={s.currentFen}
+      engines={s.engineConfigs}
+      cloudEngines={s.cloudEngineConfigs}
+      playSession={s.playSession}
+      hintLoading={s.hintLoading}
+      ratingLedger={s.ratingLedger}
+      engineMatch={s.engineMatch}
+      hasOpeningBooks={s.polyglotBooks.length > 0}
+      onOpenRatingModal={s.handleOpenRatingModal}
+      onStartPlaySession={s.handleStartPlaySession}
+      onRematch={s.handleRematch}
+      onExitToSetup={s.handleExitPlayToSetup}
+      onResignPlaySession={s.handleResignPlaySession}
+      onOfferDraw={s.handleOfferDraw}
+      onTakebackPlayMove={s.handleTakebackPlayMove}
+      onForceEngineMoveNow={s.handleForceEngineMoveNow}
+      onRequestHint={s.handleRequestHint}
+      onCoachTakeback={s.handleCoachTakeback}
+      onCoachPlayAnyway={s.handleCoachPlayAnyway}
+      onSaveGamePgn={s.handleSavePgnFile}
+      onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
+      onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onStartEngineMatch={s.handleStartEngineMatch}
+      onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
+      onStopEngineMatch={s.handleStopEngineMatch}
+      onExitEngineMatchToSetup={s.handleExitEngineMatchToSetup}
+      onSelectMatchGame={s.handleSelectMatchGame}
+      onExportMatchPgn={s.handleExportMatchPgn}
+      onExportMatchPdf={s.handleExportMatchPdf}
+    />
+  );
+};
+
+const DockHorizonPanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderHorizon()}</>;
+};
+const DockDatabasePanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderDatabase()}</>;
+};
+const DockOpponentPrepPanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderOpponentPrep()}</>;
+};
+const DockRepertoirePanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderRepertoire()}</>;
 };
 
 const DockStudioPanel: React.FC = () => {
@@ -812,6 +876,11 @@ const DOCK_COMPONENTS = {
   graph: DockGraphPanel,
   preparation: DockPreparationPanel,
   play: DockPlayPanel,
+  engineMatch: DockEngineMatchPanel,
+  horizon: DockHorizonPanel,
+  database: DockDatabasePanel,
+  opponentPrep: DockOpponentPrepPanel,
+  repertoire: DockRepertoirePanel,
   lichessBot: DockLichessBotAll,
   lichessBotCockpit: DockLichessBotCockpit,
   lichessBotAccount: DockLichessBotAccount,
@@ -837,6 +906,16 @@ function getPanelTitle(lang: LanguageId, id: PanelId): string {
       return t(lang, 'panelPreparation');
     case 'play':
       return t(lang, 'panelPlay');
+    case 'engineMatch':
+      return 'Engine Match Arena';
+    case 'horizon':
+      return 'Horizon Minimax';
+    case 'database':
+      return 'Database Browser';
+    case 'opponentPrep':
+      return lang === 'nl' ? 'Tegenstander Scout' : 'Opponent Scout';
+    case 'repertoire':
+      return 'Repertoire Studio';
     case 'lichessBot':
       return 'Lichess Bot Cockpit';
   }
@@ -877,7 +956,18 @@ export const App: React.FC = () => {
     window.shamata?.lichessBotSetLanguage?.(lang)?.catch?.(() => {});
   }, [lang]);
 
-  const [activePreset, setActivePreset] = useState<WorkspacePresetId>('analysis');
+  const [activePreset, setActivePreset] = useState<WorkspacePresetId>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { activePreset?: WorkspacePresetId };
+        if (parsed?.activePreset) return parsed.activePreset;
+      }
+    } catch {
+      // ignore
+    }
+    return 'studio';
+  });
   const [hasCustomSavedLayout, setHasCustomSavedLayout] = useState<boolean>(() =>
     Boolean(localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT))
   );
@@ -916,6 +1006,7 @@ export const App: React.FC = () => {
   const [showOpponentPrepModal, setShowOpponentPrepModal] = useState(false);
   const [showRepertoireStudioModal, setShowRepertoireStudioModal] = useState(false);
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
+  const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
   const [dbBrowserScope, setDbBrowserScope] = useState<'all' | 'position' | 'pawns'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -1399,13 +1490,14 @@ export const App: React.FC = () => {
     if (activeDrill) return;
     const persistSession = () => {
       try {
-        const payload = JSON.stringify({ tree, flipped, savedAt: Date.now() });
+        const payload = JSON.stringify({ tree, flipped, activePreset, savedAt: Date.now() });
         if (payload.length <= 1_500_000) {
           localStorage.setItem(STORAGE_KEYS.LAST_SESSION, payload);
         } else {
           const compact = JSON.stringify({
             pgn: exportTreeToPgn(tree),
             flipped,
+            activePreset,
             savedAt: Date.now(),
           });
           localStorage.setItem(STORAGE_KEYS.LAST_SESSION, compact);
@@ -1420,7 +1512,7 @@ export const App: React.FC = () => {
       clearTimeout(timer);
       window.removeEventListener('beforeunload', persistSession);
     };
-  }, [tree, flipped, activeDrill]);
+  }, [tree, flipped, activePreset, activeDrill]);
 
   const isActivelyPlayingGame = Boolean(
     (playSession?.active && playSession.status === 'playing') ||
@@ -1652,6 +1744,11 @@ export const App: React.FC = () => {
       'graph',
       'preparation',
       'play',
+      'engineMatch',
+      'horizon',
+      'database',
+      'opponentPrep',
+      'repertoire',
       'lichessBot',
     ];
     for (const id of allIds) {
@@ -1659,6 +1756,18 @@ export const App: React.FC = () => {
       if (panel) {
         panel.api.setTitle(getPanelTitle(lang, id));
       }
+    }
+    const botAccountPanel = api.getPanel('lichessBotAccount');
+    if (botAccountPanel) {
+      botAccountPanel.api.setTitle('Account & Ratings');
+    }
+    const botSettingsPanel = api.getPanel('lichessBotSettings');
+    if (botSettingsPanel) {
+      botSettingsPanel.api.setTitle(lang === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
+    }
+    const botLogsPanel = api.getPanel('lichessBotLogs');
+    if (botLogsPanel) {
+      botLogsPanel.api.setTitle('Log / Console');
     }
   }, [lang]);
 
@@ -1732,31 +1841,31 @@ export const App: React.FC = () => {
         position: { referencePanel: boardP, direction: 'right' },
       });
       api.addPanel({
+        id: 'story',
+        component: 'story',
+        title: getPanelTitle(curLang, 'story'),
+        position: { referencePanel: studioP, direction: 'within' },
+      });
+      api.addPanel({
         id: 'engines',
         component: 'engines',
         title: getPanelTitle(curLang, 'engines'),
         position: { referencePanel: studioP, direction: 'within' },
       });
       studioP.api.setActive();
-      const storyP = api.addPanel({
-        id: 'story',
-        component: 'story',
-        title: getPanelTitle(curLang, 'story'),
-        position: { referencePanel: studioP, direction: 'below' },
-      });
-      api.addPanel({
+      const treeP = api.addPanel({
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: storyP, direction: 'within' },
+        position: { referencePanel: studioP, direction: 'below' },
       });
       api.addPanel({
         id: 'preparation',
         component: 'preparation',
         title: getPanelTitle(curLang, 'preparation'),
-        position: { referencePanel: storyP, direction: 'within' },
+        position: { referencePanel: treeP, direction: 'within' },
       });
-      storyP.api.setActive();
+      treeP.api.setActive();
       const graphP = api.addPanel({
         id: 'graph',
         component: 'graph',
@@ -1797,6 +1906,31 @@ export const App: React.FC = () => {
         title: getPanelTitle(curLang, 'preparation'),
         position: { referencePanel: boardP, direction: 'right' },
       });
+      api.addPanel({
+        id: 'database',
+        component: 'database',
+        title: getPanelTitle(curLang, 'database'),
+        position: { referencePanel: prepP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'repertoire',
+        component: 'repertoire',
+        title: getPanelTitle(curLang, 'repertoire'),
+        position: { referencePanel: prepP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'opponentPrep',
+        component: 'opponentPrep',
+        title: getPanelTitle(curLang, 'opponentPrep'),
+        position: { referencePanel: prepP, direction: 'within' },
+      });
+      api.addPanel({
+        id: 'horizon',
+        component: 'horizon',
+        title: getPanelTitle(curLang, 'horizon'),
+        position: { referencePanel: prepP, direction: 'within' },
+      });
+      prepP.api.setActive();
       const treeP = api.addPanel({
         id: 'tree',
         component: 'tree',
@@ -1866,6 +2000,12 @@ export const App: React.FC = () => {
         title: 'Log / Console',
         position: { referencePanel: treeP, direction: 'within' },
       });
+      api.addPanel({
+        id: 'engineMatch',
+        component: 'engineMatch',
+        title: getPanelTitle(curLang, 'engineMatch'),
+        position: { referencePanel: treeP, direction: 'within' },
+      });
       treeP.api.setActive();
       boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.54) });
     }
@@ -1874,8 +2014,9 @@ export const App: React.FC = () => {
   const handleDockReady = useCallback(
     (event: DockviewReadyEvent) => {
       dockApiRef.current = event.api;
-      applyWorkspacePreset('analysis');
+      applyWorkspacePreset(activePreset);
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [applyWorkspacePreset]
   );
 
@@ -1922,6 +2063,11 @@ export const App: React.FC = () => {
       'graph',
       'preparation',
       'play',
+      'engineMatch',
+      'horizon',
+      'database',
+      'opponentPrep',
+      'repertoire',
       'lichessBot',
     ];
       for (const id of allIds) {
@@ -3549,7 +3695,9 @@ export const App: React.FC = () => {
           return;
         }
         if (showDownloadHubModal) {
-          setShowDownloadHubModal(false);
+          if (!downloadHubBusy) {
+            setShowDownloadHubModal(false);
+          }
           return;
         }
         if (showOpponentPrepModal) {
@@ -3879,6 +4027,7 @@ export const App: React.FC = () => {
     showUpdateModal,
     showThemeStudioModal,
     showDownloadHubModal,
+    downloadHubBusy,
     showOpponentPrepModal,
     showRepertoireStudioModal,
     showHorizonModal,
@@ -5072,7 +5221,7 @@ export const App: React.FC = () => {
       stopActiveEngineMatchNow();
     }
     setIsAnalyzing(true);
-    applyWorkspacePreset('analysis');
+    applyWorkspacePreset('studio');
   }, [applyWorkspacePreset, cancelAllPlayRequests, stopActiveEngineMatchNow]);
 
   /* Player Rating Modal Handlers */
@@ -6534,8 +6683,179 @@ export const App: React.FC = () => {
     handleLichessClearLogs,
   };
 
+  // Route the 4 workbench modals into non-blocking Dockview panels when Dockview is ready
+  useEffect(() => {
+    if (!dockApiRef.current) return;
+    if (showDatabaseBrowser) {
+      setShowDatabaseBrowser(false);
+      handleOpenPanel('database');
+    }
+  }, [showDatabaseBrowser, handleOpenPanel]);
+
+  useEffect(() => {
+    if (!dockApiRef.current) return;
+    if (showHorizonModal) {
+      setShowHorizonModal(false);
+      handleOpenPanel('horizon');
+    }
+  }, [showHorizonModal, handleOpenPanel]);
+
+  useEffect(() => {
+    if (!dockApiRef.current) return;
+    if (showOpponentPrepModal) {
+      setShowOpponentPrepModal(false);
+      handleOpenPanel('opponentPrep');
+    }
+  }, [showOpponentPrepModal, handleOpenPanel]);
+
+  useEffect(() => {
+    if (!dockApiRef.current) return;
+    if (showRepertoireStudioModal) {
+      setShowRepertoireStudioModal(false);
+      handleOpenPanel('repertoire');
+    }
+  }, [showRepertoireStudioModal, handleOpenPanel]);
+
   return (
     <StudioContext.Provider value={contextValue}>
+      <EmbeddedDockContext.Provider
+        value={{
+          renderHorizon: () => (
+            <HorizonMinimaxModal
+              embedded
+              lang={lang}
+              currentFen={horizonRootFen ?? currentFen}
+              hasActiveGameContent={Object.keys(tree.nodes).length > 1}
+              pieceSet={pieceSet}
+              boardTheme={boardTheme}
+              engines={engineConfigs}
+              config={horizonConfig}
+              running={horizonRunning}
+              status={horizonStatus}
+              progressStep={horizonProgress.step}
+              progressTotal={horizonProgress.total}
+              nodesEvaluated={horizonNodesEvaluated}
+              branches={horizonBranches}
+              onChangeConfig={handleChangeHorizonConfig}
+              onStartExplore={(mergeExisting, boostDepth) =>
+                void handleStartHorizonExplore(Boolean(mergeExisting), Boolean(boostDepth))
+              }
+              onStopExplore={handleStopHorizonExplore}
+              onJumpToBranch={handleJumpToHorizonBranch}
+              onInsertBranchToTree={handleInsertHorizonBranch}
+              onUpdateBranchMeta={handleUpdateHorizonBranchMeta}
+              onSaveProject={() => void handleSaveHorizonProject()}
+              onExportPdf={() => void handleExportHorizonPdf()}
+              onOpenProject={() => void handleOpenHorizonProject()}
+              onClose={() => {}}
+            />
+          ),
+          renderDatabase: () => (
+            <DatabaseBrowserModal
+              embedded
+              lang={lang}
+              currentBoardFen={currentFen}
+              databaseGames={databaseGames}
+              dbSources={dbSources}
+              dbTotalGames={dbTotalGames}
+              dbImportProgress={dbImportProgress}
+              lastImportedDb={lastImportedDb}
+              pieceSet={pieceSet}
+              boardTheme={boardTheme}
+              initialScope={dbBrowserScope}
+              onClose={() => {}}
+              onImportDatabasePgnFile={handleImportDatabasePgnFile}
+              onCancelDatabaseImport={handleCancelDatabaseImport}
+              onRemoveDatabaseSource={handleRemoveDatabaseSource}
+              onLoadGameByIdAtPly={handleLoadDbGameByIdAtPly}
+              onSparFromGameByIdAtPly={handleSparFromDbGameByIdAtPly}
+              onScoutPlayer={(playerName) => {
+                setOpponentPrepInitialPlayer(playerName);
+                handleOpenPanel('opponentPrep');
+              }}
+            />
+          ),
+          renderOpponentPrep: () => (
+            <OpponentPrepModal
+              embedded
+              lang={lang}
+              currentFen={currentFen}
+              initialPlayerName={opponentPrepInitialPlayer}
+              userProfile={userProfile}
+              onNotifyToast={showToast}
+              onClose={() => setOpponentPrepInitialPlayer(undefined)}
+              onLoadGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
+              onSparGameById={(gid) => void handleSparFromDbGameByIdAtPly(gid, 0)}
+              onPlaySanFromPosition={(san) => {
+                const played = playSanOnFen(currentFen, san);
+                if (played) {
+                  playChessSound(getSoundKindForSan(played.san), soundEnabled);
+                  setTree((t) => addMoveToTree(t, played.from, played.to) ?? t);
+                }
+              }}
+              onOpenHorizonCounterPrep={() => handleOpenPanel('horizon')}
+            />
+          ),
+          renderRepertoire: () => (
+            <RepertoireStudioModal
+              embedded
+              lang={lang}
+              repertoire={repertoire}
+              srsStore={srsStore}
+              currentTree={tree}
+              onClose={() => {}}
+              onSaveCurrentTreeAsChapter={handleSaveCurrentTreeToRepertoire}
+              onImportPgnChapter={() => void handleImportPgnToRepertoire()}
+              onUpdateChapterMeta={handleUpdateRepertoireChapterMeta}
+              onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
+              onDeleteChapter={handleDeleteRepertoireChapter}
+              onOpenChapterTreeAtNode={(chap, nodeId) => {
+                const loaded = importPgnToTree(chap.pgn);
+                if (!loaded) return;
+                transitionStudioMode('load_game', () => {
+                  setFlipped(chap.side === 'b');
+                  setTree(nodeId ? navigateToNode(loaded, nodeId) : loaded);
+                });
+              }}
+              onStartDrill={(chap, mode) => handleStartRepertoireDrill(chap, mode)}
+              onStartLineDrill={(chap, leafNodeId) => {
+                const drillTree = importPgnToTree(chap.pgn);
+                if (!drillTree) return;
+                const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
+                if (queue.length === 0) return;
+                transitionStudioMode('drill', () => {
+                  setFlipped(chap.side === 'b');
+                  const first = queue[0];
+                  setTree(
+                    buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
+                  );
+                  setActiveDrill({
+                    chapterId: chap.id,
+                    chapterTitle: chap.title,
+                    mode: 'line',
+                    drillTree,
+                    cursorNodeId: first.nodeId,
+                    queue,
+                    queueIndex: 0,
+                    currentPathSan: first.pathSan,
+                    side: chap.side,
+                    solvedMoves: 0,
+                    totalPlayerMoves: queue.length,
+                    feedback: 'waiting',
+                    cardFailed: false,
+                    expectedHintSan: first.expectedSans.join(' / '),
+                  });
+                });
+              }}
+              onResetChapterSrs={handleResetChapterSrs}
+              onScanNovelties={handleScanRepertoireNovelties}
+              onLoadDatabaseGameById={(gid) => void handleLoadDbGameByIdAtPly(gid, 0)}
+              onExportPgn={(chap) => void handleExportRepertoireChapterPgn(chap)}
+              onExportPdf={(chap) => void handleExportRepertoireChapterPdf(chap)}
+            />
+          ),
+        }}
+      >
       <div
         className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#141312] text-[#ECE7DF]"
         onDragOver={handleRootDragOver}
@@ -6601,6 +6921,8 @@ export const App: React.FC = () => {
           onOpenHelpManual={() => setShowHelpManualModal(true)}
           onOpenWelcomeModal={() => setShowWelcomeModal(true)}
           onOpenUpdateModal={() => setShowUpdateModal(true)}
+          onExportPdf={handleExportGamePdf}
+          onOpenRepertoire={() => setShowRepertoireStudioModal(true)}
           availableUpdateVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
           onNewGame={handleNewGame}
           onOpenPgnFile={handleOpenPgnFile}
@@ -6952,6 +7274,25 @@ export const App: React.FC = () => {
             polyglotBooks={polyglotBooks}
             engines={engineConfigs}
             onClose={() => setShowDownloadHubModal(false)}
+            onBusyChange={setDownloadHubBusy}
+            onOpenDatabaseBrowser={() => {
+              setDbBrowserScope('all');
+              setShowDatabaseBrowser(true);
+            }}
+            onActivateBook={() => {
+              applyWorkspacePreset('analysis');
+              setShowDatabaseBrowser(false);
+              showToast(
+                lang === 'nl'
+                  ? 'Openingsboek beschikbaar in het Analyse-/Boekpaneel.'
+                  : 'Opening book is active in the Analysis / Book panel.',
+                'info'
+              );
+            }}
+            onUseEngine={(eng) => {
+              handleAddDiscoveredEngine(eng);
+              applyWorkspacePreset('analysis');
+            }}
             onDatabaseImported={(sources, totalAll, title) => {
               setDbSources(sources);
               setDbTotalGames(totalAll);
@@ -7023,6 +7364,7 @@ export const App: React.FC = () => {
           </div>
         )}
       </div>
+      </EmbeddedDockContext.Provider>
     </StudioContext.Provider>
   );
 };

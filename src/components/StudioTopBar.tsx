@@ -19,6 +19,11 @@ export type PanelId =
   | 'graph'
   | 'preparation'
   | 'play'
+  | 'engineMatch'
+  | 'horizon'
+  | 'database'
+  | 'opponentPrep'
+  | 'repertoire'
   | 'lichessBot';
 
 interface StudioTopBarProps {
@@ -50,6 +55,8 @@ interface StudioTopBarProps {
   onOpenHelpManual: () => void;
   onOpenWelcomeModal?: () => void;
   onOpenUpdateModal: () => void;
+  onExportPdf?: () => void;
+  onOpenRepertoire?: () => void;
   availableUpdateVersion?: string | null;
   onNewGame: () => void;
   onOpenPgnFile: () => void;
@@ -132,6 +139,8 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onOpenHelpManual,
   onOpenWelcomeModal,
   onOpenUpdateModal,
+  onExportPdf,
+  onOpenRepertoire,
   availableUpdateVersion,
   onNewGame,
   onOpenPgnFile,
@@ -174,6 +183,11 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'graph', label: t(lang, 'panelGraph') },
     { id: 'preparation', label: t(lang, 'panelPreparation') },
     { id: 'play', label: t(lang, 'panelPlay') },
+    { id: 'engineMatch', label: 'Engine Match Arena' },
+    { id: 'horizon', label: 'Horizon Minimax' },
+    { id: 'database', label: 'Database Browser' },
+    { id: 'opponentPrep', label: lang === 'nl' ? 'Tegenstander Scout' : 'Opponent Scout' },
+    { id: 'repertoire', label: 'Repertoire Studio' },
     { id: 'lichessBot', label: 'Lichess Bot Cockpit' },
   ];
 
@@ -294,6 +308,16 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           shortcut="Ctrl+S"
                           onSelect={() => runAction(onSavePgnFile)}
                         />
+                        {onExportPdf && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Exporteer Partijrapport als .PDF...'
+                                : 'Export Game Report as .PDF...'
+                            }
+                            onSelect={() => runAction(onExportPdf)}
+                          />
+                        )}
                         <MenuItem
                           label={t(lang, 'saveToMyGames')}
                           onSelect={() => runAction(onSaveToLibrary)}
@@ -432,6 +456,10 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           onSelect={() => runAction(onRunHorizonExplore)}
                         />
                         <MenuItem
+                          label="Engine Match Arena..."
+                          onSelect={() => runAction(() => onOpenPanel('engineMatch'))}
+                        />
+                        <MenuItem
                           label={
                             lang === 'nl'
                               ? 'Tegenstander Scouting Dossier...'
@@ -471,6 +499,16 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             onSelect={() => runAction(() => onApplyPreset(pid))}
                           />
                         ))}
+                        {onOpenRepertoire && (
+                          <MenuItem
+                            label={
+                              lang === 'nl'
+                                ? 'Repertoire & SRS Studio...'
+                                : 'Repertoire & SRS Studio...'
+                            }
+                            onSelect={() => runAction(onOpenRepertoire)}
+                          />
+                        )}
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'openFocusPanel')} />
                         {allPanels.map((p) => (
@@ -544,19 +582,69 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         </nav>
       </div>
 
-      {/* Center: Quiet Mode & Command Palette Trigger Pill */}
-      <button
-        onClick={onOpenCommandPalette}
-        className="app-no-drag flex items-center gap-2.5 rounded-md border border-[#2B2824] bg-[#1C1B19] px-3 py-1 text-[11.5px] text-[#B5AEA4] transition hover:border-[#C99A5B]/55 hover:text-[#F2ECE1]"
-      >
-        <span className="h-1.5 w-1.5 rounded-full bg-[#C99A5B]" />
-        <span className="font-medium text-[#E5DDD0]">{presetLabels[activePreset]}</span>
-        <span className="hidden text-[#6E6860] sm:inline">·</span>
-        <span className="hidden items-center gap-1 font-mono text-[10.5px] text-[#857E75] sm:inline-flex">
+      {/* Center: 1-Click Mode Switcher + Focus Toggle + Command Palette */}
+      <div className="app-no-drag flex items-center gap-1.5">
+        <div className="flex items-center rounded-md border border-[#2B2824] bg-[#181715] p-0.5">
+          {(
+            [
+              {
+                id: 'studio' as WorkspacePresetId,
+                label: lang === 'nl' ? 'Shamata Studio' : 'Shamata Studio',
+                active: activePreset === 'studio' || activePreset === 'analysis',
+              },
+              {
+                id: 'preparation' as WorkspacePresetId,
+                label: lang === 'nl' ? 'Voorbereiding' : 'Preparation',
+                active: activePreset === 'preparation',
+              },
+              {
+                id: 'play' as WorkspacePresetId,
+                label: lang === 'nl' ? 'Spelen & Coach' : 'Play & Coach',
+                active: activePreset === 'play',
+              },
+              {
+                id: 'lichess-bot' as WorkspacePresetId,
+                label: 'Lichess Bot',
+                active: activePreset === 'lichess-bot',
+              },
+            ]
+          ).map((mode) => (
+            <button
+              key={mode.id}
+              type="button"
+              onClick={() => onApplyPreset(mode.id)}
+              className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                mode.active
+                  ? 'bg-[#2C251D] text-[#EBC288] shadow-sm'
+                  : 'text-[#8E877E] hover:text-[#ECE7DF]'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => onApplyPreset(activePreset === 'focus' ? 'studio' : 'focus')}
+          title={lang === 'nl' ? 'Focus / Zen-modus' : 'Focus / Zen Mode'}
+          className={`hidden whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium transition md:inline-flex ${
+            activePreset === 'focus'
+              ? 'border-[#C99A5B] bg-[#2C251D] text-[#EBC288]'
+              : 'border-[#2B2824] bg-[#1C1B19] text-[#9A938A] hover:border-[#C99A5B]/55 hover:text-[#F2ECE1]'
+          }`}
+        >
+          Focus
+        </button>
+        <button
+          type="button"
+          onClick={onOpenCommandPalette}
+          title="Command Palette (Ctrl+K)"
+          className="flex items-center gap-1 whitespace-nowrap rounded-md border border-[#2B2824] bg-[#1C1B19] px-2 py-1 font-mono text-[10.5px] text-[#857E75] transition hover:border-[#C99A5B]/55 hover:text-[#F2ECE1]"
+        >
           <Command className="h-3 w-3" />
-          <span>Ctrl+K</span>
-        </span>
-      </button>
+          <span className="hidden sm:inline">Ctrl+K</span>
+        </button>
+      </div>
 
       {/* Right: Update Pill + Quick Light/Dark Toggle + Window Controls */}
       <div className="app-no-drag flex items-center gap-1">

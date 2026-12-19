@@ -10,11 +10,20 @@ import {
 } from '../../../electron/binaryDbCodec';
 import { PersistentDatabaseEngine } from '../../../electron/databaseEngine';
 import {
+  computeFallbackTwicIssues,
   CURATED_FREE_BOOKS,
   CURATED_FREE_ENGINES,
   extractZipEntries,
+  fetchBufferWithTimeout,
+  resolveSafeZipPath,
+  selectEngineExecutable,
   selectWindowsEngineAsset,
 } from '../../../electron/downloadHub';
+import {
+  isHubBookInstalled,
+  isHubEngineInstalled,
+  isHubPgnInstalled,
+} from '../downloadHubMatch';
 import { MATERIAL_PATTERN_FLAGS } from '../../../electron/pgnFastIndexer';
 import { BOARD_THEMES, PIECE_SETS } from '../../components/ChessPieces';
 import {
@@ -2069,5 +2078,119 @@ describe('Shamata Chess Core & Grandmaster Suite', () => {
     });
     expect(lc0.threads).toBe(2);
     expect(lc0.hashMb).toBe(128);
+  });
+
+  it('beveiligt Download Hub ZIP-extractie, exe-selectie, streaming cancel, TWIC-fallback en canonieke matching', async () => {
+    const baseDir = path.join(os.tmpdir(), 'shamata-hub-test-base');
+
+    // 1. Zip-slip / path-traversal guard
+    expect(resolveSafeZipPath(baseDir, '../evil.exe')).toBeNull();
+    expect(resolveSafeZipPath(baseDir, 'sub/../../evil.exe')).toBeNull();
+    expect(resolveSafeZipPath(baseDir, 'C:\\Windows\\System32\\cmd.exe')).toBeNull();
+    expect(resolveSafeZipPath(baseDir, 'stockfish/stockfish-windows.exe')).toBe(
+      path.resolve(baseDir, 'stockfish', 'stockfish-windows.exe')
+    );
+
+    // 2. Smart .exe selection skips helper/uninstaller/bench binaries
+    const picked = selectEngineExecutable(
+      ['C:\\dir\\unins000.exe', 'C:\\dir\\bench-helper.exe', 'C:\\dir\\lc0.exe'],
+      'Leela Chess Zero (Lc0)',
+      'windows',
+      ['lc0', 'leela']
+    );
+    expect(picked).toBe('C:\\dir\\lc0.exe');
+
+    // 3. Dynamic TWIC fallback progresses past hardcoded 1585
+    const future = new Date(Date.UTC(2026, 11, 19)); // 2026-12-19
+    const fallback = computeFallbackTwicIssues(future, 4);
+    expect(fallback.length).toBe(4);
+    expect(fallback[0].issue).toBeGreaterThan(1650);
+    expect(fallback[0].isFallback).toBe(true);
+    expect(fallback[0].issue).toBe(fallback[1].issue + 1);
+
+    // 4. Streaming progress + AbortSignal cancellation
+    const byteEvents: Array<{ r: number; t: number | null }> = [];
+    const okBuf = await fetchBufferWithTimeout('https://example.test/file.bin', 5000, {
+      onBytes: (r, t) => byteEvents.push({ r, t }),
+      fetchImpl: (async () =>
+        new Response(new Uint8Array(1024), {
+          status: 200,
+          headers: { 'content-length': '1024' },
+        })) as typeof fetch,
+    });
+    expect(okBuf.length).toBe(1024);
+    expect(byteEvents.length).toBeGreaterThan(0);
+    expect(byteEvents[byteEvents.length - 1]).toEqual({ r: 1024, t: 1024 });
+
+    const abortCtrl = new AbortController();
+    abortCtrl.abort();
+    await expect(
+      fetchBufferWithTimeout('https://example.test/file.bin', 5000, {
+        signal: abortCtrl.signal,
+        fetchImpl: (async () => new Response('nope', { status: 200 })) as typeof fetch,
+      })
+    ).rejects.toMatchObject({ name: 'AbortError' });
+
+    // 5. Canonical installed matching (no false Komodo/Broadcast/Lc0 positives)
+    const komodoInstalled = isHubBookInstalled({
+      url: 'https://example.test/komodo.bin',
+      name: 'Komodo Master Book (komodo.bin)',
+      fileName: 'komodo.bin',
+      manifest: [],
+      polyglotBooks: [
+        {
+          id: 'b1',
+          name: 'komodo',
+          filePath: 'C:\\Users\\x\\.shamata-downloads\\books\\komodo.bin',
+          entryCount: 100,
+          sizeBytes: 1000,
+          addedAt: 1,
+        },
+      ],
+    });
+    const komodoVarietyInstalled = isHubBookInstalled({
+      url: 'https://example.test/KomodoVariety.zip',
+      name: 'Komodo Variety Book (KomodoVariety.bin)',
+      fileName: 'KomodoVariety.bin',
+      manifest: [],
+      polyglotBooks: [
+        {
+          id: 'b1',
+          name: 'komodo',
+          filePath: 'C:\\Users\\x\\.shamata-downloads\\books\\komodo.bin',
+          entryCount: 100,
+          sizeBytes: 1000,
+          addedAt: 1,
+        },
+      ],
+    });
+    expect(komodoInstalled).toBe(true);
+    expect(komodoVarietyInstalled).toBe(false);
+
+    expect(
+      isHubPgnInstalled({
+        url: 'https://lichess.org/api/broadcast/abc.pgn',
+        title: 'Tata Steel Masters',
+        manifest: [
+          {
+            id: 'https://lichess.org/api/broadcast/abc.pgn',
+            kind: 'pgn',
+            title: 'Tata Steel Masters',
+            url: 'https://lichess.org/api/broadcast/abc.pgn',
+          },
+        ],
+        dbSources: [],
+      })
+    ).toBe(true);
+
+    const lc0Status = isHubEngineInstalled({
+      id: 'eng_lc0',
+      aliases: ['lc0', 'leela'],
+      manifest: [
+        { id: 'eng_lc0', kind: 'engine', title: 'Lc0', versionTag: 'v0.31.2' },
+      ],
+      engines: [],
+    });
+    expect(lc0Status).toEqual({ installed: true, versionTag: 'v0.31.2' });
   });
 });

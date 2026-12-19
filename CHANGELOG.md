@@ -2,6 +2,15 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.2.5] — 2026-12-19
+
+### Download Hub Overhaul & Hardening
+- **Security & Reliability**: Added `resolveSafeZipPath` path-traversal guard for engine ZIP extraction, `selectEngineExecutable` filtering out helper/uninstaller/bench executables, and explicit `.pb.gz` weights warnings for `Leela Chess Zero (Lc0)`.
+- **Streaming Downloads & Cancellation**: Upgraded `fetchBufferWithTimeout` to stream byte-level progress (`Content-Length` + MB counters) with `AbortController` cancellation (`hub:cancel`), temp file cleanup, and backdrop/`Escape` modal lock while a download is active.
+- **Canonical Installed Detection & Manifest**: Added `hub-manifest.json` tracking (`hub:getStatus`, `hub:openFolder`, `hub:removeItem`) and exact `downloadHubMatch` logic so `komodo.bin` never falsely marks `KomodoVariety.bin` as installed and Lichess Broadcasts persist across modal reopens.
+- **GM & Club Player UX**: Added catalog search & *"Not installed"* filter, manual TWIC issue fetch, *"Latest 4 weeks"* TWIC batch download, dynamic offline TWIC fallback calculation, opening book category tags (`GM Theory`, `Tournament`, `Club & Gambits`, `Sparring / Variety`), engine `cpuHint`/`versionTag` badges, storage folder management, and direct post-download quick actions (*Open Database*, *Open Book*, *Use in Studio*).
+- **Automated Coverage**: Added Vitest unit tests and Playwright E2E spec `tests/e2e/specs/07-download-hub.spec.ts`.
+
 ## [1.2.4] — 2026-12-19
 
 ### Fixes

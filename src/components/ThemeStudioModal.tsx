@@ -57,13 +57,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+    <div className="pointer-events-none fixed inset-y-0 right-0 z-50 flex w-full max-w-[440px] p-3 pt-12">
       <div
-        className="flex max-h-[90vh] w-full max-w-[920px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
-        onClick={(e) => e.stopPropagation()}
+        className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18]/98 text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
       >
         <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
           <div className="flex items-center gap-2.5">
@@ -90,8 +86,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           </button>
         </div>
 
-        <div className="grid min-h-0 flex-1 grid-cols-[1fr_280px] overflow-y-auto">
-          <div className="space-y-5 p-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="space-y-5">
             {/* Interface Light/Dark */}
             <div>
               <div className="mb-2 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">

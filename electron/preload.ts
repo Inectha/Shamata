@@ -82,6 +82,10 @@ const api = {
     repo: string;
     assetKeyword: string;
   }) => ipcRenderer.invoke('hub:downloadEngine', payload),
+  hubCancelDownload: (itemId?: string) => ipcRenderer.invoke('hub:cancel', itemId),
+  hubGetStatus: () => ipcRenderer.invoke('hub:getStatus'),
+  hubOpenFolder: () => ipcRenderer.invoke('hub:openFolder'),
+  hubRemoveItem: (id: string) => ipcRenderer.invoke('hub:removeItem', id),
   onHubDownloadProgress: (
     callback: (prog: { itemId: string; label: string; percent: number; status: string }) => void
   ) => {

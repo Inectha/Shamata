@@ -21,6 +21,7 @@ import type {
 } from '../types/chess';
 
 interface OpponentPrepModalProps {
+  embedded?: boolean;
   lang: LanguageId;
   currentFen: string;
   initialPlayerName?: string;
@@ -34,6 +35,7 @@ interface OpponentPrepModalProps {
 }
 
 export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
+  embedded = false,
   lang,
   currentFen,
   initialPlayerName,
@@ -152,13 +154,13 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+  const innerPanel = (
       <div
-        className="flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
+        className={
+          embedded
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
+            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -532,6 +534,16 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
           )}
         </div>
       </div>
+  );
+
+  if (embedded) return innerPanel;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      {innerPanel}
     </div>
   );
 };

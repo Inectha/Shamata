@@ -52,6 +52,7 @@ import type {
 } from '../types/chess';
 
 interface PlaySparPanelProps {
+  mode?: 'all' | 'sparring' | 'match';
   lang: LanguageId;
   currentFen: string;
   engines: EngineConfig[];
@@ -92,6 +93,7 @@ function formatClockMs(ms: number): string {
 }
 
 export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
+  mode = 'all',
   lang,
   currentFen,
   engines,
@@ -124,7 +126,11 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   onExportMatchPdf,
 }) => {
   const isNl = lang === 'nl';
-  const [panelTab, setPanelTab] = useState<'sparring' | 'match'>('sparring');
+  const [panelTabState, setPanelTab] = useState<'sparring' | 'match'>(
+    mode === 'match' ? 'match' : 'sparring'
+  );
+  const panelTab: 'sparring' | 'match' =
+    mode === 'match' ? 'match' : mode === 'sparring' ? 'sparring' : panelTabState;
 
   // Auto-focus active tab when session or match starts
   useEffect(() => {
@@ -431,31 +437,33 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
           )}
         </div>
 
-        {/* Mode Tabs: Human vs. Engine | Engine Match */}
-        <div className="mt-2 grid grid-cols-2 gap-1 rounded-md border border-[#2C2925] bg-[#141312] p-0.5 text-[11px]">
-          <button
-            onClick={() => setPanelTab('sparring')}
-            className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
-              panelTab === 'sparring'
-                ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
-                : 'text-[#9A938A] hover:text-[#ECE7DF]'
-            }`}
-          >
-            <Swords className="h-3 w-3 text-[#C99A5B]" />
-            <span>{isNl ? 'Mens vs. Engine' : 'Human vs. Engine'}</span>
-          </button>
-          <button
-            onClick={() => setPanelTab('match')}
-            className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
-              panelTab === 'match'
-                ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
-                : 'text-[#9A938A] hover:text-[#ECE7DF]'
-            }`}
-          >
-            <Bot className="h-3 w-3 text-[#C99A5B]" />
-            <span>Engine Match</span>
-          </button>
-        </div>
+        {/* Mode Tabs: only shown when mode === 'all' */}
+        {mode === 'all' && (
+          <div className="mt-2 grid grid-cols-2 gap-1 rounded-md border border-[#2C2925] bg-[#141312] p-0.5 text-[11px]">
+            <button
+              onClick={() => setPanelTab('sparring')}
+              className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
+                panelTab === 'sparring'
+                  ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
+                  : 'text-[#9A938A] hover:text-[#ECE7DF]'
+              }`}
+            >
+              <Swords className="h-3 w-3 text-[#C99A5B]" />
+              <span>{isNl ? 'Mens vs. Engine' : 'Human vs. Engine'}</span>
+            </button>
+            <button
+              onClick={() => setPanelTab('match')}
+              className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
+                panelTab === 'match'
+                  ? 'bg-[#2A231A] text-[#F2ECE1] ring-1 ring-[#C99A5B]'
+                  : 'text-[#9A938A] hover:text-[#ECE7DF]'
+              }`}
+            >
+              <Bot className="h-3 w-3 text-[#C99A5B]" />
+              <span>Engine Match</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Main Content */}
@@ -968,30 +976,45 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                 {/* Rated Toggle + Blunder Coach */}
                 <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
-                  <label className="flex cursor-pointer items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#D8D1C7]">
-                        <ShieldCheck className="h-3.5 w-3.5 text-[#C99A5B]" />
-                        <span>
-                          {isNl ? 'Rated Partij (Elo berekenen)' : 'Rated Game (Calculate Elo)'}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-[#8E877E]">
-                        {ratedDisallowedReason
-                          ? ratedDisallowedReason
-                          : isNl
-                            ? 'Berekent na afloop je nieuwe Elo (geen Hint/Terugname).'
-                            : 'Updates your Player Elo after the game (no Hint/Takeback).'}
-                      </div>
+                  <div className="space-y-1.5">
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        disabled={Boolean(ratedDisallowedReason)}
+                        onClick={() => setWantRated(false)}
+                        className={`rounded border px-2 py-1.5 text-[11px] font-medium transition ${
+                          !effectiveRated
+                            ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
+                            : 'border-[#2E2B28] bg-[#141312] text-[#9A938A] hover:text-[#ECE7DF]'
+                        }`}
+                      >
+                        {isNl ? '🎓 Training + Coach' : '🎓 Training + Coach'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(ratedDisallowedReason)}
+                        onClick={() => setWantRated(true)}
+                        className={`rounded border px-2 py-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
+                          effectiveRated
+                            ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
+                            : 'border-[#2E2B28] bg-[#141312] text-[#9A938A] hover:text-[#ECE7DF]'
+                        }`}
+                      >
+                        {isNl ? '🏆 Rated Elo-partij' : '🏆 Rated Elo Game'}
+                      </button>
                     </div>
-                    <input
-                      type="checkbox"
-                      checked={effectiveRated}
-                      disabled={Boolean(ratedDisallowedReason)}
-                      onChange={(e) => setWantRated(e.target.checked)}
-                      className="h-4 w-4 shrink-0 accent-[#C99A5B] disabled:opacity-40"
-                    />
-                  </label>
+                    <div className="text-[10px] text-[#8E877E]">
+                      {ratedDisallowedReason
+                        ? ratedDisallowedReason
+                        : effectiveRated
+                          ? isNl
+                            ? 'Berekent na afloop je nieuwe Elo (schakel naar Training voor Blunder-Coach & Hints).'
+                            : 'Updates your Player Elo after the game (switch to Training for Blunder Coach & Hints).'
+                          : isNl
+                            ? 'Vrij oefenen met Blunder-Coach en directe Hints.'
+                            : 'Unrated practice with Blunder Coach and live Hints.'}
+                    </div>
+                  </div>
 
                   {!effectiveRated && (
                     <div className="border-t border-[#262320] pt-2">

@@ -1,4 +1,5 @@
 import { app, safeStorage } from 'electron';
+import { getE2eLoopbackLichessBaseUrl } from './e2eHarness';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { PolyglotBookManager, PolyglotBookMove } from './polyglotBook';
@@ -184,7 +185,9 @@ export interface LichessBotSnapshot {
 }
 
 const STANDARD_START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
-const LICHESS_BASE = 'https://lichess.org';
+function getLichessBase(): string {
+  return getE2eLoopbackLichessBaseUrl() || 'https://lichess.org';
+}
 
 const dynamicEsmImport = new Function('modPath', 'return import(modPath)') as (
   modPath: string
@@ -734,7 +737,7 @@ export class LichessBotService {
     }
 
     try {
-      const res = await fetch(`${LICHESS_BASE}/api/account`, {
+      const res = await fetch(`${getLichessBase()}/api/account`, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -793,7 +796,7 @@ export class LichessBotService {
         username,
         title,
         isBotAccount: title.toUpperCase() === 'BOT',
-        url: String(data.url || `${LICHESS_BASE}/@/${username}`),
+        url: String(data.url || `${getLichessBase()}/@/${username}`),
         online: Boolean(data.online),
         totalGames: Number(countObj.all || 0),
         wins: Number(countObj.win || 0),
@@ -844,7 +847,7 @@ export class LichessBotService {
     }
 
     try {
-      const res = await fetch(`${LICHESS_BASE}/api/bot/account/upgrade`, {
+      const res = await fetch(`${getLichessBase()}/api/bot/account/upgrade`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1048,7 +1051,7 @@ export class LichessBotService {
       );
       const oneHourAgo = Date.now() - 3600_000;
 
-      const res = await fetch('https://lichess.org/api/bot/online?nb=40', {
+      const res = await fetch(`${getLichessBase()}/api/bot/online?nb=40`, {
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: 'application/x-ndjson',
@@ -1133,8 +1136,8 @@ export class LichessBotService {
 
     try {
       const url = accept
-        ? `${LICHESS_BASE}/api/challenge/${encodeURIComponent(challengeId)}/accept`
-        : `${LICHESS_BASE}/api/challenge/${encodeURIComponent(challengeId)}/decline`;
+        ? `${getLichessBase()}/api/challenge/${encodeURIComponent(challengeId)}/accept`
+        : `${getLichessBase()}/api/challenge/${encodeURIComponent(challengeId)}/decline`;
       const headers: Record<string, string> = {
         Authorization: `Bearer ${token}`,
         Accept: 'application/json',
@@ -1189,7 +1192,7 @@ export class LichessBotService {
         variant: 'standard',
       });
       const res = await fetch(
-        `${LICHESS_BASE}/api/challenge/${encodeURIComponent(target)}`,
+        `${getLichessBase()}/api/challenge/${encodeURIComponent(target)}`,
         {
           method: 'POST',
           headers: {
@@ -1247,7 +1250,7 @@ export class LichessBotService {
         color: payload.color || 'random',
         variant: 'standard',
       });
-      const res = await fetch(`${LICHESS_BASE}/api/challenge/ai`, {
+      const res = await fetch(`${getLichessBase()}/api/challenge/ai`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1289,7 +1292,7 @@ export class LichessBotService {
 
     try {
       const res = await fetch(
-        `${LICHESS_BASE}/api/bot/game/${encodeURIComponent(gameId)}/${action}`,
+        `${getLichessBase()}/api/bot/game/${encodeURIComponent(gameId)}/${action}`,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -1297,7 +1300,7 @@ export class LichessBotService {
       );
       if (!res.ok && action === 'abort') {
         const fallback = await fetch(
-          `${LICHESS_BASE}/api/bot/game/${encodeURIComponent(gameId)}/resign`,
+          `${getLichessBase()}/api/bot/game/${encodeURIComponent(gameId)}/resign`,
           {
             method: 'POST',
             headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
@@ -1336,7 +1339,7 @@ export class LichessBotService {
     try {
       const form = new URLSearchParams({ room, text: clean });
       const res = await fetch(
-        `${LICHESS_BASE}/api/bot/game/${encodeURIComponent(gameId)}/chat`,
+        `${getLichessBase()}/api/bot/game/${encodeURIComponent(gameId)}/chat`,
         {
           method: 'POST',
           headers: {
@@ -1363,7 +1366,7 @@ export class LichessBotService {
     this.eventAbortController = ac;
 
     try {
-      const res = await fetch(`${LICHESS_BASE}/api/stream/event`, {
+      const res = await fetch(`${getLichessBase()}/api/stream/event`, {
         method: 'GET',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -1616,7 +1619,7 @@ export class LichessBotService {
 
     try {
       const res = await fetch(
-        `${LICHESS_BASE}/api/bot/game/stream/${encodeURIComponent(gameId)}`,
+        `${getLichessBase()}/api/bot/game/stream/${encodeURIComponent(gameId)}`,
         {
           method: 'GET',
           headers: {
@@ -1943,7 +1946,7 @@ export class LichessBotService {
     if (!token) return;
     const qs = offerDraw ? '?offeringDraw=true' : '';
     const res = await fetch(
-      `${LICHESS_BASE}/api/bot/game/${encodeURIComponent(gameId)}/move/${encodeURIComponent(uciMove)}${qs}`,
+      `${getLichessBase()}/api/bot/game/${encodeURIComponent(gameId)}/move/${encodeURIComponent(uciMove)}${qs}`,
       {
         method: 'POST',
         headers: {

@@ -7,7 +7,13 @@ import type { PolyglotBookManager } from './polyglotBook';
 import { prettifyEngineName, probeUciEngine, type DiscoveredEngine } from './uciManager';
 
 export interface HubCatalog {
-  twicIssues: Array<{ issue: number; title: string; dateHint: string; url: string }>;
+  twicIssues: Array<{
+    issue: number;
+    title: string;
+    dateHint: string;
+    url: string;
+    isFallback?: boolean;
+  }>;
   broadcasts: Array<{ id: string; name: string; slug: string; url: string }>;
   classicCollections: Array<{
     id: string;
@@ -16,7 +22,15 @@ export interface HubCatalog {
     sizeLabel: string;
     url: string;
   }>;
-  books: Array<{ id: string; name: string; description: string; sizeLabel: string; url: string }>;
+  books: Array<{
+    id: string;
+    name: string;
+    description: string;
+    sizeLabel: string;
+    url: string;
+    fileName: string;
+    category: 'gm-theory' | 'tournament' | 'club' | 'variety';
+  }>;
   engines: Array<{
     id: string;
     name: string;
@@ -24,7 +38,27 @@ export interface HubCatalog {
     repo: string;
     homepage: string;
     assetKeyword: string;
+    cpuHint?: string;
+    requiresWeights?: boolean;
+    aliases?: string[];
   }>;
+}
+
+export interface HubManifestEntry {
+  id: string;
+  kind: 'pgn' | 'book' | 'engine';
+  title: string;
+  url?: string;
+  filePath?: string;
+  versionTag?: string;
+  sizeBytes?: number;
+  installedAt: number;
+}
+
+export interface HubStorageStatus {
+  rootDir: string;
+  totalBytes: number;
+  entries: HubManifestEntry[];
 }
 
 export interface ZipExtractedFile {
@@ -97,11 +131,119 @@ export function extractZipEntries(zipBuf: Buffer): ZipExtractedFile[] {
 
 const HUB_USER_AGENT = 'Shamata-Chess-Studio/1.0 (+https://github.com)';
 
-async function fetchBufferWithTimeout(url: string, timeoutMs = 45000): Promise<Buffer> {
+const activeHubControllers = new Map<string, AbortController>();
+
+export function registerHubController(itemId: string): AbortController {
+  const existing = activeHubControllers.get(itemId);
+  if (existing) {
+    existing.abort();
+  }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  activeHubControllers.set(itemId, controller);
+  return controller;
+}
+
+export function clearHubController(itemId: string, controller: AbortController): void {
+  if (activeHubControllers.get(itemId) === controller) {
+    activeHubControllers.delete(itemId);
+  }
+}
+
+export function cancelHubDownload(itemId?: string): boolean {
+  if (itemId) {
+    const ctrl = activeHubControllers.get(itemId);
+    if (!ctrl) return false;
+    ctrl.abort();
+    activeHubControllers.delete(itemId);
+    return true;
+  }
+  if (activeHubControllers.size === 0) return false;
+  for (const ctrl of activeHubControllers.values()) {
+    ctrl.abort();
+  }
+  activeHubControllers.clear();
+  return true;
+}
+
+export function formatBytesCompact(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function resolveSafeZipPath(baseDir: string, entryFileName: string): string | null {
+  const normalizedInput = entryFileName.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalizedInput) return null;
+  if (/^[a-zA-Z]:/.test(normalizedInput)) return null;
+  const parts = normalizedInput.split('/');
+  if (parts.some((p) => p === '..')) return null;
+
+  const resolvedBase = path.resolve(baseDir);
+  const resolvedDest = path.resolve(resolvedBase, ...parts);
+  if (!resolvedDest.startsWith(resolvedBase + path.sep)) return null;
+  return resolvedDest;
+}
+
+export function selectEngineExecutable(
+  exePaths: string[],
+  engineName: string,
+  assetKeyword: string,
+  aliases: string[] = []
+): string | undefined {
+  if (exePaths.length === 0) return undefined;
+  const helperRe = /(unins|setup|install|update|crash|helper|vcredist|bench)/i;
+  const candidates = exePaths.filter((p) => !helperRe.test(path.basename(p)));
+  const pool = candidates.length > 0 ? candidates : exePaths;
+
+  const tokens = [
+    ...aliases,
+    assetKeyword,
+    ...engineName
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 3 && t !== 'latest' && t !== 'open' && t !== 'source' && t !== 'nnue' && t !== 'uci' && t !== 'chess'),
+  ]
+    .map((t) => t.toLowerCase().trim())
+    .filter(Boolean);
+
+  for (const tok of tokens) {
+    const match = pool.find((p) => path.basename(p).toLowerCase().includes(tok));
+    if (match) return match;
+  }
+
+  return pool[0];
+}
+
+export async function fetchBufferWithTimeout(
+  url: string,
+  timeoutMs = 45000,
+  options?: {
+    signal?: AbortSignal;
+    onBytes?: (received: number, total: number | null) => void;
+    fetchImpl?: typeof fetch;
+  }
+): Promise<Buffer> {
+  const fetchFn = options?.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const onExternalAbort = () => controller.abort();
+  if (options?.signal) {
+    if (options.signal.aborted) {
+      clearTimeout(timer);
+      const err = new Error('Download cancelled');
+      err.name = 'AbortError';
+      throw err;
+    }
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
   try {
-    const res = await fetch(url, {
+    const res = await fetchFn(url, {
       headers: { 'User-Agent': HUB_USER_AGENT },
       redirect: 'follow',
       signal: controller.signal,
@@ -109,10 +251,49 @@ async function fetchBufferWithTimeout(url: string, timeoutMs = 45000): Promise<B
     if (!res.ok) {
       throw new Error(`HTTP ${res.status} (${url})`);
     }
+
+    const totalHeader = res.headers?.get?.('content-length');
+    const totalBytes = totalHeader && /^\d+$/.test(totalHeader) ? Number(totalHeader) : null;
+
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let received = 0;
+      let lastReported = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          if (options?.onBytes && (received - lastReported >= 64 * 1024 || (totalBytes && received >= totalBytes))) {
+            lastReported = received;
+            options.onBytes(received, totalBytes);
+          }
+        }
+      }
+      if (options?.onBytes && received !== lastReported) {
+        options.onBytes(received, totalBytes);
+      }
+      return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    }
+
     const arr = await res.arrayBuffer();
-    return Buffer.from(arr);
+    const buf = Buffer.from(arr);
+    options?.onBytes?.(buf.length, totalBytes ?? buf.length);
+    return buf;
+  } catch (err) {
+    if (controller.signal.aborted) {
+      const abortErr = new Error(timedOut ? `Download timed out (${url})` : 'Download cancelled');
+      abortErr.name = timedOut ? 'TimeoutError' : 'AbortError';
+      throw abortErr;
+    }
+    throw err;
   } finally {
     clearTimeout(timer);
+    if (options?.signal) {
+      options.signal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -120,6 +301,104 @@ export function getHubStorageRoot(): string {
   const dir = path.join(os.homedir(), '.shamata-downloads');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
+}
+
+function getHubManifestPath(): string {
+  return path.join(getHubStorageRoot(), 'hub-manifest.json');
+}
+
+export function loadHubManifest(): HubManifestEntry[] {
+  try {
+    const p = getHubManifestPath();
+    if (!fs.existsSync(p)) return [];
+    const parsed = JSON.parse(fs.readFileSync(p, 'utf-8'));
+    return Array.isArray(parsed) ? (parsed as HubManifestEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHubManifest(entries: HubManifestEntry[]): void {
+  try {
+    fs.writeFileSync(getHubManifestPath(), JSON.stringify(entries, null, 2), 'utf-8');
+  } catch {
+    // non-fatal
+  }
+}
+
+export function upsertHubManifestEntry(entry: HubManifestEntry): HubManifestEntry[] {
+  const current = loadHubManifest().filter((e) => e.id !== entry.id);
+  const next = [entry, ...current];
+  saveHubManifest(next);
+  return next;
+}
+
+function getPathSizeBytes(targetPath: string): number {
+  try {
+    const stat = fs.statSync(targetPath);
+    if (stat.isFile()) return stat.size;
+    if (stat.isDirectory()) {
+      let total = 0;
+      for (const name of fs.readdirSync(targetPath)) {
+        total += getPathSizeBytes(path.join(targetPath, name));
+      }
+      return total;
+    }
+  } catch {
+    // ignore missing
+  }
+  return 0;
+}
+
+export function getHubStorageStatus(): HubStorageStatus {
+  const rootDir = getHubStorageRoot();
+  const entries = loadHubManifest();
+  const totalBytes = getPathSizeBytes(rootDir);
+  return { rootDir, totalBytes, entries };
+}
+
+export function removeHubItem(id: string): { ok: boolean; status: HubStorageStatus; error?: string } {
+  const rootDir = path.resolve(getHubStorageRoot());
+  const entries = loadHubManifest();
+  const target = entries.find((e) => e.id === id);
+  if (target?.filePath) {
+    const resolved = path.resolve(target.filePath);
+    if (resolved.startsWith(rootDir + path.sep) && fs.existsSync(resolved)) {
+      try {
+        fs.rmSync(resolved, { recursive: true, force: true });
+      } catch (err) {
+        return {
+          ok: false,
+          status: getHubStorageStatus(),
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  }
+  saveHubManifest(entries.filter((e) => e.id !== id));
+  return { ok: true, status: getHubStorageStatus() };
+}
+
+export function computeFallbackTwicIssues(
+  now: Date = new Date(),
+  count = 6
+): HubCatalog['twicIssues'] {
+  const anchorIssue = 1585;
+  const anchorMs = Date.UTC(2025, 2, 24); // 2025-03-24
+  const weeksDiff = Math.max(0, Math.floor((now.getTime() - anchorMs) / (7 * 86400 * 1000)));
+  const latestEst = anchorIssue + weeksDiff;
+  const issues: HubCatalog['twicIssues'] = [];
+  for (let i = 0; i < count; i++) {
+    const num = latestEst - i;
+    issues.push({
+      issue: num,
+      title: `This Week in Chess #${num} (PGN)`,
+      dateHint: 'Offline fallback estimate',
+      url: `https://theweekinchess.com/zips/twic${num}g.zip`,
+      isFallback: true,
+    });
+  }
+  return issues;
 }
 
 export const CURATED_CLASSIC_COLLECTIONS: HubCatalog['classicCollections'] = [
@@ -160,6 +439,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'High-quality 2530+ GM repertoire book (~30,400 positions) by Oliver Deville.',
     sizeLabel: '0.5 MB (.bin)',
     url: 'https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/gm2001.bin',
+    fileName: 'gm2001.bin',
+    category: 'gm-theory',
   },
   {
     id: 'book_performance',
@@ -167,6 +448,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Popular tournament polyglot book (~93,000 entries) ideal for analysis & engine matches.',
     sizeLabel: '0.9 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Performance.zip',
+    fileName: 'Performance.bin',
+    category: 'tournament',
   },
   {
     id: 'book_komodo',
@@ -174,6 +457,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Deep 9.2 MB tournament Polyglot opening book for serious preparation & engine sparring.',
     sizeLabel: '9.2 MB (.bin)',
     url: 'https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/komodo.bin',
+    fileName: 'komodo.bin',
+    category: 'tournament',
   },
   {
     id: 'book_rodent',
@@ -181,6 +466,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Balanced 2.8 MB Polyglot repertoire with rich practical lines for human & engine play.',
     sizeLabel: '2.8 MB (.bin)',
     url: 'https://raw.githubusercontent.com/michaeldv/donna_opening_books/master/rodent.bin',
+    fileName: 'rodent.bin',
+    category: 'club',
   },
   {
     id: 'book_gm2600',
@@ -188,6 +475,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Compact 2600+ super-grandmaster opening theory book from the Polyglot collection.',
     sizeLabel: '0.2 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/gm2600.zip',
+    fileName: 'gm2600.bin',
+    category: 'gm-theory',
   },
   {
     id: 'book_codekiddy',
@@ -195,6 +484,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Large ~9.8 MB master tournament opening book covering sharp modern mainlines.',
     sizeLabel: '9.8 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/codekiddy.zip',
+    fileName: 'codekiddy.bin',
+    category: 'tournament',
   },
   {
     id: 'book_elo2400',
@@ -202,6 +493,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Broad club-to-master repertoire covering wide opening sidelines and gambits.',
     sizeLabel: '1.4 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/Elo2400.zip',
+    fileName: 'Elo2400.bin',
+    category: 'club',
   },
   {
     id: 'book_baron30',
@@ -209,6 +502,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'Classic Dutch computer-chess tournament opening book by Richard Pijl.',
     sizeLabel: '1.8 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/baron30.zip',
+    fileName: 'baron30.bin',
+    category: 'tournament',
   },
   {
     id: 'book_komodo_variety',
@@ -216,6 +511,8 @@ export const CURATED_FREE_BOOKS: HubCatalog['books'] = [
     description: 'High-diversity Polyglot book designed to explore varied opening structures.',
     sizeLabel: '2.4 MB (ZIP)',
     url: 'https://github.com/ChrisWhittington/polyglot-books/releases/download/v1.0/KomodoVariety.zip',
+    fileName: 'KomodoVariety.bin',
+    category: 'variety',
   },
 ];
 
@@ -227,14 +524,19 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'official-stockfish/Stockfish',
     homepage: 'https://stockfishchess.org',
     assetKeyword: 'windows-x86-64',
+    cpuHint: 'x86-64 / AVX2',
+    aliases: ['stockfish'],
   },
   {
     id: 'eng_lc0',
     name: 'Leela Chess Zero (Lc0)',
-    description: 'Deep neural-network engine inspired by AlphaZero for positional mastery.',
+    description: 'Deep neural-network engine inspired by AlphaZero. Requires a separate .pb.gz weights file from lczero.org.',
     repo: 'LeelaChessZero/lc0',
     homepage: 'https://lczero.org',
     assetKeyword: 'windows',
+    cpuHint: 'GPU / CPU',
+    requiresWeights: true,
+    aliases: ['lc0', 'leela'],
   },
   {
     id: 'eng_obsidian',
@@ -243,6 +545,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'gab8192/Obsidian',
     homepage: 'https://github.com/gab8192/Obsidian',
     assetKeyword: 'avx2',
+    cpuHint: 'AVX2',
+    aliases: ['obsidian'],
   },
   {
     id: 'eng_berserk',
@@ -251,6 +555,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'jhonnold/berserk',
     homepage: 'https://github.com/jhonnold/berserk',
     assetKeyword: 'avx2',
+    cpuHint: 'AVX2',
+    aliases: ['berserk'],
   },
   {
     id: 'eng_rubichess',
@@ -259,6 +565,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'Matthies/RubiChess',
     homepage: 'https://github.com/Matthies/RubiChess',
     assetKeyword: 'rubichess',
+    cpuHint: 'x86-64',
+    aliases: ['rubichess'],
   },
   {
     id: 'eng_alexandria',
@@ -267,6 +575,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'PGG106/Alexandria',
     homepage: 'https://github.com/PGG106/Alexandria',
     assetKeyword: 'avx2',
+    cpuHint: 'AVX2',
+    aliases: ['alexandria'],
   },
   {
     id: 'eng_clover',
@@ -275,6 +585,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'lucametehau/CloverEngine',
     homepage: 'https://github.com/lucametehau/CloverEngine',
     assetKeyword: 'avx2',
+    cpuHint: 'AVX2',
+    aliases: ['clover'],
   },
   {
     id: 'eng_stormphrax',
@@ -283,6 +595,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'Ciekce/Stormphrax',
     homepage: 'https://github.com/Ciekce/Stormphrax',
     assetKeyword: 'avx2',
+    cpuHint: 'AVX2',
+    aliases: ['stormphrax'],
   },
   {
     id: 'eng_weiss',
@@ -291,6 +605,8 @@ export const CURATED_FREE_ENGINES: HubCatalog['engines'] = [
     repo: 'TerjeKir/weiss',
     homepage: 'https://github.com/TerjeKir/weiss',
     assetKeyword: 'windows',
+    cpuHint: 'x86-64',
+    aliases: ['weiss'],
   },
 ];
 
@@ -305,7 +621,7 @@ export async function fetchOpenSourceCatalog(): Promise<HubCatalog> {
     const matches = Array.from(html.matchAll(/zips\/twic(\d{3,5})g\.zip/gi)).map((m) =>
       Number(m[1])
     );
-    const uniqueNums = Array.from(new Set(matches)).sort((a, b) => b - a).slice(0, 6);
+    const uniqueNums = Array.from(new Set(matches)).sort((a, b) => b - a).slice(0, 8);
     for (const num of uniqueNums) {
       twicIssues.push({
         issue: num,
@@ -314,16 +630,11 @@ export async function fetchOpenSourceCatalog(): Promise<HubCatalog> {
         url: `https://theweekinchess.com/zips/twic${num}g.zip`,
       });
     }
-  } catch {
-    // Fallback list if TWIC HTML check fails
-    for (const num of [1585, 1584, 1583, 1582]) {
-      twicIssues.push({
-        issue: num,
-        title: `This Week in Chess #${num} (PGN)`,
-        dateHint: 'Weekly GM/Master Archive',
-        url: `https://theweekinchess.com/zips/twic${num}g.zip`,
-      });
+    if (twicIssues.length === 0) {
+      twicIssues.push(...computeFallbackTwicIssues(new Date(), 6));
     }
+  } catch {
+    twicIssues.push(...computeFallbackTwicIssues(new Date(), 6));
   }
 
   // 2. Discover recent official Lichess Elite Broadcast tournaments
@@ -365,75 +676,163 @@ export async function downloadAndInstallPgn(params: {
   url: string;
   title: string;
   dbEngine: PersistentDatabaseEngine;
+  signal?: AbortSignal;
   onProgress?: (percent: number, status: string) => void;
 }) {
-  const { url, title, dbEngine, onProgress } = params;
+  const { url, title, dbEngine, signal, onProgress } = params;
   const pgnDir = path.join(getHubStorageRoot(), 'pgn');
   fs.mkdirSync(pgnDir, { recursive: true });
 
-  onProgress?.(15, `Downloading ${title}...`);
-  const data = await fetchBufferWithTimeout(url, 60000);
-
-  let pgnFilePath: string;
   const safeBase = title.replace(/[^a-z0-9._-]+/gi, '_').slice(0, 60) || 'downloaded';
+  const pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
 
-  if (url.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
-    onProgress?.(50, 'Extracting PGN archive...');
-    const entries = extractZipEntries(data);
-    const pgnEntry = entries.find((e) => e.fileName.toLowerCase().endsWith('.pgn'));
-    if (!pgnEntry) {
-      return { ok: false, error: 'No .pgn file found inside downloaded ZIP archive.' };
+  const ownController = signal ? null : registerHubController(url);
+  const activeSignal = signal ?? ownController!.signal;
+
+  try {
+    onProgress?.(5, `Downloading ${title}...`);
+    const data = await fetchBufferWithTimeout(url, 60000, {
+      signal: activeSignal,
+      onBytes: (received, total) => {
+        const pct = total
+          ? 5 + Math.min(45, Math.round((received / total) * 45))
+          : Math.min(48, 5 + Math.round(received / (256 * 1024)));
+        const label = total
+          ? `Downloading ${title}... (${formatBytesCompact(received)} / ${formatBytesCompact(total)})`
+          : `Downloading ${title}... (${formatBytesCompact(received)})`;
+        onProgress?.(pct, label);
+      },
+    });
+
+    if (activeSignal.aborted) {
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
     }
-    pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
-    fs.writeFileSync(pgnFilePath, pgnEntry.data);
-  } else {
-    pgnFilePath = path.join(pgnDir, `${safeBase}.pgn`);
-    fs.writeFileSync(pgnFilePath, data);
-  }
 
-  onProgress?.(75, 'Indexing games into SHDB v3 library...');
-  const imported = await dbEngine.importPgnFile(pgnFilePath);
-  onProgress?.(100, 'Done');
-  return imported;
+    if (url.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
+      onProgress?.(55, 'Extracting PGN archive...');
+      const entries = extractZipEntries(data);
+      const pgnEntry = entries.find((e) => e.fileName.toLowerCase().endsWith('.pgn'));
+      if (!pgnEntry) {
+        return { ok: false, error: 'No .pgn file found inside downloaded ZIP archive.' };
+      }
+      fs.writeFileSync(pgnFilePath, pgnEntry.data);
+    } else {
+      fs.writeFileSync(pgnFilePath, data);
+    }
+
+    onProgress?.(75, 'Indexing games into SHDB v3 library...');
+    const imported = await dbEngine.importPgnFile(pgnFilePath);
+    if (imported.ok) {
+      upsertHubManifestEntry({
+        id: url,
+        kind: 'pgn',
+        title,
+        url,
+        filePath: pgnFilePath,
+        sizeBytes: getPathSizeBytes(pgnFilePath),
+        installedAt: Date.now(),
+      });
+    }
+    onProgress?.(100, 'Done');
+    return imported;
+  } catch (err) {
+    if (fs.existsSync(pgnFilePath) && (activeSignal.aborted || (err instanceof Error && err.name === 'AbortError'))) {
+      try {
+        fs.rmSync(pgnFilePath, { force: true });
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
+    }
+    throw err;
+  } finally {
+    if (ownController) clearHubController(url, ownController);
+  }
 }
 
 export async function downloadAndInstallBook(params: {
   url: string;
   name: string;
   bookManager: PolyglotBookManager;
+  signal?: AbortSignal;
   onProgress?: (percent: number, status: string) => void;
 }) {
-  const { url, name, bookManager, onProgress } = params;
+  const { url, name, bookManager, signal, onProgress } = params;
   const bookDir = path.join(getHubStorageRoot(), 'books');
   fs.mkdirSync(bookDir, { recursive: true });
 
-  onProgress?.(20, `Downloading ${name}...`);
-  const data = await fetchBufferWithTimeout(url, 60000);
-
-  let binPath: string;
   const safeBase = name.replace(/[^a-z0-9._-]+/gi, '_').slice(0, 60) || 'book';
+  const binPath = path.join(bookDir, `${safeBase}.bin`);
 
-  if (url.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
-    onProgress?.(60, 'Extracting .bin book...');
-    const entries = extractZipEntries(data);
-    const binEntry = entries.find((e) => e.fileName.toLowerCase().endsWith('.bin'));
-    if (!binEntry) {
-      return { ok: false, error: 'No .bin file found inside downloaded ZIP archive.' };
+  const ownController = signal ? null : registerHubController(url);
+  const activeSignal = signal ?? ownController!.signal;
+
+  try {
+    onProgress?.(5, `Downloading ${name}...`);
+    const data = await fetchBufferWithTimeout(url, 60000, {
+      signal: activeSignal,
+      onBytes: (received, total) => {
+        const pct = total
+          ? 5 + Math.min(55, Math.round((received / total) * 55))
+          : Math.min(58, 5 + Math.round(received / (256 * 1024)));
+        const label = total
+          ? `Downloading ${name}... (${formatBytesCompact(received)} / ${formatBytesCompact(total)})`
+          : `Downloading ${name}... (${formatBytesCompact(received)})`;
+        onProgress?.(pct, label);
+      },
+    });
+
+    if (activeSignal.aborted) {
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
     }
-    binPath = path.join(bookDir, `${safeBase}.bin`);
-    fs.writeFileSync(binPath, binEntry.data);
-  } else {
-    binPath = path.join(bookDir, `${safeBase}.bin`);
-    fs.writeFileSync(binPath, data);
-  }
 
-  onProgress?.(85, 'Registering Polyglot book...');
-  const added = bookManager.addBook(binPath);
-  onProgress?.(100, 'Done');
-  return {
-    ...added,
-    books: bookManager.listBooks(),
-  };
+    if (url.toLowerCase().endsWith('.zip') || (data.length >= 2 && data[0] === 0x50 && data[1] === 0x4b)) {
+      onProgress?.(65, 'Extracting .bin book...');
+      const entries = extractZipEntries(data);
+      const binEntry = entries.find((e) => e.fileName.toLowerCase().endsWith('.bin'));
+      if (!binEntry) {
+        return { ok: false, error: 'No .bin file found inside downloaded ZIP archive.' };
+      }
+      fs.writeFileSync(binPath, binEntry.data);
+    } else {
+      fs.writeFileSync(binPath, data);
+    }
+
+    onProgress?.(85, 'Registering Polyglot book...');
+    const added = bookManager.addBook(binPath);
+    if (added.ok) {
+      upsertHubManifestEntry({
+        id: url,
+        kind: 'book',
+        title: name,
+        url,
+        filePath: binPath,
+        sizeBytes: getPathSizeBytes(binPath),
+        installedAt: Date.now(),
+      });
+    }
+    onProgress?.(100, 'Done');
+    return {
+      ...added,
+      books: bookManager.listBooks(),
+    };
+  } catch (err) {
+    if (fs.existsSync(binPath) && (activeSignal.aborted || (err instanceof Error && err.name === 'AbortError'))) {
+      try {
+        fs.rmSync(binPath, { force: true });
+      } catch {
+        // ignore cleanup error
+      }
+    }
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
+    }
+    throw err;
+  } finally {
+    if (ownController) clearHubController(url, ownController);
+  }
 }
 
 export function selectWindowsEngineAsset<T extends { name: string }>(
@@ -501,78 +900,155 @@ export async function downloadAndInstallEngine(params: {
   name: string;
   repo: string;
   assetKeyword: string;
+  signal?: AbortSignal;
   onProgress?: (percent: number, status: string) => void;
-}): Promise<{ ok: boolean; error?: string; engine?: DiscoveredEngine; versionTag?: string }> {
-  const { id, name, repo, assetKeyword, onProgress } = params;
-  onProgress?.(10, `Checking latest release for ${name}...`);
-
-  const releaseBuf = await fetchBufferWithTimeout(
-    `https://api.github.com/repos/${repo}/releases/latest`,
-    15000
-  );
-  const release = JSON.parse(releaseBuf.toString('utf-8')) as {
-    tag_name?: string;
-    assets?: Array<{ name: string; browser_download_url: string; size: number }>;
-  };
-
-  const assets = release.assets ?? [];
-  const preferred = selectWindowsEngineAsset(assets, assetKeyword);
-
-  if (!preferred) {
-    return {
-      ok: false,
-      error: `No compatible Windows binary asset found in ${repo} (${release.tag_name ?? 'latest'}).`,
-    };
-  }
-
+}): Promise<{
+  ok: boolean;
+  canceled?: boolean;
+  error?: string;
+  warning?: string;
+  engine?: DiscoveredEngine;
+  versionTag?: string;
+}> {
+  const { id, name, repo, assetKeyword, signal, onProgress } = params;
   const engDir = path.join(getHubStorageRoot(), 'engines', id.replace(/[^a-z0-9_-]/gi, '_'));
-  fs.rmSync(engDir, { recursive: true, force: true });
-  fs.mkdirSync(engDir, { recursive: true });
+  const ownController = signal ? null : registerHubController(id);
+  const activeSignal = signal ?? ownController!.signal;
 
-  onProgress?.(35, `Downloading ${preferred.name}...`);
-  const assetData = await fetchBufferWithTimeout(preferred.browser_download_url, 120000);
+  try {
+    onProgress?.(5, `Checking latest release for ${name}...`);
 
-  let exePath = '';
-  if (preferred.name.toLowerCase().endsWith('.zip')) {
-    onProgress?.(70, `Extracting ${preferred.name}...`);
-    const entries = extractZipEntries(assetData);
-    for (const entry of entries) {
-      const cleanRel = entry.fileName.replace(/^[/\\]+/, '');
-      const destPath = path.join(engDir, cleanRel);
-      fs.mkdirSync(path.dirname(destPath), { recursive: true });
-      fs.writeFileSync(destPath, entry.data);
-      if (destPath.toLowerCase().endsWith('.exe') && !exePath) {
-        exePath = destPath;
+    const releaseBuf = await fetchBufferWithTimeout(
+      `https://api.github.com/repos/${repo}/releases/latest`,
+      15000,
+      { signal: activeSignal }
+    );
+    const release = JSON.parse(releaseBuf.toString('utf-8')) as {
+      tag_name?: string;
+      assets?: Array<{ name: string; browser_download_url: string; size: number }>;
+    };
+
+    const assets = release.assets ?? [];
+    const preferred = selectWindowsEngineAsset(assets, assetKeyword);
+
+    if (!preferred) {
+      return {
+        ok: false,
+        error: `No compatible Windows binary asset found in ${repo} (${release.tag_name ?? 'latest'}).`,
+      };
+    }
+
+    fs.rmSync(engDir, { recursive: true, force: true });
+    fs.mkdirSync(engDir, { recursive: true });
+
+    onProgress?.(12, `Downloading ${preferred.name}...`);
+    const assetData = await fetchBufferWithTimeout(preferred.browser_download_url, 120000, {
+      signal: activeSignal,
+      onBytes: (received, total) => {
+        const pct = total
+          ? 12 + Math.min(56, Math.round((received / total) * 56))
+          : Math.min(66, 12 + Math.round(received / (512 * 1024)));
+        const label = total
+          ? `Downloading ${preferred.name}... (${formatBytesCompact(received)} / ${formatBytesCompact(total)})`
+          : `Downloading ${preferred.name}... (${formatBytesCompact(received)})`;
+        onProgress?.(pct, label);
+      },
+    });
+
+    if (activeSignal.aborted) {
+      fs.rmSync(engDir, { recursive: true, force: true });
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
+    }
+
+    const foundExePaths: string[] = [];
+    let hasWeightsFile = false;
+
+    if (preferred.name.toLowerCase().endsWith('.zip')) {
+      onProgress?.(72, `Extracting ${preferred.name}...`);
+      const entries = extractZipEntries(assetData);
+      for (const entry of entries) {
+        const destPath = resolveSafeZipPath(engDir, entry.fileName);
+        if (!destPath) {
+          fs.rmSync(engDir, { recursive: true, force: true });
+          return {
+            ok: false,
+            error: `Unsafe path inside ZIP archive blocked: ${entry.fileName}`,
+          };
+        }
+        fs.mkdirSync(path.dirname(destPath), { recursive: true });
+        fs.writeFileSync(destPath, entry.data);
+        const lower = destPath.toLowerCase();
+        if (lower.endsWith('.exe')) {
+          foundExePaths.push(destPath);
+        }
+        if (lower.endsWith('.pb.gz')) {
+          hasWeightsFile = true;
+        }
+      }
+    } else if (preferred.name.toLowerCase().endsWith('.exe')) {
+      const destExe = path.join(engDir, path.basename(preferred.name));
+      fs.writeFileSync(destExe, assetData);
+      foundExePaths.push(destExe);
+    }
+
+    const meta = CURATED_FREE_ENGINES.find((e) => e.id === id);
+    const exePath = selectEngineExecutable(foundExePaths, name, assetKeyword, meta?.aliases);
+
+    if (!exePath || !fs.existsSync(exePath)) {
+      return { ok: false, error: 'Downloaded archive did not contain a Windows .exe engine.' };
+    }
+
+    onProgress?.(90, 'Verifying UCI handshake...');
+    const probed = await probeUciEngine(exePath);
+    if (!probed.ok) {
+      return {
+        ok: false,
+        error: probed.error
+          ? `Downloaded engine failed UCI verification: ${probed.error}`
+          : 'Downloaded engine failed UCI verification.',
+      };
+    }
+
+    const prettyName = probed.detectedName || prettifyEngineName(path.basename(exePath)) || name;
+    const warning =
+      meta?.requiresWeights && !hasWeightsFile
+        ? `${prettyName} requires a neural network weights file (.pb.gz) from lczero.org before it can analyze.`
+        : undefined;
+
+    upsertHubManifestEntry({
+      id,
+      kind: 'engine',
+      title: prettyName,
+      filePath: engDir,
+      versionTag: release.tag_name,
+      sizeBytes: getPathSizeBytes(engDir),
+      installedAt: Date.now(),
+    });
+
+    onProgress?.(100, 'Ready');
+
+    return {
+      ok: true,
+      warning,
+      engine: {
+        name: prettyName,
+        path: exePath,
+      },
+      versionTag: release.tag_name,
+    };
+  } catch (err) {
+    if (fs.existsSync(engDir) && (activeSignal.aborted || (err instanceof Error && err.name === 'AbortError'))) {
+      try {
+        fs.rmSync(engDir, { recursive: true, force: true });
+      } catch {
+        // ignore cleanup error
       }
     }
-  } else if (preferred.name.toLowerCase().endsWith('.exe')) {
-    exePath = path.join(engDir, path.basename(preferred.name));
-    fs.writeFileSync(exePath, assetData);
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, canceled: true, error: 'Download cancelled.' };
+    }
+    throw err;
+  } finally {
+    if (ownController) clearHubController(id, ownController);
   }
-
-  if (!exePath || !fs.existsSync(exePath)) {
-    return { ok: false, error: 'Downloaded archive did not contain a Windows .exe engine.' };
-  }
-
-  onProgress?.(90, 'Verifying UCI handshake...');
-  const probed = await probeUciEngine(exePath);
-  if (!probed.ok) {
-    return {
-      ok: false,
-      error: probed.error
-        ? `Downloaded engine failed UCI verification: ${probed.error}`
-        : 'Downloaded engine failed UCI verification.',
-    };
-  }
-  const prettyName = probed.detectedName || prettifyEngineName(path.basename(exePath)) || name;
-  onProgress?.(100, 'Ready');
-
-  return {
-    ok: true,
-    engine: {
-      name: prettyName,
-      path: exePath,
-    },
-    versionTag: release.tag_name,
-  };
 }

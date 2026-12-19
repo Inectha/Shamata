@@ -3,14 +3,23 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import {
+  getE2eHarnessConfig,
+  getE2eWindowDisplayMode,
+  isE2eHarnessActive,
+} from './e2eHarness';
+import {
   PersistentDatabaseEngine,
   type DatabaseBackendQueryRequest,
 } from './databaseEngine';
 import {
+  cancelHubDownload,
   downloadAndInstallBook,
   downloadAndInstallEngine,
   downloadAndInstallPgn,
   fetchOpenSourceCatalog,
+  getHubStorageRoot,
+  getHubStorageStatus,
+  removeHubItem,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 import {
@@ -38,7 +47,49 @@ let dbEngine: PersistentDatabaseEngine | null = null;
 let bookManager: PolyglotBookManager | null = null;
 let lichessBotService: LichessBotService | null = null;
 let forceQuitConfirmed = false;
+function getSafeDocumentsDir(): string {
+  try {
+    return app.getPath('documents');
+  } catch {
+    try {
+      return app.getPath('home');
+    } catch {
+      return os.tmpdir();
+    }
+  }
+}
+
 let pendingOpenPgnPath: string | null = null;
+
+async function openDialogWithHarness(
+  channelKey: string,
+  win: BrowserWindow,
+  options: Electron.OpenDialogOptions
+): Promise<Electron.OpenDialogReturnValue> {
+  const harness = getE2eHarnessConfig();
+  if (harness?.dialogs && Object.prototype.hasOwnProperty.call(harness.dialogs, channelKey)) {
+    const mapped = harness.dialogs[channelKey];
+    if (mapped === null) return { canceled: true, filePaths: [] };
+    const filePaths = Array.isArray(mapped) ? mapped : [mapped];
+    return { canceled: false, filePaths };
+  }
+  return dialog.showOpenDialog(win, options);
+}
+
+async function saveDialogWithHarness(
+  channelKey: string,
+  win: BrowserWindow,
+  options: Electron.SaveDialogOptions
+): Promise<Electron.SaveDialogReturnValue> {
+  const harness = getE2eHarnessConfig();
+  if (harness?.dialogs && Object.prototype.hasOwnProperty.call(harness.dialogs, channelKey)) {
+    const mapped = harness.dialogs[channelKey];
+    if (mapped === null) return { canceled: true, filePath: '' };
+    const filePath = Array.isArray(mapped) ? (mapped[0] || '') : mapped;
+    return { canceled: !filePath, filePath };
+  }
+  return dialog.showSaveDialog(win, options);
+}
 
 function extractPgnPathFromArgv(argv: string[], baseDir?: string): string | null {
   for (const raw of argv) {
@@ -169,7 +220,7 @@ function createMainWindow(): void {
     minHeight: 700,
     frame: false,
     backgroundColor: '#161514',
-    title: 'Shamata',
+    title: isE2eHarnessActive() ? '[BUG HUNTER] Shamata' : 'Shamata',
     icon: SHAMATA_APP_ICON,
     show: false,
     webPreferences: {
@@ -181,7 +232,12 @@ function createMainWindow(): void {
   });
 
   mainWindow.once('ready-to-show', () => {
-    mainWindow?.show();
+    const mode = getE2eWindowDisplayMode();
+    if (mode === 'normal') {
+      mainWindow?.show();
+    } else if (mode === 'inactive') {
+      mainWindow?.showInactive();
+    }
   });
 
   // Enterprise hardening: block arbitrary popups and external window navigations
@@ -356,7 +412,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('uci:selectExe', async (): Promise<DiscoveredEngine | null> => {
     if (!mainWindow) return null;
 
-    const res = await dialog.showOpenDialog(mainWindow, {
+    const res = await openDialogWithHarness('uci:selectExe', mainWindow, {
       title: 'Selecteer UCI Schaakengine (.exe)',
       properties: ['openFile'],
       filters: [
@@ -375,7 +431,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('uci:selectDir', async (): Promise<DiscoveredEngine[]> => {
     if (!mainWindow) return [];
 
-    const res = await dialog.showOpenDialog(mainWindow, {
+    const res = await openDialogWithHarness('uci:selectDir', mainWindow, {
       title: 'Scan Map op UCI Schaakengines',
       properties: ['openDirectory'],
     });
@@ -385,7 +441,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('uci:selectSyzygyDir', async (): Promise<string | null> => {
     if (!mainWindow) return null;
-    const res = await dialog.showOpenDialog(mainWindow, {
+    const res = await openDialogWithHarness('uci:selectSyzygyDir', mainWindow, {
       title: 'Select Syzygy Endgame Tablebase Folder',
       properties: ['openDirectory'],
     });
@@ -395,7 +451,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('files:selectAnyFile', async (_evt, title?: string): Promise<string | null> => {
     if (!mainWindow) return null;
-    const res = await dialog.showOpenDialog(mainWindow, {
+    const res = await openDialogWithHarness('files:selectAnyFile', mainWindow, {
       title: title || 'Select File',
       properties: ['openFile'],
     });
@@ -536,7 +592,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('files:openPgn', async () => {
     if (!mainWindow) return null;
     try {
-      const res = await dialog.showOpenDialog(mainWindow, {
+      const res = await openDialogWithHarness('files:openPgn', mainWindow, {
         title: 'Open PGN-bestand of Database',
         properties: ['openFile'],
         filters: [
@@ -601,9 +657,9 @@ function registerIpcHandlers(): void {
           .replace(/\s+/g, '_')
           .replace(/[. ]+$/, '');
         const safeName = rawName.toLowerCase().endsWith('.pgn') ? rawName : `${rawName}.pgn`;
-        const defaultDir = app.getPath('documents');
+        const defaultDir = getSafeDocumentsDir();
 
-        const res = await dialog.showSaveDialog(mainWindow, {
+        const res = await saveDialogWithHarness('files:savePgn', mainWindow, {
           title: 'Partij / Analyse Opslaan als PGN',
           defaultPath: path.join(defaultDir, safeName),
           filters: [{ name: 'PGN Schaakbestand', extensions: ['pgn'] }],
@@ -634,9 +690,9 @@ function registerIpcHandlers(): void {
           .replace(/\s+/g, '_')
           .replace(/[. ]+$/, '');
         const safeName = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
-        const res = await dialog.showSaveDialog(mainWindow, {
+        const res = await saveDialogWithHarness('files:exportPdf', mainWindow, {
           title: 'Export Grandmaster PDF Dossier',
-          defaultPath: path.join(app.getPath('documents'), safeName),
+          defaultPath: path.join(getSafeDocumentsDir(), safeName),
           filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
         });
         if (res.canceled || !res.filePath) {
@@ -733,7 +789,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('db:importPgnDialog', async () => {
     if (!mainWindow) return { ok: false, error: 'Window unavailable.' };
     try {
-      const res = await dialog.showOpenDialog(mainWindow, {
+      const res = await openDialogWithHarness('db:importPgnDialog', mainWindow, {
         title: 'Import PGN Database(s) (TWIC / Mega / ChessBase Export)',
         properties: ['openFile', 'multiSelections'],
         filters: [
@@ -837,7 +893,7 @@ function registerIpcHandlers(): void {
     async (_evt, payload: { defaultName: string; content: string }) => {
       if (!mainWindow) return { saved: false, error: 'Window unavailable.' };
       try {
-        const res = await dialog.showSaveDialog(mainWindow, {
+        const res = await saveDialogWithHarness('horizon:saveProject', mainWindow, {
           title: 'Save Horizon Minimax Project',
           defaultPath: payload.defaultName || 'horizon-prep.shamata-horizon.json',
           filters: [
@@ -870,7 +926,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('horizon:openProject', async () => {
     if (!mainWindow) return null;
     try {
-      const res = await dialog.showOpenDialog(mainWindow, {
+      const res = await openDialogWithHarness('horizon:openProject', mainWindow, {
         title: 'Open Horizon Minimax Project',
         properties: ['openFile'],
         filters: [
@@ -895,7 +951,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('book:addBinDialog', async () => {
     if (!mainWindow) return { ok: false, error: 'Window unavailable.' };
     try {
-      const res = await dialog.showOpenDialog(mainWindow, {
+      const res = await openDialogWithHarness('book:addBinDialog', mainWindow, {
         title: 'Import Polyglot Opening Book (.bin)',
         properties: ['openFile'],
         filters: [
@@ -1104,6 +1160,24 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.handle('hub:cancel', (_evt, itemId?: string) => {
+    return { ok: cancelHubDownload(itemId) };
+  });
+
+  ipcMain.handle('hub:getStatus', () => {
+    return getHubStorageStatus();
+  });
+
+  ipcMain.handle('hub:openFolder', async () => {
+    const dir = getHubStorageRoot();
+    const err = await shell.openPath(dir);
+    return { ok: !err, path: dir, error: err || undefined };
+  });
+
+  ipcMain.handle('hub:removeItem', (_evt, id: string) => {
+    return removeHubItem(id);
+  });
+
   ipcMain.handle('updater:getVersion', () => app.getVersion());
 
   ipcMain.handle('updater:check', async () => {
@@ -1243,7 +1317,9 @@ if (initialPgnArg) {
   pendingOpenPgnPath = initialPgnArg;
 }
 
-const isVerificationRun = process.argv.some((a) => a.startsWith('--verify-screenshot='));
+const isVerificationRun =
+  process.argv.some((a) => a.startsWith('--verify-screenshot=')) ||
+  getE2eHarnessConfig()?.bypassSingleInstanceLock === true;
 const gotSingleInstanceLock = isVerificationRun ? true : app.requestSingleInstanceLock();
 
 if (!gotSingleInstanceLock) {
@@ -1258,7 +1334,7 @@ if (!gotSingleInstanceLock) {
         pendingOpenPgnPath = incomingPgn;
       }
     }
-    if (mainWindow) {
+    if (mainWindow && getE2eWindowDisplayMode() === 'normal') {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.focus();
     }

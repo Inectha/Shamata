@@ -145,7 +145,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#38322B] bg-[#181715] text-[#F4EFE6] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#141312] px-5 py-3.5">

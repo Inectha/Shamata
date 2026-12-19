@@ -140,6 +140,27 @@ if (Test-Path $releaseDir) {
     Write-Host "Release Files : (release/ directory not present)"
 }
 
+$e2eHarnessFile = Join-Path $appRoot 'electron\e2eHarness.ts'
+if (Test-Path $e2eHarnessFile) {
+    $e2eText = Get-Content $e2eHarnessFile -Raw -Encoding UTF8
+    $hasMode = $e2eText -match "SHAMATA_E2E_MODE\s*!==\s*'1'"
+    $hasNonce = $e2eText -match 'SHAMATA_E2E_NONCE'
+    $hasCli = $e2eText -match '--e2e-harness='
+    $e2eOk = $hasMode -and $hasNonce -and $hasCli
+    Write-Host ("E2E Gate      : {0}" -f $(if ($e2eOk) { 'OK (2-channel + nonce)' } else { 'WARN' }))
+    if (-not $e2eOk) { $warnings += "electron/e2eHarness.ts mist strikte tweekanaals E2E-gate (mode + nonce + cli)" }
+}
+
+$updaterFile = Join-Path $appRoot 'electron\updater.ts'
+if (Test-Path $updaterFile) {
+    $upText = Get-Content $updaterFile -Raw -Encoding UTF8
+    $hasWin32Startup = ($upText -match 'Win32_ProcessStartup') -and ($upText -match 'ShowWindow\s*=\s*\[uint16\]0')
+    $hasExitZero = $upText -match 'exit 0'
+    $upHiddenOk = $hasWin32Startup -and $hasExitZero
+    Write-Host ("Updater Hidden: {0}" -f $(if ($upHiddenOk) { 'OK (ShowWindow=0 + exit 0)' } else { 'WARN' }))
+    if (-not $upHiddenOk) { $warnings += "electron/updater.ts mist Win32_ProcessStartup (ShowWindow=0) of exit 0 (Windows Terminal zwart scherm risico)" }
+}
+
 if ($warnings.Count -gt 0) {
     Write-Host ("=== Audit Warnings ({0}) ===" -f $warnings.Count) -ForegroundColor Yellow
     foreach ($w in $warnings) {

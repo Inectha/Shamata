@@ -32,6 +32,7 @@ import type {
 } from '../types/chess';
 
 interface RepertoireStudioModalProps {
+  embedded?: boolean;
   lang: LanguageId;
   repertoire: RepertoireChapter[];
   srsStore: SrsProgressStore;
@@ -56,6 +57,7 @@ interface RepertoireStudioModalProps {
 }
 
 export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
+  embedded = false,
   lang,
   repertoire,
   srsStore,
@@ -85,8 +87,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   const [confirmAction, setConfirmAction] = useState<'delete' | 'overwrite' | 'resetSrs' | null>(null);
 
   useEffect(() => {
+    if (embedded) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         if (confirmAction) {
           setConfirmAction(null);
         } else if (showCreateForm) {
@@ -96,9 +100,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         }
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [confirmAction, showCreateForm, onClose]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [embedded, confirmAction, showCreateForm, onClose]);
 
   const chapterDataMap = useMemo(() => {
     const map = new Map<
@@ -149,13 +153,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
       ? Math.round((selectedSrs.masteredCount / selectedSrs.totalCards) * 100)
       : 0;
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+  const innerPanel = (
       <div
-        className="flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
+        className={
+          embedded
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
+            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -758,6 +762,16 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           </div>
         </div>
       </div>
+  );
+
+  if (embedded) return innerPanel;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      {innerPanel}
     </div>
   );
 };

@@ -37,6 +37,7 @@ import type {
 import { MiniPreviewBoard } from './MiniPreviewBoard';
 
 interface DatabaseBrowserModalProps {
+  embedded?: boolean;
   lang: LanguageId;
   currentBoardFen: string;
   databaseGames: DatabaseGameRecord[];
@@ -65,6 +66,7 @@ const DB_GRID_COLS =
   'grid grid-cols-[64px_minmax(0,1.25fr)_minmax(0,1.25fr)_58px_54px_54px_56px_minmax(0,1fr)_54px] items-center';
 
 export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
+  embedded = false,
   lang,
   currentBoardFen,
   databaseGames,
@@ -513,13 +515,13 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/74 p-3 backdrop-blur-[2px]"
-      onClick={onClose}
-    >
+  const innerPanel = (
       <div
-        className="flex h-[88vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
+        className={
+          embedded
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
+            : 'flex h-[88vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+        }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
@@ -1118,6 +1120,16 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           </div>
         </div>
       </div>
+  );
+
+  if (embedded) return innerPanel;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/74 p-3 backdrop-blur-[2px]"
+      onClick={onClose}
+    >
+      {innerPanel}
     </div>
   );
 };

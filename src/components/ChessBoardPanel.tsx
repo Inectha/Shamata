@@ -648,6 +648,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 return (
                   <div
                     key={sq}
+                    data-square={sq}
                     onPointerDown={(e) => handleSquarePointerDown(e, sq)}
                     className="relative flex items-center justify-center"
                     style={getSquareSurfaceStyle(theme, isLight, boardTexture)}

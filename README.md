@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.2.4-C99A5B?style=flat-square&logo=github" alt="Version 1.2.4" />
+      <img src="https://img.shields.io/badge/version-1.2.5-C99A5B?style=flat-square&logo=github" alt="Version 1.2.5" />
     </a>
     <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />

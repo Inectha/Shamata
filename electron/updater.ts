@@ -1,6 +1,8 @@
 import { app } from 'electron';
+import { getE2eLoopbackUpdaterApiUrl, isE2eLoopbackDownloadAllowed } from './e2eHarness';
 import { execFile } from 'child_process';
 import * as fs from 'fs';
+import * as http from 'http';
 import * as https from 'https';
 import * as os from 'os';
 import * as path from 'path';
@@ -53,13 +55,20 @@ export function compareSemver(a: string, b: string): number {
   return 0;
 }
 
+function getTransport(url: string): typeof https | typeof http {
+  if (url.startsWith('http://') && isE2eLoopbackDownloadAllowed(url)) {
+    return http;
+  }
+  return https;
+}
+
 function fetchJson<T>(url: string, redirects = 0): Promise<T> {
   return new Promise((resolve, reject) => {
     if (redirects > 6) {
       reject(new Error('Too many redirects'));
       return;
     }
-    const req = https.get(
+    const req = getTransport(url).get(
       url,
       {
         headers: {
@@ -112,7 +121,7 @@ function downloadFile(
       reject(new Error('Too many redirects during download'));
       return;
     }
-    const req = https.get(
+    const req = getTransport(url).get(
       url,
       {
         headers: {
@@ -199,10 +208,56 @@ function execPowerShell(command: string, timeoutMs = 300000): Promise<void> {
   });
 }
 
+export function buildWin32DetachedLaunchCommand(psExe: string, scriptPath: string): string {
+  const cmdLine = `"${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`;
+  return `$si = New-CimInstance -ClassName Win32_ProcessStartup -Property @{ ShowWindow = [uint16]0 } -ClientOnly; Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${cmdLine.replace(/'/g, "''")}'; ProcessStartupInformation = $si } | Select-Object -ExpandProperty ReturnValue`;
+}
+
+function buildUpdaterProgressUiLines(initialText: string): string[] {
+  return [
+    `$script:progressForm = $null`,
+    `$script:progressLabel = $null`,
+    `try {`,
+    `  Add-Type -AssemblyName System.Windows.Forms -ErrorAction Stop`,
+    `  Add-Type -AssemblyName System.Drawing -ErrorAction Stop`,
+    `  [System.Windows.Forms.Application]::EnableVisualStyles()`,
+    `  $f = New-Object System.Windows.Forms.Form`,
+    `  $f.Text = 'Shamata Update'`,
+    `  $f.Size = New-Object System.Drawing.Size(420, 130)`,
+    `  $f.StartPosition = 'CenterScreen'`,
+    `  $f.FormBorderStyle = 'FixedDialog'`,
+    `  $f.MaximizeBox = $false`,
+    `  $f.MinimizeBox = $false`,
+    `  $f.ControlBox = $false`,
+    `  $f.TopMost = $true`,
+    `  $f.BackColor = [System.Drawing.Color]::FromArgb(22, 20, 18)`,
+    `  $lbl = New-Object System.Windows.Forms.Label`,
+    `  $lbl.Text = '${initialText.replace(/'/g, "''")}'`,
+    `  $lbl.ForeColor = [System.Drawing.Color]::FromArgb(244, 239, 230)`,
+    `  $lbl.Font = New-Object System.Drawing.Font('Segoe UI', 10)`,
+    `  $lbl.AutoSize = $false`,
+    `  $lbl.Size = New-Object System.Drawing.Size(380, 36)`,
+    `  $lbl.Location = New-Object System.Drawing.Point(20, 18)`,
+    `  $bar = New-Object System.Windows.Forms.ProgressBar`,
+    `  $bar.Style = 'Marquee'`,
+    `  $bar.MarqueeAnimationSpeed = 28`,
+    `  $bar.Size = New-Object System.Drawing.Size(365, 16)`,
+    `  $bar.Location = New-Object System.Drawing.Point(20, 62)`,
+    `  $f.Controls.Add($lbl)`,
+    `  $f.Controls.Add($bar)`,
+    `  $f.Show()`,
+    `  [System.Windows.Forms.Application]::DoEvents()`,
+    `  $script:progressForm = $f`,
+    `  $script:progressLabel = $lbl`,
+    `} catch {}`,
+    `function Set-ProgressText($txt) { try { if ($script:progressLabel) { $script:progressLabel.Text = $txt; [System.Windows.Forms.Application]::DoEvents() } } catch {} }`,
+    `function Close-ProgressUi { try { if ($script:progressForm) { $script:progressForm.Close(); $script:progressForm.Dispose(); $script:progressForm = $null } } catch {} }`,
+  ];
+}
+
 function launchDetachedPowerShell(psExe: string, scriptPath: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const cmdLine = `"${psExe}" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "${scriptPath}"`;
-    const launchPs = `Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${cmdLine.replace(/'/g, "''")}' } | Select-Object -ExpandProperty ReturnValue`;
+    const launchPs = buildWin32DetachedLaunchCommand(psExe, scriptPath);
     execFile(
       psExe,
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', launchPs],
@@ -270,7 +325,9 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   const platformSupported = process.platform === 'win32';
 
   try {
-    const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
+    const apiUrl =
+      getE2eLoopbackUpdaterApiUrl() ||
+      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
     const release = await fetchJson<GitHubReleaseResponse>(apiUrl);
     const latestVersion = normalizeVersion(release.tag_name || currentVersion);
     const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
@@ -342,7 +399,7 @@ export async function downloadAndInstallUpdate(
   if (process.platform !== 'win32') {
     return { ok: false, error: 'In-app update is currently only supported on Windows.' };
   }
-  if (!downloadUrl.startsWith('https://')) {
+  if (!downloadUrl.startsWith('https://') && !isE2eLoopbackDownloadAllowed(downloadUrl)) {
     return { ok: false, error: 'Invalid download URL.' };
   }
 
@@ -396,23 +453,32 @@ export async function downloadAndInstallUpdate(
         `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
         `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] NSIS updater started") -ErrorAction SilentlyContinue`,
         `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
+        ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
         `$parentPid = ${process.pid}`,
         `for ($i = 0; $i -lt 120; $i++) {`,
         `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+        `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
         `  Start-Sleep -Milliseconds 250`,
         `}`,
         `Start-Sleep -Milliseconds 300`,
         `$installer = '${downloadPath.replace(/'/g, "''")}'`,
         `$dst = '${installDir.replace(/'/g, "''")}'`,
+        `Set-ProgressText 'Nieuwe versie installeren...'`,
         `Write-Log "Running installer $installer /S /D=$dst"`,
-        `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -Wait -PassThru`,
+        `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -PassThru`,
+        `while (-not $p.HasExited) {`,
+        `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
+        `  Start-Sleep -Milliseconds 150`,
+        `}`,
         `Write-Log "Installer exit code: $($p.ExitCode)"`,
+        `Close-ProgressUi`,
         `if ($p.ExitCode -eq 0 -and (Test-Path -LiteralPath '${targetExe.replace(/'/g, "''")}')) {`,
         `  Write-Log "Relaunching updated app"`,
         `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
         `}`,
         `Start-Sleep -Milliseconds 600`,
         `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
+        `exit 0`,
       ];
       fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
 
@@ -468,9 +534,11 @@ export async function downloadAndInstallUpdate(
       `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
       `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] Updater started") -ErrorAction SilentlyContinue`,
       `Set-Content -LiteralPath '${startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
+      ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
       `$parentPid = ${process.pid}`,
       `for ($i = 0; $i -lt 120; $i++) {`,
       `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
+      `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
       `  Start-Sleep -Milliseconds 250`,
       `}`,
       `$dst = '${installDir.replace(/'/g, "''")}'`,
@@ -484,10 +552,12 @@ export async function downloadAndInstallUpdate(
       `      Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue`,
       `    }`,
       `  }`,
+      `  try { [System.Windows.Forms.Application]::DoEvents() } catch {}`,
       `  Start-Sleep -Milliseconds 250`,
       `}`,
       `Start-Sleep -Milliseconds 400`,
       `$src = '${sourceRoot.replace(/'/g, "''")}'`,
+      `Set-ProgressText 'Bestanden bijwerken...'`,
       `Write-Log "Copying from $src to $dst"`,
       `& robocopy $src $dst /E /IS /IT /MT:8 /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
       `$rc = $LASTEXITCODE`,
@@ -498,6 +568,7 @@ export async function downloadAndInstallUpdate(
       `  $rc = $LASTEXITCODE`,
       `  Write-Log "Robocopy retry exit code: $rc"`,
       `}`,
+      `Close-ProgressUi`,
       `if ($rc -lt 8) {`,
       `  Write-Log "Launching updated app: ${targetExe.replace(/'/g, "''")}"`,
       `  Start-Process -FilePath '${targetExe.replace(/'/g, "''")}' -WorkingDirectory $dst`,
@@ -506,6 +577,7 @@ export async function downloadAndInstallUpdate(
       `}`,
       `Start-Sleep -Milliseconds 600`,
       `Remove-Item -LiteralPath '${stagingRoot.replace(/'/g, "''")}' -Recurse -Force -ErrorAction SilentlyContinue`,
+      `exit 0`,
     ];
     fs.writeFileSync(scriptPath, psLines.join('\r\n'), 'utf8');
 

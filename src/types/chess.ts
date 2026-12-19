@@ -861,7 +861,13 @@ export interface ShamataElectronAPI {
   savePgnFile: (payload: { defaultName: string; content: string }) => Promise<SavePgnResult>;
   exportPdf: (payload: { defaultName: string; htmlContent: string }) => Promise<SavePgnResult>;
   hubFetchCatalog: () => Promise<{
-    twicIssues: Array<{ issue: number; title: string; dateHint: string; url: string }>;
+    twicIssues: Array<{
+      issue: number;
+      title: string;
+      dateHint: string;
+      url: string;
+      isFallback?: boolean;
+    }>;
     broadcasts: Array<{ id: string; name: string; slug: string; url: string }>;
     classicCollections: Array<{
       id: string;
@@ -870,7 +876,15 @@ export interface ShamataElectronAPI {
       sizeLabel: string;
       url: string;
     }>;
-    books: Array<{ id: string; name: string; description: string; sizeLabel: string; url: string }>;
+    books: Array<{
+      id: string;
+      name: string;
+      description: string;
+      sizeLabel: string;
+      url: string;
+      fileName: string;
+      category: 'gm-theory' | 'tournament' | 'club' | 'variety';
+    }>;
     engines: Array<{
       id: string;
       name: string;
@@ -878,10 +892,14 @@ export interface ShamataElectronAPI {
       repo: string;
       homepage: string;
       assetKeyword: string;
+      cpuHint?: string;
+      requiresWeights?: boolean;
+      aliases?: string[];
     }>;
   }>;
   hubDownloadPgn: (payload: { url: string; title: string }) => Promise<{
     ok: boolean;
+    canceled?: boolean;
     error?: string;
     source?: DatabaseSourceInfo;
     sources?: DatabaseSourceInfo[];
@@ -889,6 +907,7 @@ export interface ShamataElectronAPI {
   }>;
   hubDownloadBook: (payload: { url: string; name: string }) => Promise<{
     ok: boolean;
+    canceled?: boolean;
     error?: string;
     book?: PolyglotBookInfo;
     books?: PolyglotBookInfo[];
@@ -900,9 +919,45 @@ export interface ShamataElectronAPI {
     assetKeyword: string;
   }) => Promise<{
     ok: boolean;
+    canceled?: boolean;
     error?: string;
+    warning?: string;
     engine?: DiscoveredEngine;
     versionTag?: string;
+  }>;
+  hubCancelDownload: (itemId?: string) => Promise<{ ok: boolean }>;
+  hubGetStatus: () => Promise<{
+    rootDir: string;
+    totalBytes: number;
+    entries: Array<{
+      id: string;
+      kind: 'pgn' | 'book' | 'engine';
+      title: string;
+      url?: string;
+      filePath?: string;
+      versionTag?: string;
+      sizeBytes?: number;
+      installedAt: number;
+    }>;
+  }>;
+  hubOpenFolder: () => Promise<{ ok: boolean; path: string; error?: string }>;
+  hubRemoveItem: (id: string) => Promise<{
+    ok: boolean;
+    error?: string;
+    status: {
+      rootDir: string;
+      totalBytes: number;
+      entries: Array<{
+        id: string;
+        kind: 'pgn' | 'book' | 'engine';
+        title: string;
+        url?: string;
+        filePath?: string;
+        versionTag?: string;
+        sizeBytes?: number;
+        installedAt: number;
+      }>;
+    };
   }>;
   onHubDownloadProgress: (
     callback: (prog: { itemId: string; label: string; percent: number; status: string }) => void

@@ -111,7 +111,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !installing) onClose();
+      }}
+    >
       <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[#2C2824] bg-[#181715] text-[#F4EFE6] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[#2C2824] bg-[#1C1B19] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
