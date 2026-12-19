@@ -82,36 +82,58 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio & Multi-Engine Analysis" />
       <br />
-      <strong>Dark Studio &amp; Multi-Engine UCI</strong> — Bundled Shamata engine, Top-3 board arrows, WDL bars, move tree &amp; evaluation graph.
+      <strong>Dark Studio &amp; Multi-Engine UCI</strong> — Bundled Shamata NNUE 0.1.0 + Stockfish 19, Top-3 board arrows, WDL bars, nested variations &amp; disagreement banner.
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/broadcast-studio.png" alt="Broadcast Studio & Move Story" />
+      <img src="docs/screenshots/light-studio-xray.png" alt="Cool Midnight Studio & Nested Variations" />
       <br />
-      <strong>Broadcast Studio &amp; Move Story</strong> — Live <code>SHAMATA_JSON</code> telemetry comparing Objective vs. Human Practical WDL with Risk badges.
+      <strong>Hierarchical Variations &amp; Breadcrumb Navigation</strong> — Cool Midnight studio with active variation breadcrumb (<code>[A] 1.d4</code>), collapsible <code>[A1]</code> sub-lines &amp; dual engines.
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio & Strategic X-Ray" width="76%" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/lichess-bot-studio.png" alt="Lichess Bot Studio with Engine Selector, Auto-Tune & Auto-Match" />
       <br />
-      <strong>Light Studio (Warm Parchment) &amp; Strategic X-Ray</strong> — Daylight workspace with X-Ray overlay (<code>X</code>).
+      <strong>Lichess Bot Studio</strong> — Direct Cockpit engine &amp; Elo selector, hardware-aware <strong>Auto-Tune</strong>, <strong>Auto-Accept</strong>, <strong>Auto-Match</strong>, live chat &amp; encrypted token vault.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/engine-match-studio.png" alt="Engine Match Studio" />
+      <br />
+      <strong>Engine Match Studio</strong> — Automated multi-game <code>Shamata</code> vs. <code>Stockfish 19</code> match with paired Polyglot book opening, live telemetry &amp; W/D/L scoreboard.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="docs/screenshots/horizon-minimax.png" alt="Horizon Minimax Studio" />
       <br />
-      <strong>Horizon Minimax Studio</strong> — Recursive multi-ply tree explorer with consensus scoring, tags &amp; interactive leaf preview.
+      <strong>Horizon Minimax Studio</strong> — Recursive multi-ply tree explorer with dual-engine consensus, tags (<code>Must-Play / Idea / Avoid</code>) &amp; interactive leaf preview.
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/database-repertoire.png" alt="Database Browser & Repertoire" />
+      <img src="docs/screenshots/play-adaptive-elo.png" alt="Player Elo & Rating Dossier" />
       <br />
-      <strong>SHDB v3 Database Browser</strong> — Search 8,700+ games by exact position, pawn structure, ECO, or player with instant preview.
+      <strong>Player Elo &amp; Rating Dossier</strong> — FIDE 400-pt cap calculation, dynamic K-factor, SVG progression chart, starting Elo calibration &amp; PGN profile sync.
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" width="76%" />
+    <td width="50%" align="center">
+      <img src="docs/screenshots/database-repertoire.png" alt="SHDB v3 Database Browser & Opponent Scouting" />
+      <br />
+      <strong>SHDB v3 Database Browser</strong> — 8,700+ games with position/pawn filters, instant board preview &amp; 1-click <strong>Scout White / Scout Black</strong>.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
+      <br />
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.2.0 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 4 studio themes.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/broadcast-studio.png" alt="Broadcast Studio & Move Story" />
+      <br />
+      <strong>Broadcast Studio &amp; Move Story</strong> — Live <code>SHAMATA_JSON</code> telemetry comparing Objective vs. Human Practical WDL with Risk badges.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" />
       <br />
       <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN archives, Polyglot <code>.bin</code> books &amp; free UCI engines.
     </td>
