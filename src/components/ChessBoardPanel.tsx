@@ -1880,7 +1880,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             <div className="flex w-full flex-col items-center">{renderPlayerStrip(topColor, false)}</div>
           )}
 
-          {centerStage}
+          <div className="my-auto flex items-center justify-center">{centerStage}</div>
 
           {/* Bottom Player Strip + Compact Studio Transport Bar */}
           {(effectiveShowPlayerStrips || effectiveShowTransportBar || (broadcastPresentationActive && clearRefutationPill)) && (
@@ -1925,7 +1925,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
       {effectiveBarLayout === 'side_rail' && (
         <>
-          {centerStage}
+          <div className="my-auto flex items-center justify-center">{centerStage}</div>
           <aside
             data-testid="board-side-rail"
             style={{ width: sideRailWidth, maxHeight: boardSize }}
@@ -2034,7 +2034,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             </div>
           )}
 
-          {centerStage}
+          <div className="my-auto flex items-center justify-center">{centerStage}</div>
         </>
       )}
 
