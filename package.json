@@ -60,6 +60,12 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Shamata",
+      "multiLanguageInstaller": false,
+      "installerLanguages": [
+        "en_US"
+      ],
+      "language": "1033",
+      "displayLanguageSelector": false,
       "artifactName": "${productName}-Setup-${version}-win-x64.${ext}"
     }
   },

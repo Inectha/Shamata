@@ -8,3 +8,4 @@ release/
 .shamata-downloads/
 .shamata-db/
 .shamata-session.json
+test-results/

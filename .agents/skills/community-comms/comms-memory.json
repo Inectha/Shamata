@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastUpdated": "2026-12-19",
+  "lastUpdated": "2026-12-20",
   "channels": ["r/ComputerChess", "r/chess", "GitHub Releases", "GitHub Discussions"],
   "voiceProfile": {
     "authorHandle": "u/Pilgrim_010",
@@ -18,8 +18,20 @@
     {
       "version": "v1.4.0",
       "channel": "GitHub Releases",
-      "url": "https://github.com/Inectha/Shamata/releases/tag/v1.4.0",
-      "lesson": "Concept A v2 icon/logo, Shamata NNUE 0.2.0 (gen11_c768.nnue), -38.5% lazy bundle, SHA-512 updater, and 138/138 Vitest + 14/14 E2E."
+      "url": "https://github.com/Inectha/Shamata-GUI/releases/tag/v1.4.0",
+      "lesson": "Concept A v2 icon/logo, Shamata NNUE 0.2.0 (gen11_c768.nnue), -38.5% lazy bundle, SHA-512 updater, and 138/138 Vitest + 14/14 E2E. Note: live GitHub release body currently still has only auto compare link — curated draft prepared in docs/GITHUB_AUDIT_REPORT.md."
+    },
+    {
+      "version": "v1.5.0",
+      "channel": "GitHub Releases & Engine Cross-Page Sync",
+      "url": "https://github.com/Inectha/Shamata-GUI/releases/tag/v1.5.0",
+      "lesson": "v1.5.0 shipped with valid 4-asset contract + latest.yml SHA-512, but live GitHub release body has only bare compare link (and remote README.md lacked 10 docs/screenshots/*.png paths prior to M6). M6 captured and synced all 10 docs/screenshots/*.png files and README.md locally; remote gh release edit & companion Inectha/Shamata-NNUE sync (0.2.0 / gen11_c768) remain pending user approval per docs/GITHUB_AUDIT_REPORT.md."
+    },
+    {
+      "version": "v1.5.1-staging",
+      "channel": "GitHub Releases Automation (Local-Safe)",
+      "url": "https://github.com/Inectha/Shamata-GUI/releases",
+      "lesson": "v1.5.1 packaging and public release remain deferred pending Shamata-NNUE v0.2.0 + user tag approval (package.json kept at 1.5.0, CHANGELOG.md staged under [Unreleased — v1.5.1]). Meanwhile .github/workflows/release.yml now automates CHANGELOG.md section extraction into release/RELEASE_NOTES.md (with Bundled Engine + Download table + Full Changelog link) so future tagged releases ship rich curated notes automatically without bare compare links."
     }
   ]
 }

@@ -442,53 +442,298 @@ export function computeBotReconnectDelayMs(attempt: number, isRateLimited = fals
   return Math.min(60_000, Math.round(2_000 * Math.pow(2, Math.min(attempt, 5))));
 }
 
+const SPEED_KEYS: LichessSpeedId[] = [
+  'ultraBullet',
+  'bullet',
+  'blitz',
+  'rapid',
+  'classical',
+  'correspondence',
+];
+
+const FORBIDDEN_OBJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const VALID_PRESETS: ReadonlySet<LichessBotPresetId> = new Set([
+  'safe',
+  'club',
+  'competitive',
+  'bullet_turbo',
+]);
+const VALID_BOOK_PICK_MODES: ReadonlySet<'best' | 'weighted'> = new Set(['best', 'weighted']);
+const VALID_RATED_MODES: ReadonlySet<'both' | 'rated' | 'casual'> = new Set([
+  'both',
+  'rated',
+  'casual',
+]);
+
+function readOwn(obj: Record<string, unknown>, key: string): unknown {
+  return Object.prototype.hasOwnProperty.call(obj, key) ? obj[key] : undefined;
+}
+
+function sanitizeBoolean(val: unknown, fallback: boolean): boolean {
+  return typeof val === 'boolean' ? val : fallback;
+}
+
+function sanitizeInt(val: unknown, min: number, max: number, fallback: number): number {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function sanitizeNullableInt(
+  val: unknown,
+  min: number,
+  max: number,
+  fallback: number | null
+): number | null {
+  if (val === null) return null;
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(val)));
+}
+
+function sanitizeEnum<T extends string>(
+  val: unknown,
+  allowed: ReadonlySet<T>,
+  fallback: T
+): T {
+  return typeof val === 'string' && allowed.has(val as T) ? (val as T) : fallback;
+}
+
+function sanitizeUserList(val: unknown, fallback: string[]): string[] {
+  if (!Array.isArray(val)) return [...fallback];
+  return val
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function sanitizeAllowedSpeeds(val: unknown): Record<LichessSpeedId, boolean> {
+  const next: Record<LichessSpeedId, boolean> = { ...ALL_SPEEDS_DEFAULT };
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    const obj = val as Record<string, unknown>;
+    for (const key of SPEED_KEYS) {
+      const entry = readOwn(obj, key);
+      if (typeof entry === 'boolean') {
+        next[key] = entry;
+      }
+    }
+  }
+  return next;
+}
+
+function sanitizeCustomOptions(val: unknown): Record<string, string | number | boolean> {
+  const next: Record<string, string | number | boolean> = {};
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    const obj = val as Record<string, unknown>;
+    for (const k of Object.keys(obj)) {
+      if (FORBIDDEN_OBJECT_KEYS.has(k)) continue;
+      const v = obj[k];
+      if (
+        typeof v === 'string' ||
+        typeof v === 'boolean' ||
+        (typeof v === 'number' && Number.isFinite(v))
+      ) {
+        Object.defineProperty(next, k, {
+          value: v,
+          enumerable: true,
+          writable: true,
+          configurable: true,
+        });
+      }
+    }
+  }
+  return next;
+}
+
+/**
+ * Exports a portable community Lichess bot configuration JSON string.
+ * Machine-local engine bindings (`engineId`, `enginePath`, `syzygyPath`) are omitted
+ * so local filesystem paths are never leaked when sharing configs.
+ */
 export function exportLichessBotConfigJson(config: LichessBotConfig): string {
+  const {
+    engineId: _omitEngineId,
+    enginePath: _omitEnginePath,
+    syzygyPath: _omitSyzygyPath,
+    ...portableConfig
+  } = config;
   return JSON.stringify(
     {
       format: 'shamata-lichess-bot-config',
       version: 1,
-      config,
+      config: portableConfig,
     },
     null,
     2
   );
 }
 
+/**
+ * Parses and validates an imported community Lichess bot JSON config.
+ * Rejects primitives, null, and JSON arrays (e.g. `[]`).
+ * Explicitly allowlists, type-validates, and range-clamps portable `LichessBotConfig` fields
+ * (never spreading untrusted objects or copying `__proto__`, `constructor`, `prototype`,
+ * unknown keys, or machine-local `engineId`/`enginePath`/`engineName`/`syzygyPath`).
+ */
 export function parseImportedLichessBotConfigJson(
   jsonText: string
 ): Partial<LichessBotConfig> | null {
   try {
-    const parsed = JSON.parse(jsonText) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object') return null;
-    const raw = (
-      parsed.format === 'shamata-lichess-bot-config' &&
-      parsed.config &&
-      typeof parsed.config === 'object'
-        ? parsed.config
-        : parsed
-    ) as Partial<LichessBotConfig>;
+    const parsed = JSON.parse(jsonText) as unknown;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const parsedObj = parsed as Record<string, unknown>;
+    const candidate =
+      readOwn(parsedObj, 'format') === 'shamata-lichess-bot-config' &&
+      Object.prototype.hasOwnProperty.call(parsedObj, 'config')
+        ? readOwn(parsedObj, 'config')
+        : parsedObj;
+    if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) {
+      return null;
+    }
+    const raw = candidate as Record<string, unknown>;
 
     const base = createDefaultLichessBotConfig();
+
+    const minInitialSec = sanitizeInt(
+      readOwn(raw, 'minInitialSec'),
+      0,
+      86400,
+      base.minInitialSec
+    );
+    const maxInitialSec = Math.max(
+      minInitialSec,
+      sanitizeInt(readOwn(raw, 'maxInitialSec'), 0, 86400, base.maxInitialSec)
+    );
+    const minIncrementSec = sanitizeInt(
+      readOwn(raw, 'minIncrementSec'),
+      0,
+      600,
+      base.minIncrementSec
+    );
+    const maxIncrementSec = Math.max(
+      minIncrementSec,
+      sanitizeInt(readOwn(raw, 'maxIncrementSec'), 0, 600, base.maxIncrementSec)
+    );
+    const minOpponentRating = sanitizeInt(
+      readOwn(raw, 'minOpponentRating'),
+      0,
+      4000,
+      base.minOpponentRating
+    );
+    const maxOpponentRating = Math.max(
+      minOpponentRating,
+      sanitizeInt(readOwn(raw, 'maxOpponentRating'), 0, 4000, base.maxOpponentRating)
+    );
+
+    const rawClock = readOwn(raw, 'autoMatchClock');
+    const autoMatchClock =
+      typeof rawClock === 'string' && /^\d+\+\d+$/.test(rawClock.trim())
+        ? rawClock.trim()
+        : (base.autoMatchClock ?? '180+2');
+
+    const rawStyle = readOwn(raw, 'shamataStyle');
+    const shamataStyle = typeof rawStyle === 'string' ? rawStyle : base.shamataStyle;
+    const rawGreeting = readOwn(raw, 'greetingChat');
+    const rawGoodbye = readOwn(raw, 'goodbyeChat');
+
     const out: Partial<LichessBotConfig> = {
-      ...base,
-      ...raw,
-      threads:
-        typeof raw.threads === 'number' && Number.isFinite(raw.threads)
-          ? Math.max(1, Math.min(64, Math.round(raw.threads)))
-          : base.threads,
-      hashMb:
-        typeof raw.hashMb === 'number' && Number.isFinite(raw.hashMb)
-          ? Math.max(16, Math.min(16384, Math.round(raw.hashMb)))
-          : base.hashMb,
-      moveOverheadMs:
-        typeof raw.moveOverheadMs === 'number' && Number.isFinite(raw.moveOverheadMs)
-          ? Math.max(0, Math.min(2000, Math.round(raw.moveOverheadMs)))
-          : base.moveOverheadMs,
-      maxConcurrentGames:
-        typeof raw.maxConcurrentGames === 'number' && Number.isFinite(raw.maxConcurrentGames)
-          ? Math.max(1, Math.min(8, Math.round(raw.maxConcurrentGames)))
-          : base.maxConcurrentGames,
+      preset: sanitizeEnum(readOwn(raw, 'preset'), VALID_PRESETS, base.preset),
+      autoConnect: sanitizeBoolean(readOwn(raw, 'autoConnect'), base.autoConnect),
+      maxConcurrentGames: sanitizeInt(
+        readOwn(raw, 'maxConcurrentGames'),
+        1,
+        8,
+        base.maxConcurrentGames
+      ),
+      threads: sanitizeInt(readOwn(raw, 'threads'), 1, 64, base.threads),
+      hashMb: sanitizeInt(readOwn(raw, 'hashMb'), 16, 16384, base.hashMb),
+      moveOverheadMs: sanitizeInt(
+        readOwn(raw, 'moveOverheadMs'),
+        0,
+        2000,
+        base.moveOverheadMs
+      ),
+      ponder: sanitizeBoolean(readOwn(raw, 'ponder'), base.ponder),
+      eloLimit: sanitizeNullableInt(readOwn(raw, 'eloLimit'), 400, 3600, base.eloLimit),
+      shamataStyle,
+      customOptions: sanitizeCustomOptions(readOwn(raw, 'customOptions')),
+      usePolyglotBook: sanitizeBoolean(readOwn(raw, 'usePolyglotBook'), base.usePolyglotBook),
+      bookMaxPlies: sanitizeInt(readOwn(raw, 'bookMaxPlies'), 1, 60, base.bookMaxPlies),
+      bookPickMode: sanitizeEnum(
+        readOwn(raw, 'bookPickMode'),
+        VALID_BOOK_PICK_MODES,
+        base.bookPickMode
+      ),
+      ratedMode: sanitizeEnum(readOwn(raw, 'ratedMode'), VALID_RATED_MODES, base.ratedMode),
+      allowedSpeeds: sanitizeAllowedSpeeds(readOwn(raw, 'allowedSpeeds')),
+      minInitialSec,
+      maxInitialSec,
+      minIncrementSec,
+      maxIncrementSec,
+      allowChess960: sanitizeBoolean(readOwn(raw, 'allowChess960'), base.allowChess960),
+      allowHumans: sanitizeBoolean(readOwn(raw, 'allowHumans'), base.allowHumans),
+      allowBots: sanitizeBoolean(readOwn(raw, 'allowBots'), base.allowBots),
+      minOpponentRating,
+      maxOpponentRating,
+      whitelist: sanitizeUserList(readOwn(raw, 'whitelist'), base.whitelist),
+      blacklist: sanitizeUserList(readOwn(raw, 'blacklist'), base.blacklist),
+      maxGamesPerOpponentPerHour: sanitizeInt(
+        readOwn(raw, 'maxGamesPerOpponentPerHour'),
+        0,
+        100,
+        base.maxGamesPerOpponentPerHour
+      ),
+      autoAcceptChallenges: sanitizeBoolean(
+        readOwn(raw, 'autoAcceptChallenges'),
+        base.autoAcceptChallenges
+      ),
+      autoMatchEnabled: sanitizeBoolean(
+        readOwn(raw, 'autoMatchEnabled'),
+        Boolean(base.autoMatchEnabled)
+      ),
+      autoMatchIntervalSec: sanitizeInt(
+        readOwn(raw, 'autoMatchIntervalSec'),
+        5,
+        3600,
+        base.autoMatchIntervalSec ?? 45
+      ),
+      autoMatchClock,
+      autoMatchRated: sanitizeBoolean(
+        readOwn(raw, 'autoMatchRated'),
+        Boolean(base.autoMatchRated)
+      ),
+      autoMatchRatingDelta: sanitizeInt(
+        readOwn(raw, 'autoMatchRatingDelta'),
+        0,
+        2000,
+        base.autoMatchRatingDelta ?? 250
+      ),
+      greetingChat: typeof rawGreeting === 'string' ? rawGreeting : base.greetingChat,
+      goodbyeChat: typeof rawGoodbye === 'string' ? rawGoodbye : base.goodbyeChat,
+      autoResignCp: sanitizeNullableInt(
+        readOwn(raw, 'autoResignCp'),
+        100,
+        10000,
+        base.autoResignCp
+      ),
+      autoResignPlies: sanitizeInt(
+        readOwn(raw, 'autoResignPlies'),
+        1,
+        50,
+        base.autoResignPlies
+      ),
+      autoDrawOfferCp: sanitizeNullableInt(
+        readOwn(raw, 'autoDrawOfferCp'),
+        0,
+        500,
+        base.autoDrawOfferCp
+      ),
+      autoDrawMinPlies: sanitizeInt(
+        readOwn(raw, 'autoDrawMinPlies'),
+        10,
+        400,
+        base.autoDrawMinPlies
+      ),
     };
+
     const chatMigration = migrateLegacyLichessBotChat(out);
     if (chatMigration.migrated) {
       out.greetingChat = chatMigration.greetingChat;

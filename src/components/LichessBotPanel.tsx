@@ -26,15 +26,19 @@ import {
   Swords,
   Terminal,
   Trash2,
+  Upload,
   UserCheck,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { computeEngineAutotune, fetchHardwareProfile } from '../core/engineAutotune';
+import { t } from '../core/i18n';
 import {
   ENGLISH_DEFAULT_GOODBYE_CHAT,
   ENGLISH_DEFAULT_GREETING_CHAT,
+  exportLichessBotConfigJson,
   getLichessBotPresetPatch,
+  parseImportedLichessBotConfigJson,
 } from '../core/lichessBotConfig';
 import type {
   EngineConfig,
@@ -163,8 +167,13 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
   const [settingsGroup, setSettingsGroup] = useState<
     'account' | 'engine' | 'filters' | 'behavior'
   >('engine');
-  const [whitelistText, setWhitelistText] = useState(snapshot.config.whitelist.join(', '));
-  const [blacklistText, setBlacklistText] = useState(snapshot.config.blacklist.join(', '));
+  const [whitelistText, setWhitelistText] = useState(
+    Array.isArray(snapshot.config.whitelist) ? snapshot.config.whitelist.join(', ') : ''
+  );
+  const [blacklistText, setBlacklistText] = useState(
+    Array.isArray(snapshot.config.blacklist) ? snapshot.config.blacklist.join(', ') : ''
+  );
+  const configFileInputRef = useRef<HTMLInputElement>(null);
 
   const cfg = snapshot.config;
   const isOnline =
@@ -262,6 +271,64 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
       kind: 'ok',
       text: isNl ? `Preset '${presetId}' toegepast.` : `Applied '${presetId}' preset.`,
     });
+  };
+
+  const handleExportConfigJson = () => {
+    const json = exportLichessBotConfigJson(cfg);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'shamata-lichess-bot-config.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    setLocalBanner({
+      kind: 'ok',
+      text: t(lang, 'lichessConfigExported'),
+    });
+  };
+
+  const handleImportConfigFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const text = typeof reader.result === 'string' ? reader.result : '';
+      const imported = parseImportedLichessBotConfigJson(text);
+      if (!imported) {
+        setLocalBanner({
+          kind: 'err',
+          text: t(lang, 'lichessConfigImportError'),
+        });
+        return;
+      }
+      const {
+        engineId: _omitEngineId,
+        enginePath: _omitEnginePath,
+        engineName: _omitEngineName,
+        syzygyPath: _omitSyzygyPath,
+        ...portablePatch
+      } = imported;
+      await onUpdateConfig(portablePatch);
+      const nextWhitelist = Array.isArray(portablePatch.whitelist)
+        ? portablePatch.whitelist
+        : Array.isArray(cfg.whitelist)
+          ? cfg.whitelist
+          : [];
+      const nextBlacklist = Array.isArray(portablePatch.blacklist)
+        ? portablePatch.blacklist
+        : Array.isArray(cfg.blacklist)
+          ? cfg.blacklist
+          : [];
+      setWhitelistText(nextWhitelist.join(', '));
+      setBlacklistText(nextBlacklist.join(', '));
+      setLocalBanner({
+        kind: 'ok',
+        text: t(lang, 'lichessConfigImported'),
+      });
+    };
+    reader.readAsText(file);
   };
 
   const statusBadge = (() => {
@@ -412,6 +479,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-xs">
         {(snapshot.lastError || localBanner) && (
           <div
+            data-testid="lichess-bot-banner"
             className={`flex items-start justify-between gap-2 rounded border px-3 py-2 text-[11px] ${
               localBanner?.kind === 'ok' && !snapshot.lastError
                 ? 'border-[#336040] bg-[#182B1E] text-[#9AD0A7]'
@@ -1178,10 +1246,40 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
         {/* ==================== 3. BOT SETTINGS VIEW ==================== */}
         {effectiveTab === 'settings' && (
           <div className="space-y-3">
-            {/* Quick Presets Bar */}
+            {/* Quick Presets & Portable JSON Config Bar */}
             <div className="rounded-lg border border-[#38322B] bg-[#181715] p-2.5">
-              <div className="mb-1.5 text-[10.5px] font-semibold text-[#9A938A]">
-                {isNl ? 'Snelle Bot-Profielen (Presets)' : 'Quick Bot Profiles (Presets)'}
+              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[10.5px] font-semibold text-[#9A938A]">
+                  {isNl ? 'Snelle Bot-Profielen (Presets)' : 'Quick Bot Profiles (Presets)'}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="lichess-config-export-json"
+                    onClick={handleExportConfigJson}
+                    className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[10.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>{t(lang, 'lichessExportConfigJson')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="lichess-config-import-json"
+                    onClick={() => configFileInputRef.current?.click()}
+                    className="flex items-center gap-1 rounded border border-[#35302B] bg-[#24211E] px-2 py-0.5 text-[10.5px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                  >
+                    <Upload className="h-3 w-3" />
+                    <span>{t(lang, 'lichessImportConfigJson')}</span>
+                  </button>
+                  <input
+                    ref={configFileInputRef}
+                    type="file"
+                    accept=".json,application/json"
+                    data-testid="lichess-config-import-input"
+                    onChange={handleImportConfigFile}
+                    className="hidden"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-4 gap-1">
                 {(

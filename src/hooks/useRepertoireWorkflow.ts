@@ -1,0 +1,948 @@
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getSoundKindForSan, getTurnFromFen, playSanOnFen } from '../core/chessRules';
+import {
+  addMoveAtNode,
+  addMoveToTree,
+  createEmptyGameTree,
+  exportTreeToPgn,
+  getMainlineNodes,
+  importPgnToTree,
+  navigateToNode,
+  setNodeComment,
+} from '../core/gameTree';
+import { buildRepertoirePdfHtml } from '../core/pdfExport';
+import {
+  buildLineDrillQueue,
+  buildPrefixTreeToNode,
+  buildSrsDrillQueue,
+  computeChapterSrsSummary,
+  extractNoveltyScanPositionsWithMeta,
+  extractPromotionFromUci,
+  makeSrsCardKey,
+  mergePgnIntoTree,
+  recordSrsReview,
+  resetChapterSrsProgress,
+  type RepertoireDecisionNode,
+  type SrsProgressStore,
+} from '../core/repertoireSrs';
+import { DEFAULT_REPERTOIRE_CHAPTERS } from '../core/sampleGames';
+import { playChessSound } from '../core/soundEffects';
+import {
+  STORAGE_KEYS,
+  sanitizePgnFilenamePart,
+  type TransitionStudioModeFn,
+} from '../core/storageKeys';
+import type {
+  GameTree,
+  LanguageId,
+  OpeningInfo,
+  PieceColor,
+  PieceRole,
+  RepertoireChapter,
+  RepertoireNoveltyScanResponse,
+  UserPlayerProfile,
+} from '../types/chess';
+
+export interface ActiveDrillState {
+  chapterId: string;
+  chapterTitle?: string;
+  mode?: 'line' | 'srs' | 'random';
+  drillTree: GameTree;
+  cursorNodeId: string;
+  queue?: RepertoireDecisionNode[];
+  queueIndex?: number;
+  currentPathSan?: string;
+  side: PieceColor;
+  solvedMoves: number;
+  totalPlayerMoves: number;
+  feedback: 'waiting' | 'correct' | 'wrong' | 'completed';
+  expectedHintSan?: string;
+  cardFailed?: boolean;
+}
+
+export interface UseRepertoireWorkflowDeps {
+  lang: LanguageId;
+  tree: GameTree;
+  setTree: React.Dispatch<React.SetStateAction<GameTree>>;
+  opening: OpeningInfo | null;
+  userProfile: UserPlayerProfile;
+  soundEnabled: boolean;
+  setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
+  showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
+  transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+}
+
+export interface UseRepertoireWorkflowResult {
+  repertoire: RepertoireChapter[];
+  srsStore: SrsProgressStore;
+  activeDrill: ActiveDrillState | null;
+  setActiveDrill: React.Dispatch<React.SetStateAction<ActiveDrillState | null>>;
+  handleSaveCurrentTreeToRepertoire: (title: string, side: PieceColor, notes: string) => void;
+  handleSavePgnToRepertoire: (title: string, side: PieceColor, pgn: string, notes?: string) => void;
+  handleExportRepertoireChapterPgn: (chapter: RepertoireChapter) => Promise<void>;
+  handleExportRepertoireChapterPdf: (chapter: RepertoireChapter) => Promise<void>;
+  handleUpdateRepertoireChapterMeta: (
+    id: string,
+    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+  ) => void;
+  handleUpdateChapterFromCurrentTree: (chapterId: string) => void;
+  handleImportPgnToRepertoire: () => Promise<void>;
+  handleResetChapterSrs: (chapter: RepertoireChapter) => void;
+  handleMergePgnIntoChapter: (
+    chapterId: string,
+    pgnText: string
+  ) => { ok: boolean; addedMoves: number; error?: string };
+  handleDeleteRepertoireChapter: (id: string) => void;
+  handleAddDeviationToRepertoireChapter: (
+    chapterId: string,
+    nodeId: string,
+    dbMoveSan: string,
+    samplePlayers: string,
+    latestDate: string
+  ) => boolean;
+  handleLoadRepertoireChapter: (chapter: RepertoireChapter) => void;
+  handleOpenChapterTreeAtNode: (chapter: RepertoireChapter, nodeId?: string) => void;
+  handleStartRepertoireDrill: (
+    chapter: RepertoireChapter,
+    mode?: 'line' | 'srs' | 'random'
+  ) => void;
+  handleStartRepertoireLineDrill: (chapter: RepertoireChapter, leafNodeId: string) => void;
+  handleScanRepertoireNovelties: (
+    chapter: RepertoireChapter,
+    opts?: { minGames?: number; minElo?: number; minYear?: number }
+  ) => Promise<RepertoireNoveltyScanResponse | null>;
+  handleStopRepertoireDrill: () => void;
+  handleDrillBoardMove: (from: string, to: string, promotion?: PieceRole) => boolean;
+}
+
+export function useRepertoireWorkflow(
+  deps: UseRepertoireWorkflowDeps
+): UseRepertoireWorkflowResult {
+  const {
+    lang,
+    tree,
+    setTree,
+    opening,
+    userProfile,
+    soundEnabled,
+    setFlipped,
+    showToast,
+    transitionStudioModeRef,
+  } = deps;
+
+  const [repertoire, setRepertoire] = useState<RepertoireChapter[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REPERTOIRE);
+      return saved ? (JSON.parse(saved) as RepertoireChapter[]) : DEFAULT_REPERTOIRE_CHAPTERS;
+    } catch {
+      return DEFAULT_REPERTOIRE_CHAPTERS;
+    }
+  });
+  const [srsStore, setSrsStore] = useState<SrsProgressStore>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REPERTOIRE_SRS);
+      return saved ? (JSON.parse(saved) as SrsProgressStore) : {};
+    } catch {
+      return {};
+    }
+  });
+  const repertoireHydratedRef = useRef(false);
+
+  // Hydrate or migrate Repertoire & SRS from localStorage (~5MB cap) into userData file storage
+  useEffect(() => {
+    let cancelled = false;
+    if (!window.shamata?.repertoireLoadState) {
+      repertoireHydratedRef.current = true;
+      return;
+    }
+    void window.shamata
+      .repertoireLoadState()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.ok && res.found) {
+          if (Array.isArray(res.repertoire)) {
+            setRepertoire(res.repertoire);
+          }
+          if (res.srsStore && typeof res.srsStore === 'object') {
+            setSrsStore(res.srsStore as SrsProgressStore);
+          }
+        } else if (res.ok && !res.found) {
+          // One-time safe migration of existing localStorage state into userData
+          void window.shamata?.repertoireSaveState?.({
+            repertoire,
+            srsStore: srsStore as unknown as Record<string, unknown>,
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) repertoireHydratedRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!repertoireHydratedRef.current || !window.shamata?.repertoireSaveState) return;
+    void window.shamata.repertoireSaveState({
+      repertoire,
+      srsStore: srsStore as unknown as Record<string, unknown>,
+    });
+  }, [repertoire, srsStore]);
+
+  const [activeDrill, setActiveDrill] = useState<ActiveDrillState | null>(null);
+
+  const handleSaveCurrentTreeToRepertoire = useCallback(
+    (title: string, side: PieceColor, notes: string) => {
+      const pgn = exportTreeToPgn(tree);
+      const nextChapter: RepertoireChapter = {
+        id: `rep_${Date.now().toString(36)}`,
+        title,
+        side,
+        eco: opening?.eco,
+        pgn,
+        notes,
+        updatedAt: Date.now(),
+      };
+      setRepertoire((prev) => {
+        const updated = [nextChapter, ...prev];
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(
+        lang === 'nl'
+          ? `Repertoire-hoofdstuk "${title}" bewaard.`
+          : `Repertoire chapter "${title}" saved.`,
+        'success'
+      );
+    },
+    [tree, opening, lang, showToast]
+  );
+
+  const handleSavePgnToRepertoire = useCallback(
+    (title: string, side: PieceColor, pgn: string, notes = '') => {
+      const trimmedTitle =
+        title.trim() || (lang === 'nl' ? 'Live Broadcast Lijn' : 'Live Broadcast Line');
+      const parsedTree = importPgnToTree(pgn);
+      if (!parsedTree) {
+        showToast(
+          lang === 'nl' ? 'Ongeldige PGN voor repertoire.' : 'Invalid PGN for repertoire.',
+          'error'
+        );
+        return;
+      }
+      const nextChapter: RepertoireChapter = {
+        id: `rep_${Date.now().toString(36)}`,
+        title: trimmedTitle,
+        side,
+        eco: parsedTree.headers.ECO || undefined,
+        pgn: exportTreeToPgn(parsedTree),
+        notes,
+        updatedAt: Date.now(),
+      };
+      setRepertoire((prev) => {
+        const updated = [nextChapter, ...prev];
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(
+        lang === 'nl'
+          ? `Repertoire-hoofdstuk "${trimmedTitle}" bewaard.`
+          : `Repertoire chapter "${trimmedTitle}" saved.`,
+        'success'
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleExportRepertoireChapterPgn = useCallback(
+    async (chapter: RepertoireChapter) => {
+      if (!window.shamata) return;
+      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire');
+      const res = await window.shamata.savePgnFile({
+        defaultName: `${safeTitle}.pgn`,
+        content: chapter.pgn,
+      });
+      if (res.saved) {
+        showToast(
+          lang === 'nl'
+            ? `Repertoire-hoofdstuk "${chapter.title}" geëxporteerd.`
+            : `Repertoire chapter "${chapter.title}" exported.`,
+          'success'
+        );
+      } else if (!res.canceled && res.error) {
+        showToast(
+          lang === 'nl' ? `Opslaan mislukt: ${res.error}` : `Save failed: ${res.error}`,
+          'error'
+        );
+      }
+    },
+    [lang, showToast]
+  );
+
+  const handleExportRepertoireChapterPdf = useCallback(
+    async (chapter: RepertoireChapter) => {
+      if (!window.shamata?.exportPdf) return;
+      const repTree = importPgnToTree(chapter.pgn);
+      const srsSummary = repTree
+        ? computeChapterSrsSummary(chapter, repTree, srsStore)
+        : null;
+      const htmlContent = buildRepertoirePdfHtml(chapter, lang, srsSummary, { userProfile });
+      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire-workbook');
+      const res = await window.shamata.exportPdf({
+        defaultName: `${safeTitle}.pdf`,
+        htmlContent,
+        lang,
+      });
+      if (res.saved) {
+        showToast(
+          lang === 'nl'
+            ? 'Repertoire-werkboek geëxporteerd als PDF.'
+            : 'Repertoire workbook exported as PDF.',
+          'success'
+        );
+      } else if (!res.canceled && res.error) {
+        showToast(
+          lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
+          'error'
+        );
+      }
+    },
+    [srsStore, userProfile, lang, showToast]
+  );
+
+  const handleUpdateRepertoireChapterMeta = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+    ) => {
+      setRepertoire((prev) => {
+        const updated = prev.map((c) =>
+          c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+    },
+    []
+  );
+
+  const handleUpdateChapterFromCurrentTree = useCallback(
+    (chapterId: string) => {
+      const pgn = exportTreeToPgn(tree);
+      setRepertoire((prev) => {
+        const updated = prev.map((c) =>
+          c.id === chapterId
+            ? { ...c, pgn, eco: opening?.eco ?? c.eco, updatedAt: Date.now() }
+            : c
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(
+        lang === 'nl'
+          ? 'Repertoire-hoofdstuk bijgewerkt vanuit huidige analyseboom.'
+          : 'Repertoire chapter updated from current analysis tree.',
+        'success'
+      );
+    },
+    [tree, opening, lang, showToast]
+  );
+
+  const handleImportPgnToRepertoire = useCallback(async () => {
+    if (!window.shamata?.openPgnFile) return;
+    const file = await window.shamata.openPgnFile();
+    if (!file || file.tooLarge || !file.content) return;
+    const parsedTree = importPgnToTree(file.content);
+    if (!parsedTree) {
+      showToast(
+        lang === 'nl' ? 'Ongeldig PGN-bestand voor repertoire.' : 'Invalid PGN file for repertoire.',
+        'error'
+      );
+      return;
+    }
+    const baseTitle =
+      parsedTree.headers.Event && parsedTree.headers.Event !== '?'
+        ? parsedTree.headers.Event
+        : file.fileName.replace(/\.pgn$/i, '');
+    const nextChapter: RepertoireChapter = {
+      id: `rep_${Date.now().toString(36)}`,
+      title: baseTitle,
+      side: parsedTree.headers.Black?.toLowerCase().includes('black') ? 'b' : 'w',
+      eco: parsedTree.headers.ECO,
+      pgn: exportTreeToPgn(parsedTree),
+      notes: '',
+      updatedAt: Date.now(),
+    };
+    setRepertoire((prev) => {
+      const updated = [nextChapter, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+      } catch {
+        // persisted in userData via IPC
+      }
+      return updated;
+    });
+    showToast(
+      lang === 'nl'
+        ? `PGN geïmporteerd in Repertoire: "${baseTitle}"`
+        : `Imported PGN into Repertoire: "${baseTitle}"`,
+      'success'
+    );
+  }, [lang, showToast]);
+
+  const handleResetChapterSrs = useCallback(
+    (chapter: RepertoireChapter) => {
+      setSrsStore((prev) => {
+        const next = resetChapterSrsProgress(chapter, prev);
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return next;
+      });
+      showToast(
+        lang === 'nl'
+          ? `SRS-voortgang gereset voor "${chapter.title}".`
+          : `SRS progress reset for "${chapter.title}".`,
+        'info'
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleMergePgnIntoChapter = useCallback(
+    (chapterId: string, pgnText: string): { ok: boolean; addedMoves: number; error?: string } => {
+      const target = repertoire.find((c) => c.id === chapterId);
+      if (!target) {
+        return {
+          ok: false,
+          addedMoves: 0,
+          error: lang === 'nl' ? 'Hoofdstuk niet gevonden.' : 'Chapter not found.',
+        };
+      }
+      const baseTree = importPgnToTree(target.pgn) ?? createEmptyGameTree();
+      const res = mergePgnIntoTree(baseTree, pgnText);
+      if (!res.ok) {
+        return { ok: false, addedMoves: 0, error: res.error };
+      }
+      const nextPgn = exportTreeToPgn(res.tree);
+      setRepertoire((prev) => {
+        const updated = prev.map((c) =>
+          c.id === chapterId ? { ...c, pgn: nextPgn } : c
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(
+        lang === 'nl'
+          ? `${res.addedMoves} nieuwe zetten samengevoegd in "${target.title}".`
+          : `Merged ${res.addedMoves} new moves into "${target.title}".`,
+        'success'
+      );
+      return { ok: true, addedMoves: res.addedMoves };
+    },
+    [lang, repertoire, showToast]
+  );
+
+  const handleDeleteRepertoireChapter = useCallback((id: string) => {
+    setRepertoire((prev) => {
+      const updated = prev.filter((c) => c.id !== id);
+      try {
+        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+      } catch {
+        // persisted in userData via IPC
+      }
+      return updated;
+    });
+  }, []);
+
+  const handleAddDeviationToRepertoireChapter = useCallback(
+    (
+      chapterId: string,
+      nodeId: string,
+      dbMoveSan: string,
+      samplePlayers: string,
+      latestDate: string
+    ): boolean => {
+      const chap = repertoire.find((c) => c.id === chapterId);
+      if (!chap) return false;
+      const repTree = importPgnToTree(chap.pgn);
+      if (!repTree) return false;
+      const parentNode = repTree.nodes[nodeId];
+      if (!parentNode) return false;
+      const played = playSanOnFen(parentNode.fen, dbMoveSan);
+      if (!played) return false;
+      let nextTree = addMoveAtNode(
+        repTree,
+        nodeId,
+        played.from,
+        played.to,
+        extractPromotionFromUci(played.uci)
+      );
+      if (!nextTree) return false;
+      const yearStr = latestDate ? latestDate.slice(0, 4) : '';
+      const note = samplePlayers
+        ? `${samplePlayers}${yearStr ? ` (${yearStr})` : ''}`
+        : '';
+      if (note && !nextTree.nodes[nextTree.currentNodeId]?.comment?.trim()) {
+        nextTree = setNodeComment(nextTree, nextTree.currentNodeId, note);
+      }
+      const nextPgn = exportTreeToPgn(nextTree);
+      setRepertoire((prev) =>
+        prev.map((c) => (c.id === chapterId ? { ...c, pgn: nextPgn, updatedAt: Date.now() } : c))
+      );
+      if (tree.nodes[nodeId]?.fen === parentNode.fen) {
+        const synced = addMoveAtNode(
+          tree,
+          nodeId,
+          played.from,
+          played.to,
+          extractPromotionFromUci(played.uci)
+        );
+        if (synced) {
+          setTree(
+            note && !synced.nodes[synced.currentNodeId]?.comment?.trim()
+              ? setNodeComment(synced, synced.currentNodeId, note)
+              : synced
+          );
+        }
+      }
+      showToast(
+        lang === 'nl'
+          ? `Afwijking ${dbMoveSan} toegevoegd aan "${chap.title}".`
+          : `Added deviation ${dbMoveSan} to "${chap.title}".`,
+        'success'
+      );
+      return true;
+    },
+    [lang, repertoire, showToast, tree, setTree]
+  );
+
+  const handleLoadRepertoireChapter = useCallback(
+    (chap: RepertoireChapter) => {
+      const loaded = importPgnToTree(chap.pgn);
+      if (!loaded) return;
+      transitionStudioModeRef.current('load_game', () => {
+        setFlipped(chap.side === 'b');
+        setTree(loaded);
+      });
+    },
+    [setFlipped, setTree, transitionStudioModeRef]
+  );
+
+  const handleOpenChapterTreeAtNode = useCallback(
+    (chap: RepertoireChapter, nodeId?: string) => {
+      const loaded = importPgnToTree(chap.pgn);
+      if (!loaded) return;
+      transitionStudioModeRef.current('load_game', () => {
+        setFlipped(chap.side === 'b');
+        setTree(nodeId ? navigateToNode(loaded, nodeId) : loaded);
+      });
+    },
+    [setFlipped, setTree, transitionStudioModeRef]
+  );
+
+  const handleStartRepertoireDrill = useCallback(
+    (chapter: RepertoireChapter, mode: 'line' | 'srs' | 'random' = 'srs') => {
+      const drillTree = importPgnToTree(chapter.pgn);
+      if (!drillTree) return;
+
+      transitionStudioModeRef.current('drill', () => {
+        setFlipped(chapter.side === 'b');
+
+        if (mode === 'srs') {
+          const queue = buildSrsDrillQueue(chapter, drillTree, srsStore, 'srs');
+          if (queue.length > 0) {
+            const first = queue[0];
+            setTree(
+              buildPrefixTreeToNode(drillTree, first.nodeId, `SRS Drill: ${chapter.title}`)
+            );
+            setActiveDrill({
+              chapterId: chapter.id,
+              chapterTitle: chapter.title,
+              mode: 'srs',
+              drillTree,
+              cursorNodeId: first.nodeId,
+              queue,
+              queueIndex: 0,
+              currentPathSan: first.pathSan,
+              side: chapter.side,
+              solvedMoves: 0,
+              totalPlayerMoves: queue.length,
+              feedback: 'waiting',
+              expectedHintSan: first.expectedSans.join(' / '),
+            });
+            return;
+          }
+        }
+
+        const mainline = getMainlineNodes(drillTree);
+        const totalPlayerMoves = mainline.filter(
+          (n) => n.id !== drillTree.rootId && n.turnBefore === chapter.side
+        ).length;
+
+        const startFen = drillTree.nodes[drillTree.rootId].fen;
+        let boardTree = createEmptyGameTree(startFen, {
+          Event: `${mode === 'random' ? 'Branch Drill' : 'Drill'}: ${chapter.title}`,
+          White:
+            chapter.side === 'w'
+              ? lang === 'nl'
+                ? 'Jij (Wit)'
+                : 'You (White)'
+              : 'Repertoire',
+          Black:
+            chapter.side === 'b'
+              ? lang === 'nl'
+                ? 'Jij (Zwart)'
+                : 'You (Black)'
+              : 'Repertoire',
+        });
+
+        let cursorId = drillTree.rootId;
+        const rootDrill = drillTree.nodes[cursorId];
+        const startTurn = getTurnFromFen(startFen);
+
+        if (startTurn !== chapter.side && rootDrill.children.length > 0) {
+          const oppIdx =
+            mode === 'random' && rootDrill.children.length > 1
+              ? Math.floor(Math.random() * rootDrill.children.length)
+              : 0;
+          const firstOpp = drillTree.nodes[rootDrill.children[oppIdx]];
+          if (firstOpp && firstOpp.from && firstOpp.to) {
+            boardTree =
+              addMoveToTree(
+                boardTree,
+                firstOpp.from,
+                firstOpp.to,
+                extractPromotionFromUci(firstOpp.uci)
+              ) ?? boardTree;
+            cursorId = firstOpp.id;
+          }
+        }
+
+        const curDrillNode = drillTree.nodes[cursorId];
+        const hintSan = curDrillNode?.children[0]
+          ? drillTree.nodes[curDrillNode.children[0]]?.san
+          : undefined;
+
+        setTree(boardTree);
+        setActiveDrill({
+          chapterId: chapter.id,
+          chapterTitle: chapter.title,
+          mode: mode === 'random' ? 'random' : 'line',
+          drillTree,
+          cursorNodeId: cursorId,
+          side: chapter.side,
+          solvedMoves: 0,
+          totalPlayerMoves: Math.max(1, totalPlayerMoves),
+          feedback: 'waiting',
+          expectedHintSan: hintSan,
+        });
+      });
+    },
+    [lang, srsStore, setFlipped, setTree, transitionStudioModeRef]
+  );
+
+  const handleStartRepertoireLineDrill = useCallback(
+    (chap: RepertoireChapter, leafNodeId: string) => {
+      const drillTree = importPgnToTree(chap.pgn);
+      if (!drillTree) return;
+      const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
+      if (queue.length === 0) return;
+      transitionStudioModeRef.current('drill', () => {
+        setFlipped(chap.side === 'b');
+        const first = queue[0];
+        setTree(buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`));
+        setActiveDrill({
+          chapterId: chap.id,
+          chapterTitle: chap.title,
+          mode: 'line',
+          drillTree,
+          cursorNodeId: first.nodeId,
+          queue,
+          queueIndex: 0,
+          currentPathSan: first.pathSan,
+          side: chap.side,
+          solvedMoves: 0,
+          totalPlayerMoves: queue.length,
+          feedback: 'waiting',
+          cardFailed: false,
+          expectedHintSan: first.expectedSans.join(' / '),
+        });
+      });
+    },
+    [setFlipped, setTree, transitionStudioModeRef]
+  );
+
+  const handleScanRepertoireNovelties = useCallback(
+    async (
+      chapter: RepertoireChapter,
+      opts?: { minGames?: number; minElo?: number; minYear?: number }
+    ): Promise<RepertoireNoveltyScanResponse | null> => {
+      if (!window.shamata?.dbScanRepertoireNovelties) return null;
+      const repTree = importPgnToTree(chapter.pgn);
+      if (!repTree) return null;
+      const { positions, truncated, totalUniquePositions } = extractNoveltyScanPositionsWithMeta(
+        repTree,
+        chapter.side,
+        250
+      );
+      const res = await window.shamata.dbScanRepertoireNovelties({
+        positions,
+        minGames: opts?.minGames,
+        minElo: opts?.minElo,
+        minYear: opts?.minYear,
+      });
+      const truncNoteNl = truncated
+        ? ` (eerste ${positions.length} van ${totalUniquePositions} stellingen)`
+        : '';
+      const truncNoteEn = truncated
+        ? ` (first ${positions.length} of ${totalUniquePositions} positions)`
+        : '';
+      showToast(
+        lang === 'nl'
+          ? `Nieuwtjes-scan klaar: ${res.novelties.length} nieuwtjes, ${res.uncoveredDeviations.length} DB-afwijkingen${truncNoteNl}.`
+          : `Novelty scan complete: ${res.novelties.length} novelties, ${res.uncoveredDeviations.length} DB deviations${truncNoteEn}.`,
+        'info'
+      );
+      return res;
+    },
+    [lang, showToast]
+  );
+
+  const handleStopRepertoireDrill = useCallback(() => {
+    setActiveDrill(null);
+  }, []);
+
+  const handleDrillBoardMove = useCallback(
+    (from: string, to: string, promotion?: PieceRole): boolean => {
+      if (!activeDrill) return false;
+
+      // Full-Tree SRS / Random Branch Drill Mode
+      if (activeDrill.queue && activeDrill.queue.length > 0) {
+        const qIdx = activeDrill.queueIndex ?? 0;
+        const card = activeDrill.queue[qIdx];
+        if (!card) return true;
+
+        const attemptedTree = addMoveToTree(tree, from, to, promotion);
+        if (!attemptedTree) return true;
+        const attemptedNode = attemptedTree.nodes[attemptedTree.currentNodeId];
+        const matched = card.expectedSans.includes(attemptedNode.san);
+
+        if (!matched) {
+          if (!activeDrill.cardFailed) {
+            setSrsStore((prevStore) => {
+              const updated = recordSrsReview(prevStore, card.cardKey, false);
+              try {
+                localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+              } catch {
+                // ignore storage quota
+              }
+              return updated;
+            });
+          }
+          playChessSound('illegal', soundEnabled);
+          setActiveDrill((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  feedback: 'wrong',
+                  cardFailed: true,
+                  expectedHintSan: card.expectedSans.join(' / '),
+                }
+              : null
+          );
+          return true;
+        }
+
+        // Only credit SRS as correct if solved on the first attempt without a miss/hint
+        if (!activeDrill.cardFailed) {
+          setSrsStore((prevStore) => {
+            const updated = recordSrsReview(prevStore, card.cardKey, true);
+            try {
+              localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+            } catch {
+              // ignore storage quota
+            }
+            return updated;
+          });
+        }
+
+        playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
+        const nextIdx = qIdx + 1;
+        const isDone = nextIdx >= activeDrill.queue.length;
+        if (isDone) {
+          setTree(attemptedTree);
+          playChessSound('gameEnd', soundEnabled);
+          setActiveDrill((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  solvedMoves: prev.solvedMoves + 1,
+                  feedback: 'completed',
+                  cardFailed: false,
+                  expectedHintSan: undefined,
+                }
+              : null
+          );
+          return true;
+        }
+
+        const nextCard = activeDrill.queue[nextIdx];
+        setTree(
+          buildPrefixTreeToNode(
+            activeDrill.drillTree,
+            nextCard.nodeId,
+            `SRS Drill: ${activeDrill.chapterTitle ?? ''}`
+          )
+        );
+        setActiveDrill((prev) =>
+          prev
+            ? {
+                ...prev,
+                queueIndex: nextIdx,
+                cursorNodeId: nextCard.nodeId,
+                currentPathSan: nextCard.pathSan,
+                solvedMoves: prev.solvedMoves + 1,
+                feedback: 'correct',
+                cardFailed: false,
+                expectedHintSan: nextCard.expectedSans.join(' / '),
+              }
+            : null
+        );
+        return true;
+      }
+
+      const drillNode = activeDrill.drillTree.nodes[activeDrill.cursorNodeId];
+      if (!drillNode || drillNode.children.length === 0) return true;
+
+      const attemptedTree = addMoveToTree(tree, from, to, promotion);
+      if (!attemptedTree) return true;
+      const attemptedNode = attemptedTree.nodes[attemptedTree.currentNodeId];
+
+      const matchingDrillChildId = drillNode.children.find(
+        (cid) => activeDrill.drillTree.nodes[cid]?.san === attemptedNode.san
+      );
+
+      if (!matchingDrillChildId) {
+        playChessSound('illegal', soundEnabled);
+        const expectedFirst = activeDrill.drillTree.nodes[drillNode.children[0]];
+        setActiveDrill((prev) =>
+          prev
+            ? {
+                ...prev,
+                feedback: 'wrong',
+                expectedHintSan: expectedFirst?.san,
+              }
+            : null
+        );
+        return true;
+      }
+
+      playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
+
+      const branchCardKey = makeSrsCardKey(activeDrill.chapterId, drillNode.fen);
+      setSrsStore((prevStore) => {
+        const updated = recordSrsReview(prevStore, branchCardKey, true);
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+
+      let nextVisualTree = attemptedTree;
+      let nextDrillCursor = matchingDrillChildId;
+      const afterPlayerDrillNode = activeDrill.drillTree.nodes[nextDrillCursor];
+
+      if (afterPlayerDrillNode && afterPlayerDrillNode.children.length > 0) {
+        const replyChoices = afterPlayerDrillNode.children;
+        const oppIdx =
+          activeDrill.mode === 'random' && replyChoices.length > 1
+            ? Math.floor(Math.random() * replyChoices.length)
+            : 0;
+        const oppChild = activeDrill.drillTree.nodes[replyChoices[oppIdx]];
+        if (oppChild && oppChild.from && oppChild.to) {
+          const withOpp = addMoveToTree(nextVisualTree, oppChild.from, oppChild.to);
+          if (withOpp) {
+            nextVisualTree = withOpp;
+            nextDrillCursor = oppChild.id;
+          }
+        }
+      }
+
+      setTree(nextVisualTree);
+      const finalDrillNode = activeDrill.drillTree.nodes[nextDrillCursor];
+      const isDone = !finalDrillNode || finalDrillNode.children.length === 0;
+      const nextExpected = !isDone
+        ? activeDrill.drillTree.nodes[finalDrillNode.children[0]]?.san
+        : undefined;
+
+      if (isDone) playChessSound('gameEnd', soundEnabled);
+
+      setActiveDrill((prev) =>
+        prev
+          ? {
+              ...prev,
+              cursorNodeId: nextDrillCursor,
+              solvedMoves: prev.solvedMoves + 1,
+              feedback: isDone ? 'completed' : 'correct',
+              expectedHintSan: nextExpected,
+            }
+          : null
+      );
+      return true;
+    },
+    [activeDrill, tree, setTree, soundEnabled]
+  );
+
+  return {
+    repertoire,
+    srsStore,
+    activeDrill,
+    setActiveDrill,
+    handleSaveCurrentTreeToRepertoire,
+    handleSavePgnToRepertoire,
+    handleExportRepertoireChapterPgn,
+    handleExportRepertoireChapterPdf,
+    handleUpdateRepertoireChapterMeta,
+    handleUpdateChapterFromCurrentTree,
+    handleImportPgnToRepertoire,
+    handleResetChapterSrs,
+    handleMergePgnIntoChapter,
+    handleDeleteRepertoireChapter,
+    handleAddDeviationToRepertoireChapter,
+    handleLoadRepertoireChapter,
+    handleOpenChapterTreeAtNode,
+    handleStartRepertoireDrill,
+    handleStartRepertoireLineDrill,
+    handleScanRepertoireNovelties,
+    handleStopRepertoireDrill,
+    handleDrillBoardMove,
+  };
+}

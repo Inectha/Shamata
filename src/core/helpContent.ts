@@ -291,8 +291,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Ideal for individual studies or tournament round PGNs up to 25 MB. Multi-game files reveal a quick selector bar at the top of the Move Tree. Files over 25 MB are automatically routed to Database Browser (+ PGN DB) for memory-safe streaming indexing.',
             },
             {
-              lead: 'Header Editor, Export (Ctrl+S) & Paste (Ctrl+V)',
-              detail: 'Edit White, Black, Event, and Result headers inline via the pencil icon, save full annotated trees with Ctrl+S, or paste any FEN/PGN string directly with Ctrl+V.',
+              lead: 'Header Editor, Round-Trip Shapes, Export (Ctrl+S) & Paste (Ctrl+V)',
+              detail: 'Edit White, Black, Event, and Result headers inline via the pencil icon, preserve startingComments and bidirectional [%cal]/[%csl] board shapes (G/R/Y/B) on PGN round-trip, save full annotated trees with Ctrl+S, or paste any FEN/PGN string directly with Ctrl+V.',
             },
           ],
         },
@@ -343,8 +343,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Click Scout in Database & Repertoire (or Analysis → Opponent Scouting Dossier) to compile any rival’s White/Black ECO winrates, target weak lines (<=42%), exact move choices in the current position, and Markdown prep export. Switch to .BIN Book to load local Polyglot books (Cerebellum, Perfect2023) with O(log N) microsecond binary search and automatic Novelty detection.',
             },
             {
-              lead: '7-Man Syzygy Tablebase (Online + Offline), Full Repertoire Studio & PDF Dossiers',
-              detail: 'Switch to Syzygy 7 whenever <=7 pieces remain on the board for WDL/DTZ/DTM verdicts (with automatic offline local UCI/Syzygy fallback). Open Repertoire Studio to edit chapters, inspect all sidelines, import .PGN lines, reset SRS, run SRS or Branch drills with Move Tree context, and export .PDF dossiers.',
+              lead: 'Syzygy 3-4-5 + 7-Man Tablebases, Full Repertoire Studio & PDF Dossiers',
+              detail: 'Download local 3-4 or full 290-file 3-4-5 WDL+DTZ tablebases directly in Download Hub → Syzygy 3-4-5 (with 1-click SyzygyPath linking), or query Syzygy 7 online with automatic local UCI fallback. Open Repertoire Studio to edit chapters, inspect sidelines, scan novelties (minElo/minYear + 1-click + Add), drill transposition-shared SRS (tx::side::epd), and export .PDF dossiers.',
             },
             {
               lead: 'Custom Theme Studio & Open-Source Download Hub',
@@ -503,8 +503,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Welcome Screen & Player Profile Defaults',
           bullets: [
             {
-              lead: 'First-Run Onboarding & Logo',
-              detail: 'Displays the Shamata logo, v1.3.3 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain), and an editable player profile form.',
+              lead: 'First-Run Onboarding & Universal Crown Seal',
+              detail: 'Displays the universal espresso-and-gold Shamata seal, v1.5.0 / v1.5.1 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain — with all 8 studio environments in Theme Studio), and an editable player profile form.',
             },
             {
               lead: 'Automatic PGN Metadata',
@@ -517,7 +517,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.3.3 Highlights',
+          heading: 'Shamata-NNUE, Broadcast Studio & Database Highlights',
           bullets: [
             {
               lead: 'Bundled Shamata-NNUE + Auto EvalFile',
@@ -537,12 +537,12 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Windows .pgn Integration & In-App Auto-Updater',
           bullets: [
             {
-              lead: 'NSIS Installer & Portable ZIP',
-              detail: 'Shamata-Setup-<ver>-win-x64.exe registers .pgn file associations (single-instance lock + second-instance CLI loading with workingDirectory) and supports drag-and-drop onto the main window. Use File → Set as Default .pgn Opener... to jump straight to Windows Default Apps.',
+              lead: 'NSIS Installer & Portable ZIP (English-First)',
+              detail: 'Shamata-Setup-<ver>-win-x64.exe defaults to English (en) regardless of Windows OS language, registers .pgn file associations (single-instance lock + second-instance CLI loading with workingDirectory), and supports drag-and-drop onto the main window. Use File → Set as Default .pgn Opener... to jump straight to Windows Default Apps.',
             },
             {
               lead: 'Seamless Auto-Updater',
-              detail: 'Check Help → Check for Updates. Installed builds silently update via NSIS (/S /D=...); portable ZIP builds check folder writability, extract via .NET ZipFile, update safely with robocopy, and log all PowerShell & Node errors to %TEMP%\\shamata-update-last.log.',
+              detail: 'Check Help → Check for Updates (English-first progress & error dialogs). Installed builds silently update via NSIS (/S /D=...); portable ZIP builds check folder writability, extract via .NET ZipFile, update safely with robocopy, and log all PowerShell & Node errors to %TEMP%\\shamata-update-last.log.',
             },
           ],
         },
@@ -565,8 +565,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'In Adaptive mode, the engine automatically adjusts UCI_Elo to your calculated Player Elo (−75 Mild, 0 Equal, +75 Stretch). In Unrated training games, enable Blunder Coach (Mistakes ≥ 1.2 or Blunders ≥ 2.2) to intercept costly drops and offer an immediate Take Back.',
             },
             {
-              lead: 'Engine Match Studio (Engine vs. Engine)',
-              detail: 'Switch to the Engine Match tab in Play & Spar to pit any two local UCI engines or styles against each other across paired Polyglot opening book lines, increment clocks or fixed time/move, hardware equalization, draw/resign adjudication, live ΔElo ± error & LOS %, and 1-click multi-game .PGN + PDF export.',
+              lead: 'Engine Match Studio (SPRT, Gauntlet & Round-Robin)',
+              detail: 'Switch to the Engine Match tab in Play & Spar to pit local UCI engines or styles against each other across paired Polyglot opening book lines, chess clocks or fixed time/move, hardware equalization, Pentanomial SPRT early-stopping with a live LLR bar, Gauntlet & Round-Robin tournaments (Bradley-Terry MLE standings), live ΔElo ± error & LOS %, and 1-click multi-game .PGN + PDF export.',
             },
           ],
         },
@@ -587,8 +587,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Lichess Bot Studio (Workspace → Lichess Bot Studio)',
           bullets: [
             {
-              lead: 'Encrypted Token & Live NDJSON Bot Cockpit',
-              detail: 'Store your Lichess BOT API token encrypted via OS safeStorage. Stream live challenges and games, configure presets (Safe, Club, Competitive, Bullet-Turbo), Polyglot opening books, Move Overhead, rating/time/variant filters, whitelist/blacklist, and watch live bot games directly on the main board.',
+              lead: 'Encrypted Token, Live NDJSON Cockpit & Portable JSON Configs',
+              detail: 'Store your Lichess BOT API token encrypted via OS safeStorage. Stream live challenges and games, configure presets (Safe, Club, Competitive, Bullet-Turbo), Polyglot opening books, Move Overhead, rating/time/variant filters, whitelist/blacklist, export/import portable community JSON bot configurations in Bot Settings (automatically stripping local enginePath/syzygyPath), and watch live bot games directly on the main board.',
             },
           ],
         },
@@ -867,8 +867,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Bedoeld voor losse studies en toernooibundels tot 25 MB (met automatische partijkiezer bovenaan). Bestanden groter dan 25 MB verwijzen automatisch naar Database Browser (+ PGN DB) voor veilige streaming-indexatie.',
             },
             {
-              lead: 'Metadata, Opslaan (Ctrl+S) & Plakken (Ctrl+V)',
-              detail: 'Pas spelersnamen, Event en Result aan via het potloodje, bewaar de volledige boom met Ctrl+S, of plak FEN/PGN direct vanaf het klembord met Ctrl+V.',
+              lead: 'Metadata, Round-Trip Vormen, Opslaan (Ctrl+S) & Plakken (Ctrl+V)',
+              detail: 'Pas spelersnamen, Event en Result aan via het potloodje, behoud startingComments en bidirectionele [%cal]/[%csl] bordpijlen/-ringen (G/R/Y/B) in PGN-export, bewaar de volledige boom met Ctrl+S, of plak FEN/PGN direct vanaf het klembord met Ctrl+V.',
             },
           ],
         },
@@ -919,8 +919,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Klik op Scout in Database & Repertoire (of Analyse → Tegenstander Scouting Dossier) om van elke tegenstander de ECO-openingen, zwakke lijnen (<=42%), keuzes in de huidige stelling en een exporteerbaar voorbereidingsdossier te maken. Via .BIN Book laad je lokale Polyglot openingsboeken (Cerebellum/Perfect2023) met O(log N) binaire zoektijd en automatische Nieuwtjesdetectie.',
             },
             {
-              lead: 'Offline Syzygy 7 Fallback, Repertoire Studio & PDF Dossiers',
-              detail: 'Syzygy 7 schakelt automatisch over op je lokale UCI-engine + SyzygyPath wanneer je offline bent. Open Repertoire Studio voor hoofdstukbeheer, zijlijn-overzicht, PGN-import, SRS Drill (met volledige zettenlijst in de notatieboom) of Takken-drill, plus printbare .PDF-dossiers.',
+              lead: 'Syzygy 3-4-5 + 7-Man Fallback, Repertoire Studio & PDF Dossiers',
+              detail: 'Download lokale 3-4 of volledige 290-delige 3-4-5 WDL+DTZ tablebases via Download Hub → Syzygy 3-4-5 (met 1-klik SyzygyPath-koppeling), of gebruik Syzygy 7 met automatische lokale UCI-fallback. Open Repertoire Studio voor hoofdstukbeheer, nieuwtjesscan (minElo/minYear + 1-klik + Add), transpositie-gedeelde SRS (tx::side::epd), Takken-drill en printbare .PDF-dossiers.',
             },
             {
               lead: 'Thema & Kleuren Studio + Open-Source Download Hub',
@@ -1079,8 +1079,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Welkomstscherm & Spelersprofiel',
           bullets: [
             {
-              lead: 'Eerste-start overzicht & Logo',
-              detail: 'Toont het Shamata-logo, nieuwigheden van v1.3.3, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain) en het spelersprofiel.',
+              lead: 'Eerste-start overzicht & Universeel Kroon-zegel',
+              detail: 'Toont het universele espresso-met-goud Shamata-zegel, nieuwigheden van v1.5.0 / v1.5.1, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain — alle 8 thema’s in Thema Studio) en het spelersprofiel.',
             },
             {
               lead: 'Automatische PGN-gegevens',
@@ -1093,7 +1093,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Shamata-NNUE, Broadcast Studio & Database v1.3.3',
+          heading: 'Shamata-NNUE, Broadcast Studio & Database',
           bullets: [
             {
               lead: 'Gebundelde Shamata-NNUE + Auto EvalFile',
@@ -1113,12 +1113,12 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Windows .pgn-associatie & Auto-Updater',
           bullets: [
             {
-              lead: 'NSIS-installer & Portable ZIP',
-              detail: 'Shamata-Setup-<ver>-win-x64.exe registreert .pgn-bestanden (single-instance lock + second-instance CLI met workingDirectory) en ondersteunt drag-and-drop op het hoofdvenster. Gebruik Bestand → Standaard .pgn-opener instellen... voor Windows Standaard-apps.',
+              lead: 'NSIS-installer & Portable ZIP (Standaard Engels)',
+              detail: 'Shamata-Setup-<ver>-win-x64.exe gebruikt standaard Engels (en) ongeacht de Windows OS-taal, registreert .pgn-bestanden (single-instance lock + second-instance CLI met workingDirectory) en ondersteunt drag-and-drop op het hoofdvenster. Gebruik Bestand → Standaard .pgn-opener instellen... voor Windows Standaard-apps.',
             },
             {
               lead: 'Automatische Updates',
-              detail: 'Via Help → Controleren op updates. Geïnstalleerde builds werken stil bij via NSIS (/S /D=...); portable ZIP-builds controleren schrijfrechten, pakken uit met .NET ZipFile, vervangen veilig met robocopy en loggen PowerShell- en Node-fouten naar %TEMP%\\shamata-update-last.log.',
+              detail: 'Via Help → Controleren op updates (standaard Engelse voortgangs- en foutmeldingen). Geïnstalleerde builds werken stil bij via NSIS (/S /D=...); portable ZIP-builds controleren schrijfrechten, pakken uit met .NET ZipFile, vervangen veilig met robocopy en loggen PowerShell- en Node-fouten naar %TEMP%\\shamata-update-last.log.',
             },
           ],
         },
@@ -1141,8 +1141,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'In modus Adaptief past de engine zijn UCI_Elo automatisch aan jouw berekende Elo aan (−75 Mild, 0 Gelijk, +75 Uitdagend). Activeer in Unrated trainingspartijen de Blunder-Coach (Fouten ≥ 1.2 of Blunders ≥ 2.2) om grote fouten direct terug te kunnen nemen.',
             },
             {
-              lead: 'Engine Match Studio (Engine vs. Engine)',
-              detail: 'Schakel in Speel & Spar naar het tabblad Engine Match voor automatische tweekampen tussen lokale UCI-engines of stijlen, met gepaarde Polyglot-boekopeningen, schaakklok of vaste denktijd, gelijke Threads/Hash, remise-/opgave-adjudicatie, live ΔElo ± foutmarge & LOS %, en 1-klik multi-game .PGN + PDF-export.',
+              lead: 'Engine Match Studio (SPRT, Gauntlet & Round-Robin)',
+              detail: 'Schakel in Speel & Spar naar het tabblad Engine Match voor tweekampen tussen lokale UCI-engines of stijlen, met gepaarde Polyglot-boekopeningen, schaakklok of vaste denktijd, gelijke Threads/Hash, Pentanomiale SPRT early-stopping met live LLR-balk, Gauntlet & Round-Robin toernooien (Bradley-Terry MLE standen), live ΔElo ± foutmarge & LOS %, en 1-klik multi-game .PGN + PDF-export.',
             },
           ],
         },
@@ -1163,8 +1163,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           heading: 'Lichess Bot Studio (Werkbank → Lichess Bot Studio)',
           bullets: [
             {
-              lead: 'Versleuteld API-token & Live NDJSON Bot Cockpit',
-              detail: 'Bewaar je Lichess BOT-token versleuteld via Windows safeStorage. Stream live uitdagingen en partijen, kies presets (Veilig, Club, Competitie, Bullet-Turbo), Polyglot-openingsboeken, Move Overhead, rating-/tijd-/variantfilters, whitelist/blacklist en volg live bot-partijen direct op het hoofdbord.',
+              lead: 'Versleuteld API-token, Live NDJSON Cockpit & Draagbare JSON-Config',
+              detail: 'Bewaar je Lichess BOT-token versleuteld via Windows safeStorage. Stream live uitdagingen en partijen, kies presets (Veilig, Club, Competitie, Bullet-Turbo), Polyglot-openingsboeken, Move Overhead, rating-/tijd-/variantfilters, whitelist/blacklist, exporteer/importeer draagbare community JSON-botconfiguraties in Bot Settings (zonder lokale enginePath/syzygyPath te overschrijven) en volg live bot-partijen direct op het hoofdbord.',
             },
           ],
         },

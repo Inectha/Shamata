@@ -7,7 +7,7 @@ body:
     id: version
     attributes:
       label: Shamata Version
-      placeholder: "e.g. 1.4.0 (NSIS Setup or Portable ZIP)"
+      placeholder: "e.g. 1.5.0 (NSIS Setup or Portable ZIP)"
     validations:
       required: true
   - type: dropdown

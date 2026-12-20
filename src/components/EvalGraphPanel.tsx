@@ -304,7 +304,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               {yAxisTicks.map((tick) => (
                 <span
                   key={tick.label}
-                  className="absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none text-[#8F877D]/85"
+                  className="eval-axis-tick absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none text-[#8E877E]"
                   style={{ top: `${tick.topPct}%` }}
                 >
                   {tick.label}

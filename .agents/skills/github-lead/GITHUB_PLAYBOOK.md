@@ -24,3 +24,12 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata`
 
 7. **Engine `target-cpu=x86-64-v2` voor universele CI- & eindgebruikers-compatibiliteit**
    - *Les:* `RUSTFLAGS="-C target-cpu=x86-64-v3"` in `sync-engine.yml` veroorzaakte `0xC000001D` (`STATUS_ILLEGAL_INSTRUCTION`, exit code `3221225501`) op `windows-latest` runners (en oudere consumenten-CPU's zonder AVX2/BMI2) in `shamata.test.ts`, de `ci.yml` smoke test en `pm_status.ps1`. Gebruik altijd `target-cpu=x86-64-v2` voor de gebundelde release-binary en detecteer `0xC000001D` expliciet in tests/scripts.
+
+8. **Anti-downgrade guard vóór `sync-engine.yml` (`Inectha/Shamata-NNUE`)**
+   - *Les:* De 2026-12-19 audit (`docs/GITHUB_AUDIT_REPORT.md`) ontdekte dat `Inectha/Shamata-GUI` al `Shamata NNUE 0.2.0` (`gen11_c768.nnue`) bundelt, terwijl remote `Inectha/Shamata-NNUE` `main` nog op `v0.1.0` (`gen9_p26.nnue`) staat. Controleer altijd de remote `Cargo.toml` en `nets/` van `Inectha/Shamata-NNUE` voordat `sync-engine.yml` draait.
+
+9. **Repo-hernoeming `Inectha/Shamata-GUI` & cross-repo dispatch**
+   - *Les:* De GUI-repo heet op GitHub nu `Inectha/Shamata-GUI`. Hoewel `GET`-links via `Inectha/Shamata` redirecten, moet `Shamata-NNUE/.github/workflows/notify-shamata-app.yml` (`repository_dispatch`) en de GitHub `homepage` canoniek naar `Inectha/Shamata-GUI` wijzen (met geldige `SHAMATA_APP_DISPATCH_TOKEN`).
+
+10. **Cross-repo Trademark & Doc-Hygiene**
+    - *Les:* De Trademark Compliance Guard en netwerk/versie-audits gelden voor **beide** repo's (`Inectha/Shamata-GUI` én `Inectha/Shamata-NNUE` — o.a. verwijder verouderde `gen9_p26.nnue` / derde-partij merknamen uit `../Shamata-NNUE/README.md`).

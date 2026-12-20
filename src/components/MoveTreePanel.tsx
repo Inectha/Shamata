@@ -309,7 +309,8 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
       return (
         <span
           key={code}
-          className="ml-0.5 font-semibold"
+          data-nag-code={code}
+          className="nag-glyph ml-0.5 font-semibold"
           style={{ color: def.color }}
           title={def.label}
         >
@@ -1313,12 +1314,13 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 <button
                   key={code}
                   type="button"
+                  data-nag-code={code}
                   title={def.label}
                   onClick={() => {
                     onToggleNag(contextTargetNode.id, code);
                     setContextMenu(null);
                   }}
-                  className={`flex-1 rounded border py-0.5 font-mono text-[11px] font-bold transition ${
+                  className={`nag-glyph flex-1 rounded border py-0.5 font-mono text-[11px] font-bold transition ${
                     active
                       ? 'border-[#C99A5B] bg-[#2D251C]'
                       : 'border-[#2E2B28] bg-[#1E1D1B] hover:border-[#4A433B]'
@@ -1531,11 +1533,12 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   return (
                     <button
                       key={nag.code}
+                      data-nag-code={active ? nag.code : undefined}
                       onClick={() => onToggleNag(currentNode.id, nag.code)}
                       title={nag.label}
                       className={`rounded border px-2 py-0.5 font-mono text-xs font-semibold transition ${
                         active
-                          ? 'border-[#C99A5B] bg-[#30281E] text-[#F5EFE6]'
+                          ? 'nag-glyph border-[#C99A5B] bg-[#30281E] text-[#F5EFE6]'
                           : 'border-[#2E2B28] bg-[#22201E] text-[#B5AEA4] hover:border-[#423D37]'
                       }`}
                       style={{ color: active ? nag.color : undefined }}

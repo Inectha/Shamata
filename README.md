@@ -4,14 +4,14 @@
   <p><strong>Free, Open-Source Desktop Chess Workbench for Deep Analysis, Preparation, Adaptive Sparring &amp; Lichess Bot Play</strong></p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata/releases/latest">
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
       <img src="https://img.shields.io/badge/version-1.5.0-C99A5B?style=flat-square&logo=github" alt="Version 1.5.0" />
     </a>
-    <a href="https://github.com/Inectha/Shamata/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
+    <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
+      <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
     </a>
-    <a href="https://github.com/Inectha/Shamata/releases">
-      <img src="https://img.shields.io/github/downloads/Inectha/Shamata/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
+    <a href="https://github.com/Inectha/Shamata-GUI/releases">
+      <img src="https://img.shields.io/github/downloads/Inectha/Shamata-GUI/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
     </a>
     <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.0-8B6F47?style=flat-square" alt="Shamata NNUE Engine" />
     <a href="LICENSE">
@@ -21,7 +21,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata/releases/latest"><strong>⬇ Download Windows Release</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
     <a href="#whats-new-in-v150">What's New</a>
     &nbsp;•&nbsp;
@@ -39,12 +39,12 @@
 
 ## Why Shamata?
 
-**Shamata** ships ready to analyze out of the box with the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`) and `gm2001.bin` opening book — wrapped in a calm, dockable **Warm Studio** workspace available in **Dark**, **Midnight**, **Light (Warm Parchment)**, and **Porcelain** themes, with full **English / Nederlands** bilingual support.
+**Shamata** ships ready to analyze out of the box with the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`) and `gm2001.bin` opening book — wrapped in a calm, dockable **Warm Studio** workbench across **8 calibrated Studio Environments** (**Warm Studio**, **Cool Midnight**, **Forest Study**, **Burgundy Salon**, **Obsidian Pure**, **Warm Parchment**, **Cool Porcelain**, and **Botanical Linen**) with universal custom accent harmonization and full **English / Nederlands** bilingual support.
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.5.0-win-x64.exe`](https://github.com/Inectha/Shamata/releases/latest)** | **Recommended** | Windows `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.5.0-win-x64.zip`](https://github.com/Inectha/Shamata/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.5.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.5.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
 
@@ -53,7 +53,12 @@
 - **100% PGN Round-Trip Fidelity:** Preserves pre-move `startingComments`, bidirectional `[%cal]`/`[%csl]` colored arrows & square highlights (`G`/`R`/`Y`/`B`), and deep opening-book classification.
 - **Built-in Syzygy 3-4-5 Tablebases:** Guided Download Hub tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ) with disk-space check, streaming downloads, and 1-click `SyzygyPath` engine linking.
 - **Repertoire Studio & Transposition SRS:** Backend-filtered `minElo`/`minYear` Novelty Scanner, 1-click **`+ Add`** deviation insertion synced to the board, and side-aware transposition SRS (`tx::side::epd`).
-- **Engine Match SPRT & UX Polish:** Pentanomial SPRT early-stopping + live LLR bar, `CUSTOM_LAYOUT` auto-restore, non-blocking board lock pill, complete `Ctrl+K` Command Palette, and the minimalist GUI crown desktop icon.
+- **Engine Match SPRT & UX Polish:** Pentanomial SPRT early-stopping + live LLR bar, Gauntlet/Round-Robin tournaments, `CUSTOM_LAYOUT` auto-restore, non-blocking board lock pill, complete `Ctrl+K` Command Palette, and the minimalist GUI crown desktop icon.
+
+### Upcoming in v1.5.1 (Local RC)
+- **English-First Installer & Updater:** NSIS installer (`language: "1033"`) and `electron/updater.ts` progress/error dialogs now default consistently to English (`en`).
+- **Lichess Bot Community Configs:** Export and import portable JSON bot configurations right inside **Bot Settings**, stripping machine-local engine paths automatically.
+- **8-Theme WCAG Contrast & Architecture Hardening:** Automated Playwright contrast verification across all **8 themes × EN/NL + custom accents** (`0` violations), universal espresso-and-gold crown seal retention (`Warm Parchment` evaluation), and `App.tsx` domain hook extraction (`8,179` → `5,968` lines).
 
 ---
 
@@ -101,14 +106,14 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/lichess-bot-studio.png" alt="Lichess Bot Studio with Engine Selector, Auto-Tune & Auto-Match" />
+      <img src="docs/screenshots/lichess-bot-studio.png" alt="Lichess Bot Studio with Engine Selector, Auto-Tune, Auto-Match & JSON Config Export/Import" />
       <br />
-      <strong>Lichess Bot Studio</strong> — Direct Cockpit engine &amp; Elo selector, hardware-aware <strong>Auto-Tune</strong>, <strong>Auto-Accept</strong>, <strong>Auto-Match</strong>, live chat &amp; encrypted token vault.
+      <strong>Lichess Bot Studio</strong> — Direct Cockpit engine &amp; Elo selector, hardware-aware <strong>Auto-Tune</strong>, <strong>Auto-Match</strong>, portable <strong>JSON Config Export/Import</strong>, live chat &amp; encrypted token vault.
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/engine-match-studio.png" alt="Engine Match Studio" />
+      <img src="docs/screenshots/engine-match-studio.png" alt="Engine Match Studio with Pentanomial SPRT and Tournaments" />
       <br />
-      <strong>Engine Match Studio</strong> — Automated multi-game <code>Shamata</code> vs. <code>Shamata · 2100 Elo</code> match with paired Polyglot book opening, live telemetry &amp; W/D/L scoreboard.
+      <strong>Engine Match Studio</strong> — Automated multi-game <strong>Engine vs. Engine</strong> &amp; <strong>Gauntlet / Round-Robin</strong> matches with paired Polyglot books, pentanomial <strong>SPRT</strong> live LLR bar &amp; W/D/L scoreboard.
     </td>
   </tr>
   <tr>
@@ -127,12 +132,12 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/database-repertoire.png" alt="SHDB v3 Database Browser & Opponent Scouting" />
       <br />
-      <strong>SHDB v3 Database Browser</strong> — 8,700+ games with position/pawn filters, instant board preview &amp; 1-click <strong>Scout White / Scout Black</strong>.
+      <strong>SHDB v3 Database &amp; Repertoire</strong> — Position/pawn filters, <strong>Novelty Scanner</strong>, side-aware transposition SRS, instant board preview &amp; 1-click <strong>Scout White / Scout Black</strong>.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.4.0 onboarding, automatic PGN player metadata defaults, EN/NL switcher &amp; 8 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.5.0 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>
@@ -142,9 +147,9 @@
       <strong>Broadcast Studio &amp; Move Story</strong> — Live <code>SHAMATA_JSON</code> telemetry comparing Objective vs. Human Practical WDL with Risk badges.
     </td>
     <td width="50%" align="center">
-      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub" />
+      <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub & Syzygy 3-4-5" />
       <br />
-      <strong>Open-Source Download Hub</strong> — 1-click installer for TWIC issues, GM PGN archives, Polyglot <code>.bin</code> books &amp; free UCI engines.
+      <strong>Open-Source Download Hub &amp; Syzygy 3-4-5</strong> — Guided local <strong>Syzygy 3-4 / 3-4-5</strong> tablebase installer plus 1-click TWIC, PGN Mentor, Polyglot <code>.bin</code> books &amp; UCI engines.
     </td>
   </tr>
 </table>
@@ -157,18 +162,18 @@
 - **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.0**, Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
 - **Broadcast Studio &amp; Move Story:** Translates live `SHAMATA_JSON` telemetry into human commentary comparing Objective vs. Human Practical WDL with Top-3 Risk badges.
 - **Hardware-Aware Auto-Tune:** Automatically detects CPU cores, RAM, and engine type (`CPU/NNUE` vs. `GPU/Neural`) to configure optimal `Threads`, `Hash`, and online `Move Overhead` in one click.
-- **Cloud Engines &amp; Tablebases:** Integrated **Lichess Cloud**, **ChessDB Opening/Endgame Cloud**, and **Syzygy 7-Man Tablebases** with automatic local UCI fallback when offline.
-- **Tactical &amp; Positional Overlays:** **Null-Move Threat (`T`)**, **Strategic X-Ray (`X`)**, **Blindfold Calculation (`B`)**, clickable **Evaluation Graph**, and **Quick / Deep Game Review**.
+- **Cloud Engines &amp; Tablebases:** Integrated **Lichess Cloud**, **ChessDB Opening/Endgame Cloud**, built-in **Syzygy 3-4-5** local tablebase downloads (`SyzygyPath` 1-click linking), and **Syzygy 7-Man** lookup with automatic local UCI fallback when offline.
+- **Tactical &amp; Positional Overlays:** **Null-Move Threat (`T`)**, **Strategic X-Ray (`X`)**, **Blindfold Calculation (`B`)**, clickable **Evaluation Graph**, and **Broadcast Analysis**.
 
 ### Persistent Database, Scouting &amp; Repertoire Studio
 - **SHDB v3 Disk-Backed Database:** Index large PGN archives in background workers without UI freezes, browse with infinite scroll, and filter by **exact position**, **pawn structure**, material, player, Elo, or ECO.
 - **Opponent Scouting &amp; Branded PDF Dossiers:** 1-click *Scout White / Scout Black* handoff from the Database Browser straight into **Opponent Prep**, with print-ready **Vector-SVG PDF Dossiers**.
-- **Repertoire Studio &amp; SM-2 SRS Trainer:** Organize White/Black chapters, drill lines with full prefix context, track mastery KPIs, train sidelines from move 1, and scan databases for novelties.
+- **Repertoire Studio &amp; SM-2 SRS Trainer:** Organize White/Black chapters, drill lines with full prefix context, track side-aware transposition SRS (`tx::side::epd`), scan databases with `minElo`/`minYear` Novelty filters, and insert deviations in 1 click.
 
 ### Play, Adaptive Elo, Engine Matches &amp; Lichess Bot Studio
 - **Play &amp; Spar:** Rated games with official post-game Elo calculation &amp; SVG Rating Dossier, Adaptive opponent Elo (`−75 / 0 / +75`), or Unrated training with instant **Blunder Coach** takeback prompts.
-- **Engine Match Studio:** Multi-game **Engine vs. Engine** matches with paired Polyglot books, increment clocks, live `ΔElo ± error` &amp; `LOS %`, clickable match games, and `.PGN` + `.PDF` exports.
-- **Lichess Bot Studio:** Encrypted `safeStorage` token vault, direct Cockpit engine &amp; Elo selector, **Auto-Tune**, automated online bot **Auto-Match**, live game chat, challenge filter presets (*Safe / Club / Competitive / Bullet-Turbo*), and active-game close guard.
+- **Engine Match Studio:** Multi-game **Engine vs. Engine**, **Gauntlet**, and **Round-Robin** matches with paired Polyglot books, pentanomial **SPRT** early stopping, live `ΔElo ± error` &amp; `LOS %`, clickable match games, and `.PGN` + `.PDF` exports.
+- **Lichess Bot Studio:** Encrypted `safeStorage` token vault, direct Cockpit engine &amp; Elo selector, **Auto-Tune**, automated online bot **Auto-Match**, portable **JSON Config Export/Import**, live game chat, challenge filter presets (*Safe / Club / Competitive / Bullet-Turbo*), and active-game close guard.
 
 ---
 
@@ -180,7 +185,7 @@ flowchart LR
     E1["cargo build --release"]
   end
 
-  subgraph AppRepo["Inectha/Shamata (Electron + React + TS)"]
+  subgraph AppRepo["Inectha/Shamata-GUI (Electron + React + TS)"]
     CI["CI Workflow (ci.yml)<br/>Trademark Guard • tsc • Build • Vitest • PM Audit"]
     SYNC["Sync Workflow (sync-engine.yml)<br/>Copies shamata.exe + latest .nnue & bumps tag"]
     REL["Release Workflow (release.yml)<br/>NSIS Setup + Portable ZIP + latest.yml"]
@@ -201,9 +206,9 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.4.0-win-x64.exe`** (recommended) or **`Shamata-1.4.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata/releases/latest)**.
-2. Run the installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
-3. Open **File → Open-Source Download Hub...** to install additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
+1. Download **`Shamata-Setup-1.5.0-win-x64.exe`** (recommended) or **`Shamata-1.5.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
+3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
 ### Running from Source (Developers)
 ```powershell
@@ -211,7 +216,7 @@ npm install
 npm start        # Build Electron + Vite bundle and launch desktop app
 npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package Windows NSIS Setup + portable ZIP + latest.yml
-npm test         # Run the Vitest test suite (138 tests)
+npm test         # Run the Vitest test suite (205 tests across 23 suites)
 ```
 *(Or double-click **`Start Shamata.bat`** on Windows to install dependencies and launch automatically.)*
 
@@ -240,6 +245,6 @@ npm test         # Run the Vitest test suite (138 tests)
 
 - **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Complete walkthrough of every studio module.
 - **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes and version history.
-- **[Bug Reports &amp; Feature Requests](https://github.com/Inectha/Shamata/issues/new/choose)** — Use the structured issue forms to help improve Shamata.
+- **[Bug Reports &amp; Feature Requests](https://github.com/Inectha/Shamata-GUI/issues/new/choose)** — Use the structured issue forms to help improve Shamata.
 - **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
 - **Bundled Engine License:** The bundled **Shamata-NNUE** UCI engine is developed separately in Rust and released under the **GPLv3 License** — source code at [Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE).

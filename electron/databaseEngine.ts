@@ -140,6 +140,8 @@ export class PersistentDatabaseEngine {
   private activeWorker: Worker | null = null;
   private activeImportCanceled = false;
   private initPromise: Promise<void> | null = null;
+  private addGameQueue: Promise<unknown> = Promise.resolve();
+  private addGameSeq = 0;
 
   constructor(storageDir: string) {
     this.storageDir = storageDir;
@@ -376,6 +378,87 @@ export class PersistentDatabaseEngine {
     if (this.activeWorker) {
       this.activeWorker.postMessage({ type: 'cancel' });
     }
+  }
+
+  async addGamePgn(
+    pgnText: string,
+    sourceName = 'Broadcast Captures'
+  ): Promise<{ ok: boolean; gameId?: string; source?: DatabaseSourceInfo; error?: string }> {
+    const task = this.addGameQueue.then(() => this.runAddGamePgn(pgnText, sourceName));
+    this.addGameQueue = task.catch(() => undefined);
+    return task;
+  }
+
+  private async runAddGamePgn(
+    pgnText: string,
+    sourceName = 'Broadcast Captures'
+  ): Promise<{ ok: boolean; gameId?: string; source?: DatabaseSourceInfo; error?: string }> {
+    if (this.initPromise) {
+      await this.initPromise;
+    } else if (fs.existsSync(this.manifestPath)) {
+      await this.init();
+    }
+
+    const cleanedPgn = (pgnText ?? '').replace(/^\uFEFF/, '').trim();
+    if (!cleanedPgn) {
+      return { ok: false, error: 'Invalid or empty PGN.' };
+    }
+
+    const sourceId = 'broadcast_captures';
+    const cacheFile = 'broadcast_captures.shdb';
+    const cachePath = path.join(this.storageDir, cacheFile);
+
+    const indexed = await indexPgnStringFast({
+      pgnText: cleanedPgn,
+      sourceId,
+      sourceName,
+    });
+    if (indexed.length === 0) {
+      return { ok: false, error: 'Invalid or empty PGN.' };
+    }
+
+    const stampedNewGames = indexed.map((g) => ({
+      ...g,
+      id: `broadcast_captures_${Date.now()}_${++this.addGameSeq}`,
+    }));
+
+    const existingHydrated = this.games
+      .filter((g) => g.sourceId === sourceId)
+      .map((g) => ({
+        ...g,
+        pgn: this.resolveGamePgn(g) ?? '',
+        sansLine: this.resolveGameSans(g),
+      }));
+
+    const combinedGames = [...stampedNewGames, ...existingHydrated];
+    writeShdbV3File(cachePath, combinedGames);
+    const pagedGames = await loadShdbV3Metadata(cachePath);
+
+    const existingSrcIdx = this.sources.findIndex((s) => s.id === sourceId);
+    const sourceInfo: DatabaseSourceInfo = {
+      id: sourceId,
+      name: sourceName,
+      fileName: sourceName,
+      gameCount: pagedGames.length,
+      addedAt: existingSrcIdx >= 0 ? this.sources[existingSrcIdx].addedAt : Date.now(),
+      isBuiltIn: false,
+      cacheFile,
+      needsPositionIndex: false,
+    };
+    if (existingSrcIdx >= 0) {
+      this.sources[existingSrcIdx] = sourceInfo;
+    } else {
+      this.sources = [sourceInfo, ...this.sources];
+    }
+
+    this.replaceSourceGamesInMemory(sourceId, pagedGames);
+    this.saveManifest();
+
+    return {
+      ok: true,
+      gameId: stampedNewGames[0].id,
+      source: sourceInfo,
+    };
   }
 
   async importPgnFile(

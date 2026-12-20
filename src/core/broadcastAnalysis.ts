@@ -1,10 +1,12 @@
-import type { BatchEvalResultItem, GameTree, LanguageId } from '../types/chess';
-import { playUciOnFen } from './chessRules';
+import type { BatchEvalResultItem, BoardArrow, GameTree, LanguageId } from '../types/chess';
+import { getCheckedKingSquare, playUciOnFen } from './chessRules';
 import {
   classifyGameEvaluations,
+  extractPgnCommentMeta,
   getMainlineNodes,
   setNodeComment,
 } from './gameTree';
+import { parseClockToSeconds } from './liveBroadcasts';
 
 export type BroadcastPresetId = 'fast' | 'standard' | 'deep' | 'custom';
 export type BroadcastSideFilter = 'both' | 'w' | 'b';
@@ -46,8 +48,17 @@ export interface BroadcastEvalItem {
   pvSan?: string[];
 }
 
+export interface BroadcastRefutationPreview {
+  fen: string;
+  uciMoves: string[];
+  sanMoves: string[];
+  arrows: BoardArrow[];
+  kind: 'refutation' | 'better-line';
+}
+
 export interface BroadcastTurningPoint {
   nodeId: string;
+  beforeNodeId?: string;
   moveNumber: number;
   color: 'w' | 'b';
   san: string;
@@ -55,6 +66,25 @@ export interface BroadcastTurningPoint {
   evalAfterCp: number;
   lossCp: number;
   classification: 'inaccuracy' | 'mistake' | 'blunder';
+  headline: string;
+  betterMoveSan?: string;
+  refutation?: BroadcastRefutationPreview;
+  betterLine?: BroadcastRefutationPreview;
+}
+
+export type TimeTroubleRiskLevel = 'low' | 'moderate' | 'high' | 'critical';
+
+export interface TimeTroubleRiskItem {
+  nodeId: string;
+  moveNumber: number;
+  color: 'w' | 'b';
+  san: string;
+  clockText: string;
+  clockSeconds: number;
+  sharpnessScore: number;
+  riskScore: number;
+  riskLevel: TimeTroubleRiskLevel;
+  evalSwingCp: number;
   headline: string;
 }
 
@@ -74,8 +104,109 @@ export interface BroadcastAnalysisReport {
     blunder: number;
   };
   turningPoints: BroadcastTurningPoint[];
+  timeTroubleRisks: TimeTroubleRiskItem[];
+  hasClockData: boolean;
+  peakTimeTroubleRisk: TimeTroubleRiskItem | null;
   summaryText: string;
   analyzedMoves: number;
+}
+
+const ARROW_STYLES: Array<{ color: string; opacity: number; width: number; dashed: boolean }> = [
+  { color: '#D15B5B', opacity: 0.9, width: 15, dashed: false },
+  { color: '#D4A253', opacity: 0.85, width: 13, dashed: true },
+  { color: '#D15B5B', opacity: 0.8, width: 12, dashed: true },
+];
+
+export function buildRefutationBoardArrows(
+  fen: string,
+  pvUci: string[],
+  maxMoves = 3
+): { sanMoves: string[]; arrows: BoardArrow[] } {
+  const sanMoves: string[] = [];
+  const arrows: BoardArrow[] = [];
+  const limit = Math.max(0, Math.min(maxMoves, pvUci.length));
+  let curFen = fen;
+
+  for (let idx = 0; idx < limit; idx++) {
+    const uci = (pvUci[idx] ?? '').trim();
+    if (!uci) break;
+    const played = playUciOnFen(curFen, uci);
+    if (!played) break;
+    sanMoves.push(played.san);
+    const style = ARROW_STYLES[idx] ?? ARROW_STYLES[ARROW_STYLES.length - 1];
+    arrows.push({
+      from: played.from,
+      to: played.to,
+      color: style.color,
+      opacity: style.opacity,
+      width: style.width,
+      dashed: style.dashed,
+      label: String(idx + 1),
+    });
+    curFen = played.fen;
+  }
+
+  return { sanMoves, arrows };
+}
+
+export function computeBatchPositionSharpness(params: {
+  fen: string;
+  wdl?: [number, number, number];
+  prevCp?: number | null;
+  currCp: number | null;
+  currMate: number | null;
+  san?: string;
+}): number {
+  const effCurr =
+    params.currMate !== null && params.currMate !== 0
+      ? params.currMate > 0
+        ? 1200
+        : -1200
+      : (params.currCp ?? 0);
+
+  let baseTension: number;
+  if (params.wdl) {
+    const [w, d, l] = params.wdl;
+    const decisiveRatio = (w + l) / 1000;
+    const balance = 1 - Math.abs(w - l) / 1000;
+    const drawRate = d / 1000;
+    baseTension = Math.round(
+      Math.min(100, (decisiveRatio * 55 + (1 - drawRate) * 35) * (0.45 + 0.55 * balance) * 1.35)
+    );
+  } else {
+    const absCp = Math.abs(effCurr);
+    baseTension = absCp <= 120 ? 45 : absCp <= 350 ? 30 : 15;
+  }
+
+  const effPrev = typeof params.prevCp === 'number' ? params.prevCp : effCurr;
+  const volBoost = Math.min(25, Math.round(Math.abs(effCurr - effPrev) / 8));
+  const sanBoost = params.san && /[+x=]/.test(params.san) ? 10 : 0;
+  const checkBoost = getCheckedKingSquare(params.fen) ? 8 : 0;
+
+  return Math.max(5, Math.min(100, Math.round(baseTension + volBoost + sanBoost + checkBoost)));
+}
+
+export function computeTimeTroubleRiskScore(
+  clockSeconds: number,
+  sharpnessScore: number
+): { riskScore: number; riskLevel: TimeTroubleRiskLevel } {
+  const timePressure =
+    clockSeconds <= 300
+      ? Math.min(1, Math.max(0, (300 - clockSeconds) / 270))
+      : Math.max(0, Math.min(0.12, (600 - clockSeconds) / 2500));
+  const riskScore = Math.max(
+    0,
+    Math.min(100, Math.round(100 * timePressure * (0.35 + 0.65 * (sharpnessScore / 100))))
+  );
+  const riskLevel: TimeTroubleRiskLevel =
+    riskScore >= 75
+      ? 'critical'
+      : riskScore >= 50
+        ? 'high'
+        : riskScore >= 25
+          ? 'moderate'
+          : 'low';
+  return { riskScore, riskLevel };
 }
 
 function scoreToCp(evalCp: number | null | undefined, evalMate: number | null | undefined): number {
@@ -171,6 +302,9 @@ export function buildBroadcastAnalysisReport(
   };
 
   const turningCandidates: BroadcastTurningPoint[] = [];
+  const allRiskItems: TimeTroubleRiskItem[] = [];
+  let hasClockData = false;
+  let peakTimeTroubleRisk: TimeTroubleRiskItem | null = null;
 
   for (let i = 0; i < mainline.length; i++) {
     const node = mainline[i];
@@ -252,8 +386,49 @@ export function buildBroadcastAnalysisReport(
                 : 'inaccuracy'
           } (${beforeLabel} → ${afterLabel})`;
 
+      const bestUci = beforeEval.bestMoveUci?.trim();
+      const betterMoveSan = bestUci
+        ? playUciOnFen(beforeEval.fen, bestUci)?.san ?? bestUci
+        : undefined;
+
+      let refutation: BroadcastRefutationPreview | undefined;
+      if (afterEval.pvUci && afterEval.pvUci.length > 0) {
+        const refSlice = afterEval.pvUci.slice(0, 4);
+        const builtRef = buildRefutationBoardArrows(afterEval.fen, refSlice, 3);
+        if (builtRef.arrows.length > 0) {
+          refutation = {
+            fen: afterEval.fen,
+            uciMoves: refSlice.slice(0, builtRef.sanMoves.length),
+            sanMoves: builtRef.sanMoves,
+            arrows: builtRef.arrows,
+            kind: 'refutation',
+          };
+        }
+      }
+
+      let betterLine: BroadcastRefutationPreview | undefined;
+      const betterUciSource =
+        beforeEval.pvUci && beforeEval.pvUci.length > 0
+          ? beforeEval.pvUci.slice(0, 4)
+          : bestUci
+            ? [bestUci]
+            : [];
+      if (betterUciSource.length > 0) {
+        const builtBetter = buildRefutationBoardArrows(beforeEval.fen, betterUciSource, 3);
+        if (builtBetter.arrows.length > 0) {
+          betterLine = {
+            fen: beforeEval.fen,
+            uciMoves: betterUciSource.slice(0, builtBetter.sanMoves.length),
+            sanMoves: builtBetter.sanMoves,
+            arrows: builtBetter.arrows,
+            kind: 'better-line',
+          };
+        }
+      }
+
       turningCandidates.push({
         nodeId: node.id,
+        beforeNodeId: prevNodeId,
         moveNumber: moveNum,
         color: moveColor,
         san: node.san,
@@ -262,7 +437,57 @@ export function buildBroadcastAnalysisReport(
         lossCp,
         classification,
         headline,
+        ...(betterMoveSan ? { betterMoveSan } : {}),
+        ...(refutation ? { refutation } : {}),
+        ...(betterLine ? { betterLine } : {}),
       });
+    }
+
+    const rawNodeComment = originalTree.nodes[node.id]?.comment ?? node.comment;
+    const { clockText } = extractPgnCommentMeta(rawNodeComment);
+    if (clockText) {
+      const clockSeconds = parseClockToSeconds(clockText);
+      if (clockSeconds !== null) {
+        hasClockData = true;
+        const sharpnessScore = computeBatchPositionSharpness({
+          fen: afterEval.fen,
+          wdl: afterEval.wdl ?? beforeEval.wdl,
+          prevCp: beforeCp,
+          currCp: afterEval.scoreCp ?? null,
+          currMate: afterEval.scoreMate ?? null,
+          san: node.san,
+        });
+        const { riskScore, riskLevel } = computeTimeTroubleRiskScore(
+          clockSeconds,
+          sharpnessScore
+        );
+        const evalSwingCp = Math.abs(afterCp - beforeCp);
+        const moveLabel = `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}`;
+        const headline = isNl
+          ? `${moveLabel}: ${clockText} op klok · scherpte ${sharpnessScore}/100`
+          : `${moveLabel}: ${clockText} remaining · sharpness ${sharpnessScore}/100`;
+
+        const riskItem: TimeTroubleRiskItem = {
+          nodeId: node.id,
+          moveNumber: moveNum,
+          color: moveColor,
+          san: node.san,
+          clockText,
+          clockSeconds,
+          sharpnessScore,
+          riskScore,
+          riskLevel,
+          evalSwingCp,
+          headline,
+        };
+
+        if (!peakTimeTroubleRisk || riskItem.riskScore > peakTimeTroubleRisk.riskScore) {
+          peakTimeTroubleRisk = riskItem;
+        }
+        if (riskItem.riskScore >= 25) {
+          allRiskItems.push(riskItem);
+        }
+      }
     }
 
     // Build optional Shamata Broadcast commentary & standard PGN [%eval] tag
@@ -324,6 +549,11 @@ export function buildBroadcastAnalysisReport(
   turningCandidates.sort((a, b) => b.lossCp - a.lossCp);
   const turningPoints = turningCandidates.slice(0, 3);
 
+  allRiskItems.sort(
+    (a, b) => b.riskScore - a.riskScore || a.clockSeconds - b.clockSeconds
+  );
+  const timeTroubleRisks = allRiskItems.slice(0, 5);
+
   const whiteAcpl = whiteMovesCount > 0 ? Math.round(whiteLossSum / whiteMovesCount) : 0;
   const blackAcpl = blackMovesCount > 0 ? Math.round(blackLossSum / blackMovesCount) : 0;
   const totalAnalyzed = whiteMovesCount + blackMovesCount;
@@ -349,6 +579,9 @@ export function buildBroadcastAnalysisReport(
     rawCounts: reviewed.counts,
     counts,
     turningPoints,
+    timeTroubleRisks,
+    hasClockData,
+    peakTimeTroubleRisk,
     summaryText,
     analyzedMoves: totalAnalyzed,
   };

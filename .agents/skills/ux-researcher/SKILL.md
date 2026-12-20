@@ -34,7 +34,7 @@ Voer de flow uit of inspecteer bestaande specs in `tests/e2e/specs/` (`01-board-
    - *Voorspelbare Modusovergangen:* Ontgrendelt het bord direct post-sparring (`studioModeGuards.ts`) en bij wisselen tussen presets (`analysis`, `studio`, `focus`, `preparation`, `play`, `lichess-bot`)?
    - *Ontdekbaarheid zonder rommel:* Zijn power-features (`ArrowRight` Variation Picker, `Backspace` split return, `Alt+1..6` NAG's, `.pgn` drag-and-drop) vindbaar zonder `StudioTopBar` te overbelasten?
    - *Fout- & Annuleerpaden:* Wat gebeurt er bij HTTP 429, lege database, ontbrekende `.nnue`/`.pb.gz`, of halverwege annuleren?
-   - *3-Persona Fit:* Toets apart voor (a) *Clubspeler / Sparring*, (b) *Toernooispeler / Analyst*, (c) *Trainer / Commentator*.
+   - *3-Persona Fit:* Toets apart voor (a) *Serieuze Clubspeler / Toernooispeler* (1600–2250 Elo: sparren, blunder coach, Move Story, SRS-loop zonder wall-of-data), (b) *Grootmeester / Secondant* (compacte explorer, Repertoire Anti-Prep, gekoppelde Horizon-bomen, 100% PGN round-trip), en (c) *Studio-Analist / Live Commentator* (Svidler/Leko/Ashley: multi-board live strip, swing-alerts, Why-not-X weerleggingspijlen, Time-Trouble Risk, presentatiemodus).
 
 ## 4. Anti-Patronen & Meetbare Acceptatiecriteria
 - **Anti-Patronen:** Subjective UX-meningen zonder kliktelling/codebewijs; voorstellen die `1280×720` volstoppen met extra toolbarknoppen; vergeten mid-action cancel of mode-switch paden.

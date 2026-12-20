@@ -170,6 +170,37 @@ if (Test-Path $updaterFile) {
     $upHiddenOk = $hasWin32Startup -and $hasExitZero
     Write-Host ("Updater Hidden: {0}" -f $(if ($upHiddenOk) { 'OK (ShowWindow=0 + exit 0)' } else { 'WARN' }))
     if (-not $upHiddenOk) { $warnings += "electron/updater.ts mist Win32_ProcessStartup (ShowWindow=0) of exit 0 (Windows Terminal zwart scherm risico)" }
+
+    $hasCanonicalRepo = $upText -match "GITHUB_REPO\s*=\s*['""]Shamata-GUI['""]"
+    Write-Host ("Updater Repo  : {0}" -f $(if ($hasCanonicalRepo) { 'OK (Shamata-GUI)' } else { 'WARN (niet Shamata-GUI)' }))
+    if (-not $hasCanonicalRepo) { $warnings += "electron/updater.ts zet GITHUB_REPO niet op 'Shamata-GUI'" }
+}
+
+# Workflow Trademark Compliance Guard recursive glob check
+$workflowGuardFiles = @(
+    '.github\workflows\ci.yml',
+    '.github\workflows\release.yml',
+    '.github\workflows\engine-push-build.yml'
+)
+$guardIssues = @()
+$checkedGuards = @()
+foreach ($wfRel in $workflowGuardFiles) {
+    $wfPath = Join-Path $appRoot $wfRel
+    if (Test-Path $wfPath) {
+        $wfText = Get-Content $wfPath -Raw -Encoding UTF8
+        if ($wfText -match 'Trademark Compliance Guard') {
+            $checkedGuards += (Split-Path $wfRel -Leaf)
+            $hasRecurse = $wfText -match 'Get-ChildItem[^\r\n]*-Recurse'
+            $hasLegacyGlob = $wfText -match 'src\\\*\*\\\*\.ts'
+            if (-not $hasRecurse -or $hasLegacyGlob) {
+                $guardIssues += (Split-Path $wfRel -Leaf)
+            }
+        }
+    }
+}
+Write-Host ("TrademarkGuard: {0}" -f $(if ($guardIssues.Count -eq 0) { "OK (recursive in: $($checkedGuards -join ', '))" } else { "WARN (non-recursive/legacy glob in: $($guardIssues -join ', '))" }))
+if ($guardIssues.Count -gt 0) {
+    $warnings += "Trademark Compliance Guard gebruikt geen -Recurse (of nog 1-level src\**\*.ts glob) in: $($guardIssues -join ', ')"
 }
 
 # Automated Doc-Sync Hygiene Check (no stale NNUE net / engine version references)

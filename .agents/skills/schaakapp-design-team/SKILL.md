@@ -49,3 +49,16 @@ Gebruik deze routing automatisch zodra code, UX-flows of visuele componenten ver
 5. **Fase 5 — Zelflerende Update & PM-Handoff (`shamata-design-lead`):**
    - Werk `.agents/skills/visual-designer/design-memory.json` bij (`depth`, `nextLeads`, `lastSummary`) en voeg nieuwe defectklassen toe aan `.agents/skills/visual-designer/DESIGN_PLAYBOOK.md`.
    - Lever het **Design Go / No-Go** oordeel aan `shamata-app-pm`.
+
+## Persona Sparring & Grill-Sessie Protocol (Vaste Toetsing)
+Bij elke design-review, concept-sparring of post-release grill-sessie toetst het designteam (`shamata-design-lead`, `shamata-ux-researcher`, `shamata-product-designer`, `shamata-chess-domain-expert`, `shamata-data-viz`, `shamata-visual-designer`) het ontwerp verplicht langs deze **3 vaste schaakpersona's**:
+
+1. **Studio-Analisten & Live Commentatoren** *(referentie: Peter Svidler, Peter Leko, Maurice Ashley)*
+   - **Focus:** live-snelheid, multi-board overzicht (`Multi-board Live Strip` + swing-alerts) met behoud van eigen zijlijnen per bord, 1-klik *"Why not X?"* weerleggingspijlen, *Time-Trouble Risk* (`[%clk]` × `Sharpness`), spoiler-vrije modus en schone **Broadcast Presentatiemodus**.
+2. **Grootmeesters & Secondanten** *(referentie: top-toernooi & matchvoorbereiding)*
+   - **Focus:** compacte **Openingsexplorer** altijd naast het bord, *Repertoire Health / Anti-Prep* lekdetectie, aan repertoire gekoppelde **Horizon-bomen** + batch-queue, optionele **Remote/Cloud-UCI**, en **100% PGN round-trip**.
+3. **Serieuze Clubspelers & Toernooispelers** *(1600–2250 Elo)*
+   - **Focus:** frictieloze trainingsloop (*Sparren met adaptieve FIDE-Elo & Blunder Coach → Begrijpelijke Move Story nabespreking → Opslaan in Repertoire & SRS-drill*), progressieve openbaarmaking (*Zero Wall of Data*), en rustige `1280×720` ergonomie.
+
+**Verplichte Grill-Output per Persona:**
+- *Sterkte (wat blijft)* | *Frictie / Gat (wat irriteert of ontbreekt)* | *Vormgevingsbesluit (layout/interactie/dataviz)* | *Tick-box voor `ROADMAP.md`*.

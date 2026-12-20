@@ -1,6 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 const api = {
+  e2eSkipWelcomeModal:
+    process.env.SHAMATA_E2E_MODE === '1'
+      ? Boolean(ipcRenderer.sendSync('e2e:shouldSkipWelcomeModal'))
+      : false,
   discoverEngines: (customDir?: string) => ipcRenderer.invoke('uci:discover', customDir),
   selectEngineExecutable: () => ipcRenderer.invoke('uci:selectExe'),
   selectEngineDirectory: () => ipcRenderer.invoke('uci:selectDir'),
@@ -45,8 +49,10 @@ const api = {
   getHardwareProfile: () => ipcRenderer.invoke('system:getHardwareProfile'),
   savePgnFile: (payload: { defaultName: string; content: string }) =>
     ipcRenderer.invoke('files:savePgn', payload),
-  exportPdf: (payload: { defaultName: string; htmlContent: string }) =>
+  exportPdf: (payload: { defaultName: string; htmlContent: string; lang?: 'en' | 'nl' }) =>
     ipcRenderer.invoke('files:exportPdf', payload),
+  saveMarkdownFile: (payload: { defaultName: string; markdownContent: string }) =>
+    ipcRenderer.invoke('files:saveMarkdown', payload),
   dbInit: (builtInPgnText?: string) => ipcRenderer.invoke('db:init', builtInPgnText),
   dbListSources: () => ipcRenderer.invoke('db:listSources'),
   dbImportPgnDialog: () => ipcRenderer.invoke('db:importPgnDialog'),
@@ -55,6 +61,19 @@ const api = {
   dbQueryGames: (req: unknown) => ipcRenderer.invoke('db:queryGames', req),
   dbQueryPosition: (fen: string) => ipcRenderer.invoke('db:queryPosition', fen),
   dbGetGamePgn: (gameId: string) => ipcRenderer.invoke('db:getGamePgn', gameId),
+  dbAddGamePgn: (payload: { pgn: string; sourceName?: string }) =>
+    ipcRenderer.invoke('db:addGamePgn', payload),
+  broadcastFetchPgnUrl: (payload: { url: string; etag?: string; lastModified?: string }) =>
+    ipcRenderer.invoke('broadcast:fetchPgnUrl', payload),
+  broadcastSelectPgnWatchFile: () => ipcRenderer.invoke('broadcast:selectPgnWatchFile'),
+  broadcastStartFileWatch: (filePath: string) =>
+    ipcRenderer.invoke('broadcast:startFileWatch', filePath),
+  broadcastStopFileWatch: () => ipcRenderer.invoke('broadcast:stopFileWatch'),
+  onBroadcastWatchedPgnUpdate: (callback: (payload: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, payload: unknown) => callback(payload);
+    ipcRenderer.on('broadcast:watchedPgnUpdate', handler);
+    return () => ipcRenderer.removeListener('broadcast:watchedPgnUpdate', handler);
+  },
   onDbImportProgress: (callback: (progress: unknown) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, progress: unknown) => callback(progress);
     ipcRenderer.on('db:importProgress', handler);

@@ -14,6 +14,7 @@ import {
   RotateCw,
   StopCircle,
   Swords,
+  X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -93,6 +94,9 @@ interface ChessBoardPanelProps {
   userHighlights: string[];
   userHighlightColors?: Record<string, string>;
   playSession: PlaySession | null;
+  liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor } | null;
+  refutationArrows?: BoardArrow[];
+  onClearRefutationArrows?: () => void;
   canInteractMove?: boolean;
   boardLockReason?: string | null;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
@@ -200,6 +204,9 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   userHighlights,
   userHighlightColors,
   playSession,
+  liveClocks = null,
+  refutationArrows = [],
+  onClearRefutationArrows,
   canInteractMove = true,
   boardLockReason = null,
   onPlayMove,
@@ -286,13 +293,22 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const extraW =
-      (effectiveShowEvalBar ? 36 : 0) + (coordsPlacement === 'outside' ? 14 : 0);
+    const evalBarW = effectiveShowEvalBar ? 36 : 0;
+    const extraW = evalBarW + (coordsPlacement === 'outside' ? 14 : 0);
+    const extraCoordsH = coordsPlacement === 'outside' ? 12 : 0;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
         const availW = Math.max(248, width - 28 - extraW);
-        const availH = Math.max(248, height - 128);
+        const singleRowAvailH = Math.max(248, height - 130 - extraCoordsH);
+        const tentativeSize = Math.max(
+          248,
+          Math.floor(Math.min(availW, singleRowAvailH) / 8) * 8
+        );
+        const isNarrowFooter = tentativeSize + evalBarW < 500;
+        const availH = isNarrowFooter
+          ? Math.max(248, height - 160 - extraCoordsH)
+          : singleRowAvailH;
         const size = Math.floor(Math.min(availW, availH) / 8) * 8;
         setBoardSize(Math.max(248, size));
       }
@@ -531,6 +547,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       list.push({ ...hintArrow, offsetPx: 0 });
     }
 
+    if (!blindCalcMode && refutationArrows && refutationArrows.length > 0) {
+      const pairCounts = new Map<string, number>();
+      for (const ra of refutationArrows) {
+        const key = `${ra.from}-${ra.to}`;
+        const seen = pairCounts.get(key) ?? 0;
+        pairCounts.set(key, seen + 1);
+        list.push({
+          ...ra,
+          offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 6 : -6,
+        });
+      }
+    }
+
     for (const ua of userArrows) {
       list.push({ ...ua, offsetPx: 0 });
     }
@@ -552,6 +581,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     threatArrow,
     blindCalcMode,
     hintArrow,
+    refutationArrows,
     userArrows,
     rightDragFrom,
     rightDragCurrent,
@@ -562,6 +592,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const topColor: PieceColor = flipped ? 'w' : 'b';
   const bottomColor: PieceColor = flipped ? 'b' : 'w';
   const stripWidth = effectiveShowEvalBar ? boardSize + 36 : boardSize;
+  const isNarrowFooter = stripWidth < 500;
+  const footerIconBtnPad = isNarrowFooter ? 'p-1' : 'p-1.5';
 
   const renderPlayerStrip = (side: PieceColor) => {
     const isWhite = side === 'w';
@@ -575,13 +607,20 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         ? playSession.whiteTimeMs
         : playSession.blackTimeMs
       : null;
+    const liveClockText =
+      !playSession?.timeControl && liveClocks
+        ? isWhite
+          ? liveClocks.white
+          : liveClocks.black
+        : undefined;
+    const isLiveClockActive = Boolean(liveClockText && liveClocks?.activeTurn === side);
 
     return (
       <div
-        className="flex items-center justify-between px-1 py-1.5"
+        className="flex items-center justify-between gap-2 px-1 py-1.5"
         style={{ width: stripWidth }}
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
           <span
             className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-all ${
               isWhite
@@ -589,17 +628,17 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 : 'border-[#787067] bg-[#282320]'
             } ${isTurn ? 'ring-2 ring-[#C99A5B]/60' : 'opacity-70'}`}
           />
-          <span className="truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]">
+          <span className="min-w-0 truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]">
             {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}
           </span>
           {elo && (
-            <span className="rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] text-[#9A938A]">
+            <span className="shrink-0 rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] text-[#9A938A]">
               {elo}
             </span>
           )}
-          <div className="ml-1 flex items-center gap-0.5 opacity-80">
+          <div className="ml-1 flex min-w-0 items-center gap-0.5 overflow-hidden opacity-80">
             {captured.slice(0, 10).map((role, idx) => (
-              <div key={`${role}-${idx}`} className="-ml-1 first:ml-0 h-3.5 w-3.5">
+              <div key={`${role}-${idx}`} className="-ml-1 first:ml-0 h-3.5 w-3.5 shrink-0">
                 <ChessPieceSvg
                   color={isWhite ? 'b' : 'w'}
                   role={role}
@@ -609,15 +648,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
               </div>
             ))}
             {adv > 0 && (
-              <span className="ml-1 font-mono text-[11px] font-medium text-[#C99A5B]">
+              <span className="ml-1 shrink-0 font-mono text-[11px] font-medium text-[#C99A5B]">
                 +{adv}
               </span>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {playSession && playSession.timeControl && clockMs !== null && (
+        <div className="flex shrink-0 items-center gap-2">
+          {playSession && playSession.timeControl && clockMs !== null ? (
             <div
               className={`rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider transition-colors ${
                 isTurn && playSession.status === 'playing'
@@ -627,6 +666,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             >
               {formatClockMs(clockMs)}
             </div>
+          ) : (
+            liveClockText && (
+              <div
+                data-testid={`live-clock-${side}`}
+                className={`rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider transition-colors ${
+                  isLiveClockActive
+                    ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
+                    : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+                }`}
+              >
+                {liveClockText}
+              </div>
+            )
           )}
         </div>
       </div>
@@ -1063,350 +1115,407 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       <div className="flex w-full flex-col items-center gap-1">
         {renderPlayerStrip(bottomColor)}
 
-        <div
-          className="relative flex items-center justify-between rounded-md border border-[#2A2724] bg-[#1C1B19] px-2.5 py-1"
-          style={{ width: stripWidth }}
-        >
-          {/* Opening ECO Display & Non-blocking Board Lock Pill */}
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 pr-2">
-            {boardLockReason ? (
-              <span
-                data-testid="board-lock-pill"
-                aria-live="polite"
-                title={boardLockReason}
-                className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full border border-[#C99A5B]/45 bg-[#2A231B] px-2 py-0.5 text-[11px] font-medium text-[#E8BE82]"
-              >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C99A5B]" />
-                <span className="truncate">{boardLockReason}</span>
-              </span>
-            ) : opening ? (
-              <>
-                <span className="shrink-0 rounded bg-[#2B2620] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C99A5B]">
-                  {opening.eco}
-                </span>
-                <span className="truncate text-[11.5px] text-[#B5AEA4]" title={opening.name}>
-                  {opening.name}
-                </span>
-              </>
-            ) : (
-              <span className="text-[11.5px] text-[#7A746C]">{t(lang, 'startPositionStudy')}</span>
-            )}
-          </div>
-
-          {/* Move Transport Controls */}
-          <div className="flex items-center gap-0.5">
-            <button
-              onClick={onStepStart}
-              title={lang === 'nl' ? 'Naar begin (Home)' : 'Go to start (Home)'}
-              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
-            >
-              <ChevronFirst className="h-4 w-4" />
-            </button>
-            <button
-              onClick={onStepBack}
-              title={lang === 'nl' ? 'Vorige zet (←)' : 'Previous move (←)'}
-              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              onClick={onToggleAutoPlay}
-              title={
-                isAutoPlaying
-                  ? lang === 'nl'
-                    ? 'Stop automatisch afspelen'
-                    : 'Stop auto-play'
-                  : lang === 'nl'
-                    ? 'Speel partij automatisch af'
-                    : 'Auto-play game moves'
-              }
-              className={`rounded p-1.5 transition ${
-                isAutoPlaying
-                  ? 'bg-[#C99A5B]/20 text-[#E8BC81]'
-                  : 'text-[#B5AEA4] hover:bg-[#2A2724] hover:text-[#F2ECE1]'
+        {(() => {
+          const footerStatusContent = (
+            <div
+              className={`flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden ${
+                isNarrowFooter ? '' : 'pr-2'
               }`}
             >
-              {isAutoPlaying ? (
-                <StopCircle className="h-4 w-4" />
-              ) : (
-                <PlayCircle className="h-4 w-4" />
+              {refutationArrows && refutationArrows.length > 0 && !blindCalcMode && onClearRefutationArrows && (
+                <button
+                  type="button"
+                  data-testid="clear-refutation-arrows"
+                  onClick={onClearRefutationArrows}
+                  title={t(lang, 'broadcastClearRefutation')}
+                  aria-label={t(lang, 'broadcastClearRefutation')}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#743832] bg-[#2E1A19] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#F4B0AA] transition hover:bg-[#3A201E] broadcast-alert-critical"
+                >
+                  <X className="h-3 w-3 shrink-0" />
+                  <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
+                </button>
               )}
-            </button>
-            <button
-              onClick={onStepForward}
-              title={lang === 'nl' ? 'Volgende zet (→)' : 'Next move (→)'}
-              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <button
-              onClick={onStepEnd}
-              title={lang === 'nl' ? 'Naar einde (End)' : 'Go to end (End)'}
-              className="rounded p-1.5 text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]"
-            >
-              <ChevronLast className="h-4 w-4" />
-            </button>
-          </div>
+              {boardLockReason ? (
+                <span
+                  data-testid="board-lock-pill"
+                  aria-live="polite"
+                  title={boardLockReason}
+                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 truncate rounded-full border border-[#C99A5B]/45 bg-[#2A231B] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#E8BE82]"
+                >
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C99A5B]" />
+                  <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
+                </span>
+              ) : opening ? (
+                <>
+                  <span className="shrink-0 whitespace-nowrap rounded bg-[#2B2620] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C99A5B]">
+                    {opening.eco}
+                  </span>
+                  <span
+                    className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[#B5AEA4]"
+                    title={opening.name}
+                  >
+                    {opening.name}
+                  </span>
+                </>
+              ) : (
+                <span
+                  className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[#7A746C]"
+                  title={t(lang, 'startPositionStudy')}
+                >
+                  {t(lang, 'startPositionStudy')}
+                </span>
+              )}
+            </div>
+          );
 
-          {/* Focused Board Study Tools */}
-          <div className="flex flex-1 items-center justify-end gap-1">
-            <button
-              onClick={onToggleAnalysis}
-              title={
-                lang === 'nl'
-                  ? 'Engine-analyse starten / pauzeren (Spatie)'
-                  : 'Start / pause engine analysis (Space)'
-              }
-              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                isAnalyzing
-                  ? 'bg-[#C99A5B]/20 text-[#E5B879] ring-1 ring-[#C99A5B]/45'
-                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-              }`}
-            >
-              {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-            </button>
-
-            <button
-              onClick={onToggleThreat}
-              title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
-              className={`rounded p-1.5 transition ${
-                isThreatMode
-                  ? 'bg-[#C85A53]/25 text-[#F09A94] ring-1 ring-[#C85A53]/50'
-                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-              }`}
-            >
-              <Crosshair className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              onClick={onToggleXRay}
-              title={
-                lang === 'nl'
-                  ? 'Stelling-Röntgen: veldcontrole & hangende stukken (X)'
-                  : 'Position X-Ray: square control & hanging pieces (X)'
-              }
-              className={`rounded p-1.5 transition ${
-                showXRay
-                  ? 'bg-[#6FA3B8]/25 text-[#9FD0E4] ring-1 ring-[#6FA3B8]/50'
-                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-              }`}
-            >
-              <Radar className="h-3.5 w-3.5" />
-            </button>
-
-            <button
-              onClick={onToggleBlindCalc}
-              title={
-                blindCalcMode
-                  ? lang === 'nl'
-                    ? 'Rekenmodus actief (evaluaties verborgen) — klik om te onthullen (B)'
-                    : 'Calculation mode active (evals hidden) — click to reveal (B)'
-                  : lang === 'nl'
-                    ? 'Rekenmodus: verberg engine-spoilers tijdens zelf rekenen (B)'
-                    : 'Blind calculation mode: hide engine spoilers while calculating (B)'
-              }
-              className={`rounded p-1.5 transition ${
-                blindCalcMode
-                  ? 'bg-[#C99A5B]/25 text-[#ECC48B] ring-1 ring-[#C99A5B]/50'
-                  : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-              }`}
-            >
-              {blindCalcMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-            </button>
-
-            <button
-              onClick={onFlipBoard}
-              title={lang === 'nl' ? 'Bord draaien (F)' : 'Flip board (F)'}
-              className="rounded p-1.5 text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
-            >
-              <RotateCw className="h-3.5 w-3.5" />
-            </button>
-
-            {onSparFromCurrentPosition && !playSession?.active && (
+          const footerTransportControls = (
+            <div className="flex shrink-0 items-center gap-0.5">
               <button
-                onClick={onSparFromCurrentPosition}
-                title={
-                  lang === 'nl'
-                    ? 'Speel & Spar vanaf deze bordstelling'
-                    : 'Play & Spar from this board position'
-                }
-                className="flex items-center gap-1 rounded border border-[#C99A5B]/45 bg-[#252019] px-2 py-1 text-[11px] font-medium text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281E]"
+                onClick={onStepStart}
+                title={lang === 'nl' ? 'Naar begin (Home)' : 'Go to start (Home)'}
+                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
               >
-                <Swords className="h-3.5 w-3.5" />
-                <span>{lang === 'nl' ? 'Spar' : 'Spar'}</span>
+                <ChevronFirst className="h-4 w-4" />
               </button>
-            )}
-
-            <div className="relative">
               <button
-                onClick={() => setShowAppearanceMenu((v) => !v)}
+                onClick={onStepBack}
+                title={lang === 'nl' ? 'Vorige zet (←)' : 'Previous move (←)'}
+                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                onClick={onToggleAutoPlay}
+                title={
+                  isAutoPlaying
+                    ? lang === 'nl'
+                      ? 'Stop automatisch afspelen'
+                      : 'Stop auto-play'
+                    : lang === 'nl'
+                      ? 'Speel partij automatisch af'
+                      : 'Auto-play game moves'
+                }
+                className={`rounded ${footerIconBtnPad} transition ${
+                  isAutoPlaying
+                    ? 'bg-[#C99A5B]/20 text-[#E8BC81]'
+                    : 'text-[#B5AEA4] hover:bg-[#2A2724] hover:text-[#F2ECE1]'
+                }`}
+              >
+                {isAutoPlaying ? (
+                  <StopCircle className="h-4 w-4" />
+                ) : (
+                  <PlayCircle className="h-4 w-4" />
+                )}
+              </button>
+              <button
+                onClick={onStepForward}
+                title={lang === 'nl' ? 'Volgende zet (→)' : 'Next move (→)'}
+                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                onClick={onStepEnd}
+                title={lang === 'nl' ? 'Naar einde (End)' : 'Go to end (End)'}
+                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
+              >
+                <ChevronLast className="h-4 w-4" />
+              </button>
+            </div>
+          );
+
+          const footerStudyTools = (
+            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-0.5 sm:gap-1">
+              <button
+                onClick={onToggleAnalysis}
                 title={
                   lang === 'nl'
-                    ? 'Stukkenstijl & Bordthema kiezen'
-                    : 'Choose piece set & board theme'
+                    ? 'Engine-analyse starten / pauzeren (Spatie)'
+                    : 'Start / pause engine analysis (Space)'
                 }
-                className={`rounded p-1.5 transition ${
-                  showAppearanceMenu
-                    ? 'bg-[#2E2A25] text-[#C99A5B]'
+                className={`flex items-center gap-1 rounded ${
+                  isNarrowFooter ? 'px-1.5 py-1' : 'px-2 py-1'
+                } text-[11px] font-medium transition ${
+                  isAnalyzing
+                    ? 'bg-[#C99A5B]/20 text-[#E5B879] ring-1 ring-[#C99A5B]/45'
                     : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
                 }`}
               >
-                <Palette className="h-3.5 w-3.5" />
+                {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
               </button>
 
-              {showAppearanceMenu && (
-                <div className="absolute right-0 bottom-9 z-40 w-72 rounded-lg border border-[#38332E] bg-[#1E1D1B] p-3 shadow-2xl">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[11px] font-semibold tracking-wider text-[#C99A5B] uppercase">
-                      {t(lang, 'studioAppearance')}
-                    </span>
-                    <button
-                      onClick={() => setShowAppearanceMenu(false)}
-                      className="text-xs text-[#8A837A] hover:text-[#ECE7DF]"
-                    >
-                      {t(lang, 'close')}
-                    </button>
-                  </div>
+              <button
+                onClick={onToggleThreat}
+                title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
+                className={`rounded ${footerIconBtnPad} transition ${
+                  isThreatMode
+                    ? 'bg-[#C85A53]/25 text-[#F09A94] ring-1 ring-[#C85A53]/50'
+                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+                }`}
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+              </button>
 
-                  <div className="mb-2.5">
-                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                      {t(lang, 'interfaceTheme')}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(
-                        [
-                          { id: 'dark' as const, label: lang === 'nl' ? 'Donker Warm' : 'Dark Warm' },
-                          { id: 'dark_cool' as const, label: lang === 'nl' ? 'Donker Koel' : 'Dark Cool' },
-                          { id: 'light' as const, label: lang === 'nl' ? 'Licht Warm' : 'Light Warm' },
-                          { id: 'light_cool' as const, label: lang === 'nl' ? 'Licht Koel' : 'Light Cool' },
-                        ] as const
-                      ).map((opt) => (
-                        <button
-                          key={opt.id}
-                          onClick={() => onChangeUiTheme(opt.id)}
-                          className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
-                            uiTheme === opt.id
-                              ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                              : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <button
+                onClick={onToggleXRay}
+                title={
+                  lang === 'nl'
+                    ? 'Stelling-Röntgen: veldcontrole & hangende stukken (X)'
+                    : 'Position X-Ray: square control & hanging pieces (X)'
+                }
+                className={`rounded ${footerIconBtnPad} transition ${
+                  showXRay
+                    ? 'bg-[#6FA3B8]/25 text-[#9FD0E4] ring-1 ring-[#6FA3B8]/50'
+                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+                }`}
+              >
+                <Radar className="h-3.5 w-3.5" />
+              </button>
 
-                  <div className="mb-2.5">
-                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                      {t(lang, 'chessPieces')}
-                    </div>
-                    <div className="space-y-1">
-                      {PIECE_SETS.map((ps) => (
-                        <button
-                          key={ps.id}
-                          onClick={() => {
-                            onChangePieceSet(ps.id);
-                            if (ps.id === 'custom_tint' && onOpenThemeStudio) {
-                              setShowAppearanceMenu(false);
-                              onOpenThemeStudio();
-                            }
-                          }}
-                          className={`flex w-full items-center gap-2.5 rounded-md border px-2 py-1.5 text-left transition ${
-                            pieceSet === ps.id
-                              ? 'border-[#C99A5B]/60 bg-[#2A251F]'
-                              : 'border-[#2B2825] bg-[#181715] hover:border-[#3A3530]'
-                          }`}
-                        >
-                          <div className="flex shrink-0 items-center">
-                            <ChessPieceSvg
-                              color="w"
-                              role="knight"
-                              set={ps.id}
-                              className="h-6 w-6"
-                            />
-                            <ChessPieceSvg
-                              color="b"
-                              role="queen"
-                              set={ps.id}
-                              className="-ml-1.5 h-6 w-6"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="text-[12px] font-medium text-[#ECE7DF]">
-                              {lang === 'nl' ? ps.nameNl : ps.name}
-                            </div>
-                            <div className="truncate text-[10px] text-[#8E877E]">
-                              {lang === 'nl' ? ps.subtitleNl : ps.subtitle}
-                            </div>
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <button
+                onClick={onToggleBlindCalc}
+                title={
+                  blindCalcMode
+                    ? lang === 'nl'
+                      ? 'Rekenmodus actief (evaluaties verborgen) — klik om te onthullen (B)'
+                      : 'Calculation mode active (evals hidden) — click to reveal (B)'
+                    : lang === 'nl'
+                      ? 'Rekenmodus: verberg engine-spoilers tijdens zelf rekenen (B)'
+                      : 'Blind calculation mode: hide engine spoilers while calculating (B)'
+                }
+                className={`rounded ${footerIconBtnPad} transition ${
+                  blindCalcMode
+                    ? 'bg-[#C99A5B]/25 text-[#ECC48B] ring-1 ring-[#C99A5B]/50'
+                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+                }`}
+              >
+                {blindCalcMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
 
-                  <div className="mb-2.5">
-                    <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                      {t(lang, 'boardTheme')}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {Object.values(BOARD_THEMES).map((bt) => (
-                        <button
-                          key={bt.id}
-                          onClick={() => {
-                            onChangeBoardTheme(bt.id);
-                            if (bt.id === 'custom' && onOpenThemeStudio) {
-                              setShowAppearanceMenu(false);
-                              onOpenThemeStudio();
-                            }
-                          }}
-                          className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11.5px] transition ${
-                            boardTheme === bt.id
-                              ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                              : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                          }`}
-                        >
-                          <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded-[2px] border border-black/30">
-                            <span style={{ backgroundColor: bt.light }} />
-                            <span style={{ backgroundColor: bt.dark }} />
-                            <span style={{ backgroundColor: bt.dark }} />
-                            <span style={{ backgroundColor: bt.light }} />
-                          </span>
-                          <span className="truncate">{lang === 'nl' ? bt.nameNl : bt.name}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+              <button
+                onClick={onFlipBoard}
+                title={lang === 'nl' ? 'Bord draaien (F)' : 'Flip board (F)'}
+                className={`rounded ${footerIconBtnPad} text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]`}
+              >
+                <RotateCw className="h-3.5 w-3.5" />
+              </button>
 
-                  <label className="flex cursor-pointer items-center justify-between border-t border-[#2B2825] pt-2 text-[11.5px] text-[#C8C1B6]">
-                    <span>{t(lang, 'showArrowsOnBoard')}</span>
-                    <input
-                      type="checkbox"
-                      checked={showEngineArrows}
-                      onChange={onToggleEngineArrows}
-                      className="accent-[#C99A5B]"
-                    />
-                  </label>
-                  {onOpenThemeStudio && (
-                    <button
-                      onClick={() => {
-                        setShowAppearanceMenu(false);
-                        onOpenThemeStudio();
-                      }}
-                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] py-1.5 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
-                    >
-                      <Palette className="h-3.5 w-3.5" />
-                      <span>
-                        {lang === 'nl'
-                          ? 'Eigen Thema & Kleuren Studio...'
-                          : 'Custom Theme & Color Studio...'}
-                      </span>
-                    </button>
-                  )}
-                </div>
+              {onSparFromCurrentPosition && !playSession?.active && (
+                <button
+                  onClick={onSparFromCurrentPosition}
+                  title={
+                    lang === 'nl'
+                      ? 'Speel & Spar vanaf deze bordstelling'
+                      : 'Play & Spar from this board position'
+                  }
+                  className={`flex items-center gap-1 rounded border border-[#C99A5B]/45 bg-[#252019] ${
+                    isNarrowFooter ? 'px-1.5 py-0.5' : 'px-2 py-1'
+                  } text-[11px] font-medium whitespace-nowrap text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281E]`}
+                >
+                  <Swords className="h-3.5 w-3.5 shrink-0" />
+                  <span>{lang === 'nl' ? 'Spar' : 'Spar'}</span>
+                </button>
               )}
+
+              <div className="relative">
+                <button
+                  onClick={() => setShowAppearanceMenu((v) => !v)}
+                  title={
+                    lang === 'nl'
+                      ? 'Stukkenstijl & Bordthema kiezen'
+                      : 'Choose piece set & board theme'
+                  }
+                  className={`rounded ${footerIconBtnPad} transition ${
+                    showAppearanceMenu
+                      ? 'bg-[#2E2A25] text-[#C99A5B]'
+                      : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
+                  }`}
+                >
+                  <Palette className="h-3.5 w-3.5" />
+                </button>
+
+                {showAppearanceMenu && (
+                  <div className="absolute right-0 bottom-9 z-40 w-72 rounded-lg border border-[#38332E] bg-[#1E1D1B] p-3 shadow-2xl">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="text-[11px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                        {t(lang, 'studioAppearance')}
+                      </span>
+                      <button
+                        onClick={() => setShowAppearanceMenu(false)}
+                        className="text-xs text-[#8A837A] hover:text-[#ECE7DF]"
+                      >
+                        {t(lang, 'close')}
+                      </button>
+                    </div>
+
+                    <div className="mb-2.5">
+                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                        {t(lang, 'interfaceTheme')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            { id: 'dark' as const, label: lang === 'nl' ? 'Donker Warm' : 'Dark Warm' },
+                            { id: 'dark_cool' as const, label: lang === 'nl' ? 'Donker Koel' : 'Dark Cool' },
+                            { id: 'light' as const, label: lang === 'nl' ? 'Licht Warm' : 'Light Warm' },
+                            { id: 'light_cool' as const, label: lang === 'nl' ? 'Licht Koel' : 'Light Cool' },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            onClick={() => onChangeUiTheme(opt.id)}
+                            className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
+                              uiTheme === opt.id
+                                ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                                : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mb-2.5">
+                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                        {t(lang, 'chessPieces')}
+                      </div>
+                      <div className="space-y-1">
+                        {PIECE_SETS.map((ps) => (
+                          <button
+                            key={ps.id}
+                            onClick={() => {
+                              onChangePieceSet(ps.id);
+                              if (ps.id === 'custom_tint' && onOpenThemeStudio) {
+                                setShowAppearanceMenu(false);
+                                onOpenThemeStudio();
+                              }
+                            }}
+                            className={`flex w-full items-center gap-2.5 rounded-md border px-2 py-1.5 text-left transition ${
+                              pieceSet === ps.id
+                                ? 'border-[#C99A5B]/60 bg-[#2A251F]'
+                                : 'border-[#2B2825] bg-[#181715] hover:border-[#3A3530]'
+                            }`}
+                          >
+                            <div className="flex shrink-0 items-center">
+                              <ChessPieceSvg
+                                color="w"
+                                role="knight"
+                                set={ps.id}
+                                className="h-6 w-6"
+                              />
+                              <ChessPieceSvg
+                                color="b"
+                                role="queen"
+                                set={ps.id}
+                                className="-ml-1.5 h-6 w-6"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="text-[12px] font-medium text-[#ECE7DF]">
+                                {lang === 'nl' ? ps.nameNl : ps.name}
+                              </div>
+                              <div className="truncate text-[10px] text-[#8E877E]">
+                                {lang === 'nl' ? ps.subtitleNl : ps.subtitle}
+                              </div>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mb-2.5">
+                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                        {t(lang, 'boardTheme')}
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {Object.values(BOARD_THEMES).map((bt) => (
+                          <button
+                            key={bt.id}
+                            onClick={() => {
+                              onChangeBoardTheme(bt.id);
+                              if (bt.id === 'custom' && onOpenThemeStudio) {
+                                setShowAppearanceMenu(false);
+                                onOpenThemeStudio();
+                              }
+                            }}
+                            className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11.5px] transition ${
+                              boardTheme === bt.id
+                                ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
+                                : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
+                            }`}
+                          >
+                            <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded-[2px] border border-black/30">
+                              <span style={{ backgroundColor: bt.light }} />
+                              <span style={{ backgroundColor: bt.dark }} />
+                              <span style={{ backgroundColor: bt.dark }} />
+                              <span style={{ backgroundColor: bt.light }} />
+                            </span>
+                            <span className="truncate">{lang === 'nl' ? bt.nameNl : bt.name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center justify-between border-t border-[#2B2825] pt-2 text-[11.5px] text-[#C8C1B6]">
+                      <span>{t(lang, 'showArrowsOnBoard')}</span>
+                      <input
+                        type="checkbox"
+                        checked={showEngineArrows}
+                        onChange={onToggleEngineArrows}
+                        className="accent-[#C99A5B]"
+                      />
+                    </label>
+                    {onOpenThemeStudio && (
+                      <button
+                        onClick={() => {
+                          setShowAppearanceMenu(false);
+                          onOpenThemeStudio();
+                        }}
+                        className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] py-1.5 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                      >
+                        <Palette className="h-3.5 w-3.5" />
+                        <span>
+                          {lang === 'nl'
+                            ? 'Eigen Thema & Kleuren Studio...'
+                            : 'Custom Theme & Color Studio...'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </div>
+          );
+
+          if (isNarrowFooter) {
+            return (
+              <div
+                className="relative flex min-w-0 max-w-full flex-col gap-1 rounded-md border border-[#2A2724] bg-[#1C1B19] px-2 py-1"
+                style={{ width: stripWidth }}
+              >
+                <div className="flex w-full min-w-0 items-center border-b border-[#2A2724]/80 pb-1">
+                  {footerStatusContent}
+                </div>
+                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-x-1 gap-y-1">
+                  {footerTransportControls}
+                  {footerStudyTools}
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div
+              className="relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-[#2A2724] bg-[#1C1B19] px-2.5 py-1"
+              style={{ width: stripWidth }}
+            >
+              {footerStatusContent}
+              {footerTransportControls}
+              {footerStudyTools}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Viewport-Portal Dragged Piece: 100% immune to Dockview transform/contain offset! */}

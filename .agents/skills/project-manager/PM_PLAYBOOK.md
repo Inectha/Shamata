@@ -21,8 +21,14 @@ Dit playbook legt elke ontdekte release-, updater-, engine-sync- en CI-les blijv
 5. **Broadcast Analysis & Openings-`?!` Guard (v1.3.3 / v1.4.0)**
    - *Regel:* Houd `ply <= 6` tempo-bonusbescherming in `gameTree.ts`, laat `broadcastAnalysis.ts` de boomclassificatie volgen, schrijf standaard PGN `[%eval 0.25]`/`[%eval #-2]`, en respecteer `annotateNags: false`.
 
-6. **Screenshots & Git-hygiëne (v1.3.3)**
-   - *Regel:* Controleer vóór elke release-commit altijd `git status --short` zodat `docs/screenshots/*.png` (gebruikt door `README.md`) niet per ongeluk als verwijderd worden gecommit.
+6. **Screenshots & Git-hygiëne (v1.3.3 / v1.5.1)**
+   - *Regel:* Controleer vóór elke release-commit altijd `git status --short` en verifieer dat **100%** van de `docs/screenshots/*.png`-paden in `README.md` bestaan, vrij zijn van E2E-watermerken (`[data-bughunter-hud]`) en exact overeenkomen met de bijbehorende features.
 
 7. **Post-Release Grill-Sessie & Tick-Box Roadmap**
-   - *Regel:* Na iedere release coördineert `shamata-app-pm` een kritische grill-sessie met alle 13 `shamata-*` specialisten om openstaande gaten, risico's en UX-fricties scherp te krijgen en direct om te zetten in een roadmap met Markdown tick boxes (`- [x]` / `- [ ]`).
+   - *Regel:* Na iedere release coördineert `shamata-app-pm` een kritische grill-sessie met alle 15 GUI-specialisten (+ cross-repo NNUE-co-leads) om openstaande gaten, risico's en UX-fricties scherp te krijgen en direct om te zetten in een roadmap met Markdown tick boxes (`- [x]` / `- [ ]`) plus vastgelegde notulen (`docs/TEAM_GRILL_*.md`).
+
+8. **English-First NSIS/Updater & Anti-Downgrade Engine Guard (v1.5.1)**
+   - *Regel:* Houd `package.json` `build.nsis` op `multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"` en `electron/updater.ts` uitsluitend Engels. Controleer vóór elke `sync-engine.yml`-run dat `Inectha/Shamata-NNUE` remote al op de actuele versie/tag (`>= v0.2.0`) staat.
+
+9. **CI Trademark Guard Glob-Dekking (v1.5.1 Grill)**
+   - *Regel:* `Select-String -Path "src\**\*.ts"` in PowerShell slaat diepere submappen (`src\core\__tests__\*.ts`) over. Gebruik voor nieuwe CI-guards altijd recursieve `Get-ChildItem -Recurse` en houd alle bestanden (incl. tests en sibling `..\Shamata-NNUE\README.md`) vrij van beschermde merknamen.

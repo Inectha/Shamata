@@ -1,8 +1,10 @@
 {
-  "version": 1,
-  "lastUpdated": "2026-12-19",
-  "repo": "Inectha/Shamata",
+  "version": 2,
+  "lastUpdated": "2026-12-20",
+  "repo": "Inectha/Shamata-GUI",
+  "repoAliases": ["Inectha/Shamata"],
   "companionEngineRepo": "Inectha/Shamata-NNUE",
+  "latestAuditReport": "docs/GITHUB_AUDIT_REPORT.md",
   "communityStandards": {
     "license": true,
     "readme": true,
@@ -40,12 +42,33 @@
       "id": "engine-target-cpu-x86-64-v2",
       "area": ".github/workflows/sync-engine.yml",
       "summary": "Build bundled shamata.exe with RUSTFLAGS='-C target-cpu=x86-64-v2' (not v3) so windows-latest GitHub runners and older user CPUs do not crash with 0xC000001D (STATUS_ILLEGAL_INSTRUCTION / exit code 3221225501)."
+    },
+    {
+      "id": "repo-rename-shamata-gui",
+      "area": "github-metadata",
+      "summary": "GitHub repository full_name is now Inectha/Shamata-GUI (Inectha/Shamata redirects for GET, but repository_dispatch in Shamata-NNUE notify-shamata-app.yml, homepage, and updater/docs should align cleanly with Inectha/Shamata-GUI)."
+    },
+    {
+      "id": "nnue-remote-010-anti-downgrade",
+      "area": "cross-repo-sync",
+      "summary": "Remote Inectha/Shamata-NNUE main is still on v0.1.0 (gen9_p26.nnue) while local ../Shamata-NNUE and Inectha/Shamata-GUI already ship 0.2.0 (gen11_c768.nnue). Never run sync-engine.yml until ../Shamata-NNUE 0.2.0 is pushed and tagged v0.2.0."
+    },
+    {
+      "id": "release-body-bare-compare-links",
+      "area": ".github/workflows/release.yml",
+      "summary": "25 of 27 GUI releases (including v1.4.0 and v1.5.0) only contain bare GitHub compare links because generate_release_notes: true emits nothing extra for direct commits; v1.1.2 is also an orphan tag without a release. Fixed locally in release.yml via fetch-depth: 0 and CHANGELOG.md section extractor writing release/RELEASE_NOTES.md."
+    },
+    {
+      "id": "recursive-trademark-guard-and-updater-slug",
+      "area": ".github/workflows/*.yml, electron/updater.ts, electron/main.ts, pm_status.ps1",
+      "summary": "PowerShell Select-String -Path 'src\\**\\*.ts' only scans 1 directory level; switched ci.yml, release.yml, and engine-push-build.yml to recursive Get-ChildItem -Recurse (enforced by pm_status.ps1) and scrubbed shamata.test.ts:1779. Aligned electron/updater.ts (GITHUB_REPO='Shamata-GUI') and tightened electron/main.ts updater:openReleasePage to strict regex allowlist (verified by 25/25 updaterRelaunch.test.ts)."
     }
   ],
   "openLeads": [
-    "Replace stale screenshots in README.md with fresh v1.4.0 Dark & Light captures",
-    "Add curated release notes template to release.yml for future releases",
-    "Triage open Dependabot PRs (#1-#8) and add concurrency groups to workflows",
-    "Enable GitHub Discussions and align .github/ISSUE_TEMPLATE/config.yml"
+    "Push M6-synced README.md, showcase docs/screenshots/*.png, recursive CI guards, Shamata-GUI updater alignment, and release.yml CHANGELOG extractor when explicitly approved (with v1.5.1 packaging currently deferred)",
+    "Update v1.5.0 & v1.4.0 release descriptions on GitHub (awaiting user approval per docs/GITHUB_AUDIT_REPORT.md)",
+    "Align Shamata-NNUE remote main to 0.2.0 (gen11_c768.nnue), remove protected trademark in ../Shamata-NNUE/README.md, add CODE_OF_CONDUCT.md, and fix notify-shamata-app.yml dispatch target (awaiting user approval)",
+    "Triage 8 open Dependabot PRs (#1-#8) on Shamata-GUI (test electron 36->45 & dockview-core 4->8 carefully) and 7 open PRs on Shamata-NNUE",
+    "Align remote homepage/links for Inectha/Shamata-GUI (gh repo edit), clean orphan tag v1.1.2 if approved, and consider enabling GitHub Discussions"
   ]
 }

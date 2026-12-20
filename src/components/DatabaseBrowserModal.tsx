@@ -2,10 +2,12 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpToLine,
+  ChevronDown,
   ChevronFirst,
   ChevronLast,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Database,
   FolderOpen,
   Loader2,
@@ -62,8 +64,10 @@ const CHUNK_SIZE = 200;
 const OVERSCAN = 10;
 const MAX_SCROLL_PX = 12_000_000;
 
-const DB_GRID_COLS =
-  'grid grid-cols-[64px_minmax(0,1.25fr)_minmax(0,1.25fr)_58px_54px_54px_56px_minmax(0,1fr)_54px] items-center';
+const DB_GRID_COLS_FULL =
+  'grid grid-cols-[56px_minmax(0,1.25fr)_minmax(0,1.25fr)_58px_58px_58px_56px_minmax(0,1fr)_56px] items-center';
+const DB_GRID_COLS_COMPACT =
+  'grid grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_56px_56px_56px] items-center';
 
 export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   embedded = false,
@@ -98,6 +102,10 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   const [materialPattern, setMaterialPattern] = useState<MaterialPatternKey>('all');
   const [sortBy, setSortBy] = useState<DatabaseSortColumn>('index');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc');
+
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [panelWidth, setPanelWidth] = useState<number>(embedded ? 640 : 1100);
+  const [stackedPreviewCollapsed, setStackedPreviewCollapsed] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -162,6 +170,21 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
     setSelectedGame(null);
     setSelectedRowIdx(0);
   }, [lastImportedDb?.seq]);
+
+  // Measure root panel width to switch responsively between side-by-side and stacked/compact modes
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const updatePanelWidth = () => {
+      if (el.clientWidth > 0) {
+        setPanelWidth((prev) => (prev === el.clientWidth ? prev : el.clientWidth));
+      }
+    };
+    updatePanelWidth();
+    const ro = new ResizeObserver(updatePanelWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   // Measure virtual scroll viewport height cleanly
   useEffect(() => {
@@ -464,11 +487,16 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   const renderSortIcon = (col: DatabaseSortColumn) => {
     if (sortBy !== col) return null;
     return sortDir === 'asc' ? (
-      <ArrowUp className="inline h-3 w-3 text-[#C99A5B]" />
+      <ArrowUp className="ml-0.5 inline h-3 w-3 shrink-0 text-[#C99A5B]" />
     ) : (
-      <ArrowDown className="inline h-3 w-3 text-[#C99A5B]" />
+      <ArrowDown className="ml-0.5 inline h-3 w-3 shrink-0 text-[#C99A5B]" />
     );
   };
+
+  const isSideBySide = panelWidth >= 880;
+  const tableWidth = isSideBySide ? panelWidth - 350 : panelWidth;
+  const showSecondaryCols = panelWidth >= 680 && tableWidth >= 600;
+  const gridColsClass = showSecondaryCols ? DB_GRID_COLS_FULL : DB_GRID_COLS_COMPACT;
 
   const scrollRowIntoView = useCallback(
     (idx: number) => {
@@ -517,6 +545,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
   const innerPanel = (
       <div
+        ref={panelRef}
         className={
           embedded
             ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
@@ -525,7 +554,11 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2E2B28] bg-[#161514] ${
+            panelWidth < 760 ? 'px-3.5 py-2' : 'px-5 py-3'
+          }`}
+        >
           <div className="flex items-center gap-2.5">
             <Database className="h-5 w-5 text-[#C99A5B]" />
             <div>
@@ -615,7 +648,11 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
         )}
 
         {/* Rich Multi-Field Filter Bar with Clean Database Dropdown */}
-        <div className="flex flex-wrap items-center gap-2 border-b border-[#2C2824] bg-[#181715] px-4 py-2 text-xs">
+        <div
+          className={`flex flex-wrap items-center border-b border-[#2C2824] bg-[#181715] text-xs ${
+            panelWidth < 760 ? 'gap-1.5 px-3 py-1.5' : 'gap-2 px-4 py-2'
+          }`}
+        >
           {dbSources.length > 0 && (
             <div className="flex items-center gap-1">
               <select
@@ -723,81 +760,108 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           />
         </div>
 
-        {/* Main Split View: Sortable Table (Left) + Live Board & Moves Preview (Right) */}
+        {/* Main Split View: Sortable Table (Left) + Live Board & Moves Preview (Right / Stacked) */}
         <div
-          className="grid min-h-0 min-w-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_350px]"
+          className={
+            isSideBySide
+              ? 'grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_350px]'
+              : 'flex min-h-0 min-w-0 flex-1 flex-col'
+          }
           tabIndex={0}
           onKeyDown={handleTableKeyDown}
         >
           {/* Left: Virtualized Infinite-Scroll Game List (handles 1,000,000+ rows without page buttons) */}
-          <div className="flex min-h-0 min-w-0 flex-col border-b border-[#2C2824] lg:border-r lg:border-b-0">
+          <div
+            className={`flex min-w-0 flex-1 flex-col ${
+              isSideBySide
+                ? 'min-h-0 border-r border-[#2C2824]'
+                : 'min-h-[160px] border-b border-[#2C2824]'
+            }`}
+          >
             {/* Fixed Sortable Header */}
             <div
-              className={`${DB_GRID_COLS} shrink-0 border-b border-[#2E2B27] bg-[#1A1917] text-[10.5px] font-semibold tracking-wide text-[#9A938A] uppercase select-none`}
+              className={`${gridColsClass} shrink-0 border-b border-[#2E2B27] bg-[#1A1917] text-[10.5px] font-semibold tracking-wide text-[#9A938A] uppercase select-none`}
             >
-              <button
-                type="button"
-                onClick={() => handleSortClick('index')}
-                className="px-2.5 py-2 text-left hover:text-[#ECE7DF]"
-              >
-                # {renderSortIcon('index')}
-              </button>
+              {showSecondaryCols && (
+                <button
+                  type="button"
+                  onClick={() => handleSortClick('index')}
+                  className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-[#ECE7DF]"
+                >
+                  <span className="min-w-0 truncate">#</span>
+                  {renderSortIcon('index')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleSortClick('white')}
-                className="px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
               >
-                {t(lang, 'colWhite')} {renderSortIcon('white')}
+                <span className="min-w-0 truncate">{t(lang, 'colWhite')}</span>
+                {renderSortIcon('white')}
               </button>
               <button
                 type="button"
                 onClick={() => handleSortClick('black')}
-                className="px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
               >
-                {t(lang, 'colBlack')} {renderSortIcon('black')}
+                <span className="min-w-0 truncate">{t(lang, 'colBlack')}</span>
+                {renderSortIcon('black')}
               </button>
               <button
                 type="button"
                 onClick={() => handleSortClick('elo')}
-                className="px-2 py-2 text-right hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-[#ECE7DF]"
               >
-                Elo {renderSortIcon('elo')}
+                <span className="min-w-0 truncate">Elo</span>
+                {renderSortIcon('elo')}
               </button>
               <button
                 type="button"
                 onClick={() => handleSortClick('result')}
-                className="px-2 py-2 text-center hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-center overflow-hidden px-1.5 py-2 text-center hover:text-[#ECE7DF]"
               >
-                {t(lang, 'colResultShort')} {renderSortIcon('result')}
+                <span className="min-w-0 truncate">{t(lang, 'colResultShort')}</span>
+                {renderSortIcon('result')}
               </button>
-              <button
-                type="button"
-                onClick={() => handleSortClick('moves')}
-                className="px-2 py-2 text-right hover:text-[#ECE7DF]"
-              >
-                {t(lang, 'colMovesShort')} {renderSortIcon('moves')}
-              </button>
+              {showSecondaryCols && (
+                <button
+                  type="button"
+                  onClick={() => handleSortClick('moves')}
+                  className="flex min-w-0 w-full items-center justify-end overflow-hidden px-1.5 py-2 text-right hover:text-[#ECE7DF]"
+                >
+                  <span className="min-w-0 truncate">{t(lang, 'colMovesShort')}</span>
+                  {renderSortIcon('moves')}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleSortClick('eco')}
-                className="px-2 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-[#ECE7DF]"
               >
-                {t(lang, 'colEco')} {renderSortIcon('eco')}
+                <span className="min-w-0 truncate">{t(lang, 'colEco')}</span>
+                {renderSortIcon('eco')}
               </button>
-              <button
-                type="button"
-                onClick={() => handleSortClick('event')}
-                className="px-2.5 py-2 text-left hover:text-[#ECE7DF]"
-              >
-                {t(lang, 'colEvent')} {renderSortIcon('event')}
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSortClick('date')}
-                className="px-2.5 py-2 text-right hover:text-[#ECE7DF]"
-              >
-                {t(lang, 'colDate')} {renderSortIcon('date')}
-              </button>
+              {showSecondaryCols && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSortClick('event')}
+                    className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                  >
+                    <span className="min-w-0 truncate">{t(lang, 'colEvent')}</span>
+                    {renderSortIcon('event')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSortClick('date')}
+                    className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-[#ECE7DF]"
+                  >
+                    <span className="min-w-0 truncate">{t(lang, 'colDate')}</span>
+                    {renderSortIcon('date')}
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Virtualized Scroll Viewport */}
@@ -807,7 +871,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
             >
               {totalMatching === 0 ? (
-                <div className="flex h-full min-h-[220px] flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#8E877E]">
+                <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#8E877E]">
                   {dbImportProgress || queryLoading || (isPositionIndexing && (scope === 'position' || scope === 'pawns')) ? (
                     <>
                       <Loader2 className="h-6 w-6 animate-spin text-[#C99A5B]" />
@@ -856,12 +920,18 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         <div
                           key={`skel_${idx}`}
                           style={{ top: `${topPx}px`, height: `${ROW_HEIGHT}px` }}
-                          className={`${DB_GRID_COLS} absolute inset-x-0 border-b border-[#24211E] px-2.5 text-[11px] text-[#5F5952]`}
+                          className={`${gridColsClass} absolute inset-x-0 border-b border-[#24211E] px-2.5 text-[11px] text-[#5F5952]`}
                         >
-                          <span className="font-mono text-[10.5px]">
-                            {(idx + 1).toLocaleString()}
-                          </span>
-                          <span className="col-span-8 animate-pulse truncate opacity-50">
+                          {showSecondaryCols && (
+                            <span className="min-w-0 truncate font-mono text-[10.5px]">
+                              {(idx + 1).toLocaleString()}
+                            </span>
+                          )}
+                          <span
+                            className={`${
+                              showSecondaryCols ? 'col-span-8' : 'col-span-full'
+                            } min-w-0 animate-pulse truncate opacity-50`}
+                          >
                             ···
                           </span>
                         </div>
@@ -889,49 +959,63 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                           onLoadGameByIdAtPly(g.id, previewPly);
                           onClose();
                         }}
-                        className={`${DB_GRID_COLS} absolute inset-x-0 cursor-pointer border-b border-[#24211E] text-xs transition-colors ${
+                        className={`${gridColsClass} absolute inset-x-0 cursor-pointer border-b border-[#24211E] text-xs transition-colors ${
                           isSel
                             ? 'bg-[#2A231A] text-[#F4EFE6]'
                             : 'text-[#D8D1C7] hover:bg-[#23211E]'
                         }`}
                       >
-                        <div className="truncate px-2.5 font-mono text-[10.5px] text-[#7E776E]">
-                          {(idx + 1).toLocaleString()}
-                        </div>
-                        <div className="truncate px-2.5 font-medium">
-                          <span>{g.white}</span>
+                        {showSecondaryCols && (
+                          <div className="flex min-w-0 items-center overflow-hidden px-2 font-mono text-[10.5px] text-[#7E776E]">
+                            <span className="min-w-0 truncate">{(idx + 1).toLocaleString()}</span>
+                          </div>
+                        )}
+                        <div className="flex min-w-0 items-center overflow-hidden px-2.5 font-medium">
+                          <span className="min-w-0 truncate">{g.white}</span>
                           {g.whiteElo && (
-                            <span className="ml-1 font-mono text-[10px] text-[#8E877E]">
+                            <span className="ml-1 shrink-0 font-mono text-[10px] text-[#8E877E]">
                               {g.whiteElo}
                             </span>
                           )}
                         </div>
-                        <div className="truncate px-2.5 font-medium">
-                          <span>{g.black}</span>
+                        <div className="flex min-w-0 items-center overflow-hidden px-2.5 font-medium">
+                          <span className="min-w-0 truncate">{g.black}</span>
                           {g.blackElo && (
-                            <span className="ml-1 font-mono text-[10px] text-[#8E877E]">
+                            <span className="ml-1 shrink-0 font-mono text-[10px] text-[#8E877E]">
                               {g.blackElo}
                             </span>
                           )}
                         </div>
-                        <div className="truncate px-2 text-right font-mono text-[11px] text-[#9A938A]">
-                          {avgElo ?? '—'}
+                        <div className="flex min-w-0 items-center justify-end overflow-hidden px-2 text-right font-mono text-[11px] text-[#9A938A]">
+                          <span className="min-w-0 truncate">{avgElo ?? '—'}</span>
                         </div>
-                        <div className="px-2 text-center font-mono text-[11px] font-semibold text-[#C99A5B]">
-                          {g.result === '1/2-1/2' ? '½-½' : g.result}
+                        <div className="flex min-w-0 items-center justify-center overflow-hidden px-1.5 text-center font-mono text-[11px] font-semibold text-[#C99A5B]">
+                          <span className="min-w-0 truncate">
+                            {g.result === '1/2-1/2' ? '½-½' : g.result}
+                          </span>
                         </div>
-                        <div className="px-2 text-right font-mono text-[11px] text-[#9A938A]">
-                          {moveCount}
+                        {showSecondaryCols && (
+                          <div className="flex min-w-0 items-center justify-end overflow-hidden px-1.5 text-right font-mono text-[11px] text-[#9A938A]">
+                            <span className="min-w-0 truncate">{moveCount}</span>
+                          </div>
+                        )}
+                        <div className="flex min-w-0 items-center overflow-hidden px-2 font-mono text-[11px] text-[#E6BC82]">
+                          <span className="min-w-0 truncate">{g.eco ?? '—'}</span>
                         </div>
-                        <div className="truncate px-2 font-mono text-[11px] text-[#E6BC82]">
-                          {g.eco ?? '—'}
-                        </div>
-                        <div className="truncate px-2.5 text-[11px] text-[#9A938A]">
-                          {g.event || g.opening || '—'}
-                        </div>
-                        <div className="px-2.5 text-right font-mono text-[10.5px] text-[#7E776E]">
-                          {g.date ? g.date.slice(0, 4) : '—'}
-                        </div>
+                        {showSecondaryCols && (
+                          <>
+                            <div className="flex min-w-0 items-center overflow-hidden px-2.5 text-[11px] text-[#9A938A]">
+                              <span className="min-w-0 truncate">
+                                {g.event || g.opening || '—'}
+                              </span>
+                            </div>
+                            <div className="flex min-w-0 items-center justify-end overflow-hidden px-2 text-right font-mono text-[10.5px] text-[#7E776E]">
+                              <span className="min-w-0 truncate">
+                                {g.date ? g.date.slice(0, 4) : '—'}
+                              </span>
+                            </div>
+                          </>
+                        )}
                       </div>
                     );
                   })}
@@ -941,7 +1025,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
             {/* Continuous Scroll Status Strip (replaces page-by-page buttons) */}
             <div className="flex shrink-0 items-center justify-between border-t border-[#2C2824] bg-[#171615] px-4 py-1.5 text-[11px] text-[#9A938A]">
-              <span className="font-mono">
+              <span className="min-w-0 truncate font-mono">
                 {t(lang, 'showingRowsLabel')} {displayFirstRow.toLocaleString()} –{' '}
                 {displayLastRow.toLocaleString()} {t(lang, 'ofLabel')}{' '}
                 {totalMatching.toLocaleString()} {t(lang, 'gamesTotalLabel')}
@@ -954,7 +1038,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                     }
                     setScrollTop(0);
                   }}
-                  className="flex items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-2 py-0.5 text-[10.5px] text-[#E6BC82] hover:border-[#C99A5B]"
+                  className="flex shrink-0 items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-2 py-0.5 text-[10.5px] text-[#E6BC82] hover:border-[#C99A5B]"
                 >
                   <ArrowUpToLine className="h-3 w-3" />
                   <span>{t(lang, 'toTopLabel')}</span>
@@ -963,163 +1047,327 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             </div>
           </div>
 
-          {/* Right: Live Game Inspector & Direct Jump Buttons */}
-          <div className="flex min-h-0 min-w-0 flex-col bg-[#1A1917]">
-            {!selectedGame ? (
-              <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[#8E877E]">
-                {t(lang, 'selectGameToPreview')}
-              </div>
-            ) : (
-              <>
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
-                  <div>
-                    <div className="text-xs font-semibold text-[#F4EFE6]">
-                      {selectedGame.white}{' '}
-                      {selectedGame.whiteElo ? `(${selectedGame.whiteElo})` : ''} –{' '}
-                      {selectedGame.black}{' '}
-                      {selectedGame.blackElo ? `(${selectedGame.blackElo})` : ''}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-[#9A938A]">
-                      {selectedGame.eco ? `${selectedGame.eco} · ` : ''}
-                      {selectedGame.opening || selectedGame.event || ''}
-                      {selectedGame.date ? ` · ${selectedGame.date}` : ''}
-                    </div>
-                  </div>
-
-                  {/* Interactive Preview Board */}
-                  {activePreviewNode && (
-                    <div className="flex flex-col items-center gap-2">
-                      <MiniPreviewBoard
-                        fen={activePreviewNode.fen}
-                        pieceSet={pieceSet}
-                        boardTheme={boardTheme}
-                        size={224}
-                        caption={
-                          previewPly === 0
-                            ? t(lang, 'startingPositionLabel')
-                            : `${activePreviewNode.moveNumber}${
-                                activePreviewNode.turnBefore === 'w' ? '.' : '...'
-                              }${activePreviewNode.san}`
-                        }
-                      />
-
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => setPreviewPly(0)}
-                          className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
-                        >
-                          <ChevronFirst className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
-                          className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="px-2 font-mono text-[11px] text-[#9A938A]">
-                          {previewPly} / {Math.max(0, previewNodes.length - 1)}
-                        </span>
-                        <button
-                          onClick={() =>
-                            setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
-                          }
-                          className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
-                        >
-                          <ChevronRight className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
-                          className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
-                        >
-                          <ChevronLast className="h-3.5 w-3.5" />
-                        </button>
+          {/* Right / Bottom Stacked: Live Game Inspector & Direct Jump Buttons */}
+          {isSideBySide ? (
+            <div className="flex min-h-0 min-w-0 flex-col bg-[#1A1917]">
+              {!selectedGame ? (
+                <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[#8E877E]">
+                  {t(lang, 'selectGameToPreview')}
+                </div>
+              ) : (
+                <>
+                  <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
+                    <div>
+                      <div className="text-xs font-semibold text-[#F4EFE6]">
+                        {selectedGame.white}{' '}
+                        {selectedGame.whiteElo ? `(${selectedGame.whiteElo})` : ''} –{' '}
+                        {selectedGame.black}{' '}
+                        {selectedGame.blackElo ? `(${selectedGame.blackElo})` : ''}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#9A938A]">
+                        {selectedGame.eco ? `${selectedGame.eco} · ` : ''}
+                        {selectedGame.opening || selectedGame.event || ''}
+                        {selectedGame.date ? ` · ${selectedGame.date}` : ''}
                       </div>
                     </div>
-                  )}
 
-                  {/* Clickable Game Moves Notation */}
-                  {previewNodes.length > 1 && (
-                    <div className="flex flex-wrap gap-x-1 gap-y-1 rounded-lg border border-[#2C2824] bg-[#161514] p-2.5 font-mono text-[11px] leading-relaxed">
-                      {previewNodes.slice(1).map((node, i) => {
-                        const plyIdx = i + 1;
-                        const isCur = plyIdx === previewPly;
-                        return (
+                    {/* Interactive Preview Board */}
+                    {activePreviewNode && (
+                      <div className="flex flex-col items-center gap-2">
+                        <MiniPreviewBoard
+                          fen={activePreviewNode.fen}
+                          pieceSet={pieceSet}
+                          boardTheme={boardTheme}
+                          size={224}
+                          caption={
+                            previewPly === 0
+                              ? t(lang, 'startingPositionLabel')
+                              : `${activePreviewNode.moveNumber}${
+                                  activePreviewNode.turnBefore === 'w' ? '.' : '...'
+                                }${activePreviewNode.san}`
+                          }
+                        />
+
+                        <div className="flex items-center gap-1">
                           <button
-                            key={node.id}
-                            onClick={() => setPreviewPly(plyIdx)}
-                            className={`rounded px-1 py-0.5 transition ${
-                              isCur
-                                ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'text-[#D8D1C7] hover:bg-[#262320]'
-                            }`}
+                            onClick={() => setPreviewPly(0)}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
                           >
-                            {node.turnBefore === 'w' ? `${node.moveNumber}.` : ''}
-                            {node.san}
+                            <ChevronFirst className="h-3.5 w-3.5" />
                           </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
+                          <button
+                            onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="px-2 font-mono text-[11px] text-[#9A938A]">
+                            {previewPly} / {Math.max(0, previewNodes.length - 1)}
+                          </span>
+                          <button
+                            onClick={() =>
+                              setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
+                            }
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronLast className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                {/* Direct Action Buttons */}
-                <div className="shrink-0 space-y-2 border-t border-[#2C2824] bg-[#161514] p-3">
+                    {/* Clickable Game Moves Notation */}
+                    {previewNodes.length > 1 && (
+                      <div className="flex flex-wrap gap-x-1 gap-y-1 rounded-lg border border-[#2C2824] bg-[#161514] p-2.5 font-mono text-[11px] leading-relaxed">
+                        {previewNodes.slice(1).map((node, i) => {
+                          const plyIdx = i + 1;
+                          const isCur = plyIdx === previewPly;
+                          return (
+                            <button
+                              key={node.id}
+                              onClick={() => setPreviewPly(plyIdx)}
+                              className={`rounded px-1 py-0.5 transition ${
+                                isCur
+                                  ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                                  : 'text-[#D8D1C7] hover:bg-[#262320]'
+                              }`}
+                            >
+                              {node.turnBefore === 'w' ? `${node.moveNumber}.` : ''}
+                              {node.san}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Direct Action Buttons */}
+                  <div className="shrink-0 space-y-2 border-t border-[#2C2824] bg-[#161514] p-3">
+                    <button
+                      onClick={() => {
+                        onLoadGameByIdAtPly(selectedGame.id, previewPly);
+                        onClose();
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
+                    >
+                      <Microscope className="h-3.5 w-3.5" />
+                      <span>{t(lang, 'loadGameToAnalysis')}</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        onSparFromGameByIdAtPly(selectedGame.id, previewPly);
+                        onClose();
+                      }}
+                      className="flex w-full items-center justify-center gap-2 rounded-md border border-[#C99A5B]/55 bg-[#2A231A] py-2 text-xs font-semibold text-[#E8BF84] transition hover:bg-[#352C20]"
+                    >
+                      <Swords className="h-3.5 w-3.5" />
+                      <span>{t(lang, 'sparFromPositionBtn')}</span>
+                    </button>
+                    {onScoutPlayer && (
+                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onScoutPlayer(selectedGame.white);
+                          }}
+                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                          title={`Scout ${selectedGame.white} in Opponent Prep`}
+                        >
+                          <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                          <span className="truncate">
+                            {lang === 'nl' ? 'Scout Wit' : 'Scout White'}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onScoutPlayer(selectedGame.black);
+                          }}
+                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                          title={`Scout ${selectedGame.black} in Opponent Prep`}
+                        >
+                          <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                          <span className="truncate">
+                            {lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : (
+            <div
+              className={`flex min-h-0 min-w-0 flex-col bg-[#1A1917] ${
+                stackedPreviewCollapsed ? 'shrink-0' : 'max-h-[165px] overflow-hidden'
+              }`}
+            >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262320] bg-[#161514] px-3 py-1">
+                <span className="min-w-0 truncate text-[11px] font-semibold text-[#F4EFE6]">
+                  {selectedGame
+                    ? `${selectedGame.white}${
+                        selectedGame.whiteElo ? ` (${selectedGame.whiteElo})` : ''
+                      } – ${selectedGame.black}${
+                        selectedGame.blackElo ? ` (${selectedGame.blackElo})` : ''
+                      }`
+                    : t(lang, 'selectGameToPreview')}
+                </span>
+                {selectedGame && (
                   <button
-                    onClick={() => {
-                      onLoadGameByIdAtPly(selectedGame.id, previewPly);
-                      onClose();
-                    }}
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
+                    type="button"
+                    onClick={() => setStackedPreviewCollapsed((v) => !v)}
+                    aria-expanded={!stackedPreviewCollapsed}
+                    title={
+                      stackedPreviewCollapsed
+                        ? lang === 'nl'
+                          ? 'Toon partijvoorvertoning'
+                          : 'Show game preview'
+                        : lang === 'nl'
+                          ? 'Verberg partijvoorvertoning'
+                          : 'Hide game preview'
+                    }
+                    className="flex shrink-0 items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-1.5 py-0.5 text-[10.5px] text-[#CFC8BC] hover:border-[#C99A5B]"
                   >
-                    <Microscope className="h-3.5 w-3.5" />
-                    <span>{t(lang, 'loadGameToAnalysis')}</span>
+                    {stackedPreviewCollapsed ? (
+                      <ChevronUp className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    )}
                   </button>
-                  <button
-                    onClick={() => {
-                      onSparFromGameByIdAtPly(selectedGame.id, previewPly);
-                      onClose();
-                    }}
-                    className="flex w-full items-center justify-center gap-2 rounded-md border border-[#C99A5B]/55 bg-[#2A231A] py-2 text-xs font-semibold text-[#E8BF84] transition hover:bg-[#352C20]"
+                )}
+              </div>
+
+              {selectedGame && !stackedPreviewCollapsed && (
+                <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+                  <div
+                    className={`flex gap-3 ${
+                      panelWidth >= 460 ? 'flex-row items-start' : 'flex-col'
+                    }`}
                   >
-                    <Swords className="h-3.5 w-3.5" />
-                    <span>{t(lang, 'sparFromPositionBtn')}</span>
-                  </button>
-                  {onScoutPlayer && (
-                    <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onScoutPlayer(selectedGame.white);
-                        }}
-                        className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
-                        title={`Scout ${selectedGame.white} in Opponent Prep`}
-                      >
-                        <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
-                        <span className="truncate">
-                          {lang === 'nl' ? 'Scout Wit' : 'Scout White'}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onScoutPlayer(selectedGame.black);
-                        }}
-                        className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
-                        title={`Scout ${selectedGame.black} in Opponent Prep`}
-                      >
-                        <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
-                        <span className="truncate">
-                          {lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}
-                        </span>
-                      </button>
+                    {activePreviewNode && (
+                      <div className="shrink-0">
+                        <MiniPreviewBoard
+                          fen={activePreviewNode.fen}
+                          pieceSet={pieceSet}
+                          boardTheme={boardTheme}
+                          size={96}
+                          caption={
+                            previewPly === 0
+                              ? t(lang, 'startingPositionLabel')
+                              : `${activePreviewNode.moveNumber}${
+                                  activePreviewNode.turnBefore === 'w' ? '.' : '...'
+                                }${activePreviewNode.san}`
+                          }
+                        />
+                      </div>
+                    )}
+
+                    <div className="flex min-w-0 flex-1 flex-col gap-2">
+                      <div className="truncate text-[11px] text-[#9A938A]">
+                        {selectedGame.eco ? `${selectedGame.eco} · ` : ''}
+                        {selectedGame.opening || selectedGame.event || '—'}
+                        {selectedGame.date ? ` · ${selectedGame.date}` : ''}
+                      </div>
+
+                      {activePreviewNode && (
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            onClick={() => setPreviewPly(0)}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronFirst className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="px-1.5 font-mono text-[10.5px] text-[#9A938A]">
+                            {previewPly} / {Math.max(0, previewNodes.length - 1)}
+                          </span>
+                          <button
+                            onClick={() =>
+                              setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
+                            }
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
+                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                          >
+                            <ChevronLast className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          onClick={() => {
+                            onLoadGameByIdAtPly(selectedGame.id, previewPly);
+                            onClose();
+                          }}
+                          className="flex items-center justify-center gap-1.5 rounded-md bg-[#C99A5B] px-2.5 py-1.5 text-[11px] font-semibold text-[#161514] transition hover:bg-[#D7AA6B]"
+                        >
+                          <Microscope className="h-3.5 w-3.5 shrink-0" />
+                          <span>{t(lang, 'loadGameToAnalysis')}</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            onSparFromGameByIdAtPly(selectedGame.id, previewPly);
+                            onClose();
+                          }}
+                          className="flex items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/55 bg-[#2A231A] px-2.5 py-1.5 text-[11px] font-semibold text-[#E8BF84] transition hover:bg-[#352C20]"
+                        >
+                          <Swords className="h-3.5 w-3.5 shrink-0" />
+                          <span>{t(lang, 'sparFromPositionBtn')}</span>
+                        </button>
+                        {onScoutPlayer && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onScoutPlayer(selectedGame.white);
+                              }}
+                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                              title={`Scout ${selectedGame.white} in Opponent Prep`}
+                            >
+                              <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                              <span>{lang === 'nl' ? 'Scout Wit' : 'Scout White'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onScoutPlayer(selectedGame.black);
+                              }}
+                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                              title={`Scout ${selectedGame.black} in Opponent Prep`}
+                            >
+                              <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                              <span>{lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </>
-            )}
-          </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
   );

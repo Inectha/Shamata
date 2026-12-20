@@ -46,3 +46,19 @@ Dit playbook legt bewezen visuele valkuilen, materiaaleisen en CSS-contracten in
 
 ## 8. Native Windows Chrome (`titleBarOverlay`) Synchronisatie
 - **Ontwerpregel:** Bij wisselen tussen de 8 thema's of het inschakelen van `data-custom-accent` moet `win:setTitleBarOverlay` naadloos aansluiten op de header-kleur en het symboolcontrast van Windows 11 caption-buttons bewaren.
+
+## 9. Inline `style={{ color }}` Semantics & Light-Theme Contrast Parity (`MoveTreePanel.tsx`, `EvalGraphPanel.tsx`, `WelcomeModal.tsx`)
+- **Defectklasse:** Componenten die donkere semantische hex-kleuren via inline `style={{ color: def.color }}` (zoals NAG-glyphs `+−` `#ECE7DF`, `⩱` `#BEB6A9`, `!!` `#5EC2B7`, `∞` `#C99A5B`, `!` `#78A989`) of ongemapte Tailwind-utilities (`text-[#8F877D]/85`, `bg-[#1C1915]`, `bg-[#22201D]`, `bg-[#292219]`, `text-[#B8B0A4]`) zetten, omzeilen `src/lightTheme.css` en zakken in Light-thema's onder `3.0:1` (zelfs tot `1.05:1` wit-op-perkament of donker-op-donker in `WelcomeModal`).
+- **Ontwerpregel:**
+  1. Geef inline-gekleurde semantische glyphs altijd een stabiel data-attribuut + klasse (zoals `className="nag-glyph"` + `data-nag-code={code}`) en definieer kleurblind-veilige Light-overrides (`>= 4.5:1`) in `src/lightTheme.css`.
+  2. Elke nieuwe `bg-[#...]`, `text-[#...]`, `hover:bg-[#...]`, `hover:border-[#...]` of `/opacity` utility in een modal of dataviz moet exact worden opgenomen in `src/lightTheme.css` én in de tone-overrides (`cool`, `forest`, `burgundy`, `oled`, `sage`) van `src/index.css`.
+  3. Verifieer alle 8 thema's (`dark`..`light_sage`) + `data-custom-accent="true"` én open modals (`WelcomeModal`) via `09-visual-themes-and-contrast.spec.ts` en `read_file` PNG-inspectie op `1280×720`.
+
+## 10. R1.2 Crown Brand Seal Decision (Universal Dark Espresso Emblem + Adaptive Vector Topbar Crown)
+- **Evaluatie (5 contexten):**
+  1. **Windows Desktop / Taakbalk / `.pgn`-bestand (`resources/icon.ico`):** Eén OS-binair pictogram; donker espresso (`#1E1A15`) + antiek goud (`#C99A5B`) behoudt `16.1:1` randcontrast op zowel lichte Windows 11-taakbalken als donkere thema's en witte Explorer-achtergronden, waar een licht perkament-icoon bij `16×16`/`32×32` zou vervagen.
+  2. **`StudioTopBar` 20×20 Badge:** Maakt al gebruik van Lucide vector `<Crown>` met dynamische CSS-remapping (`#8A5D1F` op `#EEE8E1` in Warm Parchment, `#235D96` in Cool Porcelain, `#2B6242` in Botanical Sage, plus `data-custom-accent`).
+  3. **`WelcomeModal` Hero (`64×64`):** Donker espresso zegel (`shamata-logo.png`) omlijst met `border-[#C99A5B]/55` levert `~12.6:1` silhouetcontrast op Warm Parchment (`#EAE5DD`) en verankert de merkstandaard (`comms-memory.json`).
+  4. **A4 PDF Briefhoofd (`pdfExport.ts`):** Op `#FFFDF9` printpapier behoudt donker espresso + goud `~16.2:1` contrast (ook in zwart-witprint), terwijl een `#FAF7F1` variant op wit papier zou zakken naar `1.04:1`.
+  5. **GitHub `README.md`:** Eén asset werkt zonder dual-raster onderhoudsschuld op zowel GitHub Light als GitHub Dark.
+- **Besluit (`REJECT` aparte raster Warm Parchment PNG):** Behoud `public/shamata-logo.png` / `resources/icon.png` / `resources/icon.ico` als het universele donkere merkzegel en gebruik de vector `<Crown>` in `StudioTopBar` voor automatische 8-thema- en custom-accent-adaptatie.

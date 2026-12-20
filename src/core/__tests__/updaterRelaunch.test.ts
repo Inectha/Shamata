@@ -1,4 +1,24 @@
+import { EventEmitter } from 'events';
 import { describe, expect, it, vi } from 'vitest';
+
+const { mockHttpsGet } = vi.hoisted(() => ({
+  mockHttpsGet: vi.fn(),
+}));
+
+vi.mock('https', async () => {
+  const actual = await vi.importActual<typeof import('https')>('https');
+  const wrappedGet = (...args: Parameters<typeof actual.get>) => {
+    if (mockHttpsGet.getMockImplementation()) {
+      return mockHttpsGet(...args);
+    }
+    return actual.get(...args);
+  };
+  return {
+    ...actual,
+    default: { ...actual, get: wrappedGet },
+    get: wrappedGet,
+  };
+});
 
 vi.mock('electron', () => ({
   app: {
@@ -8,10 +28,13 @@ vi.mock('electron', () => ({
 }));
 
 import {
+  GITHUB_OWNER,
+  GITHUB_REPO,
   buildNsisUpdateScript,
   buildPortableUpdateScript,
   buildWin32DetachedLaunchCommand,
   buildWin32RelaunchCommand,
+  checkForUpdates,
 } from '../../../electron/updater';
 import {
   createWindowRevealCoordinator,
@@ -119,6 +142,33 @@ function createFakeTimers() {
 }
 
 describe('Win32 updater relaunch & window visibility recovery', () => {
+  describe('GitHub repository coordinates & offline fallback', () => {
+    it('targets Inectha/Shamata-GUI and falls back deterministically offline in checkForUpdates()', async () => {
+      expect(GITHUB_OWNER).toBe('Inectha');
+      expect(GITHUB_REPO).toBe('Shamata-GUI');
+
+      const requestedUrls: string[] = [];
+      mockHttpsGet.mockImplementationOnce((url: string | URL) => {
+        requestedUrls.push(String(url));
+        const req = new EventEmitter() as EventEmitter & { destroy: (err?: Error) => void };
+        req.destroy = () => {};
+        queueMicrotask(() => {
+          req.emit('error', new Error('Simulated offline network failure'));
+        });
+        return req;
+      });
+
+      const res = await checkForUpdates();
+      expect(requestedUrls).toEqual([
+        'https://api.github.com/repos/Inectha/Shamata-GUI/releases/latest',
+      ]);
+      expect(res.updateAvailable).toBe(false);
+      expect(res.htmlUrl).toBe('https://github.com/Inectha/Shamata-GUI/releases');
+      expect(res.error).toContain('Simulated offline network failure');
+      mockHttpsGet.mockReset();
+    });
+  });
+
   describe('buildWin32RelaunchCommand & buildWin32DetachedLaunchCommand', () => {
     it('emits Start-Process with -WindowStyle Normal and escapes single quotes', () => {
       expect(buildWin32RelaunchCommand('C:\\Path\\Shamata.exe')).toBe(
@@ -162,6 +212,9 @@ describe('Win32 updater relaunch & window visibility recovery', () => {
       expect(script).toContain('System.Windows.Forms');
       expect(script).toContain('exit 0');
       expect(script).toContain("O''Brien");
+      expect(script).toContain('Updating Shamata... Please wait, Shamata will restart automatically.');
+      expect(script).toContain("Set-ProgressText 'Installing new version...'");
+      expect(script).not.toMatch(/bijgewerkt|geduld|installeren|bijwerken/i);
       expect(script).toContain(
         "Start-Process -FilePath 'C:\\Users\\O''Brien\\AppData\\Local\\Programs\\Shamata\\Shamata.exe' -WorkingDirectory $dst -WindowStyle Normal"
       );
@@ -182,6 +235,9 @@ describe('Win32 updater relaunch & window visibility recovery', () => {
       expect(script).toContain('System.Windows.Forms');
       expect(script).toContain('exit 0');
       expect(script).toContain('robocopy');
+      expect(script).toContain('Updating Shamata... Please wait, Shamata will restart automatically.');
+      expect(script).toContain("Set-ProgressText 'Updating files...'");
+      expect(script).not.toMatch(/bijgewerkt|geduld|installeren|bijwerken/i);
       expect(script).toContain(
         "Start-Process -FilePath 'C:\\Portable\\O''Brien\\Shamata.exe' -WorkingDirectory $dst -WindowStyle Normal"
       );

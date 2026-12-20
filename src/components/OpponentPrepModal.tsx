@@ -3,6 +3,7 @@ import {
   Copy,
   Database,
   FileDown,
+  FileText,
   Loader2,
   Microscope,
   Network,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
+import { buildOpponentScoutingMarkdown } from '../core/markdownExport';
 import { buildOpponentScoutingPdfHtml } from '../core/pdfExport';
 import type {
   LanguageId,
@@ -56,6 +58,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
   const [profile, setProfile] = useState<OpponentProfileResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [copiedDossier, setCopiedDossier] = useState(false);
+  const [savingMd, setSavingMd] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
 
   // Load top/matching players from database index
@@ -101,23 +104,85 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
     }
   }, [selectedColor, currentFen]);
 
-  const handleExportDossier = () => {
+  const getSafeDossierSlug = (playerName: string) =>
+    (playerName || 'opponent')
+      .trim()
+      .replace(/[<>:"/\\|?*]+/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/[. ]+$/, '') || 'opponent';
+
+  const handleExportDossier = async () => {
     if (!profile) return;
-    const lines = [
-      `# Opponent Scouting Dossier: ${profile.playerName}`,
-      `- Games: ${profile.totalGames} (White: ${profile.asWhiteGames} · Black: ${profile.asBlackGames})`,
-      `- Record: +${profile.wins} =${profile.draws} -${profile.losses} (${profile.winPct}% Win / ${profile.drawPct}% Draw / ${profile.lossPct}% Loss)`,
-      `- Avg Rating: ${profile.avgPlayerElo ?? '—'} vs Opp ${profile.avgOpponentElo ?? '—'}`,
-      '',
-      '## Opening Repertoire Breakdown',
-      ...profile.ecoStats.map(
-        (e) =>
-          `- [${e.color === 'w' ? 'White' : 'Black'}] ${e.eco} ${e.opening}: ${e.games}g (+${e.wins}=${e.draws}-${e.losses}, ${e.scorePct}%)${e.isVulnerability ? ' [TARGET / WEAK SCORE]' : ''}`
-      ),
-    ];
-    navigator.clipboard.writeText(lines.join('\n')).catch(() => {});
-    setCopiedDossier(true);
-    setTimeout(() => setCopiedDossier(false), 1800);
+    const markdown = buildOpponentScoutingMarkdown(profile, currentFen, lang, {
+      userProfile,
+      colorFilter: selectedColor,
+    });
+    try {
+      if (!navigator.clipboard?.writeText) {
+        throw new Error(isNl ? 'Klembord niet beschikbaar' : 'Clipboard unavailable');
+      }
+      await navigator.clipboard.writeText(markdown);
+      setCopiedDossier(true);
+      setTimeout(() => setCopiedDossier(false), 1800);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      onNotifyToast?.(
+        isNl
+          ? `Kopiëren naar klembord mislukt: ${detail}`
+          : `Failed to copy dossier to clipboard: ${detail}`,
+        'error'
+      );
+    }
+  };
+
+  const handleSaveMarkdownDossier = async () => {
+    if (!profile) return;
+    setSavingMd(true);
+    try {
+      const markdownContent = buildOpponentScoutingMarkdown(profile, currentFen, lang, {
+        userProfile,
+        colorFilter: selectedColor,
+      });
+      const defaultName = `scouting-${getSafeDossierSlug(profile.playerName)}.md`;
+      if (window.shamata?.saveMarkdownFile) {
+        const saved = await window.shamata.saveMarkdownFile({
+          defaultName,
+          markdownContent,
+        });
+        if (saved) {
+          onNotifyToast?.(
+            isNl
+              ? 'Tegenstander Scouting Dossier opgeslagen als .MD.'
+              : 'Opponent Scouting Dossier saved as .MD.',
+            'success'
+          );
+        }
+      } else {
+        const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = defaultName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        onNotifyToast?.(
+          isNl
+            ? 'Tegenstander Scouting Dossier gedownload als .MD.'
+            : 'Opponent Scouting Dossier downloaded as .MD.',
+          'success'
+        );
+      }
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      onNotifyToast?.(
+        isNl ? `Markdown-export mislukt: ${detail}` : `Markdown export failed: ${detail}`,
+        'error'
+      );
+    } finally {
+      setSavingMd(false);
+    }
   };
 
   const handleExportPdfDossier = async () => {
@@ -127,14 +192,10 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
       const htmlContent = buildOpponentScoutingPdfHtml(profile, currentFen, lang, {
         userProfile,
       });
-      const safePlayer = (profile.playerName || 'opponent')
-        .trim()
-        .replace(/[<>:"/\\|?*]+/g, '_')
-        .replace(/\s+/g, '_')
-        .replace(/[. ]+$/, '');
       const res = await window.shamata.exportPdf({
-        defaultName: `scouting-${safePlayer || 'opponent'}.pdf`,
+        defaultName: `scouting-${getSafeDossierSlug(profile.playerName)}.pdf`,
         htmlContent,
+        lang,
       });
       if (res.saved) {
         onNotifyToast?.(
@@ -181,12 +242,12 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {profile && profile.totalGames > 0 && (
               <>
                 <button
-                  onClick={handleExportDossier}
-                  className="flex items-center gap-1.5 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+                  onClick={() => void handleExportDossier()}
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
                 >
                   <Copy className="h-3.5 w-3.5 text-[#C99A5B]" />
                   <span>
@@ -199,11 +260,23 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
                         : 'Copy Dossier'}
                   </span>
                 </button>
+                <button
+                  onClick={() => void handleSaveMarkdownDossier()}
+                  disabled={savingMd}
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                >
+                  {savingMd ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                  ) : (
+                    <FileText className="h-3.5 w-3.5 text-[#C99A5B]" />
+                  )}
+                  <span>{isNl ? 'Opslaan als .MD' : 'Save .MD'}</span>
+                </button>
                 {window.shamata?.exportPdf && (
                   <button
                     onClick={() => void handleExportPdfDossier()}
                     disabled={exportingPdf}
-                    className="flex items-center gap-1.5 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                    className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
                   >
                     {exportingPdf ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />

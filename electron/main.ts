@@ -6,11 +6,13 @@ import {
   getE2eHarnessConfig,
   getE2eWindowDisplayMode,
   isE2eHarnessActive,
+  shouldSkipWelcomeModalInE2e,
 } from './e2eHarness';
 import {
   PersistentDatabaseEngine,
   type DatabaseBackendQueryRequest,
 } from './databaseEngine';
+import { BroadcastPgnFileWatcher } from './broadcastWatcher';
 import {
   cancelHubDownload,
   downloadAndInstallBook,
@@ -49,6 +51,7 @@ let uciManager: UciMultiEngineManager | null = null;
 let dbEngine: PersistentDatabaseEngine | null = null;
 let bookManager: PolyglotBookManager | null = null;
 let lichessBotService: LichessBotService | null = null;
+let broadcastWatcher: BroadcastPgnFileWatcher | null = null;
 let forceQuitConfirmed = false;
 function getSafeDocumentsDir(): string {
   try {
@@ -368,6 +371,13 @@ function getOrCreateDbEngine(): PersistentDatabaseEngine {
   return dbEngine;
 }
 
+function getOrCreateBroadcastWatcher(): BroadcastPgnFileWatcher {
+  if (!broadcastWatcher) {
+    broadcastWatcher = new BroadcastPgnFileWatcher();
+  }
+  return broadcastWatcher;
+}
+
 function getOrCreateBookManager(): PolyglotBookManager {
   if (!bookManager) {
     const dbDir = path.join(os.homedir(), '.shamata-databases');
@@ -405,6 +415,10 @@ function getOrCreateLichessBotService(): LichessBotService {
 }
 
 function registerIpcHandlers(): void {
+  ipcMain.on('e2e:shouldSkipWelcomeModal', (evt) => {
+    evt.returnValue = shouldSkipWelcomeModalInE2e();
+  });
+
   ipcMain.handle('uci:discover', (_evt, customDir?: string): DiscoveredEngine[] => {
     const dirs = customDir ? [customDir, ...DEFAULT_ENGINE_DIRS] : DEFAULT_ENGINE_DIRS;
     const seenPaths = new Set<string>();
@@ -573,6 +587,7 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('uci:cancelHorizon', () => {
     getOrCreateManager().cancelHorizonEvaluation();
+    return { ok: true };
   });
 
   ipcMain.handle(
@@ -693,18 +708,21 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle(
     'files:exportPdf',
-    async (_evt, payload: { defaultName: string; htmlContent: string }) => {
+    async (_evt, payload: { defaultName: string; htmlContent: string; lang?: 'en' | 'nl' }) => {
       if (!mainWindow) return { saved: false, error: 'Window unavailable.' };
       let pdfWin: BrowserWindow | null = null;
       let tmpHtmlPath = '';
       try {
+        const rawHtml = String(payload.htmlContent || '');
+        const lang: 'en' | 'nl' =
+          payload.lang ?? (/<html[^>]*\blang=["']nl["']/i.test(rawHtml) ? 'nl' : 'en');
         const rawName = (payload.defaultName || 'shamata-dossier.pdf')
           .replace(/[<>:"/\\|?*]+/g, '_')
           .replace(/\s+/g, '_')
           .replace(/[. ]+$/, '');
         const safeName = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
         const res = await saveDialogWithHarness('files:exportPdf', mainWindow, {
-          title: 'Export Grandmaster PDF Dossier',
+          title: lang === 'nl' ? 'Exporteer Grandmaster PDF Dossier' : 'Export Grandmaster PDF Dossier',
           defaultPath: path.join(getSafeDocumentsDir(), safeName),
           filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
         });
@@ -713,8 +731,12 @@ function registerIpcHandlers(): void {
         }
 
         const appVersion = app.getVersion();
-        const logoUri = getShamataLogoDataUri();
-        const hydratedHtml = String(payload.htmlContent || '')
+        const fallbackLogoSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="8" fill="#1E1A15" stroke="#C99A5B" stroke-width="1.8"/><path d="M11 30L8.5 16L16 21L22 12L28 21L35.5 16L33 30H11ZM11 32.5H33V35H11V32.5Z" fill="#C99A5B"/></svg>';
+        const logoUri =
+          getShamataLogoDataUri() ||
+          `data:image/svg+xml;utf8,${encodeURIComponent(fallbackLogoSvg)}`;
+        const hydratedHtml = rawHtml
           .split('__SHAMATA_LOGO_DATA_URI__')
           .join(logoUri)
           .split('__SHAMATA_APP_VERSION__')
@@ -736,17 +758,18 @@ function registerIpcHandlers(): void {
           },
         });
         await pdfWin.loadFile(tmpHtmlPath);
+        const pageLabel = lang === 'nl' ? 'Pagina' : 'Page';
         const pdfBuffer = await pdfWin.webContents.printToPDF({
           printBackground: true,
           pageSize: 'A4',
           displayHeaderFooter: true,
           headerTemplate: '<div></div>',
-          footerTemplate: `<div style="width:100%;font-family:'Segoe UI',Arial,sans-serif;font-size:8.5px;color:#7A7065;padding:0 36px;display:flex;justify-content:space-between;"><span>Shamata Chess Studio v${appVersion}</span><span>Page <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
+          footerTemplate: `<div style="width:100%;font-family:'Inter','Segoe UI',Arial,sans-serif;font-size:8.5px;color:#746A5E;padding:0 13mm;display:flex;justify-content:space-between;align-items:center;"><span>Shamata Chess Studio v${appVersion}</span><span>${pageLabel} <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
           margins: {
-            top: 0.42,
-            bottom: 0.56,
-            left: 0.42,
-            right: 0.42,
+            top: 0.51,
+            bottom: 0.63,
+            left: 0.51,
+            right: 0.51,
           },
         });
         fs.writeFileSync(res.filePath, pdfBuffer);
@@ -767,6 +790,32 @@ function registerIpcHandlers(): void {
             // ignore cleanup errors
           }
         }
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'files:saveMarkdown',
+    async (_evt, payload: { defaultName: string; markdownContent: string }): Promise<boolean> => {
+      if (!mainWindow) return false;
+      try {
+        const rawName = (payload.defaultName || 'shamata-dossier.md')
+          .replace(/[<>:"/\\|?*]+/g, '_')
+          .replace(/\s+/g, '_')
+          .replace(/[. ]+$/, '');
+        const safeName = rawName.toLowerCase().endsWith('.md') ? rawName : `${rawName}.md`;
+        const res = await saveDialogWithHarness('files:saveMarkdown', mainWindow, {
+          title: 'Save Markdown Dossier',
+          defaultPath: path.join(getSafeDocumentsDir(), safeName),
+          filters: [{ name: 'Markdown Document', extensions: ['md'] }],
+        });
+        if (res.canceled || !res.filePath) {
+          return false;
+        }
+        fs.writeFileSync(res.filePath, String(payload.markdownContent ?? ''), 'utf-8');
+        return true;
+      } catch {
+        return false;
       }
     }
   );
@@ -956,6 +1005,167 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('db:getGamePgn', (_evt, gameId: string) => {
     return getOrCreateDbEngine().getGamePgn(gameId);
+  });
+
+  ipcMain.handle(
+    'db:addGamePgn',
+    async (_evt, payload: { pgn: string; sourceName?: string }) => {
+      try {
+        const eng = getOrCreateDbEngine();
+        const res = await eng.addGamePgn(
+          String(payload?.pgn ?? ''),
+          payload?.sourceName || 'Broadcast Captures'
+        );
+        return {
+          ...res,
+          sources: eng.listSources(),
+          totalAll: eng.getTotalGamesCount(),
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
+    'broadcast:fetchPgnUrl',
+    async (_evt, payload: { url: string; etag?: string; lastModified?: string }) => {
+      try {
+        const parsedUrl = new URL(String(payload?.url ?? '').trim());
+        if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+          return { ok: false, error: 'Only http:// or https:// URLs are allowed.' };
+        }
+
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 10000);
+        try {
+          const headers: Record<string, string> = {
+            Accept: 'application/x-chess-pgn, text/plain, */*',
+          };
+          if (payload?.etag) headers['If-None-Match'] = payload.etag;
+          if (payload?.lastModified) headers['If-Modified-Since'] = payload.lastModified;
+
+          const response = await fetch(parsedUrl.toString(), {
+            method: 'GET',
+            headers,
+            signal: controller.signal,
+          });
+
+          if (response.status === 304) {
+            return {
+              ok: true,
+              notModified: true,
+              status: 304,
+              etag: response.headers.get('etag') ?? payload?.etag,
+              lastModified: response.headers.get('last-modified') ?? payload?.lastModified,
+            };
+          }
+
+          if (!response.ok) {
+            return {
+              ok: false,
+              status: response.status,
+              error: `HTTP ${response.status}`,
+            };
+          }
+
+          const MAX_BYTES = 25 * 1024 * 1024;
+          const contentLengthHeader = Number(response.headers.get('content-length') ?? 0);
+          if (Number.isFinite(contentLengthHeader) && contentLengthHeader > MAX_BYTES) {
+            return {
+              ok: false,
+              status: response.status,
+              error: 'Remote PGN exceeds 25 MB limit.',
+            };
+          }
+
+          let pgnText = '';
+          if (response.body) {
+            const reader = response.body.getReader();
+            const chunks: Uint8Array[] = [];
+            let totalBytes = 0;
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              if (value) {
+                totalBytes += value.byteLength;
+                if (totalBytes > MAX_BYTES) {
+                  await reader.cancel().catch(() => undefined);
+                  return {
+                    ok: false,
+                    status: response.status,
+                    error: 'Remote PGN exceeds 25 MB limit.',
+                  };
+                }
+                chunks.push(value);
+              }
+            }
+            pgnText = Buffer.concat(chunks, totalBytes).toString('utf-8').replace(/^\uFEFF/, '');
+          } else {
+            const raw = await response.text();
+            if (Buffer.byteLength(raw, 'utf-8') > MAX_BYTES) {
+              return {
+                ok: false,
+                status: response.status,
+                error: 'Remote PGN exceeds 25 MB limit.',
+              };
+            }
+            pgnText = raw.replace(/^\uFEFF/, '');
+          }
+
+          return {
+            ok: true,
+            notModified: false,
+            status: response.status,
+            pgnText,
+            etag: response.headers.get('etag') ?? undefined,
+            lastModified: response.headers.get('last-modified') ?? undefined,
+          };
+        } finally {
+          clearTimeout(timer);
+        }
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
+  ipcMain.handle('broadcast:selectPgnWatchFile', async () => {
+    if (!mainWindow) return null;
+    try {
+      const res = await openDialogWithHarness('broadcast:selectPgnWatchFile', mainWindow, {
+        title: 'Select Live PGN File (e.g. DGT LiveChess games.pgn)',
+        properties: ['openFile'],
+        filters: [
+          { name: 'PGN Chess Files', extensions: ['pgn', 'txt'] },
+          { name: 'All files', extensions: ['*'] },
+        ],
+      });
+      if (res.canceled || res.filePaths.length === 0) return null;
+      return res.filePaths[0];
+    } catch {
+      return null;
+    }
+  });
+
+  ipcMain.handle('broadcast:startFileWatch', async (_evt, filePath: string) => {
+    const watcher = getOrCreateBroadcastWatcher();
+    return watcher.start(String(filePath ?? ''), (payload) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('broadcast:watchedPgnUpdate', payload);
+      }
+    });
+  });
+
+  ipcMain.handle('broadcast:stopFileWatch', () => {
+    broadcastWatcher?.stop();
+    return { ok: true };
   });
 
   ipcMain.handle(
@@ -1421,7 +1631,10 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('updater:openReleasePage', async (_evt, url: string) => {
-    if (typeof url === 'string' && url.startsWith('https://github.com/Inectha/Shamata')) {
+    if (
+      typeof url === 'string' &&
+      /^https:\/\/github\.com\/Inectha\/Shamata(?:-GUI)?(?:\/|$)/.test(url)
+    ) {
       await shell.openExternal(url);
       return true;
     }
@@ -1575,11 +1788,13 @@ if (!gotSingleInstanceLock) {
 
 app.on('before-quit', () => {
   void lichessBotService?.disconnect();
+  broadcastWatcher?.stop();
   uciManager?.disposeAll();
   dbEngine?.cancelImport();
 });
 
 app.on('window-all-closed', () => {
+  broadcastWatcher?.stop();
   uciManager?.disposeAll();
   dbEngine?.cancelImport();
   if (process.platform !== 'darwin') {

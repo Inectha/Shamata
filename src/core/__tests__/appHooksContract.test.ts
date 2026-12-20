@@ -1,0 +1,62 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  STORAGE_KEYS,
+  formatTodayPgnDate,
+  sanitizePgnFilenamePart,
+} from '../storageKeys';
+import { useEngineOrchestrator } from '../../hooks/useEngineOrchestrator';
+import { usePgnFileLifecycle } from '../../hooks/usePgnFileLifecycle';
+import { useRepertoireWorkflow } from '../../hooks/useRepertoireWorkflow';
+
+describe('App domain hooks & storageKeys contract (R1.3)', () => {
+  it('preserves all exact localStorage STORAGE_KEYS values', () => {
+    expect(STORAGE_KEYS).toEqual({
+      LANG: 'shamata.lang.v1',
+      UI_THEME: 'shamata.uiTheme.v1',
+      PIECE_SET: 'shamata.pieceSet.v1',
+      BOARD_THEME: 'shamata.boardTheme.v1',
+      SOUND_ENABLED: 'shamata.sound.v1',
+      ENGINES: 'shamata.engines.v1',
+      REPERTOIRE: 'shamata.repertoire.v1',
+      SAVED_GAMES: 'shamata.savedGames.v1',
+      CUSTOM_LAYOUT: 'shamata.customLayout.v1',
+      HORIZON_CONFIG: 'shamata.horizonConfig.v1',
+      CLOUD_ENGINES: 'shamata.cloudEngines.v1',
+      REPERTOIRE_SRS: 'shamata.repertoireSrs.v1',
+      LAST_SESSION: 'shamata.lastSession.v1',
+      CUSTOM_THEME: 'shamata.customTheme.v1',
+      USER_PROFILE: 'shamata.userProfile.v1',
+      RATING_LEDGER: 'shamata.ratingLedger.v1',
+    });
+  });
+
+  it('formats PGN dates as YYYY.MM.DD and sanitizes Windows filenames safely', () => {
+    expect(formatTodayPgnDate()).toMatch(/^\d{4}\.\d{2}\.\d{2}$/);
+    expect(sanitizePgnFilenamePart('Kasparov, G. / <2026>?', 'white')).toBe('Kasparov,_G.____2026');
+    expect(sanitizePgnFilenamePart('   ', 'fallback')).toBe('fallback');
+    expect(sanitizePgnFilenamePart('Carlsen.. ', 'black')).toBe('Carlsen');
+  });
+
+  it('exports the three refactored domain hooks as functions', () => {
+    expect(typeof useEngineOrchestrator).toBe('function');
+    expect(typeof useRepertoireWorkflow).toBe('function');
+    expect(typeof usePgnFileLifecycle).toBe('function');
+  });
+
+  it('encapsulates internal horizon/task refs inside useEngineOrchestrator and delegates cleanly from App.tsx', () => {
+    const appPath = path.resolve(process.cwd(), 'src/App.tsx');
+    const appSource = fs.readFileSync(appPath, 'utf8');
+
+    expect(appSource).toContain('useEngineOrchestrator(');
+    expect(appSource).toContain('useRepertoireWorkflow(');
+    expect(appSource).toContain('usePgnFileLifecycle(');
+    expect(appSource).toContain('stopTasksForModeTransition(targetMode)');
+    expect(appSource).toContain('handleDrillBoardMove(from, to, promotion)');
+
+    expect(appSource).not.toContain('horizonRunIdRef');
+    expect(appSource).not.toContain('horizonCancelRef');
+    expect(appSource).not.toContain('wasAnalyzingBeforeTaskRef');
+  });
+});

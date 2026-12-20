@@ -1,173 +1,114 @@
 import {
+  AlertTriangle,
+  BookOpen,
   ChevronLeft,
   ChevronRight,
+  Compass,
+  Database,
+  FolderOpen,
+  Globe,
+  HardDrive,
   Loader2,
   Pause,
   Play,
   Radio,
   RefreshCw,
   Search,
+  Square,
   X,
 } from 'lucide-react';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  fetchActiveBroadcasts,
-  fetchBroadcastRoundGames,
+  extractBroadcastGameSnapshot,
   filterAndSortBroadcastGames,
   filterBroadcastTournaments,
   getTournamentStatus,
-  searchBroadcasts,
-  type BroadcastBoardGame,
+  type BroadcastAlert,
   type BroadcastGameResultFilter,
   type BroadcastGameSortBy,
   type BroadcastTournamentStatus,
   type BroadcastTournamentSummary,
 } from '../core/liveBroadcasts';
-import type { LanguageId } from '../types/chess';
+import type { UseLiveBroadcastResult } from '../hooks/useLiveBroadcast';
+import type { BroadcastSourceKind, LanguageId } from '../types/chess';
 
-interface LiveBroadcastsModalProps {
+export interface LiveBroadcastsModalProps {
   lang: LanguageId;
-  onLoadPgn: (pgn: string, title?: string) => void;
+  liveBroadcast: UseLiveBroadcastResult;
   onClose: () => void;
 }
 
 export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
   lang,
-  onLoadPgn,
+  liveBroadcast,
   onClose,
 }) => {
   const isNl = lang === 'nl';
-  const [tournaments, setTournaments] = useState<BroadcastTournamentSummary[]>([]);
-  const [remoteTours, setRemoteTours] = useState<BroadcastTournamentSummary[] | null>(null);
-  const [searchingRemote, setSearchingRemote] = useState(false);
 
-  const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
-  const [selectedRoundId, setSelectedRoundId] = useState<string | null>(null);
-  const [games, setGames] = useState<BroadcastBoardGame[]>([]);
-  const [loadingList, setLoadingList] = useState(false);
-  const [loadingGames, setLoadingGames] = useState(false);
-  const [followLive, setFollowLive] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    sourceKind,
+    setSourceKind,
+    tournaments,
+    remoteTours,
+    loadingList,
+    searchingRemote,
+    selectedTourId,
+    selectedRoundId,
+    tourQuery,
+    tourStatus,
+    handleLoadTournaments,
+    handleRemoteSearch,
+    handleSelectTournament,
+    setSelectedRoundId,
+    setTourQuery,
+    setTourStatus,
+    clearRemoteSearch,
+    customPgnUrl,
+    customUrlMeta,
+    connectCustomUrl,
+    watchedFilePath,
+    selectAndWatchDgtFile,
+    startWatchingDgtFile,
+    stopWatchingDgtFile,
+    games,
+    activeGameId,
+    followLive,
+    setFollowLive,
+    streamMode,
+    lastUpdatedAt,
+    loadingGames,
+    error,
+    alerts,
+    refreshActiveRound,
+    selectBroadcastGame,
+    sendGameToRepertoire,
+    sendGameToHorizon,
+    saveGameToDatabase,
+  } = liveBroadcast;
 
-  // Left column filters
-  const [tourQuery, setTourQuery] = useState('');
-  const [tourStatus, setTourStatus] = useState<'all' | BroadcastTournamentStatus>('all');
-
-  // Right column game filters & sort
+  // Modal-local filter/input UI state (non-destructive on close)
   const [gameQuery, setGameQuery] = useState('');
   const [gameResultFilter, setGameResultFilter] = useState<BroadcastGameResultFilter>('all');
   const [gameSortBy, setGameSortBy] = useState<BroadcastGameSortBy>('default');
+  const [alertsOnly, setAlertsOnly] = useState(false);
 
-  const selectedTourIdRef = useRef<string | null>(null);
-  selectedTourIdRef.current = selectedTourId;
-
-  const roundRequestIdRef = useRef(0);
-  const roundAbortRef = useRef<AbortController | null>(null);
-  const searchAbortRef = useRef<AbortController | null>(null);
+  const [urlInput, setUrlInput] = useState(customPgnUrl);
+  const [dgtPathInput, setDgtPathInput] = useState(watchedFilePath ?? '');
 
   useEffect(() => {
-    return () => {
-      roundAbortRef.current?.abort();
-      searchAbortRef.current?.abort();
-    };
-  }, []);
+    if (customPgnUrl) setUrlInput(customPgnUrl);
+  }, [customPgnUrl]);
 
-  const loadTournaments = useCallback(async () => {
-    setLoadingList(true);
-    setError(null);
-    const res = await fetchActiveBroadcasts({ count: 100 });
-    setLoadingList(false);
-    if (!res.ok) {
-      setError(res.error ?? (isNl ? 'Kon toernooien niet laden.' : 'Could not load tournaments.'));
-      return;
+  useEffect(() => {
+    if (watchedFilePath) setDgtPathInput(watchedFilePath);
+  }, [watchedFilePath]);
+
+  // Trigger initial Lichess catalog load if empty on first open
+  useEffect(() => {
+    if (sourceKind === 'lichess' && tournaments.length === 0 && !loadingList) {
+      void handleLoadTournaments();
     }
-    setTournaments(res.tournaments);
-    if (res.tournaments.length > 0) {
-      const currentId = selectedTourIdRef.current;
-      const hasCurrent = currentId ? res.tournaments.some((t) => t.id === currentId) : false;
-      if (!hasCurrent) {
-        const firstTour = res.tournaments[0];
-        setSelectedTourId((prev) =>
-          prev && res.tournaments.some((t) => t.id === prev) ? prev : firstTour.id
-        );
-        const ongoing = firstTour.rounds.find((r) => r.ongoing) ?? firstTour.rounds[0];
-        setSelectedRoundId(ongoing?.id ?? null);
-      }
-    }
-  }, [isNl]);
-
-  const loadRound = useCallback(
-    async (roundId: string) => {
-      const reqId = ++roundRequestIdRef.current;
-      roundAbortRef.current?.abort();
-      const controller = new AbortController();
-      roundAbortRef.current = controller;
-
-      setLoadingGames(true);
-      setError(null);
-      const res = await fetchBroadcastRoundGames(roundId, { signal: controller.signal });
-      if (reqId !== roundRequestIdRef.current || controller.signal.aborted) {
-        return;
-      }
-      setLoadingGames(false);
-      if (!res.ok) {
-        setError(res.error ?? (isNl ? 'Kon ronde-PGN niet laden.' : 'Could not load round PGN.'));
-        return;
-      }
-      setGames(res.games);
-    },
-    [isNl]
-  );
-
-  useEffect(() => {
-    void loadTournaments();
-  }, [loadTournaments]);
-
-  useEffect(() => {
-    if (!selectedRoundId) return;
-    void loadRound(selectedRoundId);
-  }, [selectedRoundId, loadRound]);
-
-  // Auto-refresh active round every 10s when Follow Live is enabled
-  useEffect(() => {
-    if (!followLive || !selectedRoundId) return;
-    const timer = window.setInterval(() => {
-      void loadRound(selectedRoundId);
-    }, 10000);
-    return () => window.clearInterval(timer);
-  }, [followLive, selectedRoundId, loadRound]);
-
-  const handleRemoteSearch = useCallback(
-    async (e?: React.FormEvent) => {
-      e?.preventDefault();
-      const trimmed = tourQuery.trim();
-      if (!trimmed) {
-        setRemoteTours(null);
-        return;
-      }
-      searchAbortRef.current?.abort();
-      const controller = new AbortController();
-      searchAbortRef.current = controller;
-      setSearchingRemote(true);
-      setError(null);
-      const res = await searchBroadcasts({ query: trimmed, signal: controller.signal });
-      if (controller.signal.aborted) return;
-      setSearchingRemote(false);
-      if (!res.ok) {
-        setError(res.error ?? (isNl ? 'Zoeken mislukt.' : 'Broadcast search failed.'));
-        return;
-      }
-      setRemoteTours(res.tournaments);
-      if (res.tournaments.length > 0 && !res.tournaments.some((t) => t.id === selectedTourIdRef.current)) {
-        const first = res.tournaments[0];
-        setSelectedTourId(first.id);
-        const ongoing = first.rounds.find((r) => r.ongoing) ?? first.rounds[0];
-        setSelectedRoundId(ongoing?.id ?? null);
-        if (!ongoing) setGames([]);
-      }
-    },
-    [isNl, tourQuery]
-  );
+  }, [sourceKind, tournaments.length, loadingList, handleLoadTournaments]);
 
   const catalogPool = useMemo(() => {
     if (remoteTours === null) return tournaments;
@@ -204,24 +145,55 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
     return activeTour.rounds.findIndex((r) => r.id === selectedRoundId);
   }, [activeTour, selectedRoundId]);
 
-  const filteredGames = useMemo(
-    () =>
-      filterAndSortBroadcastGames(games, {
-        query: gameQuery,
-        resultFilter: gameResultFilter,
-        sortBy: gameSortBy,
-      }),
-    [games, gameQuery, gameResultFilter, gameSortBy]
-  );
+  const alertsByGameId = useMemo(() => {
+    const map = new Map<string, BroadcastAlert[]>();
+    for (const alert of alerts) {
+      const existing = map.get(alert.gameId);
+      if (existing) existing.push(alert);
+      else map.set(alert.gameId, [alert]);
+    }
+    return map;
+  }, [alerts]);
 
-  const handleSelectTournament = (tour: BroadcastTournamentSummary) => {
-    setSelectedTourId(tour.id);
-    const nextRound = tour.rounds.find((x) => x.ongoing) ?? tour.rounds[0];
-    setSelectedRoundId(nextRound?.id ?? null);
-    if (!nextRound) {
-      roundRequestIdRef.current += 1;
-      roundAbortRef.current?.abort();
-      setGames([]);
+  const filteredGames = useMemo(() => {
+    const base = filterAndSortBroadcastGames(games, {
+      query: gameQuery,
+      resultFilter: gameResultFilter,
+      sortBy: gameSortBy,
+    });
+    if (!alertsOnly) return base;
+    return base.filter((g) => alertsByGameId.has(g.id));
+  }, [alertsByGameId, alertsOnly, gameQuery, gameResultFilter, gameSortBy, games]);
+
+  const hasCriticalAlert = alerts.some((a) => a.severity === 'critical');
+
+  const sourceTabs: Array<{ id: BroadcastSourceKind; label: string; icon: React.ReactNode }> = [
+    {
+      id: 'lichess',
+      label: 'Lichess Broadcasts',
+      icon: <Radio className="h-3 w-3" />,
+    },
+    {
+      id: 'custom-url',
+      label: isNl ? 'Aangepaste PGN-URL' : 'Custom PGN URL',
+      icon: <Globe className="h-3 w-3" />,
+    },
+    {
+      id: 'dgt-file',
+      label: 'DGT LiveChess (games.pgn)',
+      icon: <HardDrive className="h-3 w-3" />,
+    },
+  ];
+
+  const handleConnectUrlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await connectCustomUrl(urlInput);
+  };
+
+  const handleStartDgtPathSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (dgtPathInput.trim()) {
+      await startWatchingDgtFile(dgtPathInput.trim());
     }
   };
 
@@ -234,7 +206,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
         role="dialog"
         aria-label={isNl ? 'Live Toernooien (Broadcasts)' : 'Live Tournaments (Broadcasts)'}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[84vh] w-full max-w-[980px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+        className="flex h-[84vh] w-full max-w-[1020px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
       >
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-4 py-3">
@@ -248,16 +220,23 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               </h2>
               <p className="truncate text-[11px] text-[#8E877E]">
                 {isNl
-                  ? 'Volg Lichess Broadcasts live en analyseer direct met Shamata-NNUE'
-                  : 'Follow Lichess Broadcasts live and analyze directly with Shamata-NNUE'}
+                  ? 'Volg Lichess, Live PGN-URLs of DGT LiveChess en analyseer direct met Shamata-NNUE'
+                  : 'Follow Lichess, Custom PGN URLs, or DGT LiveChess and analyze with Shamata-NNUE'}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {lastUpdatedAt && (
+              <span className="hidden font-mono text-[10px] text-[#8E877E] sm:inline">
+                {streamMode !== 'idle' ? `${streamMode.toUpperCase()} · ` : ''}
+                {new Date(lastUpdatedAt).toLocaleTimeString()}
+              </span>
+            )}
             <button
               type="button"
               onClick={() => setFollowLive((v) => !v)}
+              aria-pressed={followLive}
               className={`flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition ${
                 followLive
                   ? 'border-[#5F9E75] bg-[#1D2D22] text-[#9EE2B2]'
@@ -277,10 +256,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (selectedRoundId) void loadRound(selectedRoundId);
-                else void loadTournaments();
-              }}
+              onClick={() => void refreshActiveRound()}
               aria-label={isNl ? 'Vernieuwen' : 'Refresh'}
               className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
             >
@@ -299,145 +275,295 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
           </div>
         </div>
 
+        {/* Source Mode Switcher Tabs */}
+        <div
+          role="tablist"
+          aria-label={isNl ? 'Broadcast-bron' : 'Broadcast Source'}
+          className="flex shrink-0 items-center gap-1.5 border-b border-[#2E2B28] bg-[#181715] px-4 py-1.5"
+        >
+          {sourceTabs.map((tab) => {
+            const active = sourceKind === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSourceKind(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition ${
+                  active
+                    ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
+                    : 'border-transparent bg-transparent text-[#9A938A] hover:bg-[#24211E] hover:text-[#ECE7DF]'
+                }`}
+              >
+                {tab.icon}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {/* Body */}
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[290px_1fr]">
-          {/* Left: Tournament discovery, filters & list */}
-          <div className="flex min-h-0 min-w-0 flex-col border-r border-[#2E2B28] bg-[#161514]">
-            <div className="shrink-0 space-y-1.5 border-b border-[#2E2B28] p-2">
-              <form onSubmit={handleRemoteSearch} className="flex items-center gap-1">
-                <div className="relative min-w-0 flex-1">
-                  <input
-                    type="text"
-                    data-testid="broadcast-tour-search"
-                    value={tourQuery}
-                    onChange={(e) => {
-                      const next = e.target.value;
-                      setTourQuery(next);
-                      if (!next.trim() && remoteTours !== null) {
-                        setRemoteTours(null);
+          {/* Left Column: Depends on sourceKind */}
+          {sourceKind === 'lichess' && (
+            <div className="flex min-h-0 min-w-0 flex-col border-r border-[#2E2B28] bg-[#161514]">
+              <div className="shrink-0 space-y-1.5 border-b border-[#2E2B28] p-2">
+                <form onSubmit={handleRemoteSearch} className="flex items-center gap-1">
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      type="text"
+                      data-testid="broadcast-tour-search"
+                      value={tourQuery}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setTourQuery(next);
+                        if (!next.trim() && remoteTours !== null) {
+                          clearRemoteSearch();
+                        }
+                      }}
+                      placeholder={
+                        isNl
+                          ? 'Zoek toernooi (Enter = Lichess)...'
+                          : 'Search tournament (Enter = Lichess)...'
                       }
-                    }}
-                    placeholder={
-                      isNl ? 'Zoek toernooi (Enter = Lichess)...' : 'Search tournament (Enter = Lichess)...'
+                      className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    data-testid="broadcast-tour-remote-search"
+                    disabled={searchingRemote || !tourQuery.trim()}
+                    title={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
+                    aria-label={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
+                    className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border border-[#2E2B28] bg-[#1E1D1B] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F4EFE6] disabled:opacity-45"
+                  >
+                    {searchingRemote ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                    ) : (
+                      <Search className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </form>
+
+                <div className="flex items-center justify-between gap-1.5">
+                  <select
+                    data-testid="broadcast-tour-status"
+                    value={tourStatus}
+                    onChange={(e) =>
+                      setTourStatus(e.target.value as 'all' | BroadcastTournamentStatus)
                     }
-                    className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
-                  />
+                    aria-label={isNl ? 'Toernooistatus filter' : 'Tournament status filter'}
+                    className="min-w-0 flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  >
+                    <option value="all">{isNl ? 'Alle statussen' : 'All statuses'}</option>
+                    <option value="live">{isNl ? 'Nu live' : 'Live now'}</option>
+                    <option value="upcoming">{isNl ? 'Aankomend' : 'Upcoming'}</option>
+                    <option value="finished">{isNl ? 'Afgelopen' : 'Finished'}</option>
+                  </select>
+                  <span className="shrink-0 font-mono text-[10px] text-[#8E877E]">
+                    {filteredTournaments.length}
+                  </span>
                 </div>
+
+                {remoteTours !== null && (
+                  <div className="flex items-center justify-between rounded-[4px] border border-[#2E2B28] bg-[#1B1A18] px-2 py-1 text-[10px] text-[#B5AEA4]">
+                    <span className="truncate">
+                      {isNl
+                        ? `Lichess zoekresultaten (${remoteTours.length})`
+                        : `Lichess search results (${remoteTours.length})`}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearRemoteSearch}
+                      className="shrink-0 font-medium text-[#C99A5B] hover:text-[#F4EFE6]"
+                    >
+                      {isNl ? 'Wis' : 'Clear'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* IMPORTANT: Keep this div.overflow-y-auto as the FIRST .overflow-y-auto inside [role="dialog"] for E2E parity */}
+              <div className="min-h-0 min-w-0 flex-1 space-y-1 overflow-y-auto p-2">
+                {loadingList && tournaments.length === 0 ? (
+                  <div className="flex items-center gap-2 p-3 text-xs text-[#8E877E]">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                    <span>{isNl ? 'Toernooien laden...' : 'Loading tournaments...'}</span>
+                  </div>
+                ) : filteredTournaments.length === 0 ? (
+                  <div className="p-3 text-xs text-[#8E877E]">
+                    {isNl
+                      ? 'Geen toernooien gevonden voor deze filter.'
+                      : 'No tournaments match this filter.'}
+                  </div>
+                ) : (
+                  filteredTournaments.map((tour) => {
+                    const active = tour.id === selectedTourId;
+                    const status = getTournamentStatus(tour);
+                    return (
+                      <button
+                        type="button"
+                        key={tour.id}
+                        onClick={() => handleSelectTournament(tour)}
+                        className={`w-full rounded-[4px] border px-2.5 py-2 text-left transition ${
+                          active
+                            ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
+                            : 'border-transparent bg-transparent text-[#B5AEA4] hover:bg-[#24211E] hover:text-[#ECE7DF]'
+                        }`}
+                      >
+                        <div className="flex min-w-0 items-center justify-between gap-2">
+                          <span className="truncate text-xs font-semibold">{tour.name}</span>
+                          {status === 'live' && (
+                            <span className="shrink-0 rounded bg-[#1D2D22] px-1.5 py-0.5 text-[9px] font-bold text-[#7BD39A]">
+                              LIVE
+                            </span>
+                          )}
+                          {status === 'upcoming' && (
+                            <span className="shrink-0 rounded bg-[#262018] px-1.5 py-0.5 text-[9px] font-semibold text-[#C99A5B]">
+                              {isNl ? 'BINNENKORT' : 'UPCOMING'}
+                            </span>
+                          )}
+                          {status === 'finished' && (
+                            <span className="shrink-0 rounded bg-[#211E1B] px-1.5 py-0.5 text-[9px] font-medium text-[#8E877E]">
+                              {isNl ? 'KLAAR' : 'DONE'}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-[#7D766D]">
+                          {tour.rounds.length} {isNl ? 'rondes' : 'rounds'}
+                        </div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
+
+          {sourceKind === 'custom-url' && (
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-[#2E2B28] bg-[#161514] p-3">
+              <div>
+                <h3 className="text-xs font-semibold text-[#F4EFE6]">
+                  {isNl ? 'Live PGN-URL Verbinden' : 'Connect Live PGN URL'}
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#8E877E]">
+                  {isNl
+                    ? 'Voer een directe http(s) URL naar een live round.pgn of games.pgn in. Shamata pollt elke 10s met ETag/hash-deduplicatie.'
+                    : 'Enter a direct http(s) URL to a live round.pgn or games.pgn feed. Shamata polls every 10s with ETag & hash deduplication.'}
+                </p>
+              </div>
+
+              <form onSubmit={handleConnectUrlSubmit} className="space-y-2">
+                <input
+                  type="url"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  placeholder="https://example.org/broadcast/round-1.pgn"
+                  aria-label={isNl ? 'Live PGN-URL' : 'Live PGN URL'}
+                  className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                />
                 <button
                   type="submit"
-                  data-testid="broadcast-tour-remote-search"
-                  disabled={searchingRemote || !tourQuery.trim()}
-                  title={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
-                  aria-label={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
-                  className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border border-[#2E2B28] bg-[#1E1D1B] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F4EFE6] disabled:opacity-45"
+                  disabled={!urlInput.trim() || loadingGames}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-[#262018] px-3 py-1.5 text-[11px] font-semibold text-[#ECE7DF] transition hover:bg-[#29231B] disabled:opacity-45"
                 >
-                  {searchingRemote ? (
+                  {loadingGames ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
                   ) : (
-                    <Search className="h-3.5 w-3.5" />
+                    <Globe className="h-3.5 w-3.5 text-[#C99A5B]" />
                   )}
+                  <span>{isNl ? 'Verbinden & Volgen' : 'Connect & Poll'}</span>
                 </button>
               </form>
 
-              <div className="flex items-center justify-between gap-1.5">
-                <select
-                  data-testid="broadcast-tour-status"
-                  value={tourStatus}
-                  onChange={(e) =>
-                    setTourStatus(e.target.value as 'all' | BroadcastTournamentStatus)
-                  }
-                  aria-label={isNl ? 'Toernooistatus filter' : 'Tournament status filter'}
-                  className="min-w-0 flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-                >
-                  <option value="all">{isNl ? 'Alle statussen' : 'All statuses'}</option>
-                  <option value="live">{isNl ? 'Nu live' : 'Live now'}</option>
-                  <option value="upcoming">{isNl ? 'Aankomend' : 'Upcoming'}</option>
-                  <option value="finished">{isNl ? 'Afgelopen' : 'Finished'}</option>
-                </select>
-                <span className="shrink-0 font-mono text-[10px] text-[#8E877E]">
-                  {filteredTournaments.length}
-                </span>
+              {customPgnUrl && (
+                <div className="space-y-1 rounded-[4px] border border-[#2E2B28] bg-[#1B1A18] p-2.5 text-[10.5px]">
+                  <div className="font-semibold text-[#7BD39A]">
+                    {isNl ? 'Actieve feed' : 'Active feed'}
+                  </div>
+                  <div className="break-all font-mono text-[10px] text-[#B5AEA4]">
+                    {customPgnUrl}
+                  </div>
+                  {customUrlMeta.etag && (
+                    <div className="font-mono text-[9.5px] text-[#8E877E]">
+                      ETag: {customUrlMeta.etag}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {sourceKind === 'dgt-file' && (
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-[#2E2B28] bg-[#161514] p-3">
+              <div>
+                <h3 className="text-xs font-semibold text-[#F4EFE6]">
+                  {isNl ? 'DGT LiveChess (games.pgn)' : 'DGT LiveChess (games.pgn)'}
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-[#8E877E]">
+                  {isNl
+                    ? 'Selecteer een lokaal games.pgn-bestand van DGT LiveChess of een toernooi-exportmap voor directe live synchronisatie.'
+                    : 'Select a local games.pgn file exported by DGT LiveChess or tournament software for instant real-time board sync.'}
+                </p>
               </div>
 
-              {remoteTours !== null && (
-                <div className="flex items-center justify-between rounded-[4px] border border-[#2E2B28] bg-[#1B1A18] px-2 py-1 text-[10px] text-[#B5AEA4]">
-                  <span className="truncate">
-                    {isNl
-                      ? `Lichess zoekresultaten (${remoteTours.length})`
-                      : `Lichess search results (${remoteTours.length})`}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRemoteTours(null);
-                      setTourQuery('');
-                    }}
-                    className="shrink-0 font-medium text-[#C99A5B] hover:text-[#F4EFE6]"
-                  >
-                    {isNl ? 'Wis' : 'Clear'}
-                  </button>
-                </div>
-              )}
-            </div>
+              <button
+                type="button"
+                onClick={() => void selectAndWatchDgtFile()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-[#262018] px-3 py-1.5 text-[11px] font-semibold text-[#ECE7DF] transition hover:bg-[#29231B]"
+              >
+                <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <span>{isNl ? 'Kies games.pgn...' : 'Select games.pgn...'}</span>
+              </button>
 
-            <div className="min-h-0 min-w-0 flex-1 space-y-1 overflow-y-auto p-2">
-              {loadingList && tournaments.length === 0 ? (
-                <div className="flex items-center gap-2 p-3 text-xs text-[#8E877E]">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
-                  <span>{isNl ? 'Toernooien laden...' : 'Loading tournaments...'}</span>
-                </div>
-              ) : filteredTournaments.length === 0 ? (
-                <div className="p-3 text-xs text-[#8E877E]">
-                  {isNl
-                    ? 'Geen toernooien gevonden voor deze filter.'
-                    : 'No tournaments match this filter.'}
-                </div>
-              ) : (
-                filteredTournaments.map((tour) => {
-                  const active = tour.id === selectedTourId;
-                  const status = getTournamentStatus(tour);
-                  return (
+              <form onSubmit={handleStartDgtPathSubmit} className="space-y-1.5">
+                <input
+                  type="text"
+                  value={dgtPathInput}
+                  onChange={(e) => setDgtPathInput(e.target.value)}
+                  placeholder="C:\LiveChess\games.pgn"
+                  aria-label={isNl ? 'Pad naar games.pgn' : 'Path to games.pgn'}
+                  className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 font-mono text-[10.5px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="submit"
+                    disabled={!dgtPathInput.trim()}
+                    className="flex flex-1 items-center justify-center gap-1 rounded-[4px] border border-[#5F9E75] bg-[#1D2D22] px-2.5 py-1 text-[11px] font-medium text-[#9EE2B2] transition hover:brightness-110 disabled:opacity-45"
+                  >
+                    <Play className="h-3 w-3" />
+                    <span>{isNl ? 'Bewaak bestand' : 'Watch File'}</span>
+                  </button>
+                  {watchedFilePath && (
                     <button
                       type="button"
-                      key={tour.id}
-                      onClick={() => handleSelectTournament(tour)}
-                      className={`w-full rounded-[4px] border px-2.5 py-2 text-left transition ${
-                        active
-                          ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
-                          : 'border-transparent bg-transparent text-[#B5AEA4] hover:bg-[#24211E] hover:text-[#ECE7DF]'
-                      }`}
+                      onClick={() => void stopWatchingDgtFile()}
+                      className="flex items-center justify-center gap-1 rounded-[4px] border border-[#743832] bg-[#2E1A19] px-2.5 py-1 text-[11px] font-medium text-[#F4B0AA] transition hover:brightness-110"
                     >
-                      <div className="flex min-w-0 items-center justify-between gap-2">
-                        <span className="truncate text-xs font-semibold">{tour.name}</span>
-                        {status === 'live' && (
-                          <span className="shrink-0 rounded bg-[#1D2D22] px-1.5 py-0.5 text-[9px] font-bold text-[#7BD39A]">
-                            LIVE
-                          </span>
-                        )}
-                        {status === 'upcoming' && (
-                          <span className="shrink-0 rounded bg-[#262018] px-1.5 py-0.5 text-[9px] font-semibold text-[#C99A5B]">
-                            {isNl ? 'BINNENKORT' : 'UPCOMING'}
-                          </span>
-                        )}
-                        {status === 'finished' && (
-                          <span className="shrink-0 rounded bg-[#211E1B] px-1.5 py-0.5 text-[9px] font-medium text-[#8E877E]">
-                            {isNl ? 'KLAAR' : 'DONE'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-[#7D766D]">
-                        {tour.rounds.length} {isNl ? 'rondes' : 'rounds'}
-                      </div>
+                      <Square className="h-3 w-3" />
+                      <span>{isNl ? 'Stop' : 'Stop'}</span>
                     </button>
-                  );
-                })
+                  )}
+                </div>
+              </form>
+
+              {watchedFilePath && (
+                <div className="space-y-1 rounded-[4px] border border-[#5F9E75] bg-[#1D2D22] p-2.5 text-[10.5px]">
+                  <div className="font-semibold text-[#7BD39A]">
+                    {isNl ? 'Actieve bestandsbewaking' : 'Watching local file'}
+                  </div>
+                  <div className="break-all font-mono text-[10px] text-[#9EE2B2]">
+                    {watchedFilePath}
+                  </div>
+                </div>
               )}
             </div>
-          </div>
+          )}
 
           {/* Right: Rounds & Boards */}
           <div className="flex min-h-0 min-w-0 flex-col">
-            {activeTour && activeTour.rounds.length > 0 && (
+            {sourceKind === 'lichess' && activeTour && activeTour.rounds.length > 0 && (
               <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#161514] px-3 py-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <button
@@ -498,7 +624,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               </div>
             )}
 
-            {/* Games Filter & Sort Bar */}
+            {/* Games Filter, Alert Chip & Sort Bar */}
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#2E2B28] bg-[#181715] px-3 py-2">
               <input
                 type="text"
@@ -508,7 +634,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 placeholder={
                   isNl ? 'Filter speler, opening, ECO...' : 'Filter player, opening, ECO...'
                 }
-                className="min-w-[150px] flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                className="min-w-[140px] flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
               />
               <select
                 data-testid="broadcast-game-result"
@@ -534,10 +660,68 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 <option value="elo-desc">{isNl ? 'Hoogste gem. Elo' : 'Highest Avg Elo'}</option>
                 <option value="ongoing-first">{isNl ? 'Bezig eerst' : 'Ongoing first'}</option>
               </select>
+              <button
+                type="button"
+                onClick={() => setAlertsOnly((v) => !v)}
+                aria-pressed={alertsOnly}
+                aria-label={
+                  isNl
+                    ? `Filter partijen met meldingen (${alerts.length})`
+                    : `Filter games with alerts (${alerts.length})`
+                }
+                className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-semibold transition ${
+                  alertsOnly
+                    ? hasCriticalAlert
+                      ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
+                      : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
+                    : alerts.length > 0
+                      ? 'border-[#8C6B34] bg-[#262018] text-[#E8BF84] hover:bg-[#2B2316]'
+                      : 'border-[#2E2B28] bg-[#141312] text-[#8E877E]'
+                }`}
+              >
+                <AlertTriangle className="h-3 w-3" />
+                <span>{isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}</span>
+              </button>
               <span className="shrink-0 font-mono text-[10px] text-[#8E877E]">
                 {filteredGames.length}/{games.length}
               </span>
             </div>
+
+            {/* Alert Summary Jump Bar */}
+            {alerts.length > 0 && (
+              <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#2E2B28] bg-[#161514] px-3 py-1.5">
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[#9A938A]">
+                  {isNl ? 'Direct springen:' : 'Jump to alert:'}
+                </span>
+                {alerts.slice(0, 6).map((alert) => {
+                  const targetGame = games.find((g) => g.id === alert.gameId);
+                  const isCritical = alert.severity === 'critical';
+                  return (
+                    <button
+                      type="button"
+                      key={alert.id}
+                      onClick={() => {
+                        if (targetGame) {
+                          selectBroadcastGame(targetGame);
+                          onClose();
+                        }
+                      }}
+                      title={alert.detail}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[10px] font-medium transition hover:brightness-110 ${
+                        isCritical
+                          ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
+                          : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
+                      }`}
+                    >
+                      <AlertTriangle className="h-2.5 w-2.5" />
+                      <span>
+                        {alert.white.split(',')[0]}: {alert.headline}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3">
               {error && (
@@ -553,9 +737,17 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 </div>
               ) : games.length === 0 ? (
                 <div className="p-4 text-xs text-[#8E877E]">
-                  {isNl
-                    ? 'Geen partijen beschikbaar in deze ronde.'
-                    : 'No games available in this round yet.'}
+                  {sourceKind === 'custom-url'
+                    ? isNl
+                      ? 'Voer links een geldige live PGN-URL in en klik op Verbinden.'
+                      : 'Enter a valid live PGN URL on the left and click Connect & Poll.'
+                    : sourceKind === 'dgt-file'
+                      ? isNl
+                        ? 'Selecteer links een DGT LiveChess games.pgn-bestand.'
+                        : 'Select a DGT LiveChess games.pgn file on the left.'
+                      : isNl
+                        ? 'Geen partijen beschikbaar in deze ronde.'
+                        : 'No games available in this round yet.'}
                 </div>
               ) : filteredGames.length === 0 ? (
                 <div className="p-4 text-xs text-[#8E877E]">
@@ -570,35 +762,123 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                       g.eco && g.opening && g.opening !== g.eco
                         ? `${g.eco} · ${g.opening}`
                         : (g.opening ?? g.eco ?? '');
+                    const snap = extractBroadcastGameSnapshot(g);
+                    const gameAlerts = alertsByGameId.get(g.id) ?? [];
+                    const topAlert = gameAlerts[0];
+                    const isSelected = g.id === activeGameId;
+
                     return (
-                      <button
-                        type="button"
+                      <div
                         key={g.id}
-                        onClick={() => {
-                          onLoadPgn(g.pgn, `${g.white} – ${g.black}`);
-                          onClose();
-                        }}
-                        className="flex min-w-0 flex-col gap-1 overflow-hidden rounded-[4px] border border-[#2E2B28] bg-[#161514] p-3 text-left transition hover:border-[#C99A5B]"
+                        className={`flex min-w-0 flex-col overflow-hidden rounded-[4px] border bg-[#161514] transition ${
+                          isSelected
+                            ? 'border-[#C99A5B] bg-[#29231B]'
+                            : 'border-[#2E2B28] hover:border-[#8A6A3E]'
+                        }`}
                       >
-                        <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-semibold text-[#F4EFE6]">{g.white}</span>
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#9A938A]">
-                            {g.whiteElo ?? ''}
+                        {/* Primary card button MUST remain the first <button> inside div.sm:grid-cols-2 card wrapper for E2E compatibility */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            selectBroadcastGame(g);
+                            onClose();
+                          }}
+                          className="flex min-w-0 w-full flex-col gap-1 overflow-hidden p-3 text-left transition hover:bg-[#1E1D1B] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C99A5B]"
+                        >
+                          <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+                            <span className="truncate font-semibold text-[#F4EFE6]">{g.white}</span>
+                            <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
+                              {snap.whiteClock && (
+                                <span className="text-[#E8BF84]">{snap.whiteClock}</span>
+                              )}
+                              <span className="text-[#9A938A]">{g.whiteElo ?? ''}</span>
+                            </div>
+                          </div>
+                          <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+                            <span className="truncate font-semibold text-[#D5CEC3]">{g.black}</span>
+                            <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
+                              {snap.blackClock && (
+                                <span className="text-[#E8BF84]">{snap.blackClock}</span>
+                              )}
+                              <span className="text-[#9A938A]">{g.blackElo ?? ''}</span>
+                            </div>
+                          </div>
+                          <div className="mt-1 flex min-w-0 items-center justify-between gap-2 text-[10.5px]">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              {topAlert && (
+                                <span
+                                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[9px] font-semibold ${
+                                    topAlert.severity === 'critical'
+                                      ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
+                                      : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
+                                  }`}
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                  {topAlert.kind === 'eval-swing' ? 'Eval' : 'Clk'}
+                                </span>
+                              )}
+                              <span className="truncate text-[#7D766D]">{openingLabel}</span>
+                            </div>
+                            <span className="shrink-0 font-mono font-semibold text-[#C99A5B]">
+                              {g.result}
+                            </span>
+                          </div>
+                        </button>
+
+                        {/* Sibling footer row for 1-click cross-pillar actions */}
+                        <div className="flex min-w-0 items-center justify-between gap-1.5 border-t border-[#2E2B28] bg-[#181715] px-2.5 py-1.5">
+                          <span className="truncate font-mono text-[9.5px] text-[#8E877E]">
+                            {Math.ceil(snap.plyCount / 2)} {isNl ? 'zetten' : 'moves'}
                           </span>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => sendGameToRepertoire(g)}
+                              aria-label={
+                                isNl
+                                  ? `Opslaan in Repertoire: ${g.white} – ${g.black}`
+                                  : `Save to Repertoire: ${g.white} – ${g.black}`
+                              }
+                              title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#5F9E75] hover:bg-[#24211E] hover:text-[#7BD39A]"
+                            >
+                              <BookOpen className="h-2.5 w-2.5" />
+                              <span>{isNl ? 'Repertoire' : 'Repertoire'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sendGameToHorizon(g, true);
+                                onClose();
+                              }}
+                              aria-label={
+                                isNl
+                                  ? `Verken in Horizon Minimax: ${g.white} – ${g.black}`
+                                  : `Explore in Horizon Minimax: ${g.white} – ${g.black}`
+                              }
+                              title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#8A6A3E] hover:bg-[#24211E] hover:text-[#C99A5B]"
+                            >
+                              <Compass className="h-2.5 w-2.5" />
+                              <span>Horizon</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void saveGameToDatabase(g)}
+                              aria-label={
+                                isNl
+                                  ? `Opslaan in Database: ${g.white} – ${g.black}`
+                                  : `Save to Database: ${g.white} – ${g.black}`
+                              }
+                              title={isNl ? 'Opslaan in Database' : 'Save to Database'}
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#C99A5B] hover:bg-[#24211E] hover:text-[#ECE7DF]"
+                            >
+                              <Database className="h-2.5 w-2.5" />
+                              <span>DB</span>
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
-                          <span className="truncate font-semibold text-[#D5CEC3]">{g.black}</span>
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#9A938A]">
-                            {g.blackElo ?? ''}
-                          </span>
-                        </div>
-                        <div className="mt-1 flex min-w-0 items-center justify-between gap-2 text-[10.5px]">
-                          <span className="truncate text-[#7D766D]">{openingLabel}</span>
-                          <span className="shrink-0 font-mono font-semibold text-[#C99A5B]">
-                            {g.result}
-                          </span>
-                        </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>

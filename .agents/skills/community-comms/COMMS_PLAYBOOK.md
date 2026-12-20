@@ -6,3 +6,4 @@
 4. **Geen ongeverifieerde claims:** Vermeld alleen geverifieerde features, testcijfers en URL's.
 5. **Feedback-loop:** Vertaal elke community-reactie direct naar concrete tickets in `ROADMAP.md` / `pm-memory.json`.
 6. **Voertaal (Engels-first):** Alle publieke community-posts (Reddit, Lichess, GitHub Releases/Discussions) en GitHub-documenten (`README.md`, `CHANGELOG.md`, issues) zijn in het **Engels**.
+7. **Unified Brand & Dual-Page Waarheidscheck:** Houd altijd zowel `Inectha/Shamata-GUI` als `Inectha/Shamata-NNUE` synchroon qua engineversie (`Shamata NNUE 0.2.0`), actief netwerk (`gen11_c768.nnue`), screenshots (`docs/screenshots/*.png` daadwerkelijk aanwezig) en merkveilige GUI-opsomming (geen derde-partij merknamen). Controleer na elke tag dat GitHub Release-pagina's daadwerkelijk gecureerde highlights bevatten i.p.v. alleen een kale `Full Changelog`-compare link.

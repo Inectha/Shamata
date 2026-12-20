@@ -9,8 +9,8 @@ import * as os from 'os';
 import * as path from 'path';
 
 export const GITHUB_OWNER = 'Inectha';
-export const GITHUB_REPO = 'Shamata';
-const USER_AGENT = 'Shamata-Chess-Studio/1.0 (+https://github.com/Inectha/Shamata)';
+export const GITHUB_REPO = 'Shamata-GUI';
+const USER_AGENT = 'Shamata-Chess-Studio/1.0 (+https://github.com/Inectha/Shamata-GUI)';
 
 export interface UpdateCheckResult {
   currentVersion: string;
@@ -233,7 +233,7 @@ export function buildNsisUpdateScript(opts: {
     `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
     `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] NSIS updater started") -ErrorAction SilentlyContinue`,
     `Set-Content -LiteralPath '${opts.startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
-    ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
+    ...buildUpdaterProgressUiLines('Updating Shamata... Please wait, Shamata will restart automatically.'),
     `$parentPid = ${opts.parentPid}`,
     `for ($i = 0; $i -lt 120; $i++) {`,
     `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
@@ -243,7 +243,7 @@ export function buildNsisUpdateScript(opts: {
     `Start-Sleep -Milliseconds 300`,
     `$installer = '${opts.installerPath.replace(/'/g, "''")}'`,
     `$dst = '${opts.installDir.replace(/'/g, "''")}'`,
-    `Set-ProgressText 'Nieuwe versie installeren...'`,
+    `Set-ProgressText 'Installing new version...'`,
     `Write-Log "Running installer $installer /S /D=$dst"`,
     `$p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$dst") -PassThru`,
     `while (-not $p.HasExited) {`,
@@ -278,7 +278,7 @@ export function buildPortableUpdateScript(opts: {
     `function Write-Log($msg) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $msg) -ErrorAction SilentlyContinue }`,
     `Set-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] Updater started") -ErrorAction SilentlyContinue`,
     `Set-Content -LiteralPath '${opts.startedMarker.replace(/'/g, "''")}' -Value 'started' -ErrorAction SilentlyContinue`,
-    ...buildUpdaterProgressUiLines('Shamata wordt bijgewerkt... Even geduld, Shamata start automatisch opnieuw op.'),
+    ...buildUpdaterProgressUiLines('Updating Shamata... Please wait, Shamata will restart automatically.'),
     `$parentPid = ${opts.parentPid}`,
     `for ($i = 0; $i -lt 120; $i++) {`,
     `  if (-not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { break }`,
@@ -301,7 +301,7 @@ export function buildPortableUpdateScript(opts: {
     `}`,
     `Start-Sleep -Milliseconds 400`,
     `$src = '${opts.sourceRoot.replace(/'/g, "''")}'`,
-    `Set-ProgressText 'Bestanden bijwerken...'`,
+    `Set-ProgressText 'Updating files...'`,
     `Write-Log "Copying from $src to $dst"`,
     `& robocopy $src $dst /E /IS /IT /MT:8 /R:6 /W:1 /NP /NFL /NDL | Out-Null`,
     `$rc = $LASTEXITCODE`,
@@ -595,17 +595,17 @@ export async function downloadAndInstallUpdate(
         fs.unlinkSync(probeFile);
       } catch {
         throw new Error(
-          `Installatiemap is niet beschrijfbaar (${installDir}). Gebruik de Shamata Setup installer (.exe) of verplaats de portable map.`
+          `Installation directory is not writable (${installDir}). Use the Shamata Setup installer (.exe) or move the portable folder.`
         );
       }
     }
 
-    onProgress({ status: 'downloading', percent: 0, message: 'Update downloaden...' });
+    onProgress({ status: 'downloading', percent: 0, message: 'Downloading update...' });
     await downloadFile(downloadUrl, downloadPath, (percent) => {
       onProgress({
         status: 'downloading',
         percent: Math.round(percent * (isNsisInstaller ? 0.9 : 0.8)),
-        message: `Update downloaden (${percent}%)...`,
+        message: `Downloading update (${percent}%)...`,
       });
     });
 
@@ -619,7 +619,7 @@ export async function downloadAndInstallUpdate(
           const expectedSha = parseLatestYmlSha512(ymlText, safeAssetName);
           if (expectedSha && !verifyFileSha512(downloadPath, expectedSha)) {
             throw new Error(
-              `SHA-512 verificatie mislukt voor ${safeAssetName}. De download is mogelijk beschadigd.`
+              `SHA-512 verification failed for ${safeAssetName}. The download may be corrupted.`
             );
           }
         }
@@ -630,7 +630,7 @@ export async function downloadAndInstallUpdate(
       onProgress({
         status: 'installing',
         percent: 95,
-        message: 'Installer starten en Shamata bijwerken...',
+        message: 'Launching installer and updating Shamata...',
       });
       const installDir = path.dirname(process.execPath);
       const targetExe = process.execPath;
@@ -673,7 +673,7 @@ export async function downloadAndInstallUpdate(
       return { ok: true };
     }
 
-    onProgress({ status: 'extracting', percent: 85, message: 'Update-pakket uitpakken...' });
+    onProgress({ status: 'extracting', percent: 85, message: 'Extracting update package...' });
     const escapedZip = downloadPath.replace(/'/g, "''");
     const escapedExtract = extractDir.replace(/'/g, "''");
     await execPowerShell(
@@ -686,7 +686,7 @@ export async function downloadAndInstallUpdate(
       throw new Error(`Could not find ${exeName} in the downloaded archive.`);
     }
 
-    onProgress({ status: 'installing', percent: 95, message: 'Update toepassen en herstarten...' });
+    onProgress({ status: 'installing', percent: 95, message: 'Applying update and restarting...' });
 
     const installDir = path.dirname(process.execPath);
     const targetExe = process.execPath;

@@ -458,6 +458,35 @@ export interface BatchEvalResultItem {
   scoreMate: number | null;
   bestMoveUci: string | null;
   wdl?: [number, number, number];
+  pvUci?: string[];
+}
+
+export type BroadcastSourceKind = 'lichess' | 'custom-url' | 'dgt-file';
+
+export interface BroadcastPgnUpdatePayload {
+  filePath: string;
+  pgnText: string;
+  updatedAt: number;
+  error?: string;
+}
+
+export interface BroadcastUrlFetchResult {
+  ok: boolean;
+  notModified?: boolean;
+  status?: number;
+  pgnText?: string;
+  etag?: string;
+  lastModified?: string;
+  error?: string;
+}
+
+export interface DbAddGamePgnResult {
+  ok: boolean;
+  gameId?: string;
+  source?: DatabaseSourceInfo;
+  sources?: DatabaseSourceInfo[];
+  totalAll?: number;
+  error?: string;
 }
 
 export interface SavePgnResult {
@@ -918,7 +947,16 @@ export interface ShamataElectronAPI {
   openDefaultAppsSettings: () => Promise<boolean>;
   getHardwareProfile: () => Promise<HardwareProfile>;
   savePgnFile: (payload: { defaultName: string; content: string }) => Promise<SavePgnResult>;
-  exportPdf: (payload: { defaultName: string; htmlContent: string }) => Promise<SavePgnResult>;
+  exportPdf: (payload: {
+    defaultName: string;
+    htmlContent: string;
+    lang?: LanguageId;
+  }) => Promise<SavePgnResult>;
+  saveMarkdownFile?: (payload: {
+    defaultName: string;
+    markdownContent: string;
+  }) => Promise<boolean>;
+  e2eSkipWelcomeModal?: boolean;
   hubFetchCatalog: () => Promise<{
     twicIssues: Array<{
       issue: number;
@@ -1088,6 +1126,23 @@ export interface ShamataElectronAPI {
     fen: string
   ) => Promise<{ moveStats: PositionMoveStat[]; matchingCount: number }>;
   dbGetGamePgn: (gameId: string) => Promise<string | null>;
+  dbAddGamePgn?: (payload: { pgn: string; sourceName?: string }) => Promise<DbAddGamePgnResult>;
+  broadcastFetchPgnUrl?: (payload: {
+    url: string;
+    etag?: string;
+    lastModified?: string;
+  }) => Promise<BroadcastUrlFetchResult>;
+  broadcastSelectPgnWatchFile?: () => Promise<string | null>;
+  broadcastStartFileWatch?: (filePath: string) => Promise<{
+    ok: boolean;
+    filePath?: string;
+    pgnText?: string;
+    error?: string;
+  }>;
+  broadcastStopFileWatch?: () => Promise<{ ok: boolean }>;
+  onBroadcastWatchedPgnUpdate?: (
+    callback: (payload: BroadcastPgnUpdatePayload) => void
+  ) => () => void;
   onDbImportProgress: (callback: (progress: DatabaseImportProgress) => void) => () => void;
   dbProfileOpponent: (req: {
     playerName: string;

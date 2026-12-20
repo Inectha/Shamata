@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.4.0)'
+        description: 'Release tag (e.g. v1.5.0)'
         required: true
-        default: 'v1.4.0'
+        default: 'v1.5.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.2.1)'
+        description: 'Release tag (e.g. v1.5.0)'
         required: true
         type: string
 
@@ -32,6 +32,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || '' }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -45,7 +46,8 @@ jobs:
       - name: Trademark Compliance Guard
         shell: pwsh
         run: |
-          $hits = Select-String -Path "src\**\*.ts","src\**\*.tsx","src\*.ts","src\*.tsx","electron\*.ts","README.md","USER_GUIDE.md","CHANGELOG.md" -Pattern "shredder|fritz" -CaseSensitive:$false
+          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md")
+          $hits = Select-String -Path $files -Pattern "shredder|fritz" -CaseSensitive:$false
           if ($hits) {
             $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }
             exit 1
@@ -82,12 +84,127 @@ jobs:
           Write-Output "Resolved release tag: $tag"
           Write-Output "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
 
+      - name: Extract Release Notes
+        shell: pwsh
+        run: |
+          $tag = "${{ env.RELEASE_TAG }}".Trim()
+          if (-not $tag) {
+            throw "RELEASE_TAG is empty"
+          }
+          $ver = $tag -replace '^[vV]', ''
+          $escapedVer = [regex]::Escape($ver)
+
+          $changelogLines = @()
+          if (Test-Path -LiteralPath "CHANGELOG.md") {
+            $changelogLines = Get-Content -LiteralPath "CHANGELOG.md" -Encoding UTF8
+          }
+
+          function Extract-ChangelogSection {
+            param([string[]]$Lines, [string]$HeaderPattern)
+            $capturing = $false
+            $buf = New-Object System.Collections.Generic.List[string]
+            foreach ($line in $Lines) {
+              if (-not $capturing) {
+                if ($line -match $HeaderPattern) {
+                  $capturing = $true
+                }
+                continue
+              }
+              if ($line -match '^\s*##\s+\[') {
+                break
+              }
+              $buf.Add($line)
+            }
+            return ($buf -join "`n").Trim()
+          }
+
+          $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[$escapedVer\](?:\s|$)"
+          if (-not $sectionBody) {
+            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\s*(?:\u2014|--|-)\s*v?$escapedVer\]"
+          }
+          if (-not $sectionBody) {
+            $sectionBody = Extract-ChangelogSection -Lines $changelogLines -HeaderPattern "^\s*##\s+\[Unreleased\]"
+          }
+          if (-not $sectionBody) {
+            $sectionBody = "**Shamata $tag** — Standalone Windows release (NSIS installer and portable ZIP)."
+          }
+
+          $netFile = Get-ChildItem -Path "resources/engines/nets" -Filter "*.nnue" -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -ne "bootstrap.nnue" } |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1 -ExpandProperty Name
+          if (-not $netFile) {
+            $netFile = "gen11_c768.nnue"
+          }
+
+          $prevTag = $null
+          if (Get-Command git -ErrorAction SilentlyContinue) {
+            try {
+              $gitTags = @(git tag --sort=-v:refname 2>$null | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -match '^v?\d+\.\d+\.\d+' })
+              if ($gitTags.Count -gt 0) {
+                $idx = [array]::IndexOf($gitTags, $tag)
+                if ($idx -ge 0 -and ($idx + 1) -lt $gitTags.Count) {
+                  $prevTag = $gitTags[$idx + 1]
+                } elseif ($idx -lt 0) {
+                  $prevTag = $gitTags | Where-Object { $_ -ne $tag } | Select-Object -First 1
+                }
+              }
+            } catch {
+              $prevTag = $null
+            }
+          }
+          if (-not $prevTag -and $changelogLines.Count -gt 0) {
+            $headingVers = @()
+            foreach ($line in $changelogLines) {
+              if ($line -match '^\s*##\s+\[(\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)\]') {
+                $headingVers += $Matches[1]
+              }
+            }
+            $hIdx = [array]::IndexOf($headingVers, $ver)
+            if ($hIdx -ge 0 -and ($hIdx + 1) -lt $headingVers.Count) {
+              $prevTag = "v$($headingVers[$hIdx + 1])"
+            } elseif ($hIdx -lt 0) {
+              $firstOther = $headingVers | Where-Object { $_ -ne $ver } | Select-Object -First 1
+              if ($firstOther) { $prevTag = "v$firstOther" }
+            }
+          }
+
+          $compareLine = if ($prevTag) {
+            "**Full Changelog**: https://github.com/Inectha/Shamata-GUI/compare/$prevTag...$tag"
+          } else {
+            "**Full Changelog**: https://github.com/Inectha/Shamata-GUI/commits/$tag"
+          }
+
+          $notes = @(
+            $sectionBody
+            ""
+            "### Bundled Engine"
+            "- **Engine:** ``Shamata NNUE 0.2.0`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
+            "- **NNUE Network:** ``$netFile`` (loaded automatically)"
+            ""
+            "### Which Download Should I Choose?"
+            "| File | Best for |"
+            "| :--- | :--- |"
+            "| ``Shamata-Setup-$ver-win-x64.exe`` | **Recommended.** Installs Shamata with Windows ``.pgn`` file association, Start Menu/Desktop shortcuts, and SHA-512 verified in-app updates. |"
+            "| ``Shamata-$ver-win-x64.zip`` | **Portable.** Extract to any writable folder and run ``Shamata.exe`` directly without installation. |"
+            ""
+            "> **Windows SmartScreen note:** Because these open-source builds are not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info → Run anyway** (you can verify the ``.exe`` SHA-512 in ``latest.yml``)."
+            ""
+            $compareLine
+          ) -join "`n"
+
+          New-Item -ItemType Directory -Path "release" -Force | Out-Null
+          $outPath = Join-Path (Get-Location) "release/RELEASE_NOTES.md"
+          [System.IO.File]::WriteAllText($outPath, "$notes`n", [System.Text.UTF8Encoding]::new($false))
+          Write-Output "Generated $outPath ($((Get-Item -LiteralPath $outPath).Length) bytes)"
+
       - name: Create / Update GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: Shamata ${{ env.RELEASE_TAG }}
-          generate_release_notes: true
+          body_path: release/RELEASE_NOTES.md
+          generate_release_notes: false
           files: |
             release/Shamata-Setup-*-win-x64.exe
             release/Shamata-Setup-*-win-x64.exe.blockmap

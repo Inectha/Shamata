@@ -2,6 +2,21 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [Unreleased — v1.5.1]
+
+### Stability, Architecture & Language Defaults
+- **English-First Installer & Auto-Updater:** Locked `package.json` NSIS configuration (`multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"`), translated all progress/error strings in `electron/updater.ts` to English, and set `<html lang="en">` in `index.html` (verified in `updaterRelaunch.test.ts`).
+- **`src/App.tsx` Domain Hooks Refactor (`8,179` → `5,968` lines):** Extracted `useEngineOrchestrator`, `useRepertoireWorkflow`, and `usePgnFileLifecycle` (plus `storageKeys.ts` & `appHooksContract.test.ts`) with full behavioral parity across modes, layouts, and IPC calls.
+- **Lichess Bot Community JSON Config UI:** Added **Export JSON** and **Import JSON** controls directly inside `LichessBotPanel` Bot Settings with strict non-object/array (`[]`) rejection, hardware clamping, string-array sanitization, and stripping of machine-local `enginePath`/`syzygyPath` (`lichessBotHardening.test.ts` + `04-lichess-bot.spec.ts`).
+
+### Visual QA, E2E Depth & Governance
+- **8-Theme × EN/NL + Custom Accent Contrast Audit:** Added `tests/e2e/specs/09-visual-themes-and-contrast.spec.ts` verifying `18/18` theme/language/custom-accent combinations at `1280×720` with `0` layout overflows and `0` WCAG contrast violations; fixed Light-theme contrast leaks in `MoveTreePanel` (`.nag-glyph[data-nag-code]`), `EvalGraphPanel` (`.eval-axis-tick`), and `WelcomeModal`, and repaired Light-theme surface/text token mappings in `src/lightTheme.css` & `src/index.css` for `DownloadHubModal` and embedded `RepertoireStudioModal` (`light_sage` + `dark_burgundy` audited `3/3`).
+- **`1280×720` Board Footer & Docked DB Browser Responsive Layout:** Updated `ChessBoardPanel` to use a non-overlapping two-row compact footer below `stripWidth < 500` with vertical `ResizeObserver` clipping protection, and updated `DatabaseBrowserModal` with a `ResizeObserver` stacked/wide threshold (`panelWidth >= 880`), responsive column visibility, and bounded stacked preview height (`09-visual-themes-and-contrast.spec.ts` geometry checks).
+- **Crown Seal Evaluation (`Warm Parchment`):** Documented the 5-context contrast & brand audit (`DESIGN_PLAYBOOK.md` §10) keeping the universal espresso + antique-gold seal alongside the theme-adaptive vector `<Crown>` in `StudioTopBar`.
+- **Board & Sparring (`L2 → L3`) and Horizon & Match (`L1 → L2`) E2E:** Expanded `tests/e2e/specs/01-board-and-sparring.spec.ts` (`5/5`) to cover promotion during active sparring + mid-game abort and the `ArrowRight` 4-sibling Variation Picker, and expanded `tests/e2e/specs/03-horizon-and-match.spec.ts` to verify loading `.shamata-horizon.json` during an active sparring session alongside mid-search cancellation and Engine Match checks.
+- **Canonical Repo Slug, Recursive CI Guards & Sandbox-Safe Tests:** Aligned `electron/updater.ts` (`GITHUB_REPO = 'Shamata-GUI'`), tightened `electron/main.ts` `updater:openReleasePage` regex validation (`updaterRelaunch.test.ts` `25/25`), added `CHANGELOG.md` section release-notes extraction (`release/RELEASE_NOTES.md`, `fetch-depth: 0`) to `.github/workflows/release.yml`, upgraded Trademark Compliance Guards across `ci.yml`, `release.yml`, `engine-push-build.yml`, and `pm_status.ps1` to recursive scans, and added sandbox-safe external-engine skip guards in `src/core/__tests__/shamata.test.ts` (`205/205` Vitest across `23` suites while keeping bundled `shamata.exe` strict).
+- **GitHub Releases Audit, Team Grill & Doc Sync:** Recorded read-only GitHub metadata/release audit in `docs/GITHUB_AUDIT_REPORT.md` and critical team grill minutes + post-grill priority decision in `docs/TEAM_GRILL_v1.5.1.md`; refreshed 10 `1400×900` showcase screenshots in `docs/screenshots/`, `README.md`, `USER_GUIDE.md`, `ROADMAP.md`, and EN/NL `helpContent.ts`.
+
 ## [1.5.0] — 2026-12-19
 
 ### PGN Round-Trip, Repertoire Studio & Syzygy 3-4-5

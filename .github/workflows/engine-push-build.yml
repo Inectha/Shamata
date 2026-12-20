@@ -32,7 +32,8 @@ jobs:
       - name: Trademark Compliance Guard
         shell: pwsh
         run: |
-          $hits = Select-String -Path "src\**\*.ts","src\**\*.tsx","src\*.ts","src\*.tsx","electron\*.ts","README.md","USER_GUIDE.md","CHANGELOG.md" -Pattern "shredder|fritz" -CaseSensitive:$false
+          $files = @(Get-ChildItem -Path "src","electron" -Include *.ts,*.tsx -Recurse -File | ForEach-Object { $_.FullName }) + @("README.md","USER_GUIDE.md","CHANGELOG.md")
+          $hits = Select-String -Path $files -Pattern "shredder|fritz" -CaseSensitive:$false
           if ($hits) {
             Write-Error "Protected trademark references detected:"
             $hits | ForEach-Object { Write-Output "$($_.Path):$($_.LineNumber): $($_.Line.Trim())" }

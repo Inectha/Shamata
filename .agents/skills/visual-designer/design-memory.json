@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-19T12:45:00+01:00",
+  "lastUpdated": "2026-12-20T01:00:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -28,11 +28,12 @@
       "lastSummary": "v1.3.3 upgrade geverifieerd op papier: feTurbulence + feDisplacementMap reliefs (wood/marble/slate/linen/newspaper), 8 piece sets, 5 frame styles, contrastieve coordinaten."
     },
     "02-movetree-and-notation": {
-      "depth": "L2",
-      "lastAuditedAt": "2026-12-19T12:45:00+01:00",
+      "depth": "L3",
+      "lastAuditedAt": "2026-12-20T00:18:00+01:00",
       "files": [
         "src/components/MoveTreePanel.tsx",
-        "src/core/gameTree.ts"
+        "src/core/gameTree.ts",
+        "src/lightTheme.css"
       ],
       "selectors": [
         "[data-testid=\"move-tree-panel\"]",
@@ -41,17 +42,18 @@
         "[data-testid=\"movetree-toggle-clocks\"]",
         "[data-testid=\"movetree-toggle-comments\"]",
         "[data-testid=\"movetree-toggle-variations\"]",
+        ".nag-glyph[data-nag-code]",
         ".move-note"
       ],
       "nextLeads": [
         "Inspecteer visuele screenshots van 2-koloms GM scoresheet vs. boomweergave in light_cool en light_sage met 4+ diepe geneste variaties en lange .move-note blokken",
         "Toets de inline ArrowRight Variation Picker popup en Move Context Menu op contrast en viewport-randclipping op 1280x720"
       ],
-      "lastSummary": "v1.3.3 MoveTree overhaul: 2-koloms GM scoresheet, on-demand Evals/Clocks/Comments/Variations toggles, .move-note blokken, 0 rauwe [%eval]/[%clk] tags in E2E."
+      "lastSummary": "v1.5.1 L3-audit over alle 8 thema's (EN/NL): MoveTreePanel NAG-glyphs (.nag-glyph[data-nag-code]) gefixt naar >= 4.5:1 in Light Studio (light/light_cool/light_sage) zonder regressies; 0px horizontale overflow."
     },
     "03-theme-studio-and-8-environments": {
-      "depth": "L2",
-      "lastAuditedAt": "2026-12-19T12:45:00+01:00",
+      "depth": "L3",
+      "lastAuditedAt": "2026-12-20T00:18:00+01:00",
       "files": [
         "src/components/ThemeStudioModal.tsx",
         "src/index.css",
@@ -64,34 +66,36 @@
         "html[data-custom-accent=\"true\"]"
       ],
       "nextLeads": [
-        "Screenshot alle 8 thema's (dark, dark_cool, dark_forest, dark_burgundy, dark_oled, light, light_cool, light_sage) plus 3 extreme custom accents (carmine, cyan, amber) voor contrast op actieve tabs, badges en scrollbars",
-        "Controleer alle Tailwind bg-[#...]/opacity klassen buiten ThemeStudioModal op ontbrekende Light Theme remaps in lightTheme.css"
+        "Breid eventueel toekomstige modal-audits uit naar DownloadHubModal en RepertoireStudioModal in light_sage en dark_burgundy"
       ],
-      "lastSummary": "8 studio-omgevingen, Reset to Default, sticky Live Preview en [data-theme][data-tone][data-custom-accent=\"true\"] specificity-fix actief."
+      "lastSummary": "8/8 thema's x EN/NL + custom-accent (#5E9ED6 dark, #3D7AB5 light) op 1280x720 geaudit via 09-visual-themes-and-contrast.spec.ts: 0 WCAG-schendingen, minPrimaryRatio >= 8.6, minUiRatio >= 3.60, 0 layout-overflows. R1.2 Warm Parchment crown icon evaluatie vastgelegd (Reject aparte raster-PNG; universeel espresso+goud zegel + adaptieve vector StudioTopBar Crown behouden)."
     },
     "04-dockview-and-chrome": {
-      "depth": "L1",
-      "lastAuditedAt": "2026-12-19T12:45:00+01:00",
+      "depth": "L2",
+      "lastAuditedAt": "2026-12-20T01:00:00+01:00",
       "files": [
         "src/App.tsx",
         "src/components/StudioTopBar.tsx",
+        "src/components/ChessBoardPanel.tsx",
+        "src/components/DatabaseBrowserModal.tsx",
         "src/index.css"
       ],
       "selectors": [
         ".dockview-theme-shamata",
         ".dv-groupview",
         ".dv-tab",
-        "header nav > div"
+        "header nav > div",
+        "[data-testid=\"board-lock-pill\"]"
       ],
       "nextLeads": [
         "Inspecteer StudioTopBar en native Windows titleBarOverlay over alle 8 thema's op 1280x720 en 1400x900 (controleer knopwrapping, NL/EN-tabtitels en actieve tab-accentlijn)",
-        "Audit alle 6 workspace presets (inclusief Shamata Studio en Lichess Bot) op smalle Dockview-kolommen en mini-panelen"
+        "Audit overige workspace presets (inclusief Shamata Studio en Lichess Bot) op smalle Dockview-kolommen en mini-panelen"
       ],
-      "lastSummary": "Basis 1280x720 overflow-audit en titleBarOverlay themasynchroon aanwezig; visuele screenshot-ronde over alle 6 presets nog open."
+      "lastSummary": "L2 behaald (09-visual-themes-and-contrast.spec.ts 3/3): 1280x720 ChessBoardPanel 2-rijige smalle footer (stripWidth < 500) + verticale ResizeObserver guard zonder overlap/clipping geverifieerd, en 1400x900 Preparation docked DatabaseBrowserModal met ResizeObserver (panelWidth < 880) zonder kolomheader-botsingen of horizontale overflow geverifieerd."
     },
     "05-studio-analysis-panels": {
-      "depth": "L1",
-      "lastAuditedAt": "2026-12-19T12:45:00+01:00",
+      "depth": "L2",
+      "lastAuditedAt": "2026-12-20T00:18:00+01:00",
       "files": [
         "src/components/ShamataStudioPanel.tsx",
         "src/components/ShamataStoryPanel.tsx",
@@ -99,17 +103,18 @@
         "src/components/EvalGraphPanel.tsx"
       ],
       "selectors": [
-        ".dockview-theme-shamata .dv-groupview"
+        ".dockview-theme-shamata .dv-groupview",
+        ".eval-axis-tick"
       ],
       "nextLeads": [
-        "Screenshot ShamataStudioPanel (Sharpness, ObjWDL vs HumanWDL, Top-3 Candidates) en EvalGraphPanel in light, light_cool en light_sage op zoek naar hardgecodeerde donkere hexes",
+        "Screenshot ShamataStudioPanel (Sharpness, ObjWDL vs HumanWDL, Top-3 Candidates) met actieve live engine-analyse in light, light_cool en light_sage",
         "Beoordeel informatiedichtheid van MultiEnginePanel met 3 actieve engines tegelijk op 1280x720"
       ],
-      "lastSummary": "Functioneel geverifieerd, maar nog geen diepe multi-thema screenshot-critique van EvalGraph-svg kleuren en SHAMATA_JSON-kaarten uitgevoerd."
+      "lastSummary": "v1.5.1 EvalGraphPanel y-as ticks (+3/0/-3) omgezet van ongemapte text-[#8F877D]/85 naar .eval-axis-tick met >= 5.0:1 contrast in light, light_cool en light_sage."
     },
     "06-modals-and-dialogs": {
-      "depth": "L1",
-      "lastAuditedAt": "2026-12-19T12:45:00+01:00",
+      "depth": "L2",
+      "lastAuditedAt": "2026-12-20T01:00:00+01:00",
       "files": [
         "src/components/LiveBroadcastsModal.tsx",
         "src/components/DownloadHubModal.tsx",
@@ -127,10 +132,10 @@
         "[role=\"dialog\"]"
       ],
       "nextLeads": [
-        "Screenshot DownloadHubModal (PGN Mentor/GitHub filters), LiveBroadcastsModal (12+ rondes, 2-koloms game cards) en BroadcastAnalysisModal in Light Warm + Dark Burgundy op 1280x720",
-        "Controleer modal header/footer padding, sticky scrollbars en Escape-focusringen in alle 14 modals"
+        "Screenshot LiveBroadcastsModal (12+ rondes, 2-koloms game cards) en BroadcastAnalysisModal in Light Warm + Dark Burgundy op 1280x720",
+        "Controleer modal header/footer padding, sticky scrollbars en Escape-focusringen in alle 14 modals en migreer resterende harde hex-surfaces naar --sh-bg-* tokens"
       ],
-      "lastSummary": "LiveBroadcastsModal 2-koloms clipping gefixt in v1.3.3; integrale Light-theme en typografie-audit over overige modals nog open."
+      "lastSummary": "WelcomeModal Light Warm Parchment defecten gefixt (welcome-modal-light-1280x720.png) en Light-theme tokens (.bg-[#362819], .text-[#EED09D], .text-[#E8BF84]) in src/lightTheme.css & src/index.css hersteld; DownloadHubModal + embedded RepertoireStudioModal geverifieerd in light_sage en dark_burgundy op 1280x720 (0 WCAG-schendingen, 0 overflows, 09-visual-themes-and-contrast.spec.ts 3/3)."
     },
     "07-sparring-match-and-bot-panels": {
       "depth": "L0",

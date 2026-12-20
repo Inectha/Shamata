@@ -41,6 +41,14 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
 ## 8. Theme Studio & CSS Variable Scope-Lekken (`accentColor` / contrast / drawer-layout / specificity)
 - **Bronbug:**
   - `accentColor` (`--shamata-accent`) werkte alleen in `data-tone="cool"`, en na toevoeging van `data-custom-accent="true"` verloor de selector `(0,1,1)` het van `html[data-theme][data-tone]` `(0,2,1)` in 4 van de 8 thema's.
-  - `lightTheme.css` remapt alleen exacte utility-classes zonder opacity-suffix (`bg-[#1B1A18]/98` en `bg-[#161514]/90` bleven pikzwart in alle 3 lichte thema's!).
-- **Jachtregel:** Gebruik voor globale accent-overrides altijd minstens `html[data-theme][data-tone][data-custom-accent="true"]` specificity, en vermijd opacity-suffixes (`/90`, `/98`) op achtergrond-classes die door `lightTheme.css` geremapt moeten worden.
+  - `lightTheme.css` remapt alleen exacte utility-classes zonder opacity-suffix (`bg-[#1B1A18]/98` en `bg-[#161514]/90` bleven pikzwart in alle 3 lichte thema's!), en inline `style={{ color }}` op `.nag-glyph` en `WelcomeModal` hero-klassen zakten onder `3.0:1` in Light Studio.
+- **Jachtregel:** Gebruik voor globale accent-overrides altijd minstens `html[data-theme][data-tone][data-custom-accent="true"]` specificity, vermijd `/opacity`-suffixes op achtergronden en inline `style={{ color }}` op semantische glyphs zonder `lightTheme.css`-override, en toets alle 8 thema's + `WelcomeModal` via `09-visual-themes-and-contrast.spec.ts`.
+
+## 9. JSON Config Portability & Untrusted Array/Path Sanitization (`LichessBotPanel` v1.5.1)
+- **Bronbug:** `parseImportedLichessBotConfigJson` moest niet-object JSON (`"123"`, `null`, `[]`) weigeren, `whitelist`/`blacklist` als `string[]` afdwingen tegen `.join()` crashes, en machine-gebonden paden (`engineId`, `enginePath`, `syzygyPath`) strippen zodat community-configs nooit de lokale UCI-engine overschrijven.
+- **Jachtregel:** Test elke JSON-import altijd met een JSON-array (`[]`), ongeldige typen in string-arrays, extreme getallen (`threads: 9999`), en controleer dat lokale executable-paden in state onaangetast blijven.
+
+## 10. `1280×720` Bord-Footer Wrapping & Sandbox External-Engine Guards (`v1.5.1` Grill)
+- **Bronbug:** Bij smalle bordkolommen op `1280×720` wikkelt `"Starting Position / Study"` onder het bord tot 3 regels tegen de `<` navigatieknop, en `shamata.test.ts` spawnt externe engines in `C:\Aquarium2021\Data\Engines` als de map bestaat — wat in geïsoleerde/sandbox-omgevingen fout gaat.
+- **Jachtregel:** Controleer bij `1280×720` screenshot-audits expliciet op tekst-overlap rond smalle flex-rijen (niet alleen `scrollWidth > clientWidth`), en vang externe OS-paden in unit tests af met schone skip/fallback-guards.
 

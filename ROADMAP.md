@@ -1,6 +1,6 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases, openstaande features en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.4.0`**).  
+Deze roadmap geeft het actuele overzicht van afgeronde releases, lokale **`v1.5.1`**-opleveringen, de **post-grill backlog (`v1.5.2` / `v2.0`)**, en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.5.1` Team Grill**, `2026-12-20`; zie ook [docs/TEAM_GRILL_v1.5.1.md](docs/TEAM_GRILL_v1.5.1.md)).  
 Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en de `v1.5.0 → v2.0` Noordster.
 
 ---
@@ -56,31 +56,69 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 ---
 
-## Openstaand — `v1.4.1` Fase A (GUI ↔ NNUE & CI Hardening)
+## Afgerond — `v1.4.1` Fase A & `v1.5.0` (Lokaal geverifieerd, `145/145` Vitest & `17/17` E2E groen)
 
 - [x] **`SHAMATA_JSON` 2.0-pariteit (`electron/uciManager.ts` + `src/types/chess.ts`):** `tb_hit`, `move_budget_ms`, `ponder_hit`, `headline`, `trades_queen` en `pv` veilig geparset + Vitest v1/v2 unit test
 - [x] **`sync-engine.yml` Hardening:** `concurrency` (`sync-engine`), `RUSTFLAGS="-C target-cpu=x86-64-v3"`, deterministische `.nnue`-selectie via `network.rs` (+ naam-fallback), `shamata.exe` `BroadcastJson` `go depth 4` rooktest & SHA-256 logging
-- [x] **PM Memory & Roadmap Sync:** `pm-memory.json` bijgewerkt voor `v1.4.0` / `v1.4.1` & 26-koppig Shamata Unified Team
-
----
-
-## Openstaand — `v1.5.0` (doorgeschoven na `v1.4.0` release-besluit)
-
+- [x] **PM Memory & Roadmap Sync:** `pm-memory.json` bijgewerkt voor `v1.4.0` / `v1.5.0` & 26-koppig Shamata Unified Team
 - [x] `Shamata NNUE 0.2.0` + `gen11_c768.nnue` gebundeld & geverifieerd (`v1.3.2`)
 - [x] Move Tree 2-koloms GM-scoresheet + Download Hub dynamische bronnen + Live Broadcasts layoutfix (`v1.3.3`)
 - [x] `vite.config.ts` `manualChunks` + 12 lazy modals (`index-*.js` -38,5%)
 - [x] Post-release grill P0's opgelost (`5ab5d51`: lokale `<Suspense>`, Broadcast `Escape`/hotkey-guards, `pm_status.ps1` `exit 1`, `updater.ts` SHA-512, bord drag/resize, embedded `X`, Light dataviz contrast)
 - [x] `EvalGraphPanel` y-as & niet-vervormde keerpuntmarkers, `broadcastAnalysis` refutations, `mergePgnIntoTree` NAG/commentaar, `shamataStory` remise%, `eloRating` `assisted`, `soundEffects` master-volume, `:focus-visible` (`a2091f0`)
-- [x] `horizonAndMatch.test.ts` (13) + `i18nParity.test.ts` (3) — **138/138 Vitest & 14/14 E2E groen**
+- [x] `horizonAndMatch.test.ts` (15) + `i18nParity.test.ts` (3) + `pgnRoundTrip.test.ts` (4) — **145/145 Vitest & 17/17 E2E groen**
 - [x] Geautomatiseerde Doc-Sync regel (`AGENTS.md` §5) + `pm_status.ps1` Doc Hygiene guard
 - [x] `gameTree.ts` positie-NAG behoud (`$10..$19`, `$132`) & `tablebase.ts` `±400 cp` vesting-fix + `cursed-win`/`blessed-loss` (`|dtz| > 100`)
-- [x] GitHub Community Standards: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md` (`#whats-new-in-v133`, `8 studio themes`) & `bug_report.yml` (`1.3.3`)
+- [x] GitHub Community Standards: `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `README.md` (`8 studio themes`) & `bug_report.yml`
 - [x] **Fase 1 (`P0`) — PGN Round-Trip:** `startingComment` apart op `MoveNode` (+ UI/PDF), `[%cal]`/`[%csl]` bidirectionele parse/export (`G/R/Y/B` kleurondersteuning), `openings.ts`/Polyglot `bookFens` in `classifyGameEvaluations`, inline-eval regex-fix & Vitest round-trip suite
 - [x] **Fase 1 (`P0`) — UX & Sessiegeheugen:** `CUSTOM_LAYOUT` auto-restore (`LAYOUT_SCHEMA_VERSION` + `board`-fallback), veilige sparring/`multiPgnList` persistentie (nooit locked `engineThinking`), non-blocking on-board statuspill (`aria-live`), volledige `Ctrl+K` commandolijst + ARIA/scroll/light-theme contrast
-- [x] **Fase 2 (`P1`) — Repertoire Studio:** `repertoire-state.json` corruptie-backup + Windows `renameSync` retry, `minElo`/`minYear` backend-filtering in `scanRepertoireNovelties`, 1-klik **`+ Voeg toe`** met `App.tsx`-sync, kleur-/zetveilige transpositie-SRS (`tx::side::epd` + legaal ep-veld) met migratie
+- [x] **Fase 2 (`P1`) — Repertoire Studio:** `repertoire-state.json` corruptie-backup + Windows `renameSync` retry, `minElo`/`minYear` backend-filtering in `scanRepertoireNovelties`, 1-klik **`+ Add`** met `App.tsx`-sync, kleur-/zetveilige transpositie-SRS (`tx::side::epd` + legaal ep-veld) met migratie
 - [x] **Fase 2 (`P1`) — Syzygy 3-4-5 tablebases:** `Shamata-NNUE` `SyzygyPath`-check, streaming batch-download (`.part` + schijfruimte-check ~1.5 GB), multi-pad `;` `SyzygyPath` & dirty-check in `uciManager.ts` (incl. `runBatchGameReview`), 4e Download Hub tab (`3-4` vs `3-4-5`) + UCI-koppelknop & offline `'draw'` fallback
 - [x] **Fase 3 (`P1/P2`) — Engine Match:** `P1` Pentanomiale SPRT early-stopping (`elo0 < elo1`, afgerond paar) + `UciPlayEngine` crash/config-isolation; `P2` Gauntlet & Round-Robin met Bradley-Terry/MLE standenlijst + compacte `PlaySparPanel`/crosstable UI
-- [x] **Fase 3 (`P1/P2`) — E2E, Design QA & Community Gate:** `03-horizon-and-match` naar `L2`, `05-db-and-books` & `06-windows-pgn-and-pdf` specs (`L2`), 8-thema `1280×720` EN+NL PNG-matrix (`07-sparring-match-and-bot-panels`), volledige `shamata-design-qa` poort, én Reddit-onderzoek (`r/ComputerChess` / `r/chess`) + menselijke release-communicatie (`shamata-community-comms`, `u/Pilgrim_010`, geen AI-slop)
+- [x] **Fase 3 (`P1/P2`) — E2E, Design QA & Community Gate:** `05-db-and-books` & `06-windows-pgn-and-pdf` specs, `--e2e-harness` `WelcomeModal`-skip zonder `page.reload()`, `uci:cancelHorizon` & `07-download-hub` tab-fixes (`17/17` unpacked E2E groen)
+
+---
+
+## Afgerond (Lokaal RC) — `v1.5.1` (Stabiliteit, Polish & Architectuur)
+
+- [x] **NSIS Installer/Updater Taal:** `package.json` (`multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"`), `electron/updater.ts` en `index.html` (`lang="en"`) standaard op Engels (`en`) gezet + getest in `updaterRelaunch.test.ts`
+- [x] **Icoon-variant (Warm Parchment):** Warm Parchment kroon-icoon geëvalueerd over 5 contexten (`DESIGN_PLAYBOOK.md` §10) — aparte raster-PNG afgewezen (`REJECT`); universeel donker espresso+goud zegel behouden + adaptieve vector `<Crown>` in `StudioTopBar`
+- [x] **`App.tsx` Refactoring:** `src/App.tsx` teruggebracht van `8.179` → `5.968` regels (`-27%`) door extractie van `useEngineOrchestrator`, `useRepertoireWorkflow` en `usePgnFileLifecycle` (+ `appHooksContract.test.ts`)
+- [x] **8-Thema Visuele Regressie:** `tests/e2e/specs/09-visual-themes-and-contrast.spec.ts` uitgebreid over alle 8 thema's × `EN/NL` + `data-custom-accent` op `1280×720` (`0` WCAG-schendingen, `0` layout-overflows) inclusief Light-thema fixes voor `MoveTreePanel` NAG-glyphs, `EvalGraphPanel` ticks en `WelcomeModal`
+- [x] **Lichess Bot Config UI:** Export JSON & Import JSON knoppen toegevoegd in `LichessBotPanel` met array-/hardware-sanitizing en strippen van lokale `enginePath`/`syzygyPath` (`lichessBotHardening.test.ts` + `04-lichess-bot.spec.ts`)
+- [x] **Horizon E2E Diepte (`03-horizon-and-match` `L1 → L2`):** E2E-dekking toegevoegd voor het laden van `.shamata-horizon.json` tijdens een actieve sparring-sessie (mode-transitie bevestiging + directe bord-unlock) plus mid-search cancel & Engine Match tab
+- [x] **GitHub Releases Audit & Doc/Screenshot Sync:** Read-only audit vastgelegd in [docs/GITHUB_AUDIT_REPORT.md](docs/GITHUB_AUDIT_REPORT.md), kritische team-grill in [docs/TEAM_GRILL_v1.5.1.md](docs/TEAM_GRILL_v1.5.1.md), en 10 actuele `1400×900` showcase-screenshots + `README.md` / `USER_GUIDE.md` / `helpContent.ts` bijgewerkt
+
+---
+
+## Openstaand — Post-Grill Acties & `v1.5.2` (Uit [Team Grill v1.5.1](docs/TEAM_GRILL_v1.5.1.md))
+
+- [ ] **Cross-Repo Engine Anti-Downgrade Gate (`Inectha/Shamata-NNUE`):** In `..\Shamata-NNUE` `README.md` (regel 46 trademark-woord verwijderen + `gen11_c768.nnue`/`0.2.0` bijwerken), `CHANGELOG.md` en `notify-shamata-app.yml` (`Inectha/Shamata-GUI`) syncen, pushen en `v0.2.0` taggen vóór enige `sync-engine.yml`-run
+- [x] **Local Repo-Slug Alignment & Automated Release Notes (`Inectha/Shamata-GUI`):** `electron/updater.ts` (`GITHUB_REPO = 'Shamata-GUI'`), strikte regex-allowlist in `electron/main.ts`, `updaterRelaunch.test.ts` (`25/25`) en `.github/workflows/release.yml` (`fetch-depth: 0` + `CHANGELOG.md`-extractie naar `release/RELEASE_NOTES.md`) lokaal geland *(remote `gh repo edit` / `gh release edit v1.4.0`/`v1.5.0` en `v1.5.1` tag/dist blijven in wacht op expliciete gebruikersgoedkeuring)*
+- [x] **CI Trademark Guard Glob Fix:** `.github/workflows/ci.yml`, `release.yml`, `engine-push-build.yml` en `pm_status.ps1` omgezet naar recursieve `Get-ChildItem -Recurse` scan en testtitel in `src/core/__tests__/shamata.test.ts:1779` opgeschoond
+- [x] **`1280×720` Bord-Footer & Docked DB Header Overflow Fix:** Responsieve 2-rijige smalle bord-footer + `ResizeObserver`-hoogteguard in `ChessBoardPanel.tsx`, responsieve `ResizeObserver`-kolommen & compacte preview in `DatabaseBrowserModal.tsx` en Light-thema contrasttokens voor `DownloadHubModal` & `RepertoireStudioModal` geverifieerd in `09-visual-themes-and-contrast.spec.ts` (`3/3`)
+- [x] **Sandbox-veilige Externe Engine Tests:** Externe `C:\Aquarium2021\Data\Engines`-tests in `shamata.test.ts` slaan nu schoon over bij geblokkeerde proces-spawn terwijl gebundelde `shamata.exe` strikt blijft (`205/205` Vitest groen)
+- [ ] **`App.tsx` Wave-2 Extractie (`< 2.500` regels):** `useSparringAndMatch`, `useDockviewWorkspace` en `useLichessBotController` loskoppelen vóór de `v2.0` 4-pijler consolidatie
+- [ ] **Semantische CSS-Variabelen & Resterende Modal/Panel Contrast QA:** Resterende harde hex-classes migreren naar `--sh-bg-*` variabelen en `PlaySparPanel` & `EngineMatchPanel` opnemen in de visuele audit (`07` naar `L2/L3`; `DownloadHubModal` & `RepertoireStudioModal` reeds geverifieerd in `light_sage`/`dark_burgundy`)
+- [ ] **Dependabot Triage (`#1`–`#8`):** Veilige patch-bumps en major `electron` (`36 → 45`) / `dockview-core` (`4 → 8`) testen tegen `dist:win` + `test:e2e:unpacked`
+- [ ] **Remaining `/bug-hunter` `L2 → L3` Leads:** `02-workspaces-and-drills`, `05-db-and-books`, `06-windows-pgn-and-pdf`, `07-auto-updater` en `09-download-hub` afronden naar `L3` (`01-board-and-sparring` inmiddels op `L3`)
+
+---
+
+## Openstaand — `v2.0` Noordster (`SHAMATA_CONCEPT.md`)
+
+- [ ] **4-Pijler Werkbankmodel:** De 6 workspace-presets terugbrengen naar 4 heldere taakgerichte werkruimtes + orthogonale Focus-modus (`F11` / Zen-toggle)
+- [ ] **Modal- & Paneelsanering:** Eliminatie van `PreparationPanel`/modal-duplicatie en samenvoegen van `ShamataStudioPanel`, `ShamataStoryPanel` en `MultiEnginePanel` tot één Geünificeerd Inzichtspaneel
+- [ ] **Naadloze Cross-Pijler Acties:** 1-klik overgang van broadcast- of databasepartij naar Horizon, Repertoire of Sparring
+- [ ] **Multi-board Live Strip & Swing-Alerts:** Compacte live toernooiborden-strip in Pijler 4 (*Live & Bot*) met eval-swing/tijdnood-alerts en behoud van eigen verkende zijlijnen per bord
+- [ ] **Time-Trouble Risk (`[%clk]` × `Sharpness`):** Praktische drukindicator die resterende kloktijd kruist met stellingsscherpte/`fragility` voor live commentaar en partijanalyse
+- [ ] **"Why not X?" Weerleggingspijlen:** 1-klik/hover preview van de weerleggings-PV als genummerde pijlen direct op het bord vanuit kandidaatzetten en Broadcast Analyse
+- [ ] **Broadcast Presentatiemodus:** Schone stream-/studioweergave boven op het Geünificeerd Inzichtspaneel (groot bord, prominente klokken + Elo's, eval-balk, minimale UI-ruis)
+- [ ] **Compacte Openingsexplorer naast het Bord:** Altijd-zichtbare zetstatistiek (partijen, win/remise/verlies%, gem. Elo, recent jaar) geïntegreerd in Pijler 2 (*Voorbereiding & Repertoire*)
+- [ ] **Repertoire Health / Anti-Prep Check:** Automatische scan op eigen repertoire-lekken, recente weerleggingen en ongedekte transposities tegen recente toernooi-PGN's
+- [ ] **Horizon ↔ Repertoire Koppeling & Batch Queue:** Horizon-bomen direct koppelen aan repertoire-hoofdstukken/-stellingen met geautomatiseerde batch-rekenwachtrij over meerdere varianten
+- [ ] **Remote / Cloud-UCI Offloading:** Optionele koppeling met een externe/remote UCI-engine (bijv. via SSH of netwerk-bridge) voor zware secondanten-berekeningen
+- [ ] **Volledige Menselijke Studio:** Verrijkte Download Hub-catalogus en diepere samenwerking met `Shamata-NNUE` voor verklaarbare schaakcoaching
 
 ---
 
@@ -88,9 +126,9 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 | Domein | Huidige diepte | Belangrijkste open leads |
 | :--- | :---: | :--- |
-| **`03-horizon-and-match`** | **`L1`** | Mid-search `cancelHorizonEvaluation` + directe Engine Match start; `.shamata-horizon.json` laden tijdens sparring |
-| **`04-lichess-bot`** | **`L2`** | Rate-limit `429` cooldown + reconnect exponential backoff; JSON bot-config export/import |
-| `01-board-and-sparring` | `L2` | Promotie-dialoog tijdens sparring + abort; `ArrowRight` variation picker met 3+ zijlijnen |
+| **`03-horizon-and-match`** | **`L2`** | Multi-game Engine Match (2 games, `swapColors`) + Horizon Dual-Engine Consensus PDF export (`L2 → L3`) |
+| **`04-lichess-bot`** | **`L3`** | Volledig gedekt incl. JSON config Export/Import UI (`LichessBotPanel` + `04-lichess-bot.spec.ts`) |
+| **`01-board-and-sparring`** | **`L3`** | Volledig gedekt incl. promotie-dialoog tijdens actieve sparring + directe abort en `ArrowRight` 4-varianten picker (`01-board-and-sparring.spec.ts` `5/5`) |
 | `02-workspaces-and-drills` | `L2` | Command Palette switch `Drill → Studio → Sparring → Analysis` zonder reload |
 | `05-db-and-books` | `L2` | 50k+ PGN Stage 2 worker cancel; Polyglot `.bin` met en-passant & rokade |
 | `06-windows-pgn-and-pdf` | `L2` | `second-instance` PGN openen met open modal; drag-and-drop corrupte/lege `.pgn` |

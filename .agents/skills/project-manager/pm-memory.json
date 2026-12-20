@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-19",
-  "lastVerifiedRelease": "v1.4.0",
-  "nextReleaseTarget": "v1.4.1",
+  "lastUpdated": "2026-12-20T01:00:00+01:00",
+  "lastVerifiedRelease": "v1.5.0",
+  "nextReleaseTarget": "v1.5.1 (packaging deferred pending Shamata-NNUE v0.2.0 + user tag approval)",
   "bundledEngine": "Shamata NNUE 0.2.0",
   "bundledNet": "gen11_c768.nnue",
   "unifiedTeam": {
@@ -61,11 +61,27 @@
       "area": "electron/uciManager.ts, src/types/chess.ts, .github/workflows/sync-engine.yml, pm_status.ps1",
       "summary": "Added SHAMATA_JSON 2.0 optional fields (tb_hit, move_budget_ms, ponder_hit, headline, trades_queen, pv) and hardened sync-engine.yml (concurrency, x86-64-v3 RUSTFLAGS, network.rs NNUE resolution, BroadcastJson go depth 4 smoke test)",
       "guard": "src/core/__tests__/shamata.test.ts + pm_status.ps1"
+    },
+    {
+      "id": "v151-m1-to-m6-local-staging",
+      "release": "v1.5.1-rc",
+      "area": "package.json, electron/updater.ts, src/hooks/*, src/components/LichessBotPanel.tsx, src/lightTheme.css, docs/GITHUB_AUDIT_REPORT.md, docs/TEAM_GRILL_v1.5.1.md",
+      "summary": "Completed all 6 v1.5.1 roadmap items locally: English NSIS/updater default, Warm Parchment crown seal decision (reject dual raster), App.tsx 8179->5968 domain hooks, LichessBotPanel JSON export/import, 8-theme EN/NL contrast audit (0 WCAG violations), 03-horizon-and-match L1->L2, GitHub audit, and 10 fresh 1400x900 showcase screenshots",
+      "guard": "updaterRelaunch.test.ts + appHooksContract.test.ts + lichessBotHardening.test.ts + 09-visual-themes-and-contrast.spec.ts + 03-horizon-and-match.spec.ts + 04-lichess-bot.spec.ts"
+    },
+    {
+      "id": "v151-post-grill-local-safe-batch",
+      "release": "v1.5.1-deferred",
+      "area": ".github/workflows/*.yml, pm_status.ps1, electron/updater.ts, electron/main.ts, ChessBoardPanel.tsx, DatabaseBrowserModal.tsx, src/lightTheme.css, src/index.css, docs/TEAM_GRILL_v1.5.1.md",
+      "summary": "Deferred v1.5.1 dist:win packaging (keep package.json 1.5.0) pending Shamata-NNUE v0.2.0 push/tag and user approval; executed M1-M4 local-safe batch: recursive Trademark Guard across workflows + pm_status.ps1, sandbox-safe external engine test guards (205/205 Vitest across 23 suites), Inectha/Shamata-GUI updater/allowlist + release.yml CHANGELOG extractor, 1280x720 ChessBoardPanel footer + docked DatabaseBrowserModal responsive fixes, DownloadHubModal/RepertoireStudioModal light_sage/dark_burgundy contrast fixes, and 01-board-and-sparring L3",
+      "guard": "205/205 Vitest (23 files) + 01-board-and-sparring (5/5) + 09-visual-themes-and-contrast (3/3) + pm_status.ps1 (0 warnings)"
     }
   ],
   "openLeads": [
-    "RepertoireStudioModal: wire minElo/minYear novelty filters and transposition SRS",
-    "Design QA: expand Playwright visual regression across all 8 themes + data-custom-accent + 1280x720 EN/NL",
-    "App.tsx: extract domain hooks (useEngineOrchestrator, useRepertoireWorkflow, usePgnFileLifecycle)"
+    "CRITICAL cross-repo anti-downgrade guard: commit, push, and tag v0.2.0 on Inectha/Shamata-NNUE (and remove protected trademark from ..\\Shamata-NNUE\\README.md:46) before ever triggering sync-engine.yml",
+    "Remote GitHub mutations awaiting user approval: gh repo edit homepage/description, gh release edit v1.4.0/v1.5.0 curated bodies, orphan tag v1.1.2 cleanup, and explicit v1.5.1 packaging/tag approval (5-step checklist in docs/TEAM_GRILL_v1.5.1.md)",
+    "App.tsx wave-2 refactor (v1.5.2): extract useSparringAndMatch, useDockviewWorkspace, and useLichessBotController to bring src/App.tsx under 2,500 lines before v2.0 4-pillar consolidation",
+    "Semantic --sh-bg-* CSS tokens & remaining PlaySparPanel/EngineMatchPanel contrast QA + triage 8 open Dependabot PRs (#1-#8)",
+    "Advance remaining 5 /bug-hunter domains (02, 05, 06, 07, 09) from L2 -> L3 (01-board-and-sparring completed to L3)"
   ]
 }

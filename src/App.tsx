@@ -1,4 +1,3 @@
-import { makePgn, parsePgn } from 'chessops/pgn';
 import {
   DockviewReact,
   type DockviewApi,
@@ -51,6 +50,7 @@ import { WelcomeModal } from './components/WelcomeModal';
 const HorizonMinimaxModal = lazy(() =>
   import('./components/HorizonMinimaxModal').then((m) => ({ default: m.HorizonMinimaxModal }))
 );
+import { LiveBroadcastStrip } from './components/LiveBroadcastStrip';
 import {
   LichessBotPanel,
   type LichessBotSectionId,
@@ -81,21 +81,14 @@ const BroadcastAnalysisModal = lazy(() =>
 const LiveBroadcastsModal = lazy(() =>
   import('./components/LiveBroadcastsModal').then((m) => ({ default: m.LiveBroadcastsModal }))
 );
-import {
-  buildBroadcastAnalysisReport,
-  type BroadcastAnalysisConfig,
-  type BroadcastAnalysisReport,
-} from './core/broadcastAnalysis';
 const ThemeStudioModal = lazy(() =>
   import('./components/ThemeStudioModal').then((m) => ({ default: m.ThemeStudioModal }))
 );
 import {
   INITIAL_FEN,
-  createNullMoveFen,
   evaluateGameEnd,
   getSoundKindForSan,
   getTurnFromFen,
-  isValidFen,
   playSanOnFen,
   playUciOnFen,
 } from './core/chessRules';
@@ -103,7 +96,6 @@ import {
   addMoveAtNode,
   addMoveToTree,
   appendUciLineToTree,
-  classifyGameEvaluations,
   createEmptyGameTree,
   deleteSubtree,
   exportTreeToPgn,
@@ -127,7 +119,6 @@ import {
   type GameReviewSummary,
 } from './core/gameTree';
 import {
-  DEFAULT_CLOUD_ENGINES,
   queryCloudEngine,
   resolveCloudSparringMove,
 } from './core/cloudEngine';
@@ -151,23 +142,12 @@ import {
   type EngineMatchGameRecord,
   type EngineMatchState,
 } from './core/engineMatch';
-import {
-  DEFAULT_HORIZON_CONFIG,
-  applyHorizonBranchesToTree,
-  mergeHorizonBranches,
-  parseHorizonProject,
-  restoreHorizonProjectTree,
-  runHorizonTreeExploration,
-  serializeHorizonProject,
-  type HorizonBranchResult,
-  type HorizonBranchTag,
-  type HorizonConfig,
-} from './core/horizonExplorer';
+import type { HorizonBranchResult } from './core/horizonExplorer';
 import { t } from './core/i18n';
+import type { BroadcastBoardGame } from './core/liveBroadcasts';
 import { createDefaultLichessBotConfig } from './core/lichessBotConfig';
 import {
   computeLichessBotSoundAction,
-  resolveFollowedBotEvalCp,
   type LichessSoundTrackerState,
 } from './core/lichessBotSound';
 import { detectOpeningForFenSequence } from './core/openings';
@@ -176,29 +156,10 @@ import {
   analyzePositionTelemetry,
   type StrategicTelemetry,
 } from './core/positionTelemetry';
-import {
-  buildEngineMatchPdfHtml,
-  buildGameAnalysisPdfHtml,
-  buildHorizonDossierPdfHtml,
-  buildRepertoirePdfHtml,
-} from './core/pdfExport';
-import {
-  buildLineDrillQueue,
-  buildPrefixTreeToNode,
-  buildSrsDrillQueue,
-  computeChapterSrsSummary,
-  extractNoveltyScanPositionsWithMeta,
-  extractPromotionFromUci,
-  makeSrsCardKey,
-  mergePgnIntoTree,
-  recordSrsReview,
-  resetChapterSrsProgress,
-  type RepertoireDecisionNode,
-  type SrsProgressStore,
-} from './core/repertoireSrs';
+import { buildEngineMatchPdfHtml } from './core/pdfExport';
+import type { SrsProgressStore } from './core/repertoireSrs';
 import {
   BUILTIN_GM_DATABASE_PGN,
-  DEFAULT_REPERTOIRE_CHAPTERS,
   FEATURED_STUDY_PGN,
 } from './core/sampleGames';
 import { playChessSound } from './core/soundEffects';
@@ -215,9 +176,19 @@ import {
 } from './core/gameTreeHistory';
 import {
   applyShamataProfile,
-  buildDefaultShamataEngineConfig,
   isShamataEngineConfig,
 } from './core/shamataProfiles';
+import {
+  STORAGE_KEYS,
+  formatTodayPgnDate,
+  sanitizePgnFilenamePart,
+  type StudioTargetMode,
+  type TransitionStudioModeFn,
+} from './core/storageKeys';
+import { useEngineOrchestrator } from './hooks/useEngineOrchestrator';
+import { useLiveBroadcast, type LiveClocksState } from './hooks/useLiveBroadcast';
+import { usePgnFileLifecycle } from './hooks/usePgnFileLifecycle';
+import { useRepertoireWorkflow, type ActiveDrillState } from './hooks/useRepertoireWorkflow';
 import type {
   BoardArrow,
   BoardFrameStyleId,
@@ -229,7 +200,6 @@ import type {
   DatabaseGameRecord,
   DatabaseImportProgress,
   DatabaseSourceInfo,
-  DiscoveredEngine,
   EngineConfig,
   EngineLiveState,
   EnginePaceId,
@@ -264,25 +234,6 @@ const SHAMATA_DOCK_THEME: DockviewTheme = {
   gap: 3,
 };
 
-const STORAGE_KEYS = {
-  LANG: 'shamata.lang.v1',
-  UI_THEME: 'shamata.uiTheme.v1',
-  PIECE_SET: 'shamata.pieceSet.v1',
-  BOARD_THEME: 'shamata.boardTheme.v1',
-  SOUND_ENABLED: 'shamata.sound.v1',
-  ENGINES: 'shamata.engines.v1',
-  REPERTOIRE: 'shamata.repertoire.v1',
-  SAVED_GAMES: 'shamata.savedGames.v1',
-  CUSTOM_LAYOUT: 'shamata.customLayout.v1',
-  HORIZON_CONFIG: 'shamata.horizonConfig.v1',
-  CLOUD_ENGINES: 'shamata.cloudEngines.v1',
-  REPERTOIRE_SRS: 'shamata.repertoireSrs.v1',
-  LAST_SESSION: 'shamata.lastSession.v1',
-  CUSTOM_THEME: 'shamata.customTheme.v1',
-  USER_PROFILE: 'shamata.userProfile.v1',
-  RATING_LEDGER: 'shamata.ratingLedger.v1',
-};
-
 const DEFAULT_USER_PROFILE: UserPlayerProfile = {
   playerName: '',
   elo: '',
@@ -293,43 +244,6 @@ const DEFAULT_USER_PROFILE: UserPlayerProfile = {
   completedOnboarding: false,
   lastSeenVersion: '',
 };
-
-function formatTodayPgnDate(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}.${m}.${day}`;
-}
-
-function sanitizePgnFilenamePart(value: string | undefined, fallback: string): string {
-  const cleaned = (value || '')
-    .trim()
-    .replace(/[<>:"/\\|?*]+/g, '_')
-    .replace(/\s+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .replace(/[. ]+$/, '');
-  return cleaned || fallback;
-}
-
-const ENGINE_COLORS = ['#C99A5B', '#6FA3B8', '#88AE78', '#B884A6', '#D47B6A', '#A89F91'];
-
-interface ActiveDrillState {
-  chapterId: string;
-  chapterTitle?: string;
-  mode?: 'line' | 'srs' | 'random';
-  drillTree: GameTree;
-  cursorNodeId: string;
-  queue?: RepertoireDecisionNode[];
-  queueIndex?: number;
-  currentPathSan?: string;
-  side: PieceColor;
-  solvedMoves: number;
-  totalPlayerMoves: number;
-  feedback: 'waiting' | 'correct' | 'wrong' | 'completed';
-  expectedHintSan?: string;
-  cardFailed?: boolean;
-}
 
 interface ToastMessage {
   id: number;
@@ -409,6 +323,9 @@ interface StudioContextValue {
   srsStore: SrsProgressStore;
   activeDrill: ActiveDrillState | null;
   playSession: PlaySession | null;
+  liveClocks: LiveClocksState | null;
+  refutationArrows: BoardArrow[];
+  onClearRefutationArrows: () => void;
   ratingLedger: PlayerRatingLedger;
   engineMatch: EngineMatchState | null;
   lichessBotSnapshot: LichessBotSnapshot;
@@ -652,6 +569,9 @@ const DockBoardPanel: React.FC = () => {
       userHighlights={curNode?.userHighlights ?? []}
       userHighlightColors={curNode?.userHighlightColors}
       playSession={s.playSession}
+      liveClocks={isActivelyPlaying ? null : s.liveClocks}
+      refutationArrows={isActivelyPlaying ? [] : s.refutationArrows}
+      onClearRefutationArrows={s.onClearRefutationArrows}
       canInteractMove={canMove}
       boardLockReason={boardLockReason}
       onPlayMove={s.handleBoardMove}
@@ -1094,6 +1014,7 @@ export const App: React.FC = () => {
     return DEFAULT_USER_PROFILE;
   });
   const [showWelcomeModal, setShowWelcomeModal] = useState<boolean>(() => {
+    if (window.shamata?.e2eSkipWelcomeModal) return false;
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
       if (saved) {
@@ -1106,16 +1027,18 @@ export const App: React.FC = () => {
     return true;
   });
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [isDragOverPgn, setIsDragOverPgn] = useState(false);
   const [showDatabaseBrowser, setShowDatabaseBrowser] = useState(false);
   const [showOpponentPrepModal, setShowOpponentPrepModal] = useState(false);
   const [showRepertoireStudioModal, setShowRepertoireStudioModal] = useState(false);
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
   const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
-  const [showBroadcastModal, setShowBroadcastModal] = useState(false);
   const [showLiveBroadcastsModal, setShowLiveBroadcastsModal] = useState(false);
-  const [broadcastReport, setBroadcastReport] = useState<BroadcastAnalysisReport | null>(null);
+  const [liveBroadcastStripCollapsed, setLiveBroadcastStripCollapsed] = useState(false);
+  const [refutationOverlay, setRefutationOverlay] = useState<{
+    fen: string;
+    arrows: BoardArrow[];
+  } | null>(null);
   const [dbBrowserScope, setDbBrowserScope] = useState<'all' | 'position' | 'pawns'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
@@ -1227,85 +1150,7 @@ export const App: React.FC = () => {
     );
     prevTreeRef.current = tree;
   }, [tree]);
-  const [multiPgnList, setMultiPgnList] = useState<MultiPgnEntry[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { multiPgnList?: MultiPgnEntry[] };
-        if (Array.isArray(parsed.multiPgnList)) {
-          return parsed.multiPgnList.slice(0, 30);
-        }
-      }
-    } catch {
-      // ignore corrupted session storage
-    }
-    return [];
-  });
-  const [activeMultiPgnIndex, setActiveMultiPgnIndex] = useState<number>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
-      if (saved) {
-        const parsed = JSON.parse(saved) as { activeMultiPgnIndex?: number };
-        if (typeof parsed.activeMultiPgnIndex === 'number' && parsed.activeMultiPgnIndex >= 0) {
-          return parsed.activeMultiPgnIndex;
-        }
-      }
-    } catch {
-      // ignore
-    }
-    return 0;
-  });
-
-  // UCI Engine states
-  const [engineConfigs, setEngineConfigs] = useState<EngineConfig[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.ENGINES);
-      return saved ? (JSON.parse(saved) as EngineConfig[]) : [];
-    } catch {
-      return [];
-    }
-  });
-  const engineConfigsRef = useRef<EngineConfig[]>(engineConfigs);
-  useEffect(() => {
-    engineConfigsRef.current = engineConfigs;
-  }, [engineConfigs]);
-  const [discoveredEngines, setDiscoveredEngines] = useState<DiscoveredEngine[]>([]);
-  const [engineStates, setEngineStates] = useState<EngineLiveState[]>([]);
-  const [cloudEngines, setCloudEngines] = useState<CloudEngineConfig[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.CLOUD_ENGINES);
-      return saved ? (JSON.parse(saved) as CloudEngineConfig[]) : DEFAULT_CLOUD_ENGINES;
-    } catch {
-      return DEFAULT_CLOUD_ENGINES;
-    }
-  });
-  const [cloudEngineStates, setCloudEngineStates] = useState<EngineLiveState[]>([]);
   const [polyglotBooks, setPolyglotBooks] = useState<PolyglotBookInfo[]>([]);
-  const [isAnalyzing, setIsAnalyzing] = useState(false);
-  const [isThreatMode, setIsThreatMode] = useState(false);
-
-  // Horizon Minimax Studio state
-  const [showHorizonModal, setShowHorizonModal] = useState(false);
-  const [horizonConfig, setHorizonConfig] = useState<HorizonConfig>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.HORIZON_CONFIG);
-      return saved ? { ...DEFAULT_HORIZON_CONFIG, ...JSON.parse(saved) } : DEFAULT_HORIZON_CONFIG;
-    } catch {
-      return DEFAULT_HORIZON_CONFIG;
-    }
-  });
-  const [horizonRunning, setHorizonRunning] = useState(false);
-  const [horizonStatus, setHorizonStatus] = useState<string | null>(null);
-  const [horizonProgress, setHorizonProgress] = useState<{ step: number; total: number }>({
-    step: 0,
-    total: 0,
-  });
-  const [horizonNodesEvaluated, setHorizonNodesEvaluated] = useState(0);
-  const [horizonBranches, setHorizonBranches] = useState<HorizonBranchResult[]>([]);
-  const [horizonRootFen, setHorizonRootFen] = useState<string | null>(null);
-  const horizonCancelRef = useRef(false);
-  const horizonRunIdRef = useRef(0);
-  const wasAnalyzingBeforeTaskRef = useRef(false);
 
   // MoveTree Variation Picker & Opponent Prep handoff
   const [variationPicker, setVariationPicker] = useState<VariationPickerState | null>(null);
@@ -1355,17 +1200,7 @@ export const App: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
 
-  // Batch Review state
-  const [isReviewRunning, setIsReviewRunning] = useState(false);
-  const [reviewProgress, setReviewProgress] = useState<{
-    completed: number;
-    total: number;
-  } | null>(null);
-  const [reviewSummary, setReviewSummary] = useState<Omit<GameReviewSummary, 'tree'> | null>(
-    null
-  );
-
-  // Database, Saved Games Library & Repertoire state
+  // Database state
   const [databaseGames, setDatabaseGames] = useState<DatabaseGameRecord[]>(() =>
     parseMultiGamePgnDatabase(BUILTIN_GM_DATABASE_PGN)
   );
@@ -1375,75 +1210,6 @@ export const App: React.FC = () => {
   const [lastImportedDb, setLastImportedDb] = useState<{ sourceName: string; seq: number } | null>(
     null
   );
-  const [savedGames, setSavedGames] = useState<SavedLibraryGame[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.SAVED_GAMES);
-      return saved ? (JSON.parse(saved) as SavedLibraryGame[]) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [repertoire, setRepertoire] = useState<RepertoireChapter[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.REPERTOIRE);
-      return saved ? (JSON.parse(saved) as RepertoireChapter[]) : DEFAULT_REPERTOIRE_CHAPTERS;
-    } catch {
-      return DEFAULT_REPERTOIRE_CHAPTERS;
-    }
-  });
-  const [srsStore, setSrsStore] = useState<SrsProgressStore>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEYS.REPERTOIRE_SRS);
-      return saved ? (JSON.parse(saved) as SrsProgressStore) : {};
-    } catch {
-      return {};
-    }
-  });
-  const repertoireHydratedRef = useRef(false);
-
-  // Hydrate or migrate Repertoire & SRS from localStorage (~5MB cap) into userData file storage
-  useEffect(() => {
-    let cancelled = false;
-    if (!window.shamata?.repertoireLoadState) {
-      repertoireHydratedRef.current = true;
-      return;
-    }
-    void window.shamata
-      .repertoireLoadState()
-      .then((res) => {
-        if (cancelled) return;
-        if (res.ok && res.found) {
-          if (Array.isArray(res.repertoire)) {
-            setRepertoire(res.repertoire);
-          }
-          if (res.srsStore && typeof res.srsStore === 'object') {
-            setSrsStore(res.srsStore as SrsProgressStore);
-          }
-        } else if (res.ok && !res.found) {
-          // One-time safe migration of existing localStorage state into userData
-          void window.shamata?.repertoireSaveState?.({
-            repertoire,
-            srsStore: srsStore as unknown as Record<string, unknown>,
-          });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) repertoireHydratedRef.current = true;
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (!repertoireHydratedRef.current || !window.shamata?.repertoireSaveState) return;
-    void window.shamata.repertoireSaveState({
-      repertoire,
-      srsStore: srsStore as unknown as Record<string, unknown>,
-    });
-  }, [repertoire, srsStore]);
-  const [activeDrill, setActiveDrill] = useState<ActiveDrillState | null>(null);
 
   // Play & Sparring state
   const [playSession, setPlaySession] = useState<PlaySession | null>(() => {
@@ -1478,12 +1244,6 @@ export const App: React.FC = () => {
   const currentNode = tree.nodes[tree.currentNodeId] ?? tree.nodes[tree.rootId];
   const currentFen = currentNode?.fen ?? INITIAL_FEN;
 
-  const nullMoveFen = useMemo(
-    () => (isThreatMode ? createNullMoveFen(currentFen) : null),
-    [currentFen, isThreatMode]
-  );
-  const analysisFen = isThreatMode && nullMoveFen ? nullMoveFen : currentFen;
-
   const telemetry = useMemo(
     () => (showXRay ? analyzePositionTelemetry(currentFen, lang) : null),
     [showXRay, currentFen, lang]
@@ -1493,6 +1253,282 @@ export const App: React.FC = () => {
     const pathNodes = getPathNodes(tree, tree.currentNodeId);
     return detectOpeningForFenSequence(pathNodes.map((n) => n.fen));
   }, [tree]);
+
+  const isActivelyPlayingGame = Boolean(
+    (playSession?.active && playSession.status === 'playing') ||
+      engineMatch?.status === 'running' ||
+      (activePreset === 'lichess-bot' && lichessBotSnapshot.activeGames.length > 0)
+  );
+
+  const transitionStudioModeRef = useRef<TransitionStudioModeFn>(() => {});
+
+  const repertoireWorkflow = useRepertoireWorkflow({
+    lang,
+    tree,
+    setTree,
+    opening,
+    userProfile,
+    soundEnabled,
+    setFlipped,
+    showToast,
+    transitionStudioModeRef,
+  });
+
+  const {
+    repertoire,
+    srsStore,
+    activeDrill,
+    setActiveDrill,
+    handleSaveCurrentTreeToRepertoire,
+    handleSavePgnToRepertoire,
+    handleExportRepertoireChapterPgn,
+    handleExportRepertoireChapterPdf,
+    handleUpdateRepertoireChapterMeta,
+    handleUpdateChapterFromCurrentTree,
+    handleImportPgnToRepertoire,
+    handleResetChapterSrs,
+    handleMergePgnIntoChapter,
+    handleDeleteRepertoireChapter,
+    handleAddDeviationToRepertoireChapter,
+    handleLoadRepertoireChapter,
+    handleOpenChapterTreeAtNode,
+    handleStartRepertoireDrill,
+    handleStartRepertoireLineDrill,
+    handleScanRepertoireNovelties,
+    handleStopRepertoireDrill,
+    handleDrillBoardMove,
+  } = repertoireWorkflow;
+
+  const engineOrchestrator = useEngineOrchestrator({
+    lang,
+    langRef,
+    tree,
+    setTree,
+    currentFen,
+    opening,
+    userProfile,
+    isActivelyPlayingGame,
+    activeDrillActive: Boolean(activeDrill),
+    activePreset,
+    lichessBotActiveGames: lichessBotSnapshot.activeGames,
+    selectedLichessLiveGameId,
+    setBlindCalcMode,
+    showToast,
+    transitionStudioModeRef,
+  });
+
+  const {
+    engineConfigs,
+    setEngineConfigs,
+    engineConfigsRef,
+    discoveredEngines,
+    engineStates,
+    cloudEngines,
+    setCloudEngines,
+    cloudEngineStates,
+    isAnalyzing,
+    setIsAnalyzing,
+    isThreatMode,
+    setIsThreatMode,
+    analysisFen,
+    engineArrows,
+    threatArrow,
+    primaryEvalCp,
+    primaryEvalMate,
+    primaryWdl,
+    showHorizonModal,
+    setShowHorizonModal,
+    horizonConfig,
+    horizonRunning,
+    horizonStatus,
+    horizonProgress,
+    horizonNodesEvaluated,
+    horizonBranches,
+    setHorizonBranches,
+    horizonRootFen,
+    setHorizonRootFen,
+    isReviewRunning,
+    reviewProgress,
+    reviewSummary,
+    setReviewSummary,
+    broadcastReport,
+    showBroadcastModal,
+    setShowBroadcastModal,
+    handleProbeEngine,
+    handleAddEngineExe,
+    handleAddDiscoveredEngine,
+    handleScanEngineDir,
+    handleSelectSyzygyDir,
+    handleToggleEngineEnabled,
+    handleUpdateEngineConfig,
+    handleRunBroadcastAnalysis,
+    handleRunBatchReview,
+    handleCancelBatchReview,
+    handleChangeHorizonConfig,
+    handleStopHorizonExplore,
+    handleStartHorizonExplore,
+    handleUpdateHorizonBranchMeta,
+    handleSaveHorizonProject,
+    handleExportHorizonPdf,
+    handleOpenHorizonProject,
+    handleRunHorizonExplore,
+    handleExploreHorizonFromNode,
+    handleJumpToHorizonBranch,
+    handleInsertHorizonBranch,
+    stopTasksForModeTransition,
+    resetAnalysisOverlays,
+  } = engineOrchestrator;
+
+  const handleOpenLargeFileInDatabaseBrowser = useCallback(() => {
+    setDbBrowserScope('all');
+    setShowDatabaseBrowser(true);
+  }, []);
+
+  const resetAllAnalysisOverlays = useCallback(() => {
+    resetAnalysisOverlays();
+    setRefutationOverlay(null);
+  }, [resetAnalysisOverlays]);
+
+  const pgnLifecycle = usePgnFileLifecycle({
+    lang,
+    tree,
+    setTree,
+    currentFen,
+    userProfile,
+    showToast,
+    transitionStudioModeRef,
+    onResetAnalysisOverlaysForLoad: resetAllAnalysisOverlays,
+    onOpenLargeFileInDatabaseBrowser: handleOpenLargeFileInDatabaseBrowser,
+  });
+
+  const {
+    multiPgnList,
+    setMultiPgnList,
+    activeMultiPgnIndex,
+    savedGames,
+    isDragOverPgn,
+    loadSinglePgnIntoTree,
+    handleImportPgnOrFenText,
+    handleSelectMultiPgnIndex,
+    handleOpenPgnFile,
+    handleSetDefaultPgnApp,
+    handleRootDragOver,
+    handleRootDragLeave,
+    handleRootDrop,
+    handleSavePgnFile,
+    handleExportGamePdf,
+    handleSaveCurrentToLibrary,
+    handleDeleteLibraryGame,
+    handleExportLibraryGamePgn,
+    handleNewGame,
+    handleCopyPgn,
+    handleCopyFen,
+    handleLoadDbGameAtPly,
+  } = pgnLifecycle;
+
+  const handleOpenPanel = useCallback((panelId: PanelId) => {
+    const api = dockApiRef.current;
+    if (!api) return;
+    const existing = api.getPanel(panelId);
+    if (existing) {
+      existing.api.setActive();
+      return;
+    }
+    const anchor = api.getPanel('tree') ?? api.getPanel('engines') ?? api.panels[0];
+    api.addPanel({
+      id: panelId,
+      component: panelId,
+      title: getPanelTitle(langRef.current, panelId),
+      position: anchor ? { referencePanel: anchor, direction: 'within' } : undefined,
+    });
+  }, []);
+
+  const handleSendBroadcastFenToHorizon = useCallback(
+    (fen: string, pgnToLoad?: string) => {
+      setHorizonBranches([]);
+      if (pgnToLoad) {
+        const imported = importPgnToTree(pgnToLoad);
+        if (imported) {
+          const tipped = stepToEnd(imported);
+          transitionStudioModeRef.current('load_game', () => {
+            resetAllAnalysisOverlays();
+            setMultiPgnList([]);
+            setTree(tipped);
+          });
+        } else {
+          loadSinglePgnIntoTree(pgnToLoad);
+        }
+      }
+      setHorizonRootFen(fen);
+      if (dockApiRef.current) {
+        handleOpenPanel('horizon');
+      } else {
+        setShowHorizonModal(true);
+      }
+    },
+    [
+      handleOpenPanel,
+      loadSinglePgnIntoTree,
+      resetAllAnalysisOverlays,
+      setHorizonBranches,
+      setHorizonRootFen,
+      setMultiPgnList,
+      setShowHorizonModal,
+    ]
+  );
+
+  const handleBroadcastDatabaseUpdated = useCallback(
+    (sources: DatabaseSourceInfo[], totalAll: number) => {
+      setDbSources(sources);
+      setDbTotalGames(totalAll);
+    },
+    []
+  );
+
+  const handleBroadcastFallbackSaveToLibrary = useCallback(
+    (pgn: string, game: BroadcastBoardGame) => {
+      const imported = importPgnToTree(pgn);
+      if (imported) {
+        handleSaveCurrentToLibrary(true, imported);
+      } else {
+        const fallbackTree = createEmptyGameTree(INITIAL_FEN, {
+          Event: 'Live Broadcast',
+          Site: game.site || '?',
+          White: game.white,
+          Black: game.black,
+          Result: game.result || '*',
+          ...(game.whiteElo ? { WhiteElo: game.whiteElo } : {}),
+          ...(game.blackElo ? { BlackElo: game.blackElo } : {}),
+          ...(game.eco ? { ECO: game.eco } : {}),
+          ...(game.opening ? { Opening: game.opening } : {}),
+        });
+        handleSaveCurrentToLibrary(true, fallbackTree);
+      }
+      const parsedDb = parseMultiGamePgnDatabase(pgn, 1, 'Broadcast Captures');
+      if (parsedDb.length > 0) {
+        setDatabaseGames((prev) => [...parsedDb, ...prev]);
+        setDbTotalGames((n) => n + parsedDb.length);
+      }
+    },
+    [handleSaveCurrentToLibrary]
+  );
+
+  const liveBroadcast = useLiveBroadcast({
+    lang,
+    tree,
+    setTree,
+    currentFen,
+    isActivelyPlayingGame,
+    activeDrillActive: Boolean(activeDrill),
+    showToast,
+    transitionStudioModeRef,
+    onResetAnalysisOverlays: resetAllAnalysisOverlays,
+    onSavePgnToRepertoire: handleSavePgnToRepertoire,
+    onOpenPanel: handleOpenPanel,
+    onSendFenToHorizon: handleSendBroadcastFenToHorizon,
+    onDatabaseUpdated: handleBroadcastDatabaseUpdated,
+    onFallbackSaveToLibrary: handleBroadcastFallbackSaveToLibrary,
+  });
 
   // Reset transient per-position overlays when FEN / currentNodeId changes
   useEffect(() => {
@@ -1524,16 +1560,10 @@ export const App: React.FC = () => {
     return () => clearTimeout(timer);
   }, [isAutoPlaying, tree.currentNodeId, tree.nodes, soundEnabled]);
 
-  // Discover local engines & subscribe to IPC
+  // Subscribe to DB, Polyglot Books, Lichess Bot, and Updater IPC
   useEffect(() => {
     if (!window.shamata) return;
 
-    const unsubUpdate = window.shamata.onEngineUpdate((states) => {
-      setEngineStates(states);
-    });
-    const unsubBatch = window.shamata.onBatchProgress((prog) => {
-      setReviewProgress(prog);
-    });
     const unsubDbProgress = window.shamata.onDbImportProgress
       ? window.shamata.onDbImportProgress((prog) => {
           if (prog.percent >= 100) {
@@ -1550,6 +1580,10 @@ export const App: React.FC = () => {
           }
         })
       : () => {};
+
+    window.shamata.updaterGetVersion?.().then((ver) => {
+      if (ver) setAppVersion(ver);
+    }).catch(() => {});
 
     window.shamata.dbInit?.(BUILTIN_GM_DATABASE_PGN).then((res) => {
       if (!res) return;
@@ -1578,72 +1612,8 @@ export const App: React.FC = () => {
       });
     }, 3500);
 
-    window.shamata.discoverEngines().then((found) => {
-      setDiscoveredEngines(found);
-      const shamataDiscovered = found.find((d) =>
-        isShamataEngineConfig({ name: d.name, path: d.path })
-      );
-      setEngineConfigs((prev) => {
-        if (prev.length > 0) {
-          if (shamataDiscovered) {
-            const existingIdx = prev.findIndex((c) => isShamataEngineConfig(c));
-            if (existingIdx >= 0) {
-              const existing = prev[existingIdx];
-              const isBundledPath =
-                /[\\/]resources[\\/]engines[\\/]/i.test(existing.path) ||
-                /[\\/]Shamata-[^\\/]+[\\/]/i.test(existing.path);
-              if (
-                isBundledPath &&
-                existing.path.toLowerCase() !== shamataDiscovered.path.toLowerCase()
-              ) {
-                const next = prev.map((c, i) =>
-                  i === existingIdx
-                    ? { ...c, path: shamataDiscovered.path, name: shamataDiscovered.name }
-                    : c
-                );
-                localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
-                return next;
-              }
-              return prev;
-            }
-            if (
-              !prev.some(
-                (c) => c.path.toLowerCase() === shamataDiscovered.path.toLowerCase()
-              )
-            ) {
-              const next = [
-                buildDefaultShamataEngineConfig(shamataDiscovered.path, shamataDiscovered.name),
-                ...prev,
-              ];
-              localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(next));
-              return next;
-            }
-          }
-          return prev;
-        }
-        const initial: EngineConfig[] = found.slice(0, 2).map((d, idx) =>
-          isShamataEngineConfig({ name: d.name, path: d.path })
-            ? buildDefaultShamataEngineConfig(d.path, d.name)
-            : {
-                id: `eng_auto_${idx + 1}`,
-                name: d.name,
-                path: d.path,
-                enabled: true,
-                color: ENGINE_COLORS[idx % ENGINE_COLORS.length],
-                threads: 2,
-                hash: 256,
-                multiPv: 3,
-              }
-        );
-        localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(initial));
-        return initial;
-      });
-    });
-
     return () => {
       window.clearTimeout(updateTimer);
-      unsubUpdate();
-      unsubBatch();
       unsubDbProgress();
       unsubLichess();
     };
@@ -1733,15 +1703,6 @@ export const App: React.FC = () => {
     soundEnabled,
   ]);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.ENGINES, JSON.stringify(engineConfigs));
-    window.shamata?.configureEngines(engineConfigs);
-  }, [engineConfigs]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.CLOUD_ENGINES, JSON.stringify(cloudEngines));
-  }, [cloudEngines]);
-
   // Persist current study/game tree + current node + board orientation + safe multiPgn/playSession
   useEffect(() => {
     if (activeDrill) return;
@@ -1789,247 +1750,6 @@ export const App: React.FC = () => {
       window.removeEventListener('beforeunload', persistSession);
     };
   }, [tree, flipped, activePreset, multiPgnList, activeMultiPgnIndex, playSession, activeDrill]);
-
-  const isActivelyPlayingGame = Boolean(
-    (playSession?.active && playSession.status === 'playing') ||
-      engineMatch?.status === 'running' ||
-      (activePreset === 'lichess-bot' && lichessBotSnapshot.activeGames.length > 0)
-  );
-
-  // Query enabled Cloud Engines (Lichess Cloud, ChessDB, Custom Remote) during active analysis
-  useEffect(() => {
-    const activeCloud = cloudEngines.filter((c) => c.enabled);
-    if (
-      activeCloud.length === 0 ||
-      !isAnalyzing ||
-      isActivelyPlayingGame ||
-      isReviewRunning ||
-      horizonRunning ||
-      activeDrill
-    ) {
-      if (activeCloud.length === 0) setCloudEngineStates([]);
-      return;
-    }
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      for (const ce of activeCloud) {
-        void queryCloudEngine(ce, analysisFen, controller.signal).then((st) => {
-          if (controller.signal.aborted) return;
-          setCloudEngineStates((prev) => {
-            const others = prev.filter((p) => p.engineId !== ce.id);
-            return [...others, st];
-          });
-        });
-      }
-    }, 120);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [
-    cloudEngines,
-    analysisFen,
-    isAnalyzing,
-    isActivelyPlayingGame,
-    isReviewRunning,
-    horizonRunning,
-    activeDrill,
-  ]);
-
-  // Trigger or pause live UCI multi-engine analysis
-  useEffect(() => {
-    if (!window.shamata) return;
-    if (
-      !isAnalyzing ||
-      isActivelyPlayingGame ||
-      isReviewRunning ||
-      horizonRunning ||
-      activeDrill
-    ) {
-      window.shamata.stopAnalysis();
-      return;
-    }
-    if (engineConfigs.some((c) => c.enabled)) {
-      window.shamata.startAnalysis({
-        fen: analysisFen,
-        isThreatSearch: Boolean(isThreatMode && nullMoveFen),
-        maxDepth: 36,
-      });
-    }
-  }, [
-    analysisFen,
-    isAnalyzing,
-    isThreatMode,
-    nullMoveFen,
-    isActivelyPlayingGame,
-    isReviewRunning,
-    horizonRunning,
-    activeDrill,
-    engineConfigs,
-  ]);
-
-  // Record live primary engine evaluation onto visited tree node
-  const primaryActiveState = useMemo(() => {
-    const firstEnabled = engineConfigs.find((e) => e.enabled);
-    if (!firstEnabled) return null;
-    const st = engineStates.find((s) => s.engineId === firstEnabled.id);
-    if (!st || st.fen !== currentFen || st.isThreatSearch) return null;
-    return st;
-  }, [engineConfigs, engineStates, currentFen]);
-
-  useEffect(() => {
-    if (!primaryActiveState || primaryActiveState.lines.length === 0) return;
-    const top = primaryActiveState.lines[0];
-    if (top.depth < 10) return;
-    setTree((prev) => {
-      const node = prev.nodes[prev.currentNodeId];
-      if (!node || node.fen !== primaryActiveState.fen) return prev;
-      if (node.evalCp === top.scoreCp && node.evalMate === top.scoreMate) return prev;
-      return updateNodeEvaluation(prev, node.id, top.scoreCp, top.scoreMate, top.wdl);
-    });
-  }, [primaryActiveState]);
-
-  const { engineArrows, threatArrow, primaryEvalCp, primaryEvalMate, primaryWdl } =
-    useMemo(() => {
-      const arrows: BoardArrow[] = [];
-      let tArrow: BoardArrow | null = null;
-
-      const curNode = tree.nodes[tree.currentNodeId];
-      let evalCp: number | null = curNode?.evalCp ?? null;
-      let evalMate: number | null = curNode?.evalMate ?? null;
-      let wdl: [number, number, number] | undefined = curNode?.wdl;
-
-      const enabledLocalIds = engineConfigs.filter((c) => c.enabled).map((c) => c.id);
-      const enabledCloudIds = cloudEngines.filter((c) => c.enabled).map((c) => c.id);
-      const combinedStates = [...engineStates, ...cloudEngineStates];
-      const enabledSources = [
-        ...enabledLocalIds.map((id) => {
-          const c = engineConfigs.find((x) => x.id === id)!;
-          return { id, color: c.color };
-        }),
-        ...enabledCloudIds.map((id) => {
-          const c = cloudEngines.find((x) => x.id === id)!;
-          return { id, color: c.color };
-        }),
-      ];
-
-      enabledSources.forEach((src, engineIdx) => {
-        const st = combinedStates.find((s) => s.engineId === src.id);
-        if (!st || st.fen !== analysisFen || st.lines.length === 0) return;
-
-        const top = st.lines[0];
-        if (engineIdx === 0 && !st.isThreatSearch) {
-          evalCp = top.scoreCp;
-          evalMate = top.scoreMate;
-          wdl = top.wdl;
-        }
-
-        if (st.isThreatSearch) {
-          if (engineIdx === 0 && top.uciMoves[0] && top.uciMoves[0].length >= 4) {
-            tArrow = {
-              from: top.uciMoves[0].slice(0, 2),
-              to: top.uciMoves[0].slice(2, 4),
-              color: '#D95F59',
-              opacity: 0.85,
-              width: 15,
-              dashed: true,
-            };
-          }
-          return;
-        }
-
-        const maxArrows = engineIdx === 0 ? Math.min(3, st.lines.length) : 1;
-        for (let i = 0; i < maxArrows; i++) {
-          const line = st.lines[i];
-          const uci = line.uciMoves[0];
-          if (!uci || uci.length < 4) continue;
-          arrows.push({
-            from: uci.slice(0, 2),
-            to: uci.slice(2, 4),
-            color: src.color,
-            opacity: i === 0 ? 0.85 : i === 1 ? 0.5 : 0.3,
-            width: i === 0 ? 14 : i === 1 ? 10 : 7,
-            label: engineIdx === 0 && maxArrows > 1 ? String(i + 1) : undefined,
-          });
-        }
-      });
-
-      if (evalCp === null && evalMate === null) {
-        const botEvalCp = resolveFollowedBotEvalCp({
-          activePreset,
-          activeGames: lichessBotSnapshot.activeGames,
-          selectedLiveGameId: selectedLichessLiveGameId,
-          siteHeader: tree.headers.Site,
-          currentFen,
-        });
-        if (botEvalCp !== null) {
-          evalCp = botEvalCp;
-        }
-      }
-
-      return {
-        engineArrows: arrows,
-        threatArrow: tArrow,
-        primaryEvalCp: evalCp,
-        primaryEvalMate: evalMate,
-        primaryWdl: wdl,
-      };
-    }, [
-      tree,
-      engineConfigs,
-      engineStates,
-      cloudEngines,
-      cloudEngineStates,
-      analysisFen,
-      currentFen,
-      activePreset,
-      lichessBotSnapshot.activeGames,
-      selectedLichessLiveGameId,
-    ]);
-
-  /* Save Game to Personal Local Library */
-  const handleSaveCurrentToLibrary = useCallback(
-    (silent = false, overrideTree?: GameTree) => {
-      const targetTree = overrideTree ?? tree;
-      const mainline = getMainlineNodes(targetTree);
-      const pathFens = mainline.map((n) => n.fen);
-      const detOpening = detectOpeningForFenSequence(pathFens);
-      const pgn = exportTreeToPgn(targetTree);
-
-      const entry: SavedLibraryGame = {
-        id: `lib_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-        title:
-          targetTree.headers.Event || (lang === 'nl' ? 'Shamata Partij' : 'Shamata Game'),
-        white: targetTree.headers.White || t(lang, 'white'),
-        black: targetTree.headers.Black || t(lang, 'black'),
-        result: targetTree.headers.Result || '*',
-        date: targetTree.headers.Date || new Date().toISOString().slice(0, 10),
-        eco: detOpening?.eco ?? targetTree.headers.ECO,
-        opening: detOpening?.name ?? targetTree.headers.Opening,
-        moveCount: Math.ceil(Math.max(0, mainline.length - 1) / 2),
-        pgn,
-        savedAt: Date.now(),
-      };
-
-      setSavedGames((prev) => {
-        const updated = [entry, ...prev].slice(0, 200);
-        localStorage.setItem(STORAGE_KEYS.SAVED_GAMES, JSON.stringify(updated));
-        return updated;
-      });
-
-      if (!silent) {
-        showToast(
-          lang === 'nl'
-            ? 'Partij bewaard in "Mijn Partijen".'
-            : 'Game saved to "My Games".',
-          'success'
-        );
-      }
-    },
-    [tree, lang, showToast]
-  );
 
   // Live-update Dockview panel titles when language changes
   useEffect(() => {
@@ -2384,23 +2104,6 @@ export const App: React.FC = () => {
     [applyWorkspacePreset, restoreCustomLayoutOnApi]
   );
 
-  const handleOpenPanel = useCallback((panelId: PanelId) => {
-    const api = dockApiRef.current;
-    if (!api) return;
-    const existing = api.getPanel(panelId);
-    if (existing) {
-      existing.api.setActive();
-      return;
-    }
-    const anchor = api.getPanel('tree') ?? api.getPanel('engines') ?? api.panels[0];
-    api.addPanel({
-      id: panelId,
-      component: panelId,
-      title: getPanelTitle(langRef.current, panelId),
-      position: anchor ? { referencePanel: anchor, direction: 'within' } : undefined,
-    });
-  }, []);
-
   const handleSaveCustomLayout = useCallback(() => {
     const api = dockApiRef.current;
     if (!api) return;
@@ -2437,15 +2140,7 @@ export const App: React.FC = () => {
 
   const transitionStudioMode = useCallback(
     (
-      targetMode:
-        | 'analysis'
-        | 'load_game'
-        | 'drill'
-        | 'sparring'
-        | 'engine_match'
-        | 'horizon'
-        | 'batch_review'
-        | 'lichess_bot',
+      targetMode: StudioTargetMode,
       onProceed: () => void,
       skipConfirm = false
     ) => {
@@ -2480,36 +2175,10 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Synchronous UCI analysis handoff: stop background search immediately before task/play modes
-      if (
-        targetMode === 'horizon' ||
-        targetMode === 'batch_review' ||
-        targetMode === 'sparring' ||
-        targetMode === 'engine_match' ||
-        targetMode === 'drill'
-      ) {
-        if (targetMode === 'horizon' || targetMode === 'batch_review') {
-          wasAnalyzingBeforeTaskRef.current = isAnalyzing;
-        }
-        window.shamata?.stopAnalysis();
-      }
-
       setIsAutoPlaying(false);
       setVariationPicker(null);
 
-      if (targetMode !== 'horizon' && horizonRunning) {
-        horizonRunIdRef.current += 1;
-        horizonCancelRef.current = true;
-        window.shamata?.cancelHorizonEvaluation();
-        setHorizonRunning(false);
-        setHorizonStatus(null);
-      }
-
-      if (targetMode !== 'batch_review' && isReviewRunning) {
-        window.shamata?.cancelBatchGameReview();
-        setIsReviewRunning(false);
-        setReviewProgress(null);
-      }
+      stopTasksForModeTransition(targetMode);
 
       if (
         (targetMode !== 'sparring' && playSession?.active) ||
@@ -2535,28 +2204,19 @@ export const App: React.FC = () => {
         setActiveDrill(null);
       }
 
-      if (
-        targetMode === 'sparring' ||
-        targetMode === 'engine_match' ||
-        targetMode === 'drill'
-      ) {
-        setIsThreatMode(false);
-        setBlindCalcMode(false);
-      }
-
       onProceed();
     },
     [
       playSession?.active,
       playSession?.status,
-      isAnalyzing,
-      horizonRunning,
-      isReviewRunning,
       activeDrill,
+      setActiveDrill,
       cancelAllPlayRequests,
       stopActiveEngineMatchNow,
+      stopTasksForModeTransition,
     ]
   );
+  transitionStudioModeRef.current = transitionStudioMode;
 
   /* Finalize Play/Sparring Game (with Player Elo calculation) */
   const finalizePlayGame = useCallback(
@@ -3099,181 +2759,7 @@ export const App: React.FC = () => {
       setIsAutoPlaying(false);
       setHintArrow(null);
 
-      if (activeDrill) {
-        // Full-Tree SRS / Random Branch Drill Mode
-        if (activeDrill.queue && activeDrill.queue.length > 0) {
-          const qIdx = activeDrill.queueIndex ?? 0;
-          const card = activeDrill.queue[qIdx];
-          if (!card) return;
-
-          const attemptedTree = addMoveToTree(tree, from, to, promotion);
-          if (!attemptedTree) return;
-          const attemptedNode = attemptedTree.nodes[attemptedTree.currentNodeId];
-          const matched = card.expectedSans.includes(attemptedNode.san);
-
-          if (!matched) {
-            if (!activeDrill.cardFailed) {
-              setSrsStore((prevStore) => {
-                const updated = recordSrsReview(prevStore, card.cardKey, false);
-                try {
-                  localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
-                } catch {
-                  // ignore storage quota
-                }
-                return updated;
-              });
-            }
-            playChessSound('illegal', soundEnabled);
-            setActiveDrill((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    feedback: 'wrong',
-                    cardFailed: true,
-                    expectedHintSan: card.expectedSans.join(' / '),
-                  }
-                : null
-            );
-            return;
-          }
-
-          // Only credit SRS as correct if solved on the first attempt without a miss/hint
-          if (!activeDrill.cardFailed) {
-            setSrsStore((prevStore) => {
-              const updated = recordSrsReview(prevStore, card.cardKey, true);
-              try {
-                localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
-              } catch {
-                // ignore storage quota
-              }
-              return updated;
-            });
-          }
-
-          playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
-          const nextIdx = qIdx + 1;
-          const isDone = nextIdx >= activeDrill.queue.length;
-          if (isDone) {
-            setTree(attemptedTree);
-            playChessSound('gameEnd', soundEnabled);
-            setActiveDrill((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    solvedMoves: prev.solvedMoves + 1,
-                    feedback: 'completed',
-                    cardFailed: false,
-                    expectedHintSan: undefined,
-                  }
-                : null
-            );
-            return;
-          }
-
-          const nextCard = activeDrill.queue[nextIdx];
-          setTree(
-            buildPrefixTreeToNode(
-              activeDrill.drillTree,
-              nextCard.nodeId,
-              `SRS Drill: ${activeDrill.chapterTitle ?? ''}`
-            )
-          );
-          setActiveDrill((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  queueIndex: nextIdx,
-                  cursorNodeId: nextCard.nodeId,
-                  currentPathSan: nextCard.pathSan,
-                  solvedMoves: prev.solvedMoves + 1,
-                  feedback: 'correct',
-                  cardFailed: false,
-                  expectedHintSan: nextCard.expectedSans.join(' / '),
-                }
-              : null
-          );
-          return;
-        }
-
-        const drillNode = activeDrill.drillTree.nodes[activeDrill.cursorNodeId];
-        if (!drillNode || drillNode.children.length === 0) return;
-
-        const attemptedTree = addMoveToTree(tree, from, to, promotion);
-        if (!attemptedTree) return;
-        const attemptedNode = attemptedTree.nodes[attemptedTree.currentNodeId];
-
-        const matchingDrillChildId = drillNode.children.find(
-          (cid) => activeDrill.drillTree.nodes[cid]?.san === attemptedNode.san
-        );
-
-        if (!matchingDrillChildId) {
-          playChessSound('illegal', soundEnabled);
-          const expectedFirst = activeDrill.drillTree.nodes[drillNode.children[0]];
-          setActiveDrill((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  feedback: 'wrong',
-                  expectedHintSan: expectedFirst?.san,
-                }
-              : null
-          );
-          return;
-        }
-
-        playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
-
-        const branchCardKey = makeSrsCardKey(activeDrill.chapterId, drillNode.fen);
-        setSrsStore((prevStore) => {
-          const updated = recordSrsReview(prevStore, branchCardKey, true);
-          try {
-            localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
-          } catch {
-            // ignore
-          }
-          return updated;
-        });
-
-        let nextVisualTree = attemptedTree;
-        let nextDrillCursor = matchingDrillChildId;
-        const afterPlayerDrillNode = activeDrill.drillTree.nodes[nextDrillCursor];
-
-        if (afterPlayerDrillNode && afterPlayerDrillNode.children.length > 0) {
-          const replyChoices = afterPlayerDrillNode.children;
-          const oppIdx =
-            activeDrill.mode === 'random' && replyChoices.length > 1
-              ? Math.floor(Math.random() * replyChoices.length)
-              : 0;
-          const oppChild = activeDrill.drillTree.nodes[replyChoices[oppIdx]];
-          if (oppChild && oppChild.from && oppChild.to) {
-            const withOpp = addMoveToTree(nextVisualTree, oppChild.from, oppChild.to);
-            if (withOpp) {
-              nextVisualTree = withOpp;
-              nextDrillCursor = oppChild.id;
-            }
-          }
-        }
-
-        setTree(nextVisualTree);
-        const finalDrillNode = activeDrill.drillTree.nodes[nextDrillCursor];
-        const isDone = !finalDrillNode || finalDrillNode.children.length === 0;
-        const nextExpected = !isDone
-          ? activeDrill.drillTree.nodes[finalDrillNode.children[0]]?.san
-          : undefined;
-
-        if (isDone) playChessSound('gameEnd', soundEnabled);
-
-        setActiveDrill((prev) =>
-          prev
-            ? {
-                ...prev,
-                cursorNodeId: nextDrillCursor,
-                solvedMoves: prev.solvedMoves + 1,
-                feedback: isDone ? 'completed' : 'correct',
-                expectedHintSan: nextExpected,
-              }
-            : null
-        );
+      if (handleDrillBoardMove(from, to, promotion)) {
         return;
       }
 
@@ -3295,702 +2781,7 @@ export const App: React.FC = () => {
         });
       }
     },
-    [activeDrill, tree, playSession, soundEnabled]
-  );
-
-  const loadSinglePgnIntoTree = useCallback(
-    (pgnText: string): boolean => {
-      const imported = importPgnToTree(pgnText);
-      if (!imported) return false;
-      transitionStudioMode('load_game', () => {
-        setReviewSummary(null);
-        setHorizonBranches([]);
-        setHorizonRootFen(null);
-        setTree(imported);
-      });
-      return true;
-    },
-    [transitionStudioMode]
-  );
-
-  const handleImportPgnOrFenText = useCallback(
-    (text: string): boolean => {
-      const trimmed = text.replace(/^\uFEFF/, '').trim();
-      if (!trimmed) return false;
-
-      // Direct FEN paste check before multi-game PGN parsing
-      if (!trimmed.includes('[') && trimmed.split(/\s+/).length >= 4 && isValidFen(trimmed)) {
-        setMultiPgnList([]);
-        setActiveMultiPgnIndex(0);
-        const okFen = loadSinglePgnIntoTree(trimmed);
-        if (okFen) {
-          showToast(
-            lang === 'nl' ? 'Stelling (FEN) geladen.' : 'Position (FEN) loaded.',
-            'success'
-          );
-        }
-        return okFen;
-      }
-
-      // Support Multi-Game PGN collections seamlessly!
-      const parsedAll = parsePgn(trimmed);
-      if (parsedAll.length > 1) {
-        const entries: MultiPgnEntry[] = parsedAll.slice(0, 250).map((g, idx) => {
-          const w = g.headers.get('White') || t(lang, 'white');
-          const b = g.headers.get('Black') || t(lang, 'black');
-          const res = g.headers.get('Result') || '*';
-          return {
-            index: idx,
-            label: `${idx + 1}. ${w} – ${b} (${res})`,
-            pgn: makePgn(g),
-          };
-        });
-        setMultiPgnList(entries);
-        setActiveMultiPgnIndex(0);
-        const ok = loadSinglePgnIntoTree(entries[0].pgn);
-        if (ok) {
-          const cappedNote =
-            parsedAll.length > 250
-              ? lang === 'nl'
-                ? ` (${parsedAll.length} gevonden — eerste 250 geladen; gebruik + PGN DB voor grote bestanden.)`
-                : ` (${parsedAll.length} found — first 250 loaded; use + PGN DB for large files.)`
-              : '';
-          showToast(
-            (lang === 'nl'
-              ? `${entries.length} partijen geladen — kies partij in de lijst.`
-              : `${entries.length} games loaded — select a game from the dropdown.`) + cappedNote,
-            parsedAll.length > 250 ? 'info' : 'success'
-          );
-        }
-        return ok;
-      }
-
-      setMultiPgnList([]);
-      setActiveMultiPgnIndex(0);
-      const ok = loadSinglePgnIntoTree(trimmed);
-      if (ok) {
-        showToast(
-          lang === 'nl' ? 'Partij / stelling geladen.' : 'Game / position loaded.',
-          'success'
-        );
-      }
-      return ok;
-    },
-    [loadSinglePgnIntoTree, lang, showToast]
-  );
-
-  const handleSelectMultiPgnIndex = useCallback(
-    (index: number) => {
-      const entry = multiPgnList[index];
-      if (!entry) return;
-      setActiveMultiPgnIndex(index);
-      loadSinglePgnIntoTree(entry.pgn);
-    },
-    [multiPgnList, loadSinglePgnIntoTree]
-  );
-
-  const handleOpenPgnFile = useCallback(async () => {
-    const file = await window.shamata?.openPgnFile();
-    if (!file) return;
-    if (file.tooLarge) {
-      showToast(
-        lang === 'nl'
-          ? `${file.fileName} is groter dan 25 MB. Gebruik Database Browser (+ PGN DB) voor grote databases.`
-          : `${file.fileName} exceeds 25 MB. Use Database Browser (+ PGN DB) for large collections.`,
-        'info'
-      );
-      setDbBrowserScope('all');
-      setShowDatabaseBrowser(true);
-      return;
-    }
-    const ok = handleImportPgnOrFenText(file.content);
-    if (!ok) {
-      showToast(
-        lang === 'nl'
-          ? `Kon ${file.fileName} niet parsen als geldige PGN.`
-          : `Could not parse ${file.fileName} as valid PGN.`,
-        'error'
-      );
-    }
-  }, [handleImportPgnOrFenText, lang, showToast]);
-
-  const handleOpenPgnFromPath = useCallback(
-    async (filePath: string) => {
-      if (!filePath || !window.shamata?.readPgnByPath) return;
-      const file = await window.shamata.readPgnByPath(filePath);
-      if (!file) return;
-      if (file.error) {
-        showToast(file.error, 'error');
-        return;
-      }
-      if (file.tooLarge) {
-        showToast(
-          lang === 'nl'
-            ? `${file.fileName} is groter dan 25 MB. Gebruik Database Browser (+ PGN DB) voor grote databases.`
-            : `${file.fileName} exceeds 25 MB. Use Database Browser (+ PGN DB) for large collections.`,
-          'info'
-        );
-        setDbBrowserScope('all');
-        setShowDatabaseBrowser(true);
-        return;
-      }
-      const ok = handleImportPgnOrFenText(file.content);
-      if (!ok) {
-        showToast(
-          lang === 'nl'
-            ? `Kon ${file.fileName} niet parsen als geldige PGN.`
-            : `Could not parse ${file.fileName} as valid PGN.`,
-          'error'
-        );
-      } else {
-        showToast(
-          lang === 'nl' ? `PGN geopend: ${file.fileName}` : `Opened PGN: ${file.fileName}`,
-          'success'
-        );
-      }
-    },
-    [handleImportPgnOrFenText, lang, showToast]
-  );
-
-  const handleSetDefaultPgnApp = useCallback(async () => {
-    if (window.shamata?.openDefaultAppsSettings) {
-      const opened = await window.shamata.openDefaultAppsSettings();
-      if (opened) {
-        showToast(
-          lang === 'nl'
-            ? 'Kies "Shamata" bij .pgn in Windows Standaard-apps (beschikbaar na installatie met Shamata Setup).'
-            : 'Select "Shamata" for .pgn in Windows Default Apps (available after installing with Shamata Setup).',
-          'info'
-        );
-        return;
-      }
-    }
-    showToast(
-      lang === 'nl'
-        ? 'Open Windows Instellingen > Apps > Standaard-apps en kies Shamata voor .pgn.'
-        : 'Open Windows Settings > Apps > Default apps and choose Shamata for .pgn.',
-      'info'
-    );
-  }, [lang, showToast]);
-
-  useEffect(() => {
-    if (!window.shamata) return;
-    window.shamata.updaterGetVersion?.().then((ver) => {
-      if (ver) setAppVersion(ver);
-    }).catch(() => {});
-    window.shamata.consumePendingPgn?.().then((pendingPath) => {
-      if (pendingPath) {
-        void handleOpenPgnFromPath(pendingPath);
-      }
-    });
-    const unsubscribe = window.shamata.onOpenPgnPath?.((filePath) => {
-      if (filePath) {
-        void handleOpenPgnFromPath(filePath);
-      }
-    });
-    return () => {
-      unsubscribe?.();
-    };
-  }, [handleOpenPgnFromPath]);
-
-  const handleRootDragOver = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    if (!e.dataTransfer?.types?.includes('Files')) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
-    setIsDragOverPgn(true);
-  }, []);
-
-  const handleRootDragLeave = useCallback((e: React.DragEvent<HTMLDivElement>) => {
-    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
-    setIsDragOverPgn(false);
-  }, []);
-
-  const handleRootDrop = useCallback(
-    async (e: React.DragEvent<HTMLDivElement>) => {
-      e.preventDefault();
-      setIsDragOverPgn(false);
-      const file = e.dataTransfer?.files?.[0];
-      if (!file) return;
-      const lowerName = (file.name || '').toLowerCase();
-      if (!lowerName.endsWith('.pgn') && !lowerName.endsWith('.txt')) {
-        showToast(
-          lang === 'nl'
-            ? 'Sleep een geldig .pgn- of .txt-bestand naar Shamata.'
-            : 'Drop a valid .pgn or .txt file onto Shamata.',
-          'error'
-        );
-        return;
-      }
-      if (file.size > 25 * 1024 * 1024) {
-        showToast(
-          lang === 'nl'
-            ? `${file.name} is groter dan 25 MB. Gebruik Database Browser (+ PGN DB) voor grote databases.`
-            : `${file.name} exceeds 25 MB. Use Database Browser (+ PGN DB) for large collections.`,
-          'info'
-        );
-        setDbBrowserScope('all');
-        setShowDatabaseBrowser(true);
-        return;
-      }
-      try {
-        const text = await file.text();
-        const ok = handleImportPgnOrFenText(text);
-        if (!ok) {
-          showToast(
-            lang === 'nl'
-              ? `Kon ${file.name} niet parsen als geldige PGN.`
-              : `Could not parse ${file.name} as valid PGN.`,
-            'error'
-          );
-        } else {
-          showToast(
-            lang === 'nl' ? `PGN geladen: ${file.name}` : `Loaded PGN: ${file.name}`,
-            'success'
-          );
-        }
-      } catch {
-        showToast(
-          lang === 'nl'
-            ? `Kon ${file.name} niet lezen.`
-            : `Could not read ${file.name}.`,
-          'error'
-        );
-      }
-    },
-    [handleImportPgnOrFenText, lang, showToast]
-  );
-
-  const handleSavePgnFile = useCallback(async () => {
-    const mergedHeaders = { ...tree.headers };
-    if (userProfile.autoApplyToPgn) {
-      if (userProfile.defaultSite && (!mergedHeaders.Site || mergedHeaders.Site === '?')) {
-        mergedHeaders.Site = userProfile.defaultSite;
-      }
-      if (!mergedHeaders.Date || mergedHeaders.Date === '????.??.??') {
-        mergedHeaders.Date = formatTodayPgnDate();
-      }
-    }
-    const pgn = exportTreeToPgn({ ...tree, headers: mergedHeaders });
-    const whitePart = sanitizePgnFilenamePart(mergedHeaders.White, 'white');
-    const blackPart = sanitizePgnFilenamePart(mergedHeaders.Black, 'black');
-    const defaultName =
-      whitePart === 'white' && blackPart === 'black'
-        ? 'shamata-partij.pgn'
-        : `${whitePart}-${blackPart}.pgn`;
-
-    if (window.shamata) {
-      const res = await window.shamata.savePgnFile({ defaultName, content: pgn });
-      if (res.saved) {
-        const shortName = res.filePath?.split(/[\\/]/).pop() ?? defaultName;
-        showToast(
-          lang === 'nl' ? `Opgeslagen als ${shortName}` : `Saved as ${shortName}`,
-          'success'
-        );
-      } else if (!res.canceled && res.error) {
-        showToast(
-          lang === 'nl' ? `Opslaan mislukt: ${res.error}` : `Save failed: ${res.error}`,
-          'error'
-        );
-      }
-    } else {
-      const blob = new Blob([pgn], { type: 'application/x-chess-pgn' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = defaultName;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(
-        lang === 'nl' ? `Gedownload als ${defaultName}` : `Downloaded as ${defaultName}`,
-        'success'
-      );
-    }
-  }, [tree, userProfile, lang, showToast]);
-
-  /* Shamata Horizon Minimax Studio */
-  const handleChangeHorizonConfig = useCallback((next: HorizonConfig) => {
-    setHorizonConfig(next);
-    localStorage.setItem(STORAGE_KEYS.HORIZON_CONFIG, JSON.stringify(next));
-  }, []);
-
-  const handleStopHorizonExplore = useCallback(() => {
-    horizonRunIdRef.current += 1;
-    horizonCancelRef.current = true;
-    window.shamata?.cancelHorizonEvaluation();
-    setHorizonRunning(false);
-    setHorizonStatus(null);
-    if (wasAnalyzingBeforeTaskRef.current) {
-      setIsAnalyzing(true);
-    }
-  }, []);
-
-  const handleStartHorizonExplore = useCallback(
-    async (mergeExisting = false, boostDepth = false) => {
-      if (!window.shamata || horizonRunning) return;
-      const chosenEngines = engineConfigs.filter((e) => horizonConfig.engineIds.includes(e.id));
-      const activeEngines =
-        chosenEngines.length > 0
-          ? chosenEngines
-          : [engineConfigs.find((e) => e.enabled) ?? engineConfigs[0]].filter(Boolean);
-
-      if (activeEngines.length === 0) {
-        showToast(
-          lang === 'nl'
-            ? 'Koppel eerst een UCI-engine om Horizon Minimax te gebruiken.'
-            : 'Add a UCI engine in Engine Manager first to run Horizon Minimax.',
-          'error'
-        );
-        return;
-      }
-
-      wasAnalyzingBeforeTaskRef.current = isAnalyzing;
-      window.shamata.stopAnalysis();
-
-      const effectiveDepth = boostDepth
-        ? (Math.min(4, horizonConfig.treeDepth + 1) as 2 | 3 | 4)
-        : horizonConfig.treeDepth;
-      const effectiveMovetime =
-        boostDepth && horizonConfig.treeDepth >= 4
-          ? Math.min(3500, Math.round(horizonConfig.movetimeMs * 1.5))
-          : horizonConfig.movetimeMs;
-
-      if (boostDepth && effectiveDepth !== horizonConfig.treeDepth) {
-        const nextCfg = { ...horizonConfig, treeDepth: effectiveDepth };
-        setHorizonConfig(nextCfg);
-        localStorage.setItem(STORAGE_KEYS.HORIZON_CONFIG, JSON.stringify(nextCfg));
-      }
-
-      const excludedUcis = mergeExisting
-        ? horizonBranches.filter((b) => b.tag === 'forbidden').map((b) => b.candidateUci)
-        : [];
-
-      const runId = ++horizonRunIdRef.current;
-      horizonCancelRef.current = false;
-      setHorizonRunning(true);
-      setHorizonNodesEvaluated(0);
-      setHorizonProgress({ step: 0, total: 1 });
-      setHorizonStatus(
-        lang === 'nl' ? 'Horizon start boomverkenning...' : 'Horizon starting tree exploration...'
-      );
-      const exploreNodeId =
-        mergeExisting && horizonRootFen
-          ? Object.values(tree.nodes).find((n) => n.fen === horizonRootFen)?.id ??
-            tree.currentNodeId
-          : tree.currentNodeId;
-      const rootFenSnapshot = tree.nodes[exploreNodeId]?.fen ?? currentFen;
-
-      try {
-        const result = await runHorizonTreeExploration({
-          tree,
-          nodeId: exploreNodeId,
-          engines: activeEngines.map((e) => ({
-            id: e.id,
-            name: e.name,
-            path: e.path,
-            color: e.color,
-            threads: e.threads,
-            hash: e.hash,
-            syzygyPath: e.syzygyPath,
-            customOptions: e.customOptions,
-          })),
-          lang,
-          topCandidates: horizonConfig.topCandidates,
-          repliesPerCandidate: horizonConfig.repliesPerCandidate,
-          treeDepth: effectiveDepth,
-          movetimeMs: effectiveMovetime,
-          autoInsertToTree: false,
-          consensusMode: horizonConfig.consensusMode,
-          excludedCandidateUcis: excludedUcis,
-          isCanceled: () => horizonCancelRef.current || horizonRunIdRef.current !== runId,
-          evaluateTopLines: (req) => window.shamata!.evaluatePositionTopLines(req),
-          onProgress: (step, total, label, nodesEval) => {
-            if (horizonRunIdRef.current !== runId) return;
-            setHorizonProgress({ step, total });
-            if (typeof nodesEval === 'number') setHorizonNodesEvaluated(nodesEval);
-            setHorizonStatus(`${label} (${step}/${total})`);
-          },
-        });
-
-        if (horizonRunIdRef.current !== runId) return;
-
-        setHorizonNodesEvaluated((prev) =>
-          mergeExisting ? prev + result.nodesEvaluated : result.nodesEvaluated
-        );
-
-        if (result.branches.length > 0) {
-          const rootTurn = getTurnFromFen(rootFenSnapshot);
-          const mergedBranches = mergeExisting
-            ? mergeHorizonBranches(horizonBranches, result.branches, rootTurn)
-            : result.branches;
-
-          setHorizonRootFen(rootFenSnapshot);
-          setHorizonBranches(mergedBranches);
-
-          if (horizonConfig.autoInsertToTree && !result.canceled) {
-            const topRec =
-              mergedBranches.find((b) => b.tag !== 'forbidden') ?? mergedBranches[0] ?? null;
-            setTree((curTree) => {
-              const liveTargetId = curTree.nodes[exploreNodeId]
-                ? exploreNodeId
-                : Object.values(curTree.nodes).find((n) => n.fen === rootFenSnapshot)?.id ??
-                  curTree.currentNodeId;
-              return applyHorizonBranchesToTree(
-                curTree,
-                liveTargetId,
-                mergedBranches.filter((b) => b.tag !== 'forbidden'),
-                topRec ? topRec.minimaxCp : null,
-                topRec ? topRec.minimaxMate : null
-              );
-            });
-          }
-
-          setBlindCalcMode(false);
-          showToast(
-            lang === 'nl'
-              ? `Horizon Minimax: ${result.branches.length} takken (${result.nodesEvaluated} stellingen) verkend.`
-              : `Horizon Minimax: ${result.branches.length} branches (${result.nodesEvaluated} positions) explored.`,
-            result.canceled ? 'info' : 'success'
-          );
-        } else if (!result.canceled) {
-          showToast(
-            lang === 'nl'
-              ? 'Horizon kon geen vervolgzetten voor deze stelling vinden (mogelijk eindstelling).'
-              : 'Horizon found no continuation moves for this position (terminal state).',
-            'info'
-          );
-        }
-      } finally {
-        window.shamata?.cancelHorizonEvaluation();
-        if (horizonRunIdRef.current === runId) {
-          setHorizonRunning(false);
-          setHorizonStatus(null);
-          if (wasAnalyzingBeforeTaskRef.current) {
-            setIsAnalyzing(true);
-          }
-        }
-      }
-    },
-    [
-      engineConfigs,
-      horizonConfig,
-      horizonBranches,
-      horizonRunning,
-      horizonRootFen,
-      currentFen,
-      isAnalyzing,
-      tree,
-      lang,
-      showToast,
-    ]
-  );
-
-  const resolveHorizonRootNodeId = useCallback(
-    (curTree: GameTree, rootFen: string | null): string => {
-      if (rootFen) {
-        const match = Object.values(curTree.nodes).find((n) => n.fen === rootFen);
-        if (match) return match.id;
-      }
-      return curTree.currentNodeId;
-    },
-    []
-  );
-
-  const handleUpdateHorizonBranchMeta = useCallback(
-    (candidateUci: string, patch: { tag?: HorizonBranchTag; note?: string }) => {
-      setHorizonBranches((prev) =>
-        prev.map((b) => (b.candidateUci === candidateUci ? { ...b, ...patch } : b))
-      );
-      if (patch.note !== undefined) {
-        const nextNote = patch.note;
-        setTree((cur) => {
-          const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
-          const rootNode = cur.nodes[rootId];
-          if (!rootNode) return cur;
-          const childId = rootNode.children.find((cid) => cur.nodes[cid]?.uci === candidateUci);
-          if (!childId) return cur;
-          return setNodeComment(cur, childId, nextNote);
-        });
-      }
-    },
-    [horizonRootFen, resolveHorizonRootNodeId]
-  );
-
-  const handleSaveHorizonProject = useCallback(async () => {
-    if (!window.shamata?.horizonSaveProject || horizonBranches.length === 0) return;
-    const rootId = resolveHorizonRootNodeId(tree, horizonRootFen);
-    const effectiveRootFen = tree.nodes[rootId]?.fen ?? horizonRootFen ?? currentFen;
-    const rootNodeUciPath = getPathNodes(tree, rootId)
-      .slice(1)
-      .map((n) => n.uci)
-      .filter((u): u is string => Boolean(u));
-    const content = serializeHorizonProject({
-      format: 'shamata-horizon-v1',
-      savedAt: Date.now(),
-      title: opening?.name || 'Horizon Minimax Prep',
-      rootFen: effectiveRootFen,
-      pgn: exportTreeToPgn(tree),
-      rootNodeUciPath,
-      config: horizonConfig,
-      nodesEvaluated: horizonNodesEvaluated,
-      branches: horizonBranches,
-    });
-    const res = await window.shamata.horizonSaveProject({
-      defaultName: `${(opening?.eco || 'horizon').replace(/[^a-z0-9_-]/gi, '_')}-prep.shamata-horizon.json`,
-      content,
-    });
-    if (res.saved) {
-      showToast(
-        lang === 'nl'
-          ? 'Horizon Minimax project opgeslagen (hervatbaar).'
-          : 'Horizon Minimax project saved (resumable).',
-        'success'
-      );
-    } else if (!res.canceled && res.error) {
-      showToast(
-        lang === 'nl'
-          ? `Project opslaan mislukt: ${res.error}`
-          : `Failed to save Horizon project: ${res.error}`,
-        'error'
-      );
-    }
-  }, [horizonBranches, horizonConfig, horizonNodesEvaluated, horizonRootFen, currentFen, opening, tree, resolveHorizonRootNodeId, lang, showToast]);
-
-  const handleExportHorizonPdf = useCallback(async () => {
-    if (!window.shamata?.exportPdf || horizonBranches.length === 0) return;
-    const chosenEngines = engineConfigs.filter((e) => horizonConfig.engineIds.includes(e.id));
-    const engineNames =
-      chosenEngines.length > 0
-        ? chosenEngines.map((e) => e.name)
-        : [engineConfigs[0]?.name || 'UCI Engine'];
-    const htmlContent = buildHorizonDossierPdfHtml({
-      rootFen: horizonRootFen ?? currentFen,
-      config: horizonConfig,
-      engineNames,
-      branches: horizonBranches,
-      lang,
-      ctx: { userProfile },
-    });
-    const ecoPart = sanitizePgnFilenamePart(opening?.eco || 'horizon', 'horizon');
-    const res = await window.shamata.exportPdf({
-      defaultName: `horizon-minimax-${ecoPart}.pdf`,
-      htmlContent,
-    });
-    if (res.saved) {
-      showToast(
-        lang === 'nl'
-          ? 'Horizon Minimax PDF-dossier geëxporteerd.'
-          : 'Horizon Minimax PDF dossier exported.',
-        'success'
-      );
-    } else if (!res.canceled && res.error) {
-      showToast(
-        lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
-        'error'
-      );
-    }
-  }, [
-    horizonBranches,
-    horizonConfig,
-    horizonRootFen,
-    currentFen,
-    engineConfigs,
-    opening,
-    userProfile,
-    lang,
-    showToast,
-  ]);
-
-  const handleOpenHorizonProject = useCallback(async () => {
-    if (!window.shamata?.horizonOpenProject) return;
-    const file = await window.shamata.horizonOpenProject();
-    if (!file) return;
-    const parsed = parseHorizonProject(file.content);
-    if (!parsed) {
-      showToast(
-        lang === 'nl' ? 'Ongeldig Horizon-projectbestand.' : 'Invalid Horizon project file.',
-        'error'
-      );
-      return;
-    }
-    transitionStudioMode('load_game', () => {
-      setHorizonRootFen(parsed.rootFen);
-      setTree((cur) => {
-        let restored = restoreHorizonProjectTree(parsed, cur);
-        const rootNode = restored.nodes[restored.currentNodeId];
-        if (rootNode) {
-          for (const br of parsed.branches) {
-            if (!br.note?.trim()) continue;
-            const childId = rootNode.children.find(
-              (cid) => restored.nodes[cid]?.uci === br.candidateUci
-            );
-            if (childId && !restored.nodes[childId]?.comment?.trim()) {
-              restored = setNodeComment(restored, childId, br.note);
-            }
-          }
-        }
-        return restored;
-      });
-      setHorizonConfig(parsed.config);
-      setHorizonBranches(parsed.branches);
-      setHorizonNodesEvaluated(parsed.nodesEvaluated);
-      showToast(
-        lang === 'nl'
-          ? `Horizon project geladen (${parsed.branches.length} takken) — klaar om verder uit te diepen.`
-          : `Horizon project loaded (${parsed.branches.length} branches) — ready to deepen.`,
-        'success'
-      );
-    });
-  }, [lang, showToast, transitionStudioMode]);
-
-  const handleRunHorizonExplore = useCallback(() => {
-    setShowHorizonModal(true);
-  }, []);
-
-  const handleJumpToHorizonBranch = useCallback(
-    (uciMoves: string[]) => {
-      const candidateNote = uciMoves[0]
-        ? horizonBranches.find((b) => b.candidateUci === uciMoves[0])?.note
-        : undefined;
-      setTree((cur) => {
-        const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
-        let nextTree = appendUciLineToTree(cur, rootId, uciMoves, 'Horizon Minimax');
-        let targetId = rootId;
-        for (let i = 0; i < uciMoves.length; i += 1) {
-          const uci = uciMoves[i];
-          const node = nextTree.nodes[targetId];
-          if (!node) break;
-          const childId = node.children.find((cid) => nextTree.nodes[cid]?.uci === uci);
-          if (!childId) break;
-          if (i === 0 && candidateNote?.trim() && !nextTree.nodes[childId]?.comment?.trim()) {
-            nextTree = setNodeComment(nextTree, childId, candidateNote);
-          }
-          targetId = childId;
-        }
-        return navigateToNode(nextTree, targetId);
-      });
-    },
-    [horizonBranches, horizonRootFen, resolveHorizonRootNodeId]
-  );
-
-  const handleInsertHorizonBranch = useCallback(
-    (uciMoves: string[], label: string) => {
-      const candidateNote = uciMoves[0]
-        ? horizonBranches.find((b) => b.candidateUci === uciMoves[0])?.note
-        : undefined;
-      setTree((cur) => {
-        const rootId = resolveHorizonRootNodeId(cur, horizonRootFen);
-        let nextTree = appendUciLineToTree(cur, rootId, uciMoves, label);
-        const rootNode = nextTree.nodes[rootId];
-        if (rootNode && uciMoves[0] && candidateNote?.trim()) {
-          const childId = rootNode.children.find((cid) => nextTree.nodes[cid]?.uci === uciMoves[0]);
-          if (childId && !nextTree.nodes[childId]?.comment?.trim()) {
-            nextTree = setNodeComment(nextTree, childId, candidateNote);
-          }
-        }
-        return nextTree;
-      });
-    },
-    [horizonBranches, horizonRootFen, resolveHorizonRootNodeId]
+    [handleDrillBoardMove, tree, playSession, soundEnabled]
   );
 
   /* Global Keyboard-First Shortcuts */
@@ -4513,220 +3304,6 @@ export const App: React.FC = () => {
     });
   }, []);
 
-  const handleProbeEngine = useCallback(
-    async (engineId: string) => {
-      const target = engineConfigsRef.current.find((c) => c.id === engineId);
-      if (!target || !window.shamata) return;
-      const res = await window.shamata.probeUciEngine(target.path);
-      if (res.ok) {
-        setEngineConfigs((prev) =>
-          prev.map((c) =>
-            c.id === engineId
-              ? {
-                  ...c,
-                  detectedAuthor: res.detectedAuthor ?? c.detectedAuthor,
-                  probedOptions: res.options,
-                }
-              : c
-          )
-        );
-        showToast(
-          langRef.current === 'nl'
-            ? `${res.options.length} UCI-opties uitgelezen voor ${target.name}.`
-            : `Detected ${res.options.length} UCI options for ${target.name}.`,
-          'success'
-        );
-      } else {
-        showToast(
-          langRef.current === 'nl'
-            ? `Kon UCI-opties niet uitlezen: ${res.error || 'geen uciok'}`
-            : `Failed to probe UCI options: ${res.error || 'no uciok response'}`,
-          'error'
-        );
-      }
-    },
-    [showToast]
-  );
-
-  const handleAddEngineExe = useCallback(async (): Promise<EngineConfig | null> => {
-    const picked = await window.shamata?.selectEngineExecutable();
-    if (!picked) return null;
-
-    const existing = engineConfigsRef.current.find(
-      (c) => c.path.toLowerCase() === picked.path.toLowerCase()
-    );
-    if (existing) {
-      showToast(
-        langRef.current === 'nl'
-          ? `${existing.name} is al toegevoegd.`
-          : `${existing.name} is already configured.`,
-        'info'
-      );
-      return existing;
-    }
-
-    const probe = await window.shamata?.probeUciEngine(picked.path);
-    const created: EngineConfig = {
-      id: `eng_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      name: probe?.ok && probe.detectedName ? probe.detectedName : picked.name,
-      path: picked.path,
-      enabled: true,
-      color: ENGINE_COLORS[engineConfigsRef.current.length % ENGINE_COLORS.length],
-      threads: 2,
-      hash: 256,
-      multiPv: 3,
-      detectedAuthor: probe?.ok ? probe.detectedAuthor : undefined,
-      probedOptions: probe?.ok ? probe.options : undefined,
-    };
-
-    setEngineConfigs((prev) => [...prev, created]);
-    showToast(
-      langRef.current === 'nl'
-        ? `Engine toegevoegd: ${created.name}`
-        : `Engine added: ${created.name}`,
-      'success'
-    );
-    return created;
-  }, [showToast]);
-
-  const handleAddDiscoveredEngine = useCallback(
-    async (disc: DiscoveredEngine): Promise<EngineConfig | null> => {
-      const existing = engineConfigsRef.current.find(
-        (c) => c.path.toLowerCase() === disc.path.toLowerCase()
-      );
-      if (existing) return existing;
-
-      const probe = await window.shamata?.probeUciEngine(disc.path);
-      const created: EngineConfig = {
-        id: `eng_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-        name: probe?.ok && probe.detectedName ? probe.detectedName : disc.name,
-        path: disc.path,
-        enabled: true,
-        color: ENGINE_COLORS[engineConfigsRef.current.length % ENGINE_COLORS.length],
-        threads: 2,
-        hash: 256,
-        multiPv: 3,
-        detectedAuthor: probe?.ok ? probe.detectedAuthor : undefined,
-        probedOptions: probe?.ok ? probe.options : undefined,
-      };
-
-      setEngineConfigs((prev) => [...prev, created]);
-      showToast(
-        langRef.current === 'nl'
-          ? `Engine toegevoegd: ${created.name}`
-          : `Engine added: ${created.name}`,
-        'success'
-      );
-      return created;
-    },
-    [showToast]
-  );
-
-  const handleScanEngineDir = useCallback(async () => {
-    const found = await window.shamata?.selectEngineDirectory();
-    if (!found || found.length === 0) return;
-    setDiscoveredEngines((prev) => {
-      const seen = new Set(prev.map((p) => p.path.toLowerCase()));
-      const merged = [...prev];
-      for (const item of found) {
-        if (!seen.has(item.path.toLowerCase())) {
-          seen.add(item.path.toLowerCase());
-          merged.push(item);
-        }
-      }
-      return merged;
-    });
-    showToast(
-      langRef.current === 'nl'
-        ? `${found.length} engine(s) gevonden in geselecteerde map.`
-        : `Found ${found.length} engine(s) in selected folder.`,
-      'success'
-    );
-  }, [showToast]);
-
-  const handleSelectSyzygyDir = useCallback(
-    async (engineId: string) => {
-      const dir = await window.shamata?.selectSyzygyDirectory();
-      if (!dir) return;
-      setEngineConfigs((prev) =>
-        prev.map((c) => (c.id === engineId ? { ...c, syzygyPath: dir } : c))
-      );
-      showToast(
-        langRef.current === 'nl'
-          ? `Syzygy Tablebase map gekoppeld: ${dir}`
-          : `Syzygy tablebase path linked: ${dir}`,
-        'success'
-      );
-    },
-    [showToast]
-  );
-
-  const handleRunBroadcastAnalysis = useCallback(
-    (config: BroadcastAnalysisConfig) => {
-      if (!window.shamata) return;
-      const chosen =
-        engineConfigs.find((e) => e.id === config.engineId && e.enabled) ??
-        engineConfigs.find((e) => e.enabled) ??
-        engineConfigs[0];
-      if (!chosen) return;
-
-      const mainline = getMainlineNodes(tree);
-      if (mainline.length <= 1) return;
-
-      transitionStudioMode('batch_review', async () => {
-        setIsReviewRunning(true);
-        setReviewProgress({ completed: 0, total: mainline.length });
-        try {
-          const items = [
-            { nodeId: tree.rootId, fen: tree.nodes[tree.rootId].fen },
-            ...mainline.map((n) => ({ nodeId: n.id, fen: n.fen })),
-          ];
-          const results = await window.shamata!.runBatchGameReview({
-            enginePath: chosen.path,
-            items,
-            movetimeMs: config.movetimeMs,
-          });
-          if (results.length > 0) {
-            const report = buildBroadcastAnalysisReport(tree, results, config, lang);
-            setTree(report.tree);
-            setBroadcastReport(report);
-            setReviewSummary({
-              whiteAccuracy: report.whiteAccuracy,
-              blackAccuracy: report.blackAccuracy,
-              counts: report.rawCounts,
-            });
-            showToast(
-              lang === 'nl'
-                ? `Broadcast Analyse voltooid (Wit ${report.whiteAccuracy}% · Zwart ${report.blackAccuracy}%).`
-                : `Broadcast Analysis complete (White ${report.whiteAccuracy}% · Black ${report.blackAccuracy}%).`,
-              'success'
-            );
-          }
-        } finally {
-          setIsReviewRunning(false);
-          setReviewProgress(null);
-          if (wasAnalyzingBeforeTaskRef.current) {
-            setIsAnalyzing(true);
-          }
-        }
-      });
-    },
-    [engineConfigs, tree, lang, showToast, transitionStudioMode]
-  );
-
-  const handleRunBatchReview = useCallback(
-    (_movetimeMs: number) => {
-      setShowBroadcastModal(true);
-    },
-    []
-  );
-
-  const handleCancelBatchReview = useCallback(() => {
-    window.shamata?.cancelBatchGameReview();
-    setIsReviewRunning(false);
-    setReviewProgress(null);
-  }, []);
-
   const handleImportDatabasePgnFile = useCallback(async () => {
     if (window.shamata?.dbImportPgnDialog) {
       const res = await window.shamata.dbImportPgnDialog();
@@ -4814,25 +3391,6 @@ export const App: React.FC = () => {
     [lang, showToast]
   );
 
-  const handleLoadDbGameAtPly = useCallback(
-    (pgnText: string, plyIndex: number) => {
-      const imported = importPgnToTree(pgnText);
-      if (!imported) return;
-      const mainline = getMainlineNodes(imported);
-      const targetNode = mainline[Math.max(0, Math.min(plyIndex, mainline.length - 1))];
-      const positioned = targetNode ? navigateToNode(imported, targetNode.id) : imported;
-
-      transitionStudioMode('load_game', () => {
-        setReviewSummary(null);
-        setMultiPgnList([]);
-        setHorizonBranches([]);
-        setHorizonRootFen(null);
-        setTree(positioned);
-      });
-    },
-    [transitionStudioMode]
-  );
-
   const resolveGamePgnById = useCallback(
     async (gameId: string): Promise<string | null> => {
       if (window.shamata?.dbGetGamePgn) {
@@ -4869,60 +3427,6 @@ export const App: React.FC = () => {
     [resolveGamePgnById, handleLoadDbGameAtPly, applyWorkspacePreset, lang, showToast]
   );
 
-  const handleDeleteLibraryGame = useCallback((id: string) => {
-    setSavedGames((prev) => {
-      const updated = prev.filter((g) => g.id !== id);
-      localStorage.setItem(STORAGE_KEYS.SAVED_GAMES, JSON.stringify(updated));
-      return updated;
-    });
-  }, []);
-
-  const handleExportLibraryGamePgn = useCallback(
-    async (game: SavedLibraryGame) => {
-      if (!window.shamata) return;
-      const defaultName = `${game.white}-${game.black}.pgn`;
-      const res = await window.shamata.savePgnFile({ defaultName, content: game.pgn });
-      if (res.saved) {
-        showToast(
-          lang === 'nl' ? 'Partij geëxporteerd als .PGN.' : 'Game exported as .PGN.',
-          'success'
-        );
-      }
-    },
-    [lang, showToast]
-  );
-
-  const handleSaveCurrentTreeToRepertoire = useCallback(
-    (title: string, side: PieceColor, notes: string) => {
-      const pgn = exportTreeToPgn(tree);
-      const nextChapter: RepertoireChapter = {
-        id: `rep_${Date.now().toString(36)}`,
-        title,
-        side,
-        eco: opening?.eco,
-        pgn,
-        notes,
-        updatedAt: Date.now(),
-      };
-      setRepertoire((prev) => {
-        const updated = [nextChapter, ...prev];
-        try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-        return updated;
-      });
-      showToast(
-        lang === 'nl'
-          ? `Repertoire-hoofdstuk "${title}" bewaard.`
-          : `Repertoire chapter "${title}" saved.`,
-        'success'
-      );
-    },
-    [tree, opening, lang, showToast]
-  );
-
   const handleAddPolyglotBook = useCallback(async () => {
     if (!window.shamata?.bookAddBinDialog) return;
     const res = await window.shamata.bookAddBinDialog();
@@ -4945,429 +3449,6 @@ export const App: React.FC = () => {
     const next = await window.shamata.bookRemove(bookId);
     setPolyglotBooks(next);
   }, []);
-
-  const handleExportRepertoireChapterPgn = useCallback(
-    async (chapter: RepertoireChapter) => {
-      if (!window.shamata) return;
-      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire');
-      const res = await window.shamata.savePgnFile({
-        defaultName: `${safeTitle}.pgn`,
-        content: chapter.pgn,
-      });
-      if (res.saved) {
-        showToast(
-          lang === 'nl'
-            ? `Repertoire-hoofdstuk "${chapter.title}" geëxporteerd.`
-            : `Repertoire chapter "${chapter.title}" exported.`,
-          'success'
-        );
-      } else if (!res.canceled && res.error) {
-        showToast(
-          lang === 'nl' ? `Opslaan mislukt: ${res.error}` : `Save failed: ${res.error}`,
-          'error'
-        );
-      }
-    },
-    [lang, showToast]
-  );
-
-  const handleExportGamePdf = useCallback(async () => {
-    if (!window.shamata?.exportPdf) return;
-    const htmlContent = buildGameAnalysisPdfHtml(tree, currentFen, lang, { userProfile });
-    const whiteSlug = sanitizePgnFilenamePart(tree.headers.White, 'white');
-    const blackSlug = sanitizePgnFilenamePart(tree.headers.Black, 'black');
-    const res = await window.shamata.exportPdf({
-      defaultName: `${whiteSlug}-${blackSlug}.pdf`,
-      htmlContent,
-    });
-    if (res.saved) {
-      showToast(
-        lang === 'nl'
-          ? 'Analyse geëxporteerd als PDF-dossier.'
-          : 'Analysis exported as PDF dossier.',
-        'success'
-      );
-    } else if (!res.canceled && res.error) {
-      showToast(
-        lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
-        'error'
-      );
-    }
-  }, [tree, currentFen, userProfile, lang, showToast]);
-
-  const handleExportRepertoireChapterPdf = useCallback(
-    async (chapter: RepertoireChapter) => {
-      if (!window.shamata?.exportPdf) return;
-      const repTree = importPgnToTree(chapter.pgn);
-      const srsSummary = repTree
-        ? computeChapterSrsSummary(chapter, repTree, srsStore)
-        : null;
-      const htmlContent = buildRepertoirePdfHtml(chapter, lang, srsSummary, { userProfile });
-      const safeTitle = sanitizePgnFilenamePart(chapter.title, 'repertoire-workbook');
-      const res = await window.shamata.exportPdf({
-        defaultName: `${safeTitle}.pdf`,
-        htmlContent,
-      });
-      if (res.saved) {
-        showToast(
-          lang === 'nl'
-            ? 'Repertoire-werkboek geëxporteerd als PDF.'
-            : 'Repertoire workbook exported as PDF.',
-          'success'
-        );
-      } else if (!res.canceled && res.error) {
-        showToast(
-          lang === 'nl' ? `PDF-export mislukt: ${res.error}` : `PDF export failed: ${res.error}`,
-          'error'
-        );
-      }
-    },
-    [srsStore, userProfile, lang, showToast]
-  );
-
-  const handleUpdateRepertoireChapterMeta = useCallback(
-    (
-      id: string,
-      patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
-    ) => {
-      setRepertoire((prev) => {
-        const updated = prev.map((c) =>
-          c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c
-        );
-        try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-        return updated;
-      });
-    },
-    []
-  );
-
-  const handleUpdateChapterFromCurrentTree = useCallback(
-    (chapterId: string) => {
-      const pgn = exportTreeToPgn(tree);
-      setRepertoire((prev) => {
-        const updated = prev.map((c) =>
-          c.id === chapterId
-            ? { ...c, pgn, eco: opening?.eco ?? c.eco, updatedAt: Date.now() }
-            : c
-        );
-        try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-        return updated;
-      });
-      showToast(
-        lang === 'nl'
-          ? 'Repertoire-hoofdstuk bijgewerkt vanuit huidige analyseboom.'
-          : 'Repertoire chapter updated from current analysis tree.',
-        'success'
-      );
-    },
-    [tree, opening, lang, showToast]
-  );
-
-  const handleImportPgnToRepertoire = useCallback(async () => {
-    if (!window.shamata?.openPgnFile) return;
-    const file = await window.shamata.openPgnFile();
-    if (!file || file.tooLarge || !file.content) return;
-    const parsedTree = importPgnToTree(file.content);
-    if (!parsedTree) {
-      showToast(
-        lang === 'nl' ? 'Ongeldig PGN-bestand voor repertoire.' : 'Invalid PGN file for repertoire.',
-        'error'
-      );
-      return;
-    }
-    const baseTitle =
-      parsedTree.headers.Event && parsedTree.headers.Event !== '?'
-        ? parsedTree.headers.Event
-        : file.fileName.replace(/\.pgn$/i, '');
-    const nextChapter: RepertoireChapter = {
-      id: `rep_${Date.now().toString(36)}`,
-      title: baseTitle,
-      side: parsedTree.headers.Black?.toLowerCase().includes('black') ? 'b' : 'w',
-      eco: parsedTree.headers.ECO,
-      pgn: exportTreeToPgn(parsedTree),
-      notes: '',
-      updatedAt: Date.now(),
-    };
-    setRepertoire((prev) => {
-      const updated = [nextChapter, ...prev];
-      try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-      return updated;
-    });
-    showToast(
-      lang === 'nl'
-        ? `PGN geïmporteerd in Repertoire: "${baseTitle}"`
-        : `Imported PGN into Repertoire: "${baseTitle}"`,
-      'success'
-    );
-  }, [lang, showToast]);
-
-  const handleResetChapterSrs = useCallback(
-    (chapter: RepertoireChapter) => {
-      setSrsStore((prev) => {
-        const next = resetChapterSrsProgress(chapter, prev);
-        try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
-      showToast(
-        lang === 'nl' ? `SRS-voortgang gereset voor "${chapter.title}".` : `SRS progress reset for "${chapter.title}".`,
-        'info'
-      );
-    },
-    [lang, showToast]
-  );
-
-  const handleMergePgnIntoChapter = useCallback(
-    (chapterId: string, pgnText: string): { ok: boolean; addedMoves: number; error?: string } => {
-      const target = repertoire.find((c) => c.id === chapterId);
-      if (!target) {
-        return { ok: false, addedMoves: 0, error: lang === 'nl' ? 'Hoofdstuk niet gevonden.' : 'Chapter not found.' };
-      }
-      const baseTree = importPgnToTree(target.pgn) ?? createEmptyGameTree();
-      const res = mergePgnIntoTree(baseTree, pgnText);
-      if (!res.ok) {
-        return { ok: false, addedMoves: 0, error: res.error };
-      }
-      const nextPgn = exportTreeToPgn(res.tree);
-      setRepertoire((prev) => {
-        const updated = prev.map((c) =>
-          c.id === chapterId ? { ...c, pgn: nextPgn } : c
-        );
-        try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-        return updated;
-      });
-      showToast(
-        lang === 'nl'
-          ? `${res.addedMoves} nieuwe zetten samengevoegd in "${target.title}".`
-          : `Merged ${res.addedMoves} new moves into "${target.title}".`,
-        'success'
-      );
-      return { ok: true, addedMoves: res.addedMoves };
-    },
-    [lang, repertoire, showToast]
-  );
-
-  const handleDeleteRepertoireChapter = useCallback((id: string) => {
-    setRepertoire((prev) => {
-      const updated = prev.filter((c) => c.id !== id);
-      try {
-          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
-        } catch {
-          // persisted in userData via IPC
-        }
-      return updated;
-    });
-  }, []);
-
-  const handleAddDeviationToRepertoireChapter = useCallback(
-    (
-      chapterId: string,
-      nodeId: string,
-      dbMoveSan: string,
-      samplePlayers: string,
-      latestDate: string
-    ): boolean => {
-      const chap = repertoire.find((c) => c.id === chapterId);
-      if (!chap) return false;
-      const repTree = importPgnToTree(chap.pgn);
-      if (!repTree) return false;
-      const parentNode = repTree.nodes[nodeId];
-      if (!parentNode) return false;
-      const played = playSanOnFen(parentNode.fen, dbMoveSan);
-      if (!played) return false;
-      let nextTree = addMoveAtNode(
-        repTree,
-        nodeId,
-        played.from,
-        played.to,
-        extractPromotionFromUci(played.uci)
-      );
-      if (!nextTree) return false;
-      const yearStr = latestDate ? latestDate.slice(0, 4) : '';
-      const note = samplePlayers
-        ? `${samplePlayers}${yearStr ? ` (${yearStr})` : ''}`
-        : '';
-      if (note && !nextTree.nodes[nextTree.currentNodeId]?.comment?.trim()) {
-        nextTree = setNodeComment(nextTree, nextTree.currentNodeId, note);
-      }
-      const nextPgn = exportTreeToPgn(nextTree);
-      setRepertoire((prev) =>
-        prev.map((c) => (c.id === chapterId ? { ...c, pgn: nextPgn, updatedAt: Date.now() } : c))
-      );
-      if (tree.nodes[nodeId]?.fen === parentNode.fen) {
-        const synced = addMoveAtNode(
-          tree,
-          nodeId,
-          played.from,
-          played.to,
-          extractPromotionFromUci(played.uci)
-        );
-        if (synced) {
-          setTree(
-            note && !synced.nodes[synced.currentNodeId]?.comment?.trim()
-              ? setNodeComment(synced, synced.currentNodeId, note)
-              : synced
-          );
-        }
-      }
-      showToast(
-        lang === 'nl'
-          ? `Afwijking ${dbMoveSan} toegevoegd aan "${chap.title}".`
-          : `Added deviation ${dbMoveSan} to "${chap.title}".`,
-        'success'
-      );
-      return true;
-    },
-    [lang, repertoire, showToast, tree]
-  );
-
-  const handleStartRepertoireDrill = useCallback(
-    (chapter: RepertoireChapter, mode: 'line' | 'srs' | 'random' = 'srs') => {
-      const drillTree = importPgnToTree(chapter.pgn);
-      if (!drillTree) return;
-
-      transitionStudioMode('drill', () => {
-        setFlipped(chapter.side === 'b');
-
-        if (mode === 'srs') {
-          const queue = buildSrsDrillQueue(chapter, drillTree, srsStore, 'srs');
-          if (queue.length > 0) {
-            const first = queue[0];
-            setTree(
-              buildPrefixTreeToNode(drillTree, first.nodeId, `SRS Drill: ${chapter.title}`)
-            );
-            setActiveDrill({
-              chapterId: chapter.id,
-              chapterTitle: chapter.title,
-              mode: 'srs',
-              drillTree,
-              cursorNodeId: first.nodeId,
-              queue,
-              queueIndex: 0,
-              currentPathSan: first.pathSan,
-              side: chapter.side,
-              solvedMoves: 0,
-              totalPlayerMoves: queue.length,
-              feedback: 'waiting',
-              expectedHintSan: first.expectedSans.join(' / '),
-            });
-            return;
-          }
-        }
-
-        const mainline = getMainlineNodes(drillTree);
-        const totalPlayerMoves = mainline.filter(
-          (n) => n.id !== drillTree.rootId && n.turnBefore === chapter.side
-        ).length;
-
-        const startFen = drillTree.nodes[drillTree.rootId].fen;
-        let boardTree = createEmptyGameTree(startFen, {
-          Event: `${mode === 'random' ? 'Branch Drill' : 'Drill'}: ${chapter.title}`,
-          White:
-            chapter.side === 'w'
-              ? lang === 'nl'
-                ? 'Jij (Wit)'
-                : 'You (White)'
-              : 'Repertoire',
-          Black:
-            chapter.side === 'b'
-              ? lang === 'nl'
-                ? 'Jij (Zwart)'
-                : 'You (Black)'
-              : 'Repertoire',
-        });
-
-        let cursorId = drillTree.rootId;
-        const rootDrill = drillTree.nodes[cursorId];
-        const startTurn = getTurnFromFen(startFen);
-
-        if (startTurn !== chapter.side && rootDrill.children.length > 0) {
-          const oppIdx =
-            mode === 'random' && rootDrill.children.length > 1
-              ? Math.floor(Math.random() * rootDrill.children.length)
-              : 0;
-          const firstOpp = drillTree.nodes[rootDrill.children[oppIdx]];
-          if (firstOpp && firstOpp.from && firstOpp.to) {
-            boardTree =
-              addMoveToTree(boardTree, firstOpp.from, firstOpp.to, extractPromotionFromUci(firstOpp.uci)) ??
-              boardTree;
-            cursorId = firstOpp.id;
-          }
-        }
-
-        const curDrillNode = drillTree.nodes[cursorId];
-        const hintSan = curDrillNode?.children[0]
-          ? drillTree.nodes[curDrillNode.children[0]]?.san
-          : undefined;
-
-        setTree(boardTree);
-        setActiveDrill({
-          chapterId: chapter.id,
-          chapterTitle: chapter.title,
-          mode: mode === 'random' ? 'random' : 'line',
-          drillTree,
-          cursorNodeId: cursorId,
-          side: chapter.side,
-          solvedMoves: 0,
-          totalPlayerMoves: Math.max(1, totalPlayerMoves),
-          feedback: 'waiting',
-          expectedHintSan: hintSan,
-        });
-      });
-    },
-    [lang, srsStore, transitionStudioMode]
-  );
-
-  const handleScanRepertoireNovelties = useCallback(
-    async (
-      chapter: RepertoireChapter,
-      opts?: { minGames?: number; minElo?: number; minYear?: number }
-    ): Promise<RepertoireNoveltyScanResponse | null> => {
-      if (!window.shamata?.dbScanRepertoireNovelties) return null;
-      const repTree = importPgnToTree(chapter.pgn);
-      if (!repTree) return null;
-      const { positions, truncated, totalUniquePositions } = extractNoveltyScanPositionsWithMeta(
-        repTree,
-        chapter.side,
-        250
-      );
-      const res = await window.shamata.dbScanRepertoireNovelties({
-        positions,
-        minGames: opts?.minGames,
-        minElo: opts?.minElo,
-        minYear: opts?.minYear,
-      });
-      const truncNoteNl = truncated ? ` (eerste ${positions.length} van ${totalUniquePositions} stellingen)` : '';
-      const truncNoteEn = truncated ? ` (first ${positions.length} of ${totalUniquePositions} positions)` : '';
-      showToast(
-        lang === 'nl'
-          ? `Nieuwtjes-scan klaar: ${res.novelties.length} nieuwtjes, ${res.uncoveredDeviations.length} DB-afwijkingen${truncNoteNl}.`
-          : `Novelty scan complete: ${res.novelties.length} novelties, ${res.uncoveredDeviations.length} DB deviations${truncNoteEn}.`,
-        'info'
-      );
-      return res;
-    },
-    [lang, showToast]
-  );
 
   /* Sparring / Play Mode Lifecycle Handlers */
   const startPlayWithExplicitFen = useCallback(
@@ -5667,33 +3748,6 @@ export const App: React.FC = () => {
     }
     window.shamata?.forcePlayMoveNow();
   }, [playSession?.engineKind, playSession?.engineThinking]);
-
-  const handleToggleEngineEnabled = useCallback(
-    (engineId: string, isCloud: boolean) => {
-      if (isCloud) {
-        let turnedOn = false;
-        setCloudEngines((prev) =>
-          prev.map((c) => {
-            if (c.id !== engineId) return c;
-            turnedOn = !c.enabled;
-            return { ...c, enabled: turnedOn };
-          })
-        );
-        if (turnedOn && !isAnalyzing) setIsAnalyzing(true);
-      } else {
-        let turnedOn = false;
-        setEngineConfigs((prev) =>
-          prev.map((e) => {
-            if (e.id !== engineId) return e;
-            turnedOn = !e.enabled;
-            return { ...e, enabled: turnedOn };
-          })
-        );
-        if (turnedOn && !isAnalyzing) setIsAnalyzing(true);
-      }
-    },
-    [isAnalyzing]
-  );
 
   const handleSparFromCurrentPosition = useCallback(() => {
     transitionStudioMode('sparring', () => {
@@ -6573,77 +4627,6 @@ export const App: React.FC = () => {
     if (snap) setLichessBotSnapshot(snap);
   }, []);
 
-  const handleNewGame = useCallback(() => {
-    transitionStudioMode('load_game', () => {
-      setReviewSummary(null);
-      setMultiPgnList([]);
-      setHorizonBranches([]);
-      setHorizonRootFen(null);
-      const useProfile = userProfile.autoApplyToPgn;
-      setTree(
-        createEmptyGameTree(
-          INITIAL_FEN,
-          useProfile
-            ? {
-                Site: userProfile.defaultSite || '?',
-                Date: formatTodayPgnDate(),
-                ...(userProfile.playerName ? { White: userProfile.playerName } : {}),
-                ...(userProfile.elo ? { WhiteElo: userProfile.elo } : {}),
-                ...(userProfile.title ? { WhiteTitle: userProfile.title } : {}),
-              }
-            : undefined
-        )
-      );
-      showToast(
-        lang === 'nl' ? 'Nieuw leeg bord geopend.' : 'New empty board opened.',
-        'info'
-      );
-    });
-  }, [transitionStudioMode, userProfile, lang, showToast]);
-
-  const handleCopyPgn = useCallback(() => {
-    const mergedHeaders = { ...tree.headers };
-    if (userProfile.autoApplyToPgn) {
-      if (userProfile.defaultSite && (!mergedHeaders.Site || mergedHeaders.Site === '?')) {
-        mergedHeaders.Site = userProfile.defaultSite;
-      }
-      if (!mergedHeaders.Date || mergedHeaders.Date === '????.??.??') {
-        mergedHeaders.Date = formatTodayPgnDate();
-      }
-    }
-    navigator.clipboard
-      .writeText(exportTreeToPgn({ ...tree, headers: mergedHeaders }))
-      .then(() => {
-        showToast(
-          lang === 'nl' ? 'PGN gekopieerd naar klembord.' : 'PGN copied to clipboard.',
-          'success'
-        );
-      })
-      .catch(() => {
-        showToast(
-          lang === 'nl' ? 'Kon PGN niet kopiëren.' : 'Could not copy PGN to clipboard.',
-          'error'
-        );
-      });
-  }, [tree, userProfile, lang, showToast]);
-
-  const handleCopyFen = useCallback(() => {
-    navigator.clipboard
-      .writeText(currentFen)
-      .then(() => {
-        showToast(
-          lang === 'nl' ? 'FEN gekopieerd naar klembord.' : 'FEN copied to clipboard.',
-          'success'
-        );
-      })
-      .catch(() => {
-        showToast(
-          lang === 'nl' ? 'Kon FEN niet kopiëren.' : 'Could not copy FEN to clipboard.',
-          'error'
-        );
-      });
-  }, [currentFen, lang, showToast]);
-
   const handleSaveUserProfile = useCallback(
     (next: UserPlayerProfile) => {
       setUserProfile(next);
@@ -7141,6 +5124,13 @@ export const App: React.FC = () => {
     srsStore,
     activeDrill,
     playSession,
+    liveClocks:
+      liveBroadcast.activeGameId && liveBroadcast.autoSyncMainBoard
+        ? liveBroadcast.liveClocks
+        : null,
+    refutationArrows:
+      refutationOverlay && refutationOverlay.fen === currentFen ? refutationOverlay.arrows : [],
+    onClearRefutationArrows: () => setRefutationOverlay(null),
     ratingLedger,
     engineMatch,
     lichessBotSnapshot,
@@ -7216,9 +5206,7 @@ export const App: React.FC = () => {
     },
     handleToggleAnalysis: () => setIsAnalyzing((v) => !v),
     handleToggleEngineEnabled,
-    handleUpdateEngineConfig: (updated: EngineConfig) => {
-      setEngineConfigs((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-    },
+    handleUpdateEngineConfig,
     handlePlayUciMoveFromStudio: (uci: string) => {
       if (uci.length < 4) return;
       const from = uci.slice(0, 2);
@@ -7264,13 +5252,7 @@ export const App: React.FC = () => {
     handleVariationPickerClose: () => setVariationPicker(null),
     handlePromoteVariation: (nodeId) => setTree((t) => promoteVariation(t, nodeId)),
     handlePromoteToMainline: (nodeId) => setTree((t) => promoteVariationToMainline(t, nodeId)),
-    handleExploreHorizonFromNode: (nodeId) => {
-      setTree((t) => navigateToNode(t, nodeId));
-      const targetFen = tree.nodes[nodeId]?.fen ?? currentFen;
-      setHorizonRootFen(targetFen);
-      setHorizonBranches([]);
-      setShowHorizonModal(true);
-    },
+    handleExploreHorizonFromNode,
     handleSparFromNode: (nodeId) => {
       transitionStudioMode('sparring', () => {
         setTree((t) => navigateToNode(t, nodeId));
@@ -7322,14 +5304,7 @@ export const App: React.FC = () => {
     handleRemoveDatabaseSource,
     handleAddPolyglotBook,
     handleRemovePolyglotBook,
-    handleLoadRepertoireChapter: (chap) => {
-      const loaded = importPgnToTree(chap.pgn);
-      if (!loaded) return;
-      transitionStudioMode('load_game', () => {
-        setFlipped(chap.side === 'b');
-        setTree(loaded);
-      });
-    },
+    handleLoadRepertoireChapter,
     handleSaveCurrentTreeToRepertoire,
     handleDeleteRepertoireChapter,
     handleExportRepertoireChapterPgn,
@@ -7340,7 +5315,7 @@ export const App: React.FC = () => {
     handleStartRepertoireDrill,
     handleScanRepertoireNovelties,
     handleAddDeviationToRepertoireChapter,
-    handleStopRepertoireDrill: () => setActiveDrill(null),
+    handleStopRepertoireDrill,
     handleStartPlaySession,
     handleRematch,
     handleExitPlayToSetup,
@@ -7532,44 +5507,9 @@ export const App: React.FC = () => {
               onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
               onMergePgnIntoChapter={handleMergePgnIntoChapter}
               onDeleteChapter={handleDeleteRepertoireChapter}
-              onOpenChapterTreeAtNode={(chap, nodeId) => {
-                const loaded = importPgnToTree(chap.pgn);
-                if (!loaded) return;
-                transitionStudioMode('load_game', () => {
-                  setFlipped(chap.side === 'b');
-                  setTree(nodeId ? navigateToNode(loaded, nodeId) : loaded);
-                });
-              }}
+              onOpenChapterTreeAtNode={handleOpenChapterTreeAtNode}
               onStartDrill={(chap, mode) => handleStartRepertoireDrill(chap, mode)}
-              onStartLineDrill={(chap, leafNodeId) => {
-                const drillTree = importPgnToTree(chap.pgn);
-                if (!drillTree) return;
-                const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
-                if (queue.length === 0) return;
-                transitionStudioMode('drill', () => {
-                  setFlipped(chap.side === 'b');
-                  const first = queue[0];
-                  setTree(
-                    buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
-                  );
-                  setActiveDrill({
-                    chapterId: chap.id,
-                    chapterTitle: chap.title,
-                    mode: 'line',
-                    drillTree,
-                    cursorNodeId: first.nodeId,
-                    queue,
-                    queueIndex: 0,
-                    currentPathSan: first.pathSan,
-                    side: chap.side,
-                    solvedMoves: 0,
-                    totalPlayerMoves: queue.length,
-                    feedback: 'waiting',
-                    cardFailed: false,
-                    expectedHintSan: first.expectedSans.join(' / '),
-                  });
-                });
-              }}
+              onStartLineDrill={handleStartRepertoireLineDrill}
               onResetChapterSrs={handleResetChapterSrs}
               onScanNovelties={handleScanRepertoireNovelties}
               onAddDeviationToChapter={handleAddDeviationToRepertoireChapter}
@@ -7673,7 +5613,17 @@ export const App: React.FC = () => {
           onChangeBoardTheme={handleChangeBoardTheme}
         />
 
-        <main className="relative flex-1 overflow-hidden p-1.5">
+        <LiveBroadcastStrip
+          lang={lang}
+          liveBroadcast={liveBroadcast}
+          pieceSet={pieceSet}
+          boardTheme={boardTheme}
+          isCollapsed={liveBroadcastStripCollapsed}
+          onToggleCollapsed={() => setLiveBroadcastStripCollapsed((v) => !v)}
+          onOpenModal={() => setShowLiveBroadcastsModal(true)}
+        />
+
+        <main className="relative flex-1 min-h-0 overflow-hidden p-1.5">
           <DockviewReact
             theme={SHAMATA_DOCK_THEME}
             components={DOCK_COMPONENTS}
@@ -7765,44 +5715,9 @@ export const App: React.FC = () => {
             onUpdateChapterFromCurrentTree={handleUpdateChapterFromCurrentTree}
             onMergePgnIntoChapter={handleMergePgnIntoChapter}
             onDeleteChapter={handleDeleteRepertoireChapter}
-            onOpenChapterTreeAtNode={(chap, nodeId) => {
-              const loaded = importPgnToTree(chap.pgn);
-              if (!loaded) return;
-              transitionStudioMode('load_game', () => {
-                setFlipped(chap.side === 'b');
-                setTree(nodeId ? navigateToNode(loaded, nodeId) : loaded);
-              });
-            }}
+            onOpenChapterTreeAtNode={handleOpenChapterTreeAtNode}
             onStartDrill={(chap, mode) => handleStartRepertoireDrill(chap, mode)}
-            onStartLineDrill={(chap, leafNodeId) => {
-              const drillTree = importPgnToTree(chap.pgn);
-              if (!drillTree) return;
-              const queue = buildLineDrillQueue(chap, drillTree, leafNodeId);
-              if (queue.length === 0) return;
-              transitionStudioMode('drill', () => {
-                setFlipped(chap.side === 'b');
-                const first = queue[0];
-                setTree(
-                  buildPrefixTreeToNode(drillTree, first.nodeId, `Line Drill: ${chap.title}`)
-                );
-                setActiveDrill({
-                  chapterId: chap.id,
-                  chapterTitle: chap.title,
-                  mode: 'line',
-                  drillTree,
-                  cursorNodeId: first.nodeId,
-                  queue,
-                  queueIndex: 0,
-                  currentPathSan: first.pathSan,
-                  side: chap.side,
-                  solvedMoves: 0,
-                  totalPlayerMoves: queue.length,
-                  feedback: 'waiting',
-                  cardFailed: false,
-                  expectedHintSan: first.expectedSans.join(' / '),
-                });
-              });
-            }}
+            onStartLineDrill={handleStartRepertoireLineDrill}
             onResetChapterSrs={handleResetChapterSrs}
             onScanNovelties={handleScanRepertoireNovelties}
             onAddDeviationToChapter={handleAddDeviationToRepertoireChapter}
@@ -7954,6 +5869,7 @@ export const App: React.FC = () => {
             onClose={() => setShowBoardSetupModal(false)}
             onApplyToAnalysis={(customFen) => {
               transitionStudioMode('load_game', () => {
+                resetAllAnalysisOverlays();
                 setReviewSummary(null);
                 setMultiPgnList([]);
                 setHorizonBranches([]);
@@ -8102,15 +6018,7 @@ export const App: React.FC = () => {
           <Suspense fallback={null}>
           <LiveBroadcastsModal
             lang={lang}
-            onLoadPgn={(pgn, title) => {
-              handleImportPgnOrFenText(pgn);
-              if (title) {
-                showToast(
-                  lang === 'nl' ? `Live partij geladen: ${title}` : `Live game loaded: ${title}`,
-                  'success'
-                );
-              }
-            }}
+            liveBroadcast={liveBroadcast}
             onClose={() => setShowLiveBroadcastsModal(false)}
           />
           </Suspense>
@@ -8128,6 +6036,10 @@ export const App: React.FC = () => {
             onStart={handleRunBroadcastAnalysis}
             onCancel={handleCancelBatchReview}
             onJumpToNode={(nodeId) => setTree((t) => navigateToNode(t, nodeId))}
+            onShowRefutationArrows={(payload) => {
+              setTree((t) => navigateToNode(t, payload.nodeId));
+              setRefutationOverlay({ fen: payload.fen, arrows: payload.arrows });
+            }}
             onClose={() => setShowBroadcastModal(false)}
           />
           </Suspense>

@@ -6,6 +6,7 @@ export interface E2eHarnessConfig {
   nonce: string;
   headed?: boolean;
   bypassSingleInstanceLock?: boolean;
+  skipOnboardingSeed?: boolean;
   lichessBaseUrl?: string;
   updaterApiUrl?: string;
   dialogs?: Record<string, string | string[] | null>;
@@ -81,6 +82,11 @@ export function getE2eHarnessConfig(): E2eHarnessConfig | null {
 
 export function isE2eHarnessActive(): boolean {
   return getE2eHarnessConfig() !== null;
+}
+
+export function shouldSkipWelcomeModalInE2e(): boolean {
+  const cfg = getE2eHarnessConfig();
+  return Boolean(cfg && !cfg.skipOnboardingSeed);
 }
 
 export function getE2eWindowDisplayMode(): 'normal' | 'inactive' | 'silent' {

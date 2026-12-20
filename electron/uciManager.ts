@@ -241,6 +241,7 @@ export interface BatchEvalResultItem {
   scoreMate: number | null;
   bestMoveUci: string | null;
   wdl?: [number, number, number];
+  pvUci?: string[];
 }
 
 export function parseUciInfoLine(
@@ -2067,6 +2068,7 @@ export class UciMultiEngineManager {
       let currentCp: number | null = null;
       let currentMate: number | null = null;
       let currentWdl: [number, number, number] | undefined;
+      let currentPvUci: string[] = [];
 
       const cleanup = () => {
         if (this.activeBatchProc === proc) this.activeBatchProc = null;
@@ -2095,6 +2097,7 @@ export class UciMultiEngineManager {
         currentCp = 0;
         currentMate = null;
         currentWdl = undefined;
+        currentPvUci = [];
 
         proc.stdin.write(`position fen ${item.fen}\n`);
         proc.stdin.write(`go movetime ${Math.max(80, movetimeMs)}\n`);
@@ -2152,6 +2155,9 @@ export class UciMultiEngineManager {
               currentCp = null;
             }
             if (info.wdl) currentWdl = info.wdl;
+            if (info.uciMoves && info.uciMoves.length > 0) {
+              currentPvUci = info.uciMoves;
+            }
           }
           return;
         }
@@ -2168,6 +2174,7 @@ export class UciMultiEngineManager {
               scoreMate: currentMate,
               bestMoveUci,
               wdl: currentWdl,
+              pvUci: currentPvUci.length > 0 ? currentPvUci : undefined,
             });
           }
           index += 1;

@@ -34,23 +34,131 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     cfg.threads = 4;
     cfg.hashMb = 256;
     cfg.moveOverheadMs = 150;
+    cfg.syzygyPath = 'D:/Syzygy/345';
+    cfg.whitelist = ['GM_Friend', 'ClubMate'];
 
     const json = exportLichessBotConfigJson(cfg);
+    const exportedEnvelope = JSON.parse(json) as {
+      format: string;
+      version: number;
+      config: Record<string, unknown>;
+    };
+    expect(exportedEnvelope.format).toBe('shamata-lichess-bot-config');
+    expect(exportedEnvelope.version).toBe(1);
+    expect(exportedEnvelope.config.engineId).toBeUndefined();
+    expect(exportedEnvelope.config.enginePath).toBeUndefined();
+    expect(exportedEnvelope.config.syzygyPath).toBeUndefined();
+
     const imported = parseImportedLichessBotConfigJson(json);
     expect(imported).not.toBeNull();
     expect(imported?.threads).toBe(4);
     expect(imported?.hashMb).toBe(256);
     expect(imported?.moveOverheadMs).toBe(150);
+    expect(imported?.whitelist).toEqual(['GM_Friend', 'ClubMate']);
+    expect(imported?.engineId).toBeUndefined();
+    expect(imported?.enginePath).toBeUndefined();
+    expect(imported?.engineName).toBeUndefined();
+    expect(imported?.syzygyPath).toBeUndefined();
 
     const clamped = parseImportedLichessBotConfigJson(
-      JSON.stringify({ threads: 999, hashMb: 1, moveOverheadMs: -50, maxConcurrentGames: 40 })
+      JSON.stringify({
+        threads: 999,
+        hashMb: 1,
+        moveOverheadMs: -50,
+        maxConcurrentGames: 40,
+        engineId: 'foreign-engine',
+        enginePath: 'C:/evil/other.exe',
+        engineName: 'Foreign Engine',
+        syzygyPath: 'Z:/bad/syzygy',
+      })
     );
     expect(clamped?.threads).toBe(64);
     expect(clamped?.hashMb).toBe(16);
     expect(clamped?.moveOverheadMs).toBe(0);
     expect(clamped?.maxConcurrentGames).toBe(8);
+    expect(clamped?.engineId).toBeUndefined();
+    expect(clamped?.enginePath).toBeUndefined();
+    expect(clamped?.engineName).toBeUndefined();
+    expect(clamped?.syzygyPath).toBeUndefined();
 
     expect(parseImportedLichessBotConfigJson('{invalid')).toBeNull();
+    expect(parseImportedLichessBotConfigJson('[]')).toBeNull();
+    expect(parseImportedLichessBotConfigJson('null')).toBeNull();
+    expect(parseImportedLichessBotConfigJson('"123"')).toBeNull();
+    expect(parseImportedLichessBotConfigJson('123')).toBeNull();
+    expect(parseImportedLichessBotConfigJson('true')).toBeNull();
+    expect(
+      parseImportedLichessBotConfigJson(
+        JSON.stringify({ format: 'shamata-lichess-bot-config', config: [] })
+      )
+    ).toBeNull();
+    expect(
+      parseImportedLichessBotConfigJson(
+        JSON.stringify({ format: 'shamata-lichess-bot-config', config: null })
+      )
+    ).toBeNull();
+  });
+
+  it('sanitizes malformed whitelist, blacklist, allowedSpeeds, and customOptions on JSON import', () => {
+    const sanitized = parseImportedLichessBotConfigJson(
+      JSON.stringify({
+        whitelist: 'not-an-array',
+        blacklist: [123, null, '  spammer  ', ''],
+        allowedSpeeds: ['blitz'],
+        customOptions: ['invalid'],
+        greetingChat: 42,
+      })
+    );
+    expect(sanitized).not.toBeNull();
+    expect(sanitized?.whitelist).toEqual([]);
+    expect(sanitized?.blacklist).toEqual(['spammer']);
+    expect(sanitized?.whitelist?.join(', ')).toBe('');
+    expect(sanitized?.blacklist?.join(', ')).toBe('spammer');
+    expect(sanitized?.allowedSpeeds).toEqual({
+      ultraBullet: false,
+      bullet: true,
+      blitz: true,
+      rapid: true,
+      classical: false,
+      correspondence: false,
+    });
+    expect(sanitized?.customOptions).toEqual({});
+    expect(sanitized?.greetingChat).toBe(ENGLISH_DEFAULT_GREETING_CHAT);
+
+    const partialSpeeds = parseImportedLichessBotConfigJson(
+      JSON.stringify({
+        allowedSpeeds: { ultraBullet: true, blitz: false, bogusspeed: true },
+        whitelist: ['  Alice  ', 99, 'Bob'],
+      })
+    );
+    expect(partialSpeeds?.allowedSpeeds?.ultraBullet).toBe(true);
+    expect(partialSpeeds?.allowedSpeeds?.blitz).toBe(false);
+    expect(partialSpeeds?.allowedSpeeds?.rapid).toBe(true);
+    expect(partialSpeeds?.whitelist).toEqual(['Alice', 'Bob']);
+  });
+
+  it('strips prototype-pollution keys (__proto__/constructor), unknown keys, and type-confused fields on JSON import', () => {
+    const protoImported = parseImportedLichessBotConfigJson(
+      '{"__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"unknownInjectedField":"evil","allowBots":"false","minInitialSec":"bad","maxInitialSec":-50,"ratedMode":"bogus"}'
+    );
+    expect(protoImported).not.toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(protoImported, '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(protoImported, 'constructor')).toBe(false);
+    expect((protoImported as Record<string, unknown>).unknownInjectedField).toBeUndefined();
+
+    const merged = Object.assign({}, createDefaultLichessBotConfig(), protoImported);
+    expect((merged as unknown as Record<string, unknown>).polluted).toBeUndefined();
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect(typeof merged.allowBots).toBe('boolean');
+    expect(typeof merged.minInitialSec).toBe('number');
+    expect(merged.maxInitialSec).toBeGreaterThanOrEqual(0);
+    expect(['both', 'rated', 'casual']).toContain(merged.ratedMode);
+
+    const nestedProtoImported = parseImportedLichessBotConfigJson(
+      '{"format":"shamata-lichess-bot-config","config":{"__proto__":{"polluted":true}}}'
+    );
+    expect(nestedProtoImported).not.toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(nestedProtoImported, '__proto__')).toBe(false);
   });
 
   it('migrates legacy Dutch chat defaults (including dash variants) to English while preserving custom messages', () => {
