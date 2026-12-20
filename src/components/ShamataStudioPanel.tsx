@@ -422,14 +422,15 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
           <>
             {/* Sharpness Meter & Engine vs Human Move */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-2">
+              <div className="min-w-0 overflow-hidden rounded-lg border border-[#2C2824] bg-[#181715] p-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <span className="flex items-center gap-1 font-semibold text-[#9A938A] uppercase">
+                  <span className="flex shrink-0 items-center gap-1 font-semibold text-[#9A938A] uppercase">
                     <Flame className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
                     <span>Sharpness</span>
                   </span>
                   <span
-                    className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${sharpnessBadgeStyle(
+                    title={`${report.sharpness_label} (${report.sharpness}/100)`}
+                    className={`max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${sharpnessBadgeStyle(
                       report.sharpness
                     )}`}
                   >
