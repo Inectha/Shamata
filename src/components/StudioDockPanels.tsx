@@ -918,7 +918,7 @@ export const FocusExitFallbackPill: React.FC = () => {
       aria-label={t(s.lang, 'exitFocusAriaLabel')}
       title={t(s.lang, 'exitFocusTooltip')}
       className={`absolute right-3 bottom-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--sh-text-secondary)] shadow-sm transition-[opacity,background-color,color] duration-500 motion-reduce:transition-none hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] ${
-        faded ? 'opacity-20 hover:opacity-100 focus-visible:opacity-100' : 'opacity-100'
+        faded ? 'opacity-0 hover:opacity-100 focus-visible:opacity-100' : 'opacity-100'
       }`}
     >
       <X className="h-3 w-3 shrink-0" />

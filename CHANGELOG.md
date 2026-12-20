@@ -2,6 +2,14 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [2.0.1] — 2026-12-20
+
+### UI / UX Hotfix — Board Maximization, Full Tab Freedom & Studio Palette Harmony
+- **Smarter Focus Mode (`F11`):** Collapses `StudioTopBar` and Dockview board tab headers in addition to side panels, displaying a floating keyboard-accessible `Exit Focus (Esc)` pill (`opacity-100` for 2.2s, then fading cleanly to `opacity-20` and restoring on hover/focus).
+- **Board Bars & Controls (`Auto` · `Top/Bottom` · `Side-Rail` · `Hidden`) + Independent Toggles (`ChessBoardPanel`, `StudioTopBar`, `boardLayout.ts`):** Added a persisted 4-mode board bar selector and independent **Player Strips** and **Transport Bar** toggles (`SHOW_BOARD_PLAYER_STRIPS`, `SHOW_BOARD_TRANSPORT_BAR`), responsive Side-Rail with `28px` ResizeObserver hysteresis, vertical board centering when player strips are hidden, Side-Rail turn-ring `pl-1 py-0.5` clipping fix, and floating mini-overlays so active clocks, `board-lock-pill`, and refutation clear pills always stay visible.
+- **Full Tab Freedom & Empty-Workspace Recovery (`StudioDockPanels`, `useDockviewWorkspace`, `layoutMigration.ts`):** Made `Move Tree & Notation`, `Chessboard`, and all 14 workspace panels freely closable (`×` + right-click Close) and draggable without unexpected preset resets, paired with an `EmptyWorkspaceWatermark` 1-click recovery view.
+- **Studio Palette Harmony (`PlaySparPanel`, `LichessBotPanel`, `EngineManagerModal`, `MultiEnginePanel`, `PlayerRatingModal`, `HorizonMinimaxModal`):** Replaced off-palette hardcoded green, red, and blue tags/labels (including `Contender B`, `ONLINE · LIVE STREAM`, `HUMAN`, `RATED`, `RUNNING`, `PASS H1` / `FAIL H0`, Cloud badges, W/D/L, and Horizon tags) with central `--sh-*` theme tokens and studio accents.
+
 ## [2.0.0] — 2026-12-20
 
 ### P1 (`v2.0 Alpha`) — 4-Pillar Workbench, Customization, Layout V4 & Design System

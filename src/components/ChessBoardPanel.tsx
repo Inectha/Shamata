@@ -1128,7 +1128,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const renderExitFocusPill = (extraClass = '') => {
     if (!showExitFocusPill) return null;
     const fadeClass = exitFocusPillFaded
-      ? 'opacity-20 hover:opacity-100 focus-visible:opacity-100'
+      ? 'opacity-0 hover:opacity-100 focus-visible:opacity-100'
       : 'opacity-100';
     return (
       <button
