@@ -2,6 +2,14 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.5.4] — 2026-12-20
+
+### Shamata NNUE 0.2.1 Bundling, Wave-2 Refactor & L3 QA Polish
+- **Bundled Engine Upgraded to `Shamata NNUE 0.2.1` (`x86-64-v2`):** Includes `gen11_c768` empirical WDL recalibration (`a=262.0, b=199.0`), `HumanGM` blitz recovery (`+10.43 ± 23.73 Elo` vs `Objective` @ `5+0.05`, exact `2,418,143` `bench 9 1` parity), `datagen.rs` P2 retry fix, and `toml 1.2` (`native-tls = "=0.2.14"` pinned).
+- **Wave-2 `App.tsx` Modularization (`6,175` → `1,842` lines):** Extracted `useDockviewWorkspace`, `useSparringAndMatch`, `useLichessBotController`, `useStudioCommands`, `useStudioKeyboardShortcuts`, `StudioDockPanels`, and `StudioModals` while preserving `CUSTOM_LAYOUT_SCHEMA_VERSION = 3` and synchronous `engineMatchRef` SPRT updates (`sparringMatchRefSync.test.ts`).
+- **Semantic `--sh-bg-*` Design Tokens (`8` Studio Environments):** Added 11 neutral surface/border/text tokens in `src/index.css` isolated from `--shamata-accent` / `data-custom-accent`, migrated `-1,078` neutral hex occurrences across core panels and 15 modals, and clamped the `Sharpness` badge width in `ShamataStudioPanel` at `1280×720`.
+- **QA & E2E Reliability (`213/213` Vitest, `39/39` E2E Coverage):** Fixed 9 defects from `/bug-hunter` & Design QA `L3` audits (SPRT UI, strict corrupt PGN rejection, `boardTheme` fallback, E2E `userData` isolation, `second-instance` modal dismissal, Promotion ARIA/tokens, EN strings, `files:copyText` IPC), mocked `/api/stream/broadcast/**` in broadcast E2E specs, and hardened `Shamata Studio` auto-start detection in `11-design-qa-visual-audit.spec.ts`.
+
 ## [1.5.3] — 2026-12-20
 
 ### Workspace Tabs, Menus & MoveTree Ergonomics

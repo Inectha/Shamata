@@ -1,4 +1,4 @@
-# Shamata — Comprehensive User Guide (v1.5.3)
+# Shamata — Comprehensive User Guide (v1.5.4)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 

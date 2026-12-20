@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.5.3-C99A5B?style=flat-square&logo=github" alt="Version 1.5.3" />
+      <img src="https://img.shields.io/badge/version-1.5.4-C99A5B?style=flat-square&logo=github" alt="Version 1.5.4" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -43,10 +43,16 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.5.3-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.5.3-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.5.4-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.5.4-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
+
+## What's New in v1.5.4
+
+- **Bundled `Shamata NNUE 0.2.1` (`x86-64-v2`):** Upgrades the built-in engine with `gen11_c768` empirical WDL recalibration, `HumanGM` blitz recovery (`+10.43 ± 23.73 Elo` vs `Objective` @ `5+0.05`), and `datagen.rs` hardening.
+- **Wave-2 `App.tsx` Modularization & `--sh-bg-*` Design Tokens:** Slimmed `src/App.tsx` to `1,842` lines across dedicated hooks/components and introduced 11 semantic neutral CSS tokens across all 8 studio environments.
+- **L3 Visual QA, Sharpness Badge Polish & Broadcast E2E Hardening:** Fixes 9 bugs from `/bug-hunter` & Design QA `L3` audits, clamps the `Sharpness` pill width at `1280×720`, and achieves `213/213` Vitest + `39/39` E2E coverage.
 
 ## What's New in v1.5.3
 
@@ -202,7 +208,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.5.3-win-x64.exe`** (recommended) or **`Shamata-1.5.3-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-1.5.4-win-x64.exe`** (recommended) or **`Shamata-1.5.4-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
