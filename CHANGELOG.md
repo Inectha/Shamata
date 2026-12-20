@@ -2,6 +2,11 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.5.2] — 2026-12-20
+
+### Engine Compatibility Hotfix
+- **Portable `x86-64-v2` Bundled Engine (`shamata.exe`):** Rebuilt `resources/engines/shamata.exe` (`Shamata NNUE 0.2.0`) with `RUSTFLAGS="-C target-cpu=x86-64-v2"` instead of `target-cpu=native`, preventing `0xC000001D (STATUS_ILLEGAL_INSTRUCTION)` crashes on older x86-64 CPUs and GitHub Actions `windows-latest` runners so the `SHAMATA_JSON 2.0` contract smoke test runs cleanly.
+
 ## [1.5.1] — 2026-12-20
 
 ### Stability, Architecture & Language Defaults
