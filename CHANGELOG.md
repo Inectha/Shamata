@@ -2,7 +2,7 @@
 
 All notable changes to **Shamata** are documented in this file.
 
-## [Unreleased — v1.5.1]
+## [1.5.1] — 2026-12-20
 
 ### Stability, Architecture & Language Defaults
 - **English-First Installer & Auto-Updater:** Locked `package.json` NSIS configuration (`multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"`), translated all progress/error strings in `electron/updater.ts` to English, and set `<html lang="en">` in `index.html` (verified in `updaterRelaunch.test.ts`).
