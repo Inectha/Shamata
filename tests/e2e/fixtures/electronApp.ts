@@ -298,10 +298,10 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
       await helpMenuBtn.click();
       const label = lang === 'nl' ? 'Nederlands (Dutch)' : 'English (International)';
       await page.locator('header nav > div').nth(4).getByRole('button', { name: label }).click();
-      const expectedPrepBtn = lang === 'nl' ? 'Voorbereiding' : 'Preparation';
+      const expectedAnalysisBtn = lang === 'nl' ? 'Analyse' : 'Analysis';
       await page
-        .locator('header')
-        .getByRole('button', { name: expectedPrepBtn })
+        .getByTestId('pillar-btn-analysis')
+        .filter({ hasText: expectedAnalysisBtn })
         .waitFor({ state: 'visible', timeout: 5000 });
     },
     async auditLayoutOverflow(): Promise<LayoutIssue[]> {

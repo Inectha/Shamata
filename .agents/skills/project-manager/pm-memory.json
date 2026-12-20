@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-20T05:00:00+01:00",
-  "lastVerifiedRelease": "v1.5.3",
-  "nextReleaseTarget": "Unsandboxed Wave-4 final gate: Shamata-NNUE 0.2.1 rebuild, npm install (Dependabot #4-#8), dist:win + test:e2e:unpacked, and remote GitHub push/tags -> v2.0 North Star",
-  "bundledEngine": "Shamata NNUE 0.2.0 (x86-64-v2)",
+  "lastUpdated": "2026-12-20T12:45:00+01:00",
+  "lastVerifiedRelease": "v2.0.0-rc",
+  "nextReleaseTarget": "Gate 1 local RC packaging (dist:win + test:e2e:unpacked advancing 07-auto-updater L2->L3); isolated online maintenance pass for Dependabot npm #4-#8 (electron 36->45.8.0, dockview-core 4->8.11.1) and remote Shamata-NNUE/Shamata-GUI push/tags",
+  "bundledEngine": "Shamata NNUE 0.2.1 (x86-64-v2)",
   "bundledNet": "gen11_c768.nnue",
   "unifiedTeam": {
     "totalSpecialists": 26,
@@ -96,12 +96,19 @@
       "area": "src/App.tsx, src/hooks/*, src/index.css, src/lightTheme.css, src/components/*, tests/e2e/specs/*, src/core/__tests__/*",
       "summary": "Completed Wave-2 App.tsx extraction (6,175 -> 1,842 lines via useDockviewWorkspace, useSparringAndMatch, useLichessBotController), migrated 11 neutral --sh-bg-*/--sh-border-*/--sh-text-* CSS tokens across all 8 themes separate from --shamata-accent, advanced /bug-hunter domains 02/03/05/06/09 to L3 (07 remains L2 awaiting unsandboxed dist:win win-unpacked dry-run) and Design QA domains 01-08 to L3 (with real PNG inspection via read_file)",
       "guard": "213/213 Vitest (25 suites) + 01-09 Playwright E2E + 11-design-qa-visual-audit + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v200-4pillar-customization-signature-rc",
+      "release": "v2.0.0-rc",
+      "area": "src/core/layoutMigration.ts, src/core/refutationArrows.ts, src/core/broadcastAnalysis.ts, src/components/UnifiedInsightPanel.tsx, src/components/OpeningExplorerStrip.tsx, src/components/EvalGraphPanel.tsx, src/components/LichessBotPanel.tsx, src/hooks/useDockviewWorkspace.ts, src/index.css, src/core/themePresets.ts, README.md, CHANGELOG.md, ROADMAP.md, USER_GUIDE.md, src/core/helpContent.ts",
+      "summary": "Completed v2.0.0 local RC (App.tsx 1,930 lines < 2,000 budget): 4-pillar workbench (analysis/prep/arena/live) + orthogonal Focus (F11/Esc) + Broadcast Presentation Mode, closable added Dockview tabs + Named Custom Workspace Presets (CUSTOM_LAYOUT_SCHEMA_VERSION=4, migrateLayoutV3ToV4), UnifiedInsightPanel 2-view consolidation, dock-only modal cleanup, 12 --sh-status-* tokens + prefers-reduced-motion + custom accent clamp + Light-theme --sh-accent-text fix, 'Why not X?' (W) exclusive SVG layer, 3-state Time-Trouble Risk, Compact Opening Explorer (N<10 dim + Perf + Elo/Source filter), Last Book Move marker, Cross-Pillar CTAs, and Lichess Bot per-bot .bin & Syzygy pickers",
+      "guard": "tsc + tsc.electron + tsc.e2e + build + vitest + pm_status.ps1 (awaiting Gate 1 dist:win + test:e2e:unpacked)"
     }
   ],
   "openLeads": [
-    "SANDBOX-GATED: Rebuild Shamata-NNUE 0.2.1 portable x86-64-v2 binary and update resources/engines/shamata.exe + Shamata-NNUE/release/SHA256SUMS.txt (cargo/rustc blocked in sandbox)",
-    "SANDBOX-GATED: Run unsandboxed npm install (for Dependabot npm #4-#8 incl. electron 36->45.8.0 & dockview-core 4->8.11.1), fresh npm run dist:win (current release/ 1.5.3 exe/zip predate post-03:36 M2/M3 edits), and npm run test:e2e:unpacked (advancing 07-auto-updater L2 -> L3)",
-    "SANDBOX-GATED: Remote GitHub mutations after local/unpacked gates pass (push v1.5.3 + NNUE 0.2.0/0.2.1, gh repo edit homepage/description, gh release edit curated notes, orphan tag v1.1.2, Dependabot PR merges)",
-    "v2.0 North Star execution: 4-Pillar Workbench + orthogonal Focus, Unified Insight Panel, Multi-board Live Strip, Time-Trouble Risk, 'Why not X?' arrows, Broadcast Presentation Mode, Compact Opening Explorer, Repertoire Health/Anti-Prep, Horizon<->Repertoire batch queue, and Remote/Cloud-UCI"
+    "ISOLATED / DEFERRED (SANDBOX-GATED): Rebuild/sync Shamata-NNUE 0.2.1 in ../Shamata-NNUE and update Shamata-NNUE/release/SHA256SUMS.txt + remote push/tags (bundled resources/engines/shamata.exe 0.2.1 + gen11_c768.nnue already verified locally via pm_status.ps1)",
+    "ISOLATED / DEFERRED (SANDBOX-GATED): Dependabot npm #4-#8 major upgrades (electron 36.9.5 -> 45.8.0 & dockview-core 4.13.1 -> 8.11.1) deferred to an online/unsandboxed maintenance pass so v2.0.0 RC remains deterministic",
+    "GATE 1 PACKAGING: Run npm run dist:win + npm run test:e2e:unpacked for v2.0.0 RC (advancing 07-auto-updater L2 -> L3) with zero remote GitHub pushes/tags",
+    "P3 Backlog (v2.1+): Repertoire Health/Anti-Prep filter, Multi-board Live Strip & Swing-Alerts, Horizon<->Repertoire batch queue, Multi-game blunder patterns, and Remote/Cloud-UCI offloading"
   ]
 }

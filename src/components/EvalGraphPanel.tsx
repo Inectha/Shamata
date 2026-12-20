@@ -1,9 +1,49 @@
-import { Activity, AlertCircle, Loader2, Sparkles, Square } from 'lucide-react';
+import { Activity, AlertCircle, BookOpen, Layers, Loader2, Sparkles, Square } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { normalizeEpd } from '../core/chessRules';
 import { getMainlineNodes, type GameReviewSummary } from '../core/gameTree';
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
-import type { GameTree, LanguageId } from '../types/chess';
+import { isOpeningBookFen } from '../core/openings';
+import type { GameTree, LanguageId, MoveNode } from '../types/chess';
+
+export interface EvalGraphPoint {
+  node: MoveNode;
+  idx: number;
+  x: number;
+  y: number;
+  hasEval: boolean;
+  moveLabel: string;
+  evalLabel: string;
+}
+
+export function findLastBookMoveIndex(
+  points: EvalGraphPoint[],
+  mainlineNodes: MoveNode[],
+  bookFens?: Set<string>
+): number | null {
+  if (points.length === 0 || mainlineNodes.length === 0) return null;
+  const startIndex = mainlineNodes[0]?.ply === 0 ? 1 : 0;
+  if (startIndex >= mainlineNodes.length) return null;
+
+  let lastBookNodeIndex: number | null = null;
+  for (let i = startIndex; i < mainlineNodes.length; i++) {
+    const node = mainlineNodes[i];
+    const normFen = normalizeEpd(node.fen);
+    const inBook =
+      node.classification === 'book' ||
+      isOpeningBookFen(node.fen) ||
+      Boolean(bookFens?.has(normFen) || bookFens?.has(node.fen));
+    if (!inBook) break;
+    lastBookNodeIndex = i;
+  }
+
+  if (lastBookNodeIndex === null) return null;
+  const targetNode = mainlineNodes[lastBookNodeIndex];
+  const pointIdx = points.findIndex((p) => p.node.id === targetNode.id);
+  if (pointIdx >= 0) return pointIdx;
+  return lastBookNodeIndex < points.length ? lastBookNodeIndex : null;
+}
 
 interface EvalGraphPanelProps {
   lang: LanguageId;
@@ -12,6 +52,7 @@ interface EvalGraphPanelProps {
   reviewProgress: { completed: number; total: number } | null;
   reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
   hasActiveEngine: boolean;
+  bookFens?: Set<string>;
   onSelectNode: (nodeId: string) => void;
   onRunBatchReview: (movetimeMs: number) => void;
   onCancelBatchReview: () => void;
@@ -47,14 +88,16 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
   reviewProgress,
   reviewSummary,
   hasActiveEngine,
+  bookFens,
   onSelectNode,
   onRunBatchReview,
   onCancelBatchReview,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [showSharpnessBand, setShowSharpnessBand] = useState(false);
   const mainline = useMemo(() => getMainlineNodes(tree), [tree]);
 
-  const points = useMemo(() => {
+  const points: EvalGraphPoint[] = useMemo(() => {
     if (mainline.length <= 1) return [];
     const total = mainline.length - 1;
     return mainline.map((node, idx) => {
@@ -82,6 +125,12 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
     });
   }, [mainline]);
 
+  const lastBookIdx = useMemo(
+    () => findLastBookMoveIndex(points, mainline, bookFens),
+    [points, mainline, bookFens]
+  );
+  const lastBookPoint = lastBookIdx !== null ? points[lastBookIdx] ?? null : null;
+
   const criticalNodes = useMemo(
     () =>
       mainline.filter(
@@ -98,7 +147,28 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
     const lineCoords = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' L ');
     const linePath = `M ${lineCoords}`;
     const areaPath = `M 0,50 L ${lineCoords} L 1000,50 Z`;
-    return { linePath, areaPath };
+
+    // Sharpness / WDL uncertainty band around the eval curve
+    const upperCoords: string[] = [];
+    const lowerCoords: string[] = [];
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      let bandHalf = 4;
+      if (pt.node.wdl) {
+        const [w, , l] = pt.node.wdl;
+        const balance = 1 - Math.abs(w - l) / 1000;
+        const decisive = (w + l) / 1000;
+        bandHalf = 3 + decisive * balance * 16;
+      } else if (i > 0) {
+        const prevY = points[i - 1].y;
+        bandHalf = Math.min(18, 3 + Math.abs(pt.y - prevY) * 0.55);
+      }
+      upperCoords.push(`${pt.x.toFixed(1)},${Math.max(0, pt.y - bandHalf).toFixed(1)}`);
+      lowerCoords.unshift(`${pt.x.toFixed(1)},${Math.min(100, pt.y + bandHalf).toFixed(1)}`);
+    }
+    const sharpnessBandPath = `M ${upperCoords.join(' L ')} L ${lowerCoords.join(' L ')} Z`;
+
+    return { linePath, areaPath, sharpnessBandPath };
   }, [points]);
 
   const yAxisTicks = useMemo(
@@ -138,7 +208,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
           <Activity className="h-3.5 w-3.5 text-[#C99A5B]" />
           <span className="text-xs font-medium text-[#D8D1C7]">{t(lang, 'gameFlowReview')}</span>
           {reviewSummary && (
-            <div className="ml-1 flex items-center gap-1.5 font-mono text-[11px]">
+            <div className="ml-1 flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
               <span className="rounded bg-[#E5DDD0] px-1.5 py-0.5 font-semibold text-[#181614]">
                 {t(lang, 'white')} {reviewSummary.whiteAccuracy}%
               </span>
@@ -161,10 +231,26 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {points.length >= 2 && (
+            <button
+              type="button"
+              data-testid="eval-sharpness-band-toggle"
+              aria-pressed={showSharpnessBand}
+              onClick={() => setShowSharpnessBand((v) => !v)}
+              className={`flex items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-medium transition ${
+                showSharpnessBand
+                  ? 'border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] text-[var(--sh-status-warning)]'
+                  : 'border-[#3A342E] bg-[#25221E] text-[#B5AEA4] hover:border-[#C99A5B] hover:text-[#ECE7DF]'
+              }`}
+            >
+              <Layers className="h-3 w-3" />
+              <span>{t(lang, 'evalGraphSharpnessBand')}</span>
+            </button>
+          )}
           {isReviewRunning ? (
             <button
               onClick={onCancelBatchReview}
-              className="flex items-center gap-1.5 rounded border border-[#C85A53]/50 bg-[#2C1D1C] px-2.5 py-1 text-[11px] text-[#F2A39E] hover:bg-[#3A2322]"
+              className="flex items-center gap-1.5 rounded border border-[#C85A53]/50 bg-[#2C1D1C] px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#F2A39E] hover:bg-[#3A2322]"
             >
               <Loader2 className="h-3 w-3 animate-spin" />
               <span>
@@ -252,6 +338,14 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
 
               {svgPaths && (
                 <>
+                  {showSharpnessBand && (
+                    <path
+                      data-testid="eval-sharpness-band"
+                      d={svgPaths.sharpnessBandPath}
+                      fill="var(--sh-status-warning, #F2C172)"
+                      fillOpacity="0.16"
+                    />
+                  )}
                   <path
                     d={svgPaths.areaPath}
                     fill="var(--dv-activegroup-visiblepanel-tab-color, #9A938A)"
@@ -272,6 +366,21 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     vectorEffect="non-scaling-stroke"
                   />
                 </>
+              )}
+
+              {lastBookPoint && (
+                <line
+                  data-testid="eval-last-book-line"
+                  x1={lastBookPoint.x}
+                  y1="0"
+                  x2={lastBookPoint.x}
+                  y2="100"
+                  stroke="var(--shamata-accent, #C99A5B)"
+                  strokeOpacity="0.72"
+                  strokeWidth="1.25"
+                  strokeDasharray="3 3"
+                  vectorEffect="non-scaling-stroke"
+                />
               )}
 
               {hoveredPoint && (
@@ -305,13 +414,33 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               {yAxisTicks.map((tick) => (
                 <span
                   key={tick.label}
-                  className="eval-axis-tick absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none text-[#8E877E]"
+                  className="eval-axis-tick absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none tabular-nums text-[#8E877E]"
                   style={{ top: `${tick.topPct}%` }}
                 >
                   {tick.label}
                 </span>
               ))}
             </div>
+
+            {/* Last Book Move Marker Pill */}
+            {lastBookPoint && (
+              <button
+                type="button"
+                data-testid="eval-last-book-marker"
+                title={`${t(lang, 'lastBookMoveTooltip')}: ${lastBookPoint.moveLabel}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectNode(lastBookPoint.node.id);
+                }}
+                className="pointer-events-auto absolute bottom-1 z-10 inline-flex -translate-x-1/2 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-text-primary)] shadow-sm transition hover:border-[var(--shamata-accent,#C99A5B)] hover:text-[var(--shamata-accent,#C99A5B)]"
+                style={{
+                  left: `${Math.max(4, Math.min(96, (lastBookPoint.x / 1000) * 100))}%`,
+                }}
+              >
+                <BookOpen className="h-2.5 w-2.5 shrink-0" />
+                <span>{t(lang, 'lastBookMove')}</span>
+              </button>
+            )}
 
             {/* Non-distorted colorblind-safe HTML classification markers */}
             <div className="pointer-events-none absolute inset-0">
@@ -352,7 +481,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             {/* Hover Tooltip Badge */}
             {hoveredPoint && (
               <div
-                className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] text-[#ECE7DF] shadow-lg"
+                className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-[#ECE7DF] shadow-lg"
                 style={{
                   left:
                     hoveredPoint.x > 750

@@ -161,7 +161,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   <div className="mt-1 flex items-center gap-2 font-mono text-base font-bold text-[#EBC288]">
                     <span>v{info.latestVersion}</span>
                     {info.updateAvailable ? (
-                      <span className="rounded bg-[#C99A5B] px-1.5 py-0.5 font-sans text-[9px] font-bold text-[#161514] uppercase">
+                      <span className="rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-sans text-[9px] font-semibold text-[var(--sh-accent-text,#9A6C2B)] uppercase">
                         {isNl ? 'Nieuw' : 'New'}
                       </span>
                     ) : null}
@@ -170,7 +170,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               </div>
 
               {info.error ? (
-                <div className="flex items-start gap-2 rounded-lg border border-[#7D3A36] bg-[#2E1918] p-3 text-[#F2A19B]">
+                <div className="flex items-start gap-2 rounded-[3px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-3 text-[var(--sh-status-danger)]">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                   <div>
                     <div className="font-semibold">
@@ -194,8 +194,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                   ) : null}
                 </div>
               ) : (
-                <div className="flex items-center gap-2.5 rounded-lg border border-[#3E6B4C] bg-[#1D3124] p-3 text-[#D8EBD9]">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5F9E75]" />
+                <div className="flex items-center gap-2.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] p-3 text-[var(--sh-text-primary)]">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--sh-accent-text,#9A6C2B)]" />
                   <span>
                     {isNl
                       ? 'Je gebruikt al de nieuwste versie van Shamata.'
@@ -205,7 +205,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               )}
 
               {info.updateAvailable && !info.isPackaged && (
-                <div className="rounded-lg border border-[#4A6B8C] bg-[#18222E] p-2.5 text-[11px] text-[#B8D4F5]">
+                <div className="rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-2.5 text-[11px] text-[var(--sh-text-secondary)]">
                   {isNl
                     ? 'Automatisch installeren is alleen beschikbaar in de gebouwde app (Shamata.exe), niet in de ontwikkelomgeving.'
                     : 'Automatic in-app installation is only available in the packaged app (Shamata.exe), not in dev mode.'}
@@ -218,9 +218,9 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                     <span className="text-[#EBC288]">{progress.message}</span>
                     <span className="font-mono text-[var(--sh-text-muted)]">{progress.percent}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-[1px] bg-[var(--sh-bg-elevated)]">
                     <div
-                      className="h-full rounded-full bg-[#C99A5B] transition-all duration-200"
+                      className="h-full rounded-[1px] bg-[var(--sh-accent-text,#9A6C2B)] transition-all duration-200"
                       style={{ width: `${Math.max(4, progress.percent)}%` }}
                     />
                   </div>
@@ -228,7 +228,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               )}
 
               {installError && (
-                <div className="flex items-start gap-2 rounded-lg border border-[#7D3A36] bg-[#2E1918] p-2.5 text-[11px] text-[#F2A19B]">
+                <div className="flex items-start gap-2 rounded-[3px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] p-2.5 text-[11px] text-[var(--sh-status-danger)]">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>{installError}</span>
                 </div>

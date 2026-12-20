@@ -9,6 +9,7 @@ import {
 } from './components/ChessPieces';
 import { type VariationPickerState } from './components/MoveTreePanel';
 import {
+  ClosableDockTab,
   DOCK_COMPONENTS,
   DOCK_TAB_COMPONENTS,
   EmbeddedDockContext,
@@ -21,12 +22,13 @@ import {
   StudioModals,
   type StudioModalsProps,
 } from './components/StudioModals';
-import { StudioTopBar } from './components/StudioTopBar';
+import { StudioTopBar, type PanelId } from './components/StudioTopBar';
 import { type UpdateInfo } from './components/UpdateModal';
 import { LiveBroadcastStrip } from './components/LiveBroadcastStrip';
 import {
   INITIAL_FEN,
   getSoundKindForSan,
+  normalizeEpd,
   playSanOnFen,
 } from './core/chessRules';
 import {
@@ -54,6 +56,7 @@ import type { BroadcastBoardGame } from './core/liveBroadcasts';
 import { detectOpeningForFenSequence } from './core/openings';
 import { parseMultiGamePgnDatabase } from './core/pgnDatabase';
 import { analyzePositionTelemetry } from './core/positionTelemetry';
+import { buildRefutationOverlayArrows, deriveRefutationSanMoves } from './core/refutationArrows';
 import { BUILTIN_GM_DATABASE_PGN, FEATURED_STUDY_PGN } from './core/sampleGames';
 import { playChessSound } from './core/soundEffects';
 import {
@@ -126,7 +129,7 @@ export const App: React.FC = () => {
   const [showEngineManagerModal, setShowEngineManagerModal] = useState(false);
   const [showHelpManualModal, setShowHelpManualModal] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.5.4');
+  const [appVersion, setAppVersion] = useState('2.0.0');
   const [userProfile, setUserProfile] = useState<UserPlayerProfile>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.USER_PROFILE);
@@ -152,25 +155,21 @@ export const App: React.FC = () => {
     return true;
   });
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const [showDatabaseBrowser, setShowDatabaseBrowser] = useState(false);
-  const [showOpponentPrepModal, setShowOpponentPrepModal] = useState(false);
-  const [showRepertoireStudioModal, setShowRepertoireStudioModal] = useState(false);
+  const [openWorkspacePresetInputSignal, setOpenWorkspacePresetInputSignal] = useState(0);
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
   const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
   const [showLiveBroadcastsModal, setShowLiveBroadcastsModal] = useState(false);
   const [liveBroadcastStripCollapsed, setLiveBroadcastStripCollapsed] = useState(false);
-  const [refutationOverlay, setRefutationOverlay] = useState<{
-    fen: string;
-    arrows: BoardArrow[];
-  } | null>(null);
+  const [refutationOverlay, setRefutationOverlay] = useState<{ fen: string; arrows: BoardArrow[] } | null>(null);
+  const [refutationOverlaySanMoves, setRefutationOverlaySanMoves] = useState<{ fen: string; moves: string[] } | null>(null);
   const [dbBrowserScope, setDbBrowserScope] = useState<'all' | 'position' | 'pawns'>('all');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Appearance, Sound & GM Study Mode state
   const [uiTheme, setUiTheme] = useState<UiThemeId>(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.UI_THEME) as UiThemeId | null;
-    return saved && VALID_UI_THEMES.has(saved) ? saved : 'dark';
+    return saved && VALID_UI_THEMES.has(saved) ? saved : 'light';
   });
   useEffect(() => {
     const meta = getUiThemeMeta(uiTheme);
@@ -211,13 +210,13 @@ export const App: React.FC = () => {
     }
   });
   useEffect(() => {
-    applyCustomThemeCssVars(customTheme);
+    applyCustomThemeCssVars(customTheme, uiTheme);
     try {
       localStorage.setItem(STORAGE_KEYS.CUSTOM_THEME, JSON.stringify(customTheme));
     } catch {
       // ignore
     }
-  }, [customTheme]);
+  }, [customTheme, uiTheme]);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => {
     const raw = localStorage.getItem(STORAGE_KEYS.SOUND_ENABLED);
     return raw === null ? true : raw === 'true';
@@ -265,6 +264,7 @@ export const App: React.FC = () => {
   });
 
   const [polyglotBooks, setPolyglotBooks] = useState<PolyglotBookInfo[]>([]);
+  const [bookFens, setBookFens] = useState<Set<string> | undefined>(undefined);
   const [variationPicker, setVariationPicker] = useState<VariationPickerState | null>(null);
   const [opponentPrepInitialPlayer, setOpponentPrepInitialPlayer] = useState<string | undefined>(
     undefined
@@ -328,6 +328,7 @@ export const App: React.FC = () => {
     activeDrill,
     setActiveDrill,
     handleSaveCurrentTreeToRepertoire,
+    handleQuickAddCurrentLineToRepertoire,
     handleSavePgnToRepertoire,
     handleExportRepertoireChapterPgn,
     handleExportRepertoireChapterPdf,
@@ -353,10 +354,12 @@ export const App: React.FC = () => {
     activeGames: import('./types/chess').LichessLiveGameState[];
     selectedGameId: string | null;
   }>({
-    activePreset: 'studio',
+    activePreset: 'analysis',
     activeGames: [],
     selectedGameId: null,
   });
+
+  const openPanelRef = useRef<(panelId: PanelId) => void>(() => {});
 
   const engineOrchestrator = useEngineOrchestrator({
     lang,
@@ -374,6 +377,7 @@ export const App: React.FC = () => {
     setBlindCalcMode,
     showToast,
     transitionStudioModeRef,
+    onOpenHorizonPanel: () => openPanelRef.current('horizon'),
   });
 
   const {
@@ -390,13 +394,13 @@ export const App: React.FC = () => {
     isThreatMode,
     setIsThreatMode,
     analysisFen,
+    primaryActiveState,
     engineArrows,
     threatArrow,
     primaryEvalCp,
     primaryEvalMate,
     primaryWdl,
-    showHorizonModal,
-    setShowHorizonModal,
+    bestSecondBestGapCp,
     horizonConfig,
     horizonRunning,
     horizonStatus,
@@ -448,14 +452,25 @@ export const App: React.FC = () => {
   const {
     dockReady,
     activePreset,
+    focusActive,
+    broadcastPresentationActive,
     hasCustomSavedLayout,
+    customPresets,
     handleOpenPanel,
     openPanelIfDockReady,
     applyWorkspacePreset,
+    toggleFocusMode,
+    toggleBroadcastPresentation,
     handleDockReady,
     handleSaveCustomLayout,
     handleRestoreCustomLayout,
+    saveNamedCustomPreset,
+    applyNamedCustomPreset,
+    renameNamedCustomPreset,
+    overwriteNamedCustomPreset,
+    deleteNamedCustomPreset,
   } = dockWorkspace;
+  openPanelRef.current = handleOpenPanel;
 
   const lichessBot = useLichessBotController({
     lang,
@@ -502,14 +517,19 @@ export const App: React.FC = () => {
 
   const handleOpenLargeFileInDatabaseBrowser = useCallback(() => {
     setDbBrowserScope('all');
-    setShowDatabaseBrowser(true);
+    openPanelRef.current('database');
+  }, []);
+
+  const clearRefutationOverlay = useCallback(() => {
+    setRefutationOverlay(null);
+    setRefutationOverlaySanMoves(null);
   }, []);
 
   const resetAllAnalysisOverlays = useCallback(() => {
     resetAnalysisOverlays();
-    setRefutationOverlay(null);
+    clearRefutationOverlay();
     setShowBoardSetupModal(false);
-  }, [resetAnalysisOverlays]);
+  }, [resetAnalysisOverlays, clearRefutationOverlay]);
 
   const pgnLifecycle = usePgnFileLifecycle({
     lang,
@@ -613,7 +633,7 @@ export const App: React.FC = () => {
   const isActivelyPlayingGame = Boolean(
     (playSession?.active && playSession.status === 'playing') ||
       engineMatch?.status === 'running' ||
-      (activePreset === 'lichess-bot' && lichessBotSnapshot.activeGames.length > 0)
+      (activePreset === 'live' && lichessBotSnapshot.activeGames.length > 0)
   );
   isActivelyPlayingRef.current = isActivelyPlayingGame;
 
@@ -634,9 +654,7 @@ export const App: React.FC = () => {
         }
       }
       setHorizonRootFen(fen);
-      if (!openPanelIfDockReady('horizon')) {
-        setShowHorizonModal(true);
-      }
+      openPanelIfDockReady('horizon');
     },
     [
       openPanelIfDockReady,
@@ -645,7 +663,6 @@ export const App: React.FC = () => {
       setHorizonBranches,
       setHorizonRootFen,
       setMultiPgnList,
-      setShowHorizonModal,
     ]
   );
 
@@ -697,6 +714,11 @@ export const App: React.FC = () => {
     onResetAnalysisOverlays: resetAllAnalysisOverlays,
     onSavePgnToRepertoire: handleSavePgnToRepertoire,
     onOpenPanel: handleOpenPanel,
+    onAnalyzeInStudio: () => {
+      applyWorkspacePreset('analysis');
+      setIsAnalyzing(true);
+      openPanelRef.current('studio');
+    },
     onSendFenToHorizon: handleSendBroadcastFenToHorizon,
     onDatabaseUpdated: handleBroadcastDatabaseUpdated,
     onFallbackSaveToLibrary: handleBroadcastFallbackSaveToLibrary,
@@ -705,6 +727,71 @@ export const App: React.FC = () => {
   useEffect(() => {
     setVariationPicker(null);
   }, [tree.currentNodeId]);
+
+  useEffect(() => {
+    if (refutationOverlay && refutationOverlay.fen !== currentFen) clearRefutationOverlay();
+  }, [refutationOverlay, currentFen, clearRefutationOverlay]);
+
+  useEffect(() => {
+    if (polyglotBooks.length === 0 || !window.shamata?.bookQueryPosition) {
+      setBookFens(undefined);
+      return;
+    }
+    let cancelled = false;
+    const mainline = getMainlineNodes(tree).slice(0, 25);
+    void (async () => {
+      const next = new Set<string>();
+      for (const node of mainline) {
+        if (cancelled) return;
+        const hits = await window.shamata!.bookQueryPosition(node.fen).catch(() => []);
+        if (hits.length > 0) next.add(normalizeEpd(node.fen));
+      }
+      if (!cancelled) setBookFens(next.size > 0 ? next : undefined);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [polyglotBooks, tree]);
+
+  const handleToggleRefutation = useCallback(() => {
+    if (refutationOverlay && refutationOverlay.fen === currentFen) {
+      clearRefutationOverlay();
+      return;
+    }
+    const tp = broadcastReport?.turningPoints.find(
+      (item) => item.nodeId === tree.currentNodeId || item.beforeNodeId === tree.currentNodeId
+    );
+    const preview =
+      tp?.refutation?.fen === currentFen
+        ? tp.refutation
+        : tp?.betterLine?.fen === currentFen
+          ? tp.betterLine
+          : undefined;
+    if (preview) {
+      const built =
+        preview.uciMoves.length > 0
+          ? buildRefutationOverlayArrows(currentFen, preview.uciMoves, { maxMoves: 4 })
+          : { arrows: preview.arrows.slice(0, 4), sanMoves: preview.sanMoves.slice(0, 4) };
+      if (built.arrows.length > 0) {
+        setRefutationOverlay({ fen: currentFen, arrows: built.arrows });
+        setRefutationOverlaySanMoves({ fen: currentFen, moves: built.sanMoves });
+        return;
+      }
+    }
+    const uciLine = primaryActiveState?.lines[0]?.uciMoves;
+    if (uciLine && uciLine.length > 0) {
+      const built = buildRefutationOverlayArrows(currentFen, uciLine, { maxMoves: 4 });
+      if (built.arrows.length > 0) {
+        setRefutationOverlay({ fen: currentFen, arrows: built.arrows });
+        setRefutationOverlaySanMoves({ fen: currentFen, moves: built.sanMoves });
+      }
+    }
+  }, [refutationOverlay, currentFen, broadcastReport, tree.currentNodeId, primaryActiveState, clearRefutationOverlay]);
+
+  const handleAddCurrentToRepertoire = useCallback(() => {
+    handleQuickAddCurrentLineToRepertoire();
+    handleOpenPanel('repertoire');
+  }, [handleQuickAddCurrentLineToRepertoire, handleOpenPanel]);
 
   // Auto-play timer
   useEffect(() => {
@@ -794,6 +881,7 @@ export const App: React.FC = () => {
           tree,
           flipped,
           activePreset,
+          focusActive,
           ...(includeMultiPgn ? { multiPgnList: cappedMultiPgn, activeMultiPgnIndex } : {}),
           ...(safePlaySession ? { playSession: safePlaySession } : {}),
           savedAt: Date.now(),
@@ -806,6 +894,7 @@ export const App: React.FC = () => {
             pgn: exportTreeToPgn(tree),
             flipped,
             activePreset,
+            focusActive,
             ...(safePlaySession ? { playSession: safePlaySession } : {}),
             savedAt: Date.now(),
           });
@@ -821,7 +910,16 @@ export const App: React.FC = () => {
       clearTimeout(timer);
       window.removeEventListener('beforeunload', persistSession);
     };
-  }, [tree, flipped, activePreset, multiPgnList, activeMultiPgnIndex, playSession, activeDrill]);
+  }, [
+    tree,
+    flipped,
+    activePreset,
+    focusActive,
+    multiPgnList,
+    activeMultiPgnIndex,
+    playSession,
+    activeDrill,
+  ]);
 
   /* Central Mode & Process Coordinator */
   const transitionStudioMode = useCallback(
@@ -972,7 +1070,7 @@ export const App: React.FC = () => {
         seq: (cur?.seq ?? 0) + 1,
       }));
       setDbBrowserScope('all');
-      setShowDatabaseBrowser(true);
+      openPanelRef.current('database');
       showToast(
         lang === 'nl'
           ? `${res.source.gameCount.toLocaleString('nl-NL')} partijen geladen uit ${res.source.name} (${res.durationMs ?? 0} ms).`
@@ -990,7 +1088,7 @@ export const App: React.FC = () => {
       setDbTotalGames((n) => n + parsed.length);
       setLastImportedDb((cur) => ({ sourceName: file.fileName, seq: (cur?.seq ?? 0) + 1 }));
       setDbBrowserScope('all');
-      setShowDatabaseBrowser(true);
+      openPanelRef.current('database');
       showToast(
         lang === 'nl'
           ? `${parsed.length} partijen geïndexeerd uit ${file.fileName}.`
@@ -1068,7 +1166,7 @@ export const App: React.FC = () => {
         resetAllAnalysisOverlays();
         setMultiPgnList([]);
         setTree(positioned);
-        applyWorkspacePreset('play');
+        applyWorkspacePreset('arena');
         showToast(
           lang === 'nl'
             ? 'Stelling geladen in Play & Spar — klik op Start om vanaf hier te spelen.'
@@ -1160,16 +1258,8 @@ export const App: React.FC = () => {
     setShowBroadcastModal,
     showDownloadHubModal,
     setShowDownloadHubModal,
-    showOpponentPrepModal,
-    setShowOpponentPrepModal,
-    showRepertoireStudioModal,
-    setShowRepertoireStudioModal,
-    showHorizonModal,
-    setShowHorizonModal,
     showHelpManualModal,
     setShowHelpManualModal,
-    showDatabaseBrowser,
-    setShowDatabaseBrowser,
     setDbBrowserScope,
     showEngineManagerModal,
     setShowEngineManagerModal,
@@ -1177,6 +1267,19 @@ export const App: React.FC = () => {
     setShowBoardSetupModal,
     showCommandPalette,
     setShowCommandPalette,
+    focusActive,
+    onToggleFocus: toggleFocusMode,
+    broadcastPresentationActive,
+    onExitBroadcastPresentation: () => toggleBroadcastPresentation(false),
+    hasRefutationOverlay: Boolean(refutationOverlay && refutationOverlay.fen === currentFen),
+    onClearRefutationOverlay: clearRefutationOverlay,
+    onToggleRefutationShortcut: handleToggleRefutation,
+    onOpenPanel: handleOpenPanel,
+    onSwitchPillar: (pillar) => {
+      const targetMode =
+        pillar === 'live' ? 'lichess_bot' : pillar === 'arena' ? 'sparring' : 'analysis';
+      transitionStudioMode(targetMode, () => applyWorkspacePreset(pillar));
+    },
     setIsAutoPlaying,
     setIsAnalyzing,
     setFlipped,
@@ -1196,6 +1299,12 @@ export const App: React.FC = () => {
     soundEnabled,
     transitionStudioModeRef,
     applyWorkspacePreset,
+    handleOpenPanel,
+    onToggleFocus: () => toggleFocusMode(),
+    onToggleBroadcastPresentation: () => toggleBroadcastPresentation(),
+    onTriggerSaveNamedPreset: () => setOpenWorkspacePresetInputSignal((n) => n + 1),
+    customPresets,
+    onApplyNamedPreset: applyNamedCustomPreset,
     handleChangeLanguage,
     handleRunHorizonExplore,
     handleRunBatchReview,
@@ -1208,9 +1317,7 @@ export const App: React.FC = () => {
     handleChangeBoardTheme,
     handleChangePieceSet,
     handleExportGamePdf,
-    setShowOpponentPrepModal,
     setDbBrowserScope,
-    setShowDatabaseBrowser,
     setShowEngineManagerModal,
     setShowHelpManualModal,
     setShowPlayerRatingModal,
@@ -1220,10 +1327,8 @@ export const App: React.FC = () => {
     setIsAnalyzing,
     setShowBoardSetupModal,
     setFlipped,
-    setShowRepertoireStudioModal,
     setShowDownloadHubModal,
     setShowLiveBroadcastsModal,
-    setShowHorizonModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
   });
@@ -1287,9 +1392,21 @@ export const App: React.FC = () => {
       liveBroadcast.activeGameId && liveBroadcast.autoSyncMainBoard
         ? liveBroadcast.liveClocks
         : null,
+    broadcastPresentationActive,
     refutationArrows:
       refutationOverlay && refutationOverlay.fen === currentFen ? refutationOverlay.arrows : [],
-    onClearRefutationArrows: () => setRefutationOverlay(null),
+    refutationSanMoves:
+      refutationOverlay && refutationOverlay.fen === currentFen
+        ? refutationOverlaySanMoves?.fen === currentFen && refutationOverlaySanMoves.moves.length > 0
+          ? refutationOverlaySanMoves.moves
+          : deriveRefutationSanMoves(currentFen, refutationOverlay.arrows)
+        : [],
+    onClearRefutationArrows: clearRefutationOverlay,
+    onToggleRefutation: handleToggleRefutation,
+    onAddCurrentToRepertoire: handleAddCurrentToRepertoire,
+    bookFens,
+    broadcastReport,
+    bestSecondBestGapCp,
     ratingLedger,
     engineMatch,
     lichessBotSnapshot,
@@ -1440,9 +1557,12 @@ export const App: React.FC = () => {
     },
     handleOpenDatabaseBrowser: (initialScope = 'all') => {
       setDbBrowserScope(initialScope);
-      setShowDatabaseBrowser(true);
+      handleOpenPanel('database');
     },
-    handleOpenOpponentPrep: () => setShowOpponentPrepModal(true),
+    handleOpenOpponentPrep: () => {
+      setOpponentPrepInitialPlayer(undefined);
+      handleOpenPanel('opponentPrep');
+    },
     handleImportDatabasePgnFile,
     handleCancelDatabaseImport,
     handleRemoveDatabaseSource,
@@ -1455,7 +1575,7 @@ export const App: React.FC = () => {
     handleExportRepertoireChapterPdf,
     handleUpdateChapterFromCurrentTree,
     handleImportPgnToRepertoire,
-    handleOpenRepertoireStudio: () => setShowRepertoireStudioModal(true),
+    handleOpenRepertoireStudio: () => handleOpenPanel('repertoire'),
     handleStartRepertoireDrill,
     handleScanRepertoireNovelties,
     handleAddDeviationToRepertoireChapter,
@@ -1497,39 +1617,6 @@ export const App: React.FC = () => {
     handleLichessSendChat,
     handleLichessClearLogs,
   };
-
-  // Route the 4 workbench modals into non-blocking Dockview panels when Dockview is ready
-  useEffect(() => {
-    if (!dockReady) return;
-    if (showDatabaseBrowser) {
-      setShowDatabaseBrowser(false);
-      handleOpenPanel('database');
-    }
-  }, [dockReady, showDatabaseBrowser, handleOpenPanel]);
-
-  useEffect(() => {
-    if (!dockReady) return;
-    if (showHorizonModal) {
-      setShowHorizonModal(false);
-      handleOpenPanel('horizon');
-    }
-  }, [dockReady, showHorizonModal, setShowHorizonModal, handleOpenPanel]);
-
-  useEffect(() => {
-    if (!dockReady) return;
-    if (showOpponentPrepModal) {
-      setShowOpponentPrepModal(false);
-      handleOpenPanel('opponentPrep');
-    }
-  }, [dockReady, showOpponentPrepModal, handleOpenPanel]);
-
-  useEffect(() => {
-    if (!dockReady) return;
-    if (showRepertoireStudioModal) {
-      setShowRepertoireStudioModal(false);
-      handleOpenPanel('repertoire');
-    }
-  }, [dockReady, showRepertoireStudioModal, handleOpenPanel]);
 
   const modalsProps: StudioModalsProps = {
     lang,
@@ -1587,12 +1674,6 @@ export const App: React.FC = () => {
     studioCommands,
     showCommandPalette,
     setShowCommandPalette,
-    showHorizonModal,
-    setShowHorizonModal,
-    showOpponentPrepModal,
-    setShowOpponentPrepModal,
-    showRepertoireStudioModal,
-    setShowRepertoireStudioModal,
     showEngineManagerModal,
     setShowEngineManagerModal,
     showHelpManualModal,
@@ -1601,8 +1682,6 @@ export const App: React.FC = () => {
     setShowWelcomeModal,
     showUpdateModal,
     setShowUpdateModal,
-    showDatabaseBrowser,
-    setShowDatabaseBrowser,
     showPlayerRatingModal,
     setShowPlayerRatingModal,
     showBoardSetupModal,
@@ -1672,18 +1751,18 @@ export const App: React.FC = () => {
     <StudioContext.Provider value={contextValue}>
       <EmbeddedDockContext.Provider value={buildEmbeddedDockRenderers(modalsProps)}>
         <div
-          className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#141312] text-[#ECE7DF]"
+          className="relative flex h-screen w-screen flex-col overflow-hidden bg-[var(--sh-bg-app)] text-[var(--sh-text-primary)]"
           onDragOver={handleRootDragOver}
           onDragLeave={handleRootDragLeave}
           onDrop={handleRootDrop}
         >
           {isDragOverPgn && (
             <div className="pointer-events-none fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm">
-              <div className="rounded-2xl border-2 border-dashed border-[#C99A5B] bg-[#1C1A17]/95 px-10 py-8 text-center shadow-2xl">
-                <div className="text-lg font-semibold text-[#F4EFE6]">
+              <div className="rounded-2xl border-2 border-dashed border-[var(--sh-accent-text,#C99A5B)] bg-[var(--sh-bg-panel)]/95 px-10 py-8 text-center shadow-2xl">
+                <div className="text-lg font-semibold text-[var(--sh-text-primary)]">
                   {lang === 'nl' ? 'Laat PGN-bestand los om te openen' : 'Drop PGN file to open'}
                 </div>
-                <div className="mt-1.5 text-xs text-[#B5AEA4]">
+                <div className="mt-1.5 text-xs text-[var(--sh-text-secondary)]">
                   {lang === 'nl'
                     ? 'Ondersteunt .pgn en .txt partijen en collecties tot 25 MB'
                     : 'Supports .pgn and .txt games and collections up to 25 MB'}
@@ -1696,7 +1775,11 @@ export const App: React.FC = () => {
           <StudioTopBar
             lang={lang}
             activePreset={activePreset}
+            focusActive={focusActive}
+            broadcastPresentationActive={broadcastPresentationActive}
             hasCustomSavedLayout={hasCustomSavedLayout}
+            customPresets={customPresets}
+            openWorkspacePresetInputSignal={openWorkspacePresetInputSignal}
             soundEnabled={soundEnabled}
             showXRay={showXRay}
             blindCalcMode={blindCalcMode}
@@ -1710,21 +1793,28 @@ export const App: React.FC = () => {
             onChangeUiTheme={handleChangeUiTheme}
             onApplyPreset={(preset) => {
               const targetMode =
-                preset === 'lichess-bot'
+                preset === 'live'
                   ? 'lichess_bot'
-                  : preset === 'play'
+                  : preset === 'arena'
                     ? 'sparring'
                     : 'analysis';
               transitionStudioMode(targetMode, () => applyWorkspacePreset(preset));
             }}
+            onToggleFocus={() => toggleFocusMode()}
+            onToggleBroadcastPresentation={() => toggleBroadcastPresentation()}
             onSaveCustomLayout={handleSaveCustomLayout}
             onRestoreCustomLayout={handleRestoreCustomLayout}
+            onSaveNamedPreset={saveNamedCustomPreset}
+            onApplyNamedPreset={applyNamedCustomPreset}
+            onRenameNamedPreset={renameNamedCustomPreset}
+            onOverwriteNamedPreset={overwriteNamedCustomPreset}
+            onDeleteNamedPreset={deleteNamedCustomPreset}
             onOpenPanel={handleOpenPanel}
             onOpenCommandPalette={() => setShowCommandPalette(true)}
             onOpenBoardSetup={() => setShowBoardSetupModal(true)}
             onOpenDatabaseBrowser={() => {
               setDbBrowserScope('all');
-              setShowDatabaseBrowser(true);
+              handleOpenPanel('database');
             }}
             onOpenDownloadHub={() => setShowDownloadHubModal(true)}
             onOpenLiveBroadcasts={() => setShowLiveBroadcastsModal(true)}
@@ -1732,13 +1822,13 @@ export const App: React.FC = () => {
             onOpenEngineManager={() => setShowEngineManagerModal(true)}
             onOpenOpponentPrep={() => {
               setOpponentPrepInitialPlayer(undefined);
-              setShowOpponentPrepModal(true);
+              handleOpenPanel('opponentPrep');
             }}
             onOpenHelpManual={() => setShowHelpManualModal(true)}
             onOpenWelcomeModal={() => setShowWelcomeModal(true)}
             onOpenUpdateModal={() => setShowUpdateModal(true)}
             onExportPdf={handleExportGamePdf}
-            onOpenRepertoire={() => setShowRepertoireStudioModal(true)}
+            onOpenRepertoire={() => handleOpenPanel('repertoire')}
             availableUpdateVersion={updateInfo?.updateAvailable ? updateInfo.latestVersion : null}
             onNewGame={handleNewGame}
             onOpenPgnFile={handleOpenPgnFile}
@@ -1771,6 +1861,8 @@ export const App: React.FC = () => {
             isCollapsed={liveBroadcastStripCollapsed}
             onToggleCollapsed={() => setLiveBroadcastStripCollapsed((v) => !v)}
             onOpenModal={() => setShowLiveBroadcastsModal(true)}
+            onAnalyzeInStudio={liveBroadcast.analyzeGameInStudio}
+            onAddToRepertoire={(game) => liveBroadcast.sendGameToRepertoire(game)}
           />
 
           <main className="relative flex-1 min-h-0 overflow-hidden p-1.5">
@@ -1778,6 +1870,7 @@ export const App: React.FC = () => {
               theme={SHAMATA_DOCK_THEME}
               components={DOCK_COMPONENTS}
               tabComponents={DOCK_TAB_COMPONENTS}
+              defaultTabComponent={ClosableDockTab}
               onReady={handleDockReady}
             />
           </main>
@@ -1790,22 +1883,24 @@ export const App: React.FC = () => {
               <div
                 role="dialog"
                 aria-modal="true"
-                className="w-full max-w-md rounded-xl border border-[#473D31] bg-[#181715] p-5 text-[#F4EFE6] shadow-2xl"
+                className="w-full max-w-md rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-5 text-[var(--sh-text-primary)] shadow-2xl"
               >
-                <h3 className="text-sm font-bold text-[#ECC48B]">{pendingModeTransition.title}</h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#CFC8BC]">
+                <h3 className="text-sm font-bold text-[var(--sh-accent-text,#ECC48B)]">
+                  {pendingModeTransition.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[var(--sh-text-secondary)]">
                   {pendingModeTransition.message}
                 </p>
                 <div className="mt-4 flex justify-end gap-2">
                   <button
                     onClick={() => setPendingModeTransition(null)}
-                    className="rounded border border-[#38322B] bg-[#24211E] px-3 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text,#C99A5B)]"
                   >
                     {lang === 'nl' ? 'Annuleren' : 'Cancel'}
                   </button>
                   <button
                     onClick={pendingModeTransition.onConfirm}
-                    className="rounded bg-[#C99A5B] px-3.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+                    className="rounded bg-[var(--sh-accent-text,#C99A5B)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sh-bg-app)] hover:opacity-90"
                   >
                     {lang === 'nl' ? 'Stop sessie & ga door' : 'Stop session & continue'}
                   </button>
@@ -1817,18 +1912,20 @@ export const App: React.FC = () => {
           {/* Warm Studio Toast Notification */}
           {toast && (
             <div
+              role="status"
+              data-testid="studio-toast"
               className={`fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-2xl transition-all ${
                 toast.tone === 'success'
-                  ? 'border-[#C99A5B]/60 bg-[#221E18] text-[#F3E2C7]'
+                  ? 'border-[var(--sh-status-success-border,#C99A5B)] bg-[var(--sh-status-success-bg,#221E18)] text-[var(--sh-status-success,#F3E2C7)]'
                   : toast.tone === 'error'
-                    ? 'border-[#C85A53]/65 bg-[#2B1918] text-[#F5B0AB]'
-                    : 'border-[#3A352F] bg-[#1E1D1B] text-[#E5DDD0]'
+                    ? 'border-[var(--sh-status-danger-border,#C85A53)] bg-[var(--sh-status-danger-bg,#2B1918)] text-[var(--sh-status-danger,#F5B0AB)]'
+                    : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
               }`}
             >
               {toast.tone === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-[#C99A5B]" />
+                <CheckCircle2 className="h-4 w-4 text-[var(--sh-status-success,#C99A5B)]" />
               ) : (
-                <Info className="h-4 w-4 text-[#C99A5B]" />
+                <Info className="h-4 w-4 text-[var(--sh-status-info,#C99A5B)]" />
               )}
               <span>{toast.text}</span>
             </div>

@@ -2,10 +2,8 @@ import React, { useMemo } from 'react';
 import stauntyRaw from '../../node_modules/cm-chessboard/assets/pieces/staunty.svg?raw';
 import standardRaw from '../../node_modules/cm-chessboard/assets/pieces/standard.svg?raw';
 import {
+  applyCustomThemeCssVars,
   DEFAULT_CUSTOM_THEME,
-  getContrastCoordColor,
-  hexToRgba,
-  normalizeHex,
 } from '../core/themePresets';
 import type {
   BoardFrameStyleId,
@@ -18,7 +16,7 @@ import type {
   PieceShadowId,
 } from '../types/chess';
 
-export { DEFAULT_CUSTOM_THEME };
+export { applyCustomThemeCssVars, DEFAULT_CUSTOM_THEME };
 
 export const BOARD_TEXTURES: Array<{ id: BoardTextureId; name: string; nameNl: string }> = [
   { id: 'none', name: 'Smooth Satin', nameNl: 'Glad Satijn' },
@@ -36,34 +34,6 @@ export const BOARD_FRAMES: Array<{ id: BoardFrameStyleId; name: string; nameNl: 
   { id: 'beveled', name: 'Beveled', nameNl: 'Afgeschuind' },
   { id: 'gold', name: 'Gold Inlay', nameNl: 'Goudinleg' },
 ];
-
-export function applyCustomThemeCssVars(cfg: CustomThemeConfig): void {
-  if (typeof document === 'undefined') return;
-  const root = document.documentElement;
-  const lightHex = normalizeHex(cfg.lightSquare, DEFAULT_CUSTOM_THEME.lightSquare);
-  const darkHex = normalizeHex(cfg.darkSquare, DEFAULT_CUSTOM_THEME.darkSquare);
-  const borderHex = normalizeHex(cfg.borderColor, DEFAULT_CUSTOM_THEME.borderColor);
-  const highlightHex = normalizeHex(cfg.highlightColor, DEFAULT_CUSTOM_THEME.highlightColor);
-  const accentHex = normalizeHex(cfg.accentColor, DEFAULT_CUSTOM_THEME.accentColor);
-
-  root.style.setProperty('--shamata-custom-light', lightHex);
-  root.style.setProperty('--shamata-custom-dark', darkHex);
-  root.style.setProperty('--shamata-custom-border', borderHex);
-  root.style.setProperty('--shamata-custom-last-light', hexToRgba(highlightHex, 0.42));
-  root.style.setProperty('--shamata-custom-last-dark', hexToRgba(highlightHex, 0.48));
-  root.style.setProperty('--shamata-custom-coord-light', getContrastCoordColor(lightHex));
-  root.style.setProperty('--shamata-custom-coord-dark', getContrastCoordColor(darkHex));
-  root.style.setProperty('--shamata-custom-w-stroke', normalizeHex(cfg.whitePieceStroke, '#231F1C'));
-  root.style.setProperty('--shamata-custom-b-stroke', normalizeHex(cfg.blackPieceStroke, '#120F0D'));
-
-  if (cfg.useCustomAccent) {
-    root.style.setProperty('--shamata-accent', accentHex);
-    root.setAttribute('data-custom-accent', 'true');
-  } else {
-    root.style.removeProperty('--shamata-accent');
-    root.removeAttribute('data-custom-accent');
-  }
-}
 
 export interface PieceSetMeta {
   id: PieceSetId;

@@ -142,7 +142,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
   it('handles multi-ply jumps, game switching, abort/resign/mate completion, preset switching, and duplicate snapshots in computeLichessBotSoundAction', () => {
     const g1Start = makeBotGame({ gameId: 'G1', uciMoves: [], lastMoveSan: '' });
     const s0 = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Start],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -157,7 +157,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       lastMoveSan: 'Nf3',
     });
     const s3 = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -167,7 +167,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
 
     // Repeated identical snapshot must not double-fire
     const s3Dup = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -182,7 +182,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       lastMoveSan: 'e6',
     });
     const sSwitch = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3, g2Ply4],
       recentGames: [],
       selectedLiveGameId: 'G2',
@@ -193,7 +193,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
 
     // G2 finishes in activeGames ('resign'), then moves to recentGames -> gameEnd fires once
     const sFinishActive = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3, { ...g2Ply4, status: 'resign' }],
       recentGames: [],
       selectedLiveGameId: 'G2',
@@ -216,7 +216,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       pgn: '1. d4 d5 2. c4 e6 1-0',
     };
     const sMovedRecent = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3],
       recentGames: [recentG2],
       selectedLiveGameId: 'G2',
@@ -226,14 +226,14 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
 
     // 0-move abort directly into recentGames
     const sAbortPrev = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [makeBotGame({ gameId: 'G3', uciMoves: [], lastMoveSan: '', status: 'created' })],
       recentGames: [],
       selectedLiveGameId: 'G3',
       prev: null,
     });
     const sAbortEnd = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [],
       recentGames: [
         { ...recentG2, gameId: 'G3', status: 'aborted', result: '*', botOutcome: 'aborted', plies: 0 },
@@ -254,7 +254,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
     expect(sAway).toEqual({ sound: null, nextState: null });
 
     const sBack = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [g1Ply3],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -269,7 +269,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
     const gZero = makeBotGame({ gameId: 'ZERO01', lastEvalWhiteCp: 0, currentFen: fen });
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [gZero],
         selectedLiveGameId: 'ZERO01',
         siteHeader: 'https://lichess.org/ZERO01',
@@ -280,7 +280,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
     const gNeg = makeBotGame({ gameId: 'NEG001', lastEvalWhiteCp: -150, currentFen: fen });
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [gNeg],
         selectedLiveGameId: 'NEG001',
         siteHeader: 'https://lichess.org/NEG001',
@@ -291,7 +291,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
     const gNull = makeBotGame({ gameId: 'NULL01', lastEvalWhiteCp: null, currentFen: fen });
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [gNull],
         selectedLiveGameId: 'NULL01',
         siteHeader: 'https://lichess.org/NULL01',
@@ -301,7 +301,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
 
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [gZero],
         selectedLiveGameId: 'ZERO01',
         siteHeader: 'https://lichess.org/OTHER',
@@ -311,7 +311,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
 
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [gZero],
         selectedLiveGameId: 'ZERO01',
         siteHeader: 'https://lichess.org/ZERO01',

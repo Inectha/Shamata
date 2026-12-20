@@ -72,8 +72,8 @@ test.describe('04 — Lichess Bot Studio (Offline NDJSON Mock)', () => {
       const { page } = session;
       await session.dismissWelcomeModal();
 
-      // Switch to Lichess Bot workspace and focus Bot Settings tab
-      await page.locator('header button:has-text("Lichess Bot")').click();
+      // Switch to Live & Bot workspace and focus Bot Settings tab
+      await page.getByTestId('pillar-btn-live').click();
       const botSettingsTab = page
         .locator('.dv-tab:has-text("Bot Settings"), .dv-tab:has-text("Bot-Instellingen")')
         .first();

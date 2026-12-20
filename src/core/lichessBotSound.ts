@@ -31,7 +31,7 @@ export function computeLichessBotSoundAction(params: {
 } {
   const { activePreset, activeGames, recentGames, selectedLiveGameId, prev } = params;
 
-  if (activePreset !== 'lichess-bot') {
+  if (activePreset !== 'live') {
     return { sound: null, nextState: null };
   }
 
@@ -105,7 +105,7 @@ export function resolveFollowedBotEvalCp(params: {
   currentFen: string;
 }): number | null {
   const { activePreset, activeGames, selectedLiveGameId, siteHeader, currentFen } = params;
-  if (activePreset !== 'lichess-bot' || activeGames.length === 0) {
+  if (activePreset !== 'live' || activeGames.length === 0) {
     return null;
   }
 

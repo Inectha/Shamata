@@ -143,7 +143,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   <h2 className="font-display text-2xl font-bold tracking-wide text-[var(--sh-text-primary)]">
                     SHAMATA
                   </h2>
-                  <span className="rounded-full border border-[#C99A5B]/45 bg-[var(--sh-bg-elevated)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#EBC288]">
+                  <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-medium text-[var(--sh-text-secondary)]">
                     v{appVersion}
                   </span>
                 </div>
@@ -182,26 +182,28 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sh-border-subtle)] pt-3 text-[11px] text-[var(--sh-text-muted)]">
-            <div className="flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <div className="flex items-center gap-0.5 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5">
+              <Globe className="ml-1 mr-0.5 h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
               <button
                 type="button"
+                aria-pressed={lang === 'en'}
                 onClick={() => onChangeLanguage('en')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'en'
-                    ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.16)]'
+                    : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 EN
               </button>
               <button
                 type="button"
+                aria-pressed={lang === 'nl'}
                 onClick={() => onChangeLanguage('nl')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'nl'
-                    ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.16)]'
+                    : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 NL
@@ -367,7 +369,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               </button>
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-lg bg-[#C99A5B] px-4 py-2 text-xs font-semibold text-[#161514] transition hover:bg-[#D8AA6B]"
+                className="flex items-center gap-1.5 rounded-[2px] border border-[#8A6D46]/65 bg-[#C99A5B]/22 px-4 py-2 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:border-[#8A6D46] hover:bg-[#C99A5B]/32"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>{isNl ? 'Opslaan & Starten' : 'Save & Start Studio'}</span>

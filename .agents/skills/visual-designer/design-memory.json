@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-20T04:55:00+01:00",
+  "lastUpdated": "2026-12-20T12:45:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -10,20 +10,25 @@
   "domains": {
     "01-board-materials-and-pieces": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/components/ChessPieces.tsx",
         "src/components/ChessBoardPanel.tsx",
         "src/components/MiniPreviewBoard.tsx",
-        "src/core/themePresets.ts"
+        "src/core/themePresets.ts",
+        "src/core/refutationArrows.ts"
       ],
       "selectors": [
         "[data-square=\"e4\"]",
         "[data-eval-bar=\"true\"]",
+        "[data-testid=\"board-arrows-layer\"]",
+        "[data-testid=\"refutation-arrows-layer\"]",
+        "[data-testid=\"broadcast-player-strip-w\"]",
+        "[data-testid=\"broadcast-player-strip-b\"]",
         "[role=\"dialog\"][aria-label*=\"promotion\" i]"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3-audit: marble + obsidian + gold frame + obsidian_gold stukken (01-board-marble-obsidian-gold-1280x720.png) en Promotion-dialoog (01-board-promotion-dialog-1280x720.png) visueel via read_file geverifieerd; Promotion-dialoog van hardcoded #1E1D1B naar --sh-bg-* tokens + ARIA dialog/labels gemigreerd en BOARD_THEMES fallback-crash gefixt."
+      "lastSummary": "v2.0.0 L3-audit: exclusieve <svg data-testid=\"refutation-arrows-layer\"> (max 4-ply gestippeld + genummerd, PV-pijlen gedimd <= 15%, [%cal] ongewijzigd), Broadcast Presentation Mode spelerstrips + klokken en pl-1 py-0.5 turn-ring fix visueel en via E2E (12-v2-signature-features.spec.ts) geverifieerd."
     },
     "02-movetree-and-notation": {
       "depth": "L3",
@@ -43,15 +48,12 @@
         ".nag-glyph[data-nag-code]",
         ".move-note"
       ],
-      "nextLeads": [
-        "Inspecteer visuele screenshots van 2-koloms GM scoresheet vs. boomweergave in light_cool en light_sage met 4+ diepe geneste variaties en lange .move-note blokken",
-        "Toets de inline ArrowRight Variation Picker popup en Move Context Menu op contrast en viewport-randclipping op 1280x720"
-      ],
+      "nextLeads": [],
       "lastSummary": "v1.5.1 L3-audit over alle 8 thema's (EN/NL): MoveTreePanel NAG-glyphs (.nag-glyph[data-nag-code]) gefixt naar >= 4.5:1 in Light Studio (light/light_cool/light_sage) zonder regressies; 0px horizontale overflow."
     },
     "03-theme-studio-and-8-environments": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T00:18:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/components/ThemeStudioModal.tsx",
         "src/index.css",
@@ -63,58 +65,71 @@
         "html[data-tone]",
         "html[data-custom-accent=\"true\"]"
       ],
-      "nextLeads": [
-        "Breid eventueel toekomstige modal-audits uit naar DownloadHubModal en RepertoireStudioModal in light_sage en dark_burgundy"
-      ],
-      "lastSummary": "8/8 thema's x EN/NL + custom-accent (#5E9ED6 dark, #3D7AB5 light) op 1280x720 geaudit via 09-visual-themes-and-contrast.spec.ts: 0 WCAG-schendingen, minPrimaryRatio >= 8.6, minUiRatio >= 3.60, 0 layout-overflows. R1.2 Warm Parchment crown icon evaluatie vastgelegd (Reject aparte raster-PNG; universeel espresso+goud zegel + adaptieve vector StudioTopBar Crown behouden)."
+      "nextLeads": [],
+      "lastSummary": "v2.0.0 L3-audit: 12 --sh-status-* tokens (>= 4.5:1), expliciete --sh-accent-text per thema (geen donkere #E8BF84-fallback lekkage meer in Light-thema's bij useCustomAccent=false), @media (prefers-reduced-motion: reduce), en validateAndClampAccent() contrast-clamp + waarschuwing in ThemeStudioModal geverifieerd over 8/8 thema's x EN/NL + Custom Accent."
     },
     "04-dockview-and-chrome": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/App.tsx",
         "src/components/StudioTopBar.tsx",
         "src/components/ChessBoardPanel.tsx",
-        "src/components/DatabaseBrowserModal.tsx",
+        "src/components/StudioDockPanels.tsx",
+        "src/hooks/useDockviewWorkspace.ts",
+        "src/core/layoutMigration.ts",
         "src/index.css"
       ],
       "selectors": [
         ".dockview-theme-shamata",
         ".dv-groupview",
         ".dv-tab",
+        "[data-testid=\"pillar-btn-analysis\"]",
+        "[data-testid=\"pillar-btn-prep\"]",
+        "[data-testid=\"pillar-btn-arena\"]",
+        "[data-testid=\"pillar-btn-live\"]",
+        "[data-testid=\"topbar-focus-btn\"]",
+        "[data-testid=\"topbar-broadcast-presentation-btn\"]",
         "header button[aria-pressed]",
         "header nav > div",
         "[data-testid=\"board-lock-pill\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3 behaald: alle 6 workspace presets (studio, analysis, preparation, play, lichess-bot, focus) op 1280x720 met 1-klik schakeling, 0px layout/doc-overflow en 0 Dockview tab-clipping geverifieerd (02-workspaces-and-drills.spec.ts), aangevuld met 8-thema PNG-inspecties in Dark/Light/Custom Accent."
+      "lastSummary": "v2.0.0 L3-audit: 4-pijler topbar (Analysis, Prep, Arena, Live & Bot) + orthogonale Focus (F11/Esc) + Broadcast Presentation Mode, sluitbare handmatige tabs (x), Named Custom Workspace Presets (CUSTOM_LAYOUT_SCHEMA_VERSION = 4), base chrome var(--sh-*) migratie en prep/live multi-tab width budget fixes voor 1080x700 & 1280x720 geverifieerd met 0px overflow."
     },
     "05-studio-analysis-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
+        "src/components/UnifiedInsightPanel.tsx",
         "src/components/ShamataStudioPanel.tsx",
         "src/components/ShamataStoryPanel.tsx",
         "src/components/MultiEnginePanel.tsx",
-        "src/components/EvalGraphPanel.tsx"
+        "src/components/EvalGraphPanel.tsx",
+        "src/core/broadcastAnalysis.ts"
       ],
       "selectors": [
+        "[data-testid=\"unified-insight-panel\"]",
+        "[data-testid=\"unified-tab-insight\"]",
+        "[data-testid=\"unified-tab-engines\"]",
+        "[data-testid=\"unified-layer3-toggle\"]",
+        "[data-testid=\"time-trouble-risk-pill\"]",
+        "[data-testid=\"eval-last-book-line\"]",
+        "[data-testid=\"eval-last-book-marker\"]",
         ".dockview-theme-shamata .dv-groupview",
         ".eval-axis-tick"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3 behaald: live ShamataStudioPanel + MultiEnginePanel screenshots in light_cool en light_sage op 1280x720 geinspecteerd (05-studio-panel-light-cool-1280x720.png, 05-multiengine-panel-light-sage-1280x720.png); Sharpness header-badge flex-wrap overlap gefixt en opnieuw geverifieerd via read_file."
+      "lastSummary": "v2.0.0 L3-audit: UnifiedInsightPanel 2-view shell (Insight/Story <-> Multi-Engine PV, Laag 3 standaard ingeklapt, tabular-nums), Time-Trouble Risk pill (strict [%clk]+TimeControl gate), Why-not-X knop, + Add to Repertoire CTA, en EvalGraphPanel Last Book Move marker + Sharpness-band toggle geverifieerd."
     },
     "06-modals-and-dialogs": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/components/LiveBroadcastsModal.tsx",
         "src/components/DownloadHubModal.tsx",
         "src/components/BroadcastAnalysisModal.tsx",
-        "src/components/RepertoireStudioModal.tsx",
-        "src/components/DatabaseBrowserModal.tsx",
-        "src/components/HorizonMinimaxModal.tsx",
+        "src/components/EngineManagerModal.tsx",
         "src/components/CommandPaletteModal.tsx",
         "src/components/BoardSetupModal.tsx",
         "src/components/HelpManualModal.tsx",
@@ -125,29 +140,35 @@
         "[role=\"dialog\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3 behaald: LiveBroadcastsModal (12 rondes, 2-koloms game cards) in light & dark_burgundy + BroadcastAnalysisModal in dark_burgundy op 1280x720 via PNG-inspectie geverifieerd (06-live-broadcasts-*.png, 06-broadcast-analysis-dark-burgundy-1280x720.png); EN i18n-lekken ('ms/zet' -> 'ms/move', '1 plies' -> '1 ply') opgelost."
+      "lastSummary": "v2.0.0 L3-audit: dubbele modal-state voor DatabaseBrowser, RepertoireStudio, OpponentPrep en HorizonMinimax gesaneerd naar pure Dockview-panelen; EngineManagerModal toont Shamata-NNUE hero badge + netwerk-pill; DownloadHubModal, BroadcastAnalysisModal en ThemeStudioModal contrasteisen over 8 thema's groen."
     },
     "07-sparring-match-and-bot-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/components/PlaySparPanel.tsx",
         "src/components/EngineMatchPanel.tsx",
         "src/components/LichessBotPanel.tsx",
         "src/components/PreparationPanel.tsx",
+        "src/components/OpeningExplorerStrip.tsx",
+        "src/components/LiveBroadcastStrip.tsx",
         "src/components/PlayerRatingModal.tsx"
       ],
       "selectors": [
+        "[data-testid=\"opening-explorer-strip\"]",
+        "[data-testid=\"opening-explorer-filter-chip\"]",
+        "[data-testid=\"bot-book-path-picker\"]",
+        "[data-testid=\"bot-syzygy-path-picker\"]",
         "button[title*=\"Spar\"]",
         "[data-testid=\"match-sprt-toggle\"]",
         "[data-testid=\"engine-match-sprt\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3 behaald (11-design-qa-visual-audit.spec.ts + read_file PNG-inspectie): PlaySpar (klokken + Blunder Coach banner), EngineMatch (SPRT + delta-Elo + LOS-meter), LichessBot (ONLINE LIVE STREAM), Preparation (Repertoire + DB) en PlayerRatingModal SVG-grafiek geaudit op 1280x720 en 1400x900 in Dark, Light en Custom Accent (#3D7AB5). EN i18n-lek ('wacht'/'Polyglot Boek' -> 'waiting'/'Polyglot Book') gefixt en opnieuw geverifieerd."
+      "lastSummary": "v2.0.0 L3-audit: OpeningExplorerStrip in Prep (N, W/D/L%, Perf, Avg Elo, Last Year, N < 10 dimming, actieve filterchip), EngineMatchPanel verhuisd naar Arena, Cross-Pillar CTAs in PlaySpar/LiveBroadcastStrip, en per-bot .bin + Syzygy pickers in LichessBotPanel geverifieerd op 1080x700, 1280x720 en 1400x900."
     },
     "08-pdf-export-and-print": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T04:55:00+01:00",
+      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
       "files": [
         "src/core/pdfExport.ts",
         "src/core/pdfPrintTheme.ts",
@@ -160,7 +181,7 @@
         ".diagram-card"
       ],
       "nextLeads": [],
-      "lastSummary": "v1.5.3 L3 behaald: A4 HTML/PDF-previews gerenderd via Electron BrowserWindow (08-pdf-game-preview-a4.png, 08-pdf-horizon-preview-a4.png) met diepe geneste variaties, .move-note blokken, Horizon Minimax diagrammen, 0px horizontale overflow, break-inside/break-after avoid regels en V1.5.3 zegel."
+      "lastSummary": "v2.0.0 L3-audit: getInlineFallbackLogoSvg() en .brand-logo-slot in pdfPrintTheme.ts geharmoniseerd naar rx=\"12\" / border-radius: 12px (~27% squircle passend bij WelcomeModal) met 0px overflow."
     }
   }
 }

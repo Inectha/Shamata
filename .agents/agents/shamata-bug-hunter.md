@@ -55,7 +55,7 @@ Meet en rapporteer tijdens `targeted` en `full-audit`:
 - Pre-release `full-audit` tegen `release/win-unpacked/Shamata.exe`: **0** open `P0`/`P1`-bugs, **0** runtime-errors (`assertNoRuntimeErrors()`), en groene `tests/e2e/generateReport.mjs` output in `test-results/bug-hunter/<timestamp>/`.
 
 ## 1 Gezamenlijk Shamata Team — Cross-Specialist Handoff Protocol
-Als jager en regressiebewaker van alle 13 `shamata-*` specialisten:
+Als jager en regressiebewaker van alle 15 `shamata-*` specialisten:
 - **Naar `shamata-app-pm`:** Lever `report.md` + `summary.json`, getriageerde `P0/P1/P2`-bugs en een objectief functioneel **Go/No-Go** advies.
 - **Naar `shamata-design-qa` & `shamata-visual-designer`:** Ontvang gerapporteerde runtime-/modal-/state-lekkage bugs uit QA en lever `auditLayoutOverflow()`-bewijs en E2E-testdekking terug.
 - **Naar `shamata-ux-researcher` & `shamata-product-designer`:** Deel gemeten click-counts, lock-verwarring en `UX-High`/`UX-Medium` stroomlijnkansen.

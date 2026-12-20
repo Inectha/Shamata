@@ -203,6 +203,91 @@ export function queryPolyglotBinRaw(
   }
 }
 
+async function resolveAggregatedBookMoves(
+  fen: string,
+  aggregated: Map<string, { weight: number; learn: number; bookName: string }>
+): Promise<PolyglotBookMove[]> {
+  if (aggregated.size === 0) return [];
+  const totalWeight = Array.from(aggregated.values()).reduce((sum, v) => sum + v.weight, 0);
+  if (totalWeight <= 0) return [];
+
+  const rt = await getChessopsRuntime();
+  const setupRes = rt.parseFen(fen.trim());
+  if (setupRes.isErr) return [];
+  const posRes = rt.Chess.fromSetup(setupRes.unwrap());
+  if (posRes.isErr) return [];
+  const basePos = posRes.unwrap();
+
+  const out: PolyglotBookMove[] = [];
+  for (const [uci, info] of aggregated.entries()) {
+    // Resolve legal move to canonical SAN using chessops without mutating basePos
+    const testPos = (basePos as unknown as { clone: () => typeof basePos }).clone();
+    const fromSq = FILES.indexOf(uci[0]) + (Number(uci[1]) - 1) * 8;
+    const toSq = FILES.indexOf(uci[2]) + (Number(uci[3]) - 1) * 8;
+    const promoMap: Record<string, string> = {
+      n: 'knight',
+      b: 'bishop',
+      r: 'rook',
+      q: 'queen',
+    };
+    const moveObj: Record<string, unknown> = { from: fromSq, to: toSq };
+    if (uci[4] && promoMap[uci[4]]) moveObj.promotion = promoMap[uci[4]];
+    let san = uci;
+    try {
+      san = rt.makeSanAndPlay(testPos, moveObj);
+    } catch {
+      continue;
+    }
+    out.push({
+      uci,
+      san,
+      weight: info.weight,
+      percent: Math.round((info.weight / totalWeight) * 1000) / 10,
+      learn: info.learn,
+      bookName: info.bookName,
+    });
+  }
+
+  return out.sort((a, b) => b.weight - a.weight);
+}
+
+/**
+ * Queries a specific Polyglot `.bin` file for a FEN position and resolves legal SAN moves
+ * without mutating the global `books.json` list.
+ */
+export async function queryPolyglotFile(
+  filePath: string,
+  fen: string
+): Promise<PolyglotBookMove[]> {
+  const trimmed = (filePath || '').trim();
+  if (!trimmed || !fs.existsSync(trimmed)) return [];
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(trimmed);
+  } catch {
+    return [];
+  }
+  if (!stat.isFile() || stat.size < 16 || stat.size % 16 !== 0) return [];
+
+  const hits = queryPolyglotBinRaw(trimmed, fen);
+  if (hits.length === 0) return [];
+
+  const bookName = path.basename(trimmed);
+  const aggregated = new Map<string, { weight: number; learn: number; bookName: string }>();
+  for (const h of hits) {
+    const cur = aggregated.get(h.uci);
+    if (!cur || h.weight > cur.weight) {
+      aggregated.set(h.uci, {
+        weight: (cur?.weight ?? 0) + h.weight,
+        learn: h.learn,
+        bookName,
+      });
+    }
+  }
+
+  return resolveAggregatedBookMoves(fen, aggregated);
+}
+
 export class PolyglotBookManager {
   private readonly configPath: string;
   private books: PolyglotBookInfo[] = [];
@@ -272,14 +357,12 @@ export class PolyglotBookManager {
     return this.books;
   }
 
+  async queryFile(filePath: string, fen: string): Promise<PolyglotBookMove[]> {
+    return queryPolyglotFile(filePath, fen);
+  }
+
   async queryPosition(fen: string): Promise<PolyglotBookMove[]> {
     if (this.books.length === 0) return [];
-    const rt = await getChessopsRuntime();
-    const setupRes = rt.parseFen(fen.trim());
-    if (setupRes.isErr) return [];
-    const posRes = rt.Chess.fromSetup(setupRes.unwrap());
-    if (posRes.isErr) return [];
-    const basePos = posRes.unwrap();
 
     const aggregated = new Map<string, { weight: number; learn: number; bookName: string }>();
 
@@ -297,39 +380,6 @@ export class PolyglotBookManager {
       }
     }
 
-    const totalWeight = Array.from(aggregated.values()).reduce((sum, v) => sum + v.weight, 0);
-    if (totalWeight <= 0) return [];
-
-    const out: PolyglotBookMove[] = [];
-    for (const [uci, info] of aggregated.entries()) {
-      // Resolve legal move to canonical SAN using chessops without mutating basePos
-      const testPos = (basePos as unknown as { clone: () => typeof basePos }).clone();
-      const fromSq = FILES.indexOf(uci[0]) + (Number(uci[1]) - 1) * 8;
-      const toSq = FILES.indexOf(uci[2]) + (Number(uci[3]) - 1) * 8;
-      const promoMap: Record<string, string> = {
-        n: 'knight',
-        b: 'bishop',
-        r: 'rook',
-        q: 'queen',
-      };
-      const moveObj: Record<string, unknown> = { from: fromSq, to: toSq };
-      if (uci[4] && promoMap[uci[4]]) moveObj.promotion = promoMap[uci[4]];
-      let san = uci;
-      try {
-        san = rt.makeSanAndPlay(testPos, moveObj);
-      } catch {
-        continue;
-      }
-      out.push({
-        uci,
-        san,
-        weight: info.weight,
-        percent: Math.round((info.weight / totalWeight) * 1000) / 10,
-        learn: info.learn,
-        bookName: info.bookName,
-      });
-    }
-
-    return out.sort((a, b) => b.weight - a.weight);
+    return resolveAggregatedBookMoves(fen, aggregated);
   }
 }

@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Check,
   Download,
   Palette,
@@ -9,9 +10,10 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ACCENT_SWATCHES,
+  applyCustomThemeCssVars,
   DEFAULT_CUSTOM_THEME,
   exportThemeProfileJson,
   loadSavedThemes,
@@ -19,6 +21,7 @@ import {
   saveSavedThemes,
   STUDIO_BUNDLES,
   UI_THEMES,
+  validateAndClampAccent,
 } from '../core/themePresets';
 import type {
   BoardFrameStyleId,
@@ -110,6 +113,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const pieceScale = customTheme.pieceScale ?? 88;
   const pieceShadow: PieceShadowId = customTheme.pieceShadow ?? 'soft';
   const legalMoveStyle: LegalMoveStyleId = customTheme.legalMoveStyle ?? 'dots';
+  const accentValidation = validateAndClampAccent(customTheme.accentColor, uiTheme);
+
+  useEffect(() => {
+    applyCustomThemeCssVars(customTheme, uiTheme);
+  }, [customTheme, uiTheme]);
 
   const flashStatus = (msg: string) => {
     setStatusMsg(msg);
@@ -1084,6 +1092,26 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     {isNl ? 'Van bord' : 'From board'}
                   </button>
                 </div>
+
+                {Boolean(customTheme.useCustomAccent) && accentValidation.isLowContrast && (
+                  <div
+                    role="status"
+                    data-testid="custom-accent-contrast-warning"
+                    className="flex items-start gap-2 rounded-lg border px-2.5 py-2 text-[11px] leading-snug"
+                    style={{
+                      color: 'var(--sh-status-warning)',
+                      backgroundColor: 'var(--sh-status-warning-bg)',
+                      borderColor: 'var(--sh-status-warning-border)',
+                    }}
+                  >
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {isNl
+                        ? `Laag tekstcontrast (${accentValidation.contrastOnPanel.toFixed(1)}:1 op dit thema). Leesbare tekstkleur automatisch bijgesteld naar ${accentValidation.safeTextHex}.`
+                        : `Low text contrast (${accentValidation.contrastOnPanel.toFixed(1)}:1 on this theme). Readable text automatically adjusted to ${accentValidation.safeTextHex}.`}
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-4 gap-1.5">
                   {ACCENT_SWATCHES.map((sw) => (

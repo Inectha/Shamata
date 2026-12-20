@@ -1,11 +1,11 @@
 ---
 name: schaakapp-design-team
-description: Orchestrate the 10-specialist "Top Team: Schaakapp Design" workflow with automatic trigger matrix, parallel domain audits, Design QA gate, self-improving design-memory/playbook updates, and shamata-app-pm handoff.
+description: Orchestrate the 11-specialist "Top Team: Schaakapp Design" workflow (part of the 15-specialist Shamata GUI team) with automatic trigger matrix, parallel domain audits, Design QA gate, self-improving design-memory/playbook updates, and shamata-app-pm handoff.
 ---
 
 # Top Team: Schaakapp Design — Team Orchestratie & Routing
 
-Dit draaiboek coördineert het autonome, zelflerende 10-koppige **Schaakapp Design Team** (samen met `shamata-visual-designer`) voor de **Shamata Chess App**.
+Dit draaiboek coördineert het autonome, zelflerende **11-koppige Schaakapp Design Team** (onderdeel van het **15-koppige Shamata GUI-team**, inclusief `shamata-visual-designer`) voor de **Shamata Chess App**.
 
 ## Teamopstelling
 - **Leiding & Go/No-Go:** `shamata-design-lead` (`design-lead`)

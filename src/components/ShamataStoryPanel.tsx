@@ -5,7 +5,7 @@ import { isShamataEngineConfig } from '../core/shamataProfiles';
 import { buildShamataMoveStory } from '../core/shamataStory';
 import type { EngineConfig, EngineLiveState, LanguageId } from '../types/chess';
 
-interface ShamataStoryPanelProps {
+export interface ShamataStoryPanelProps {
   lang: LanguageId;
   fen: string;
   engineConfigs: EngineConfig[];
@@ -105,7 +105,7 @@ export const ShamataStoryPanel: React.FC<ShamataStoryPanelProps> = ({
                 onClick={() => cs.moveUci && onPlayUciMove?.(cs.moveUci)}
                 className="flex w-full items-start gap-2 rounded-lg border border-[#2C2824] bg-[#181715] px-3 py-2 text-left transition hover:border-[#C99A5B]/55"
               >
-                <span className="mt-0.5 shrink-0 font-mono text-xs font-bold text-[#C99A5B]">
+                <span className="mt-0.5 shrink-0 font-mono text-xs font-bold tabular-nums text-[#C99A5B]">
                   {idx + 1}.
                 </span>
                 <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-[#D8D1C7]">

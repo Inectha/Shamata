@@ -136,13 +136,9 @@ export interface SavedThemeProfile {
   pieceSet: PieceSetId;
   customTheme: CustomThemeConfig;
 }
-export type WorkspacePresetId =
-  | 'analysis'
-  | 'studio'
-  | 'focus'
-  | 'preparation'
-  | 'play'
-  | 'lichess-bot';
+export type WorkspacePresetId = 'analysis' | 'prep' | 'arena' | 'live';
+export type UnifiedInsightView = 'insight' | 'engines';
+export type TimeTroubleRiskTier = 'Low' | 'High' | 'Crit';
 export type EnginePaceId = 'fast' | 'normal' | 'deep' | 'clock';
 
 export interface UciOptionDescriptor {
@@ -374,6 +370,7 @@ export interface PositionMoveStat {
   draws: number;
   blackWins: number;
   avgElo?: number;
+  lastYear?: number;
 }
 
 export interface RepertoireChapter {
@@ -706,6 +703,7 @@ export interface LichessBotConfig {
   shamataStyle: string;
   customOptions: Record<string, string | number | boolean>;
   usePolyglotBook: boolean;
+  bookPath?: string;
   bookMaxPlies: number;
   bookPickMode: 'best' | 'weighted';
   // Challenge Filters
@@ -873,6 +871,7 @@ export interface ShamataElectronAPI {
   selectEngineDirectory: () => Promise<DiscoveredEngine[]>;
   selectSyzygyDirectory: () => Promise<string | null>;
   selectAnyFile: (title?: string) => Promise<string | null>;
+  selectBotBookBinFile?: () => Promise<string | null>;
   probeUciEngine: (exePath: string) => Promise<ProbedUciEngine>;
   configureEngines: (configs: EngineConfig[]) => Promise<void>;
   startAnalysis: (payload: {
@@ -1124,7 +1123,8 @@ export interface ShamataElectronAPI {
   ) => Promise<{ ok: boolean; sources: DatabaseSourceInfo[]; totalAll: number }>;
   dbQueryGames: (req: DatabaseBackendQueryRequest) => Promise<DatabaseBackendQueryResponse>;
   dbQueryPosition: (
-    fen: string
+    fen: string,
+    options?: { minElo?: number; sourceId?: string }
   ) => Promise<{ moveStats: PositionMoveStat[]; matchingCount: number }>;
   dbGetGamePgn: (gameId: string) => Promise<string | null>;
   dbAddGamePgn?: (payload: { pgn: string; sourceName?: string }) => Promise<DbAddGamePgnResult>;

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PanelId } from '../components/StudioTopBar';
-import { stepToEnd, importPgnToTree } from '../core/gameTree';
+import { stepToEnd, importPgnToTree, updateGameHeaders } from '../core/gameTree';
 import {
   computeBroadcastAlerts,
   extractBroadcastGameLastFen,
@@ -90,6 +90,7 @@ export interface UseLiveBroadcastDeps {
   onResetAnalysisOverlays: () => void;
   onSavePgnToRepertoire: (title: string, side: PieceColor, pgn: string, notes: string) => void;
   onOpenPanel: (panelId: PanelId) => void;
+  onAnalyzeInStudio?: () => void;
   onSendFenToHorizon: (fen: string, pgnToLoad?: string) => void;
   onDatabaseUpdated: (sources: DatabaseSourceInfo[], totalAll: number) => void;
   onFallbackSaveToLibrary: (pgn: string, game: BroadcastBoardGame) => void;
@@ -137,6 +138,7 @@ export interface UseLiveBroadcastResult {
   activeRoundName: string | null;
   refreshActiveRound: () => Promise<void>;
   selectBroadcastGame: (game: BroadcastBoardGame) => void;
+  analyzeGameInStudio?: (game: BroadcastBoardGame) => void;
   sendGameToRepertoire: (game: BroadcastBoardGame, side?: PieceColor) => void;
   sendGameToHorizon: (game: BroadcastBoardGame, useCurrentBoardPosition?: boolean) => void;
   saveGameToDatabase: (game: BroadcastBoardGame) => Promise<void>;
@@ -156,6 +158,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     onResetAnalysisOverlays,
     onSavePgnToRepertoire,
     onOpenPanel,
+    onAnalyzeInStudio,
     onSendFenToHorizon,
     onDatabaseUpdated,
     onFallbackSaveToLibrary,
@@ -880,18 +883,43 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     setTree,
   ]);
 
-  const selectBroadcastGame = useCallback(
+  const loadBroadcastGameIntoTree = useCallback(
     (game: BroadcastBoardGame) => {
-      transitionStudioModeRef.current('load_game', () => {
-        setActiveGameId(game.id);
-        setAutoSyncMainBoard(true);
-        onResetAnalysisOverlays();
-        const res = mergeLiveBroadcastPgnIntoTree(treeRef.current, game.pgn, {
-          allowReplaceDifferentGame: true,
-        });
-        if (res.ok) {
-          lastBroadcastTipNodeIdRef.current = res.liveTipNodeId;
-          const clocks = extractLatestBroadcastClocks(res.tree);
+      setActiveGameId(game.id);
+      setAutoSyncMainBoard(true);
+      onResetAnalysisOverlays();
+      const tcMatch = game.pgn?.match(/\[TimeControl\s+"([^"]+)"\]/i);
+      const tcHeader = tcMatch?.[1]?.trim();
+
+      const res = mergeLiveBroadcastPgnIntoTree(treeRef.current, game.pgn, {
+        allowReplaceDifferentGame: true,
+      });
+      if (res.ok) {
+        lastBroadcastTipNodeIdRef.current = res.liveTipNodeId;
+        const nextTree =
+          tcHeader && !res.tree.headers.TimeControl
+            ? updateGameHeaders(res.tree, { TimeControl: tcHeader })
+            : res.tree;
+        const clocks = extractLatestBroadcastClocks(nextTree);
+        setLiveClocks(
+          clocks.whiteClock || clocks.blackClock
+            ? {
+                white: clocks.whiteClock,
+                black: clocks.blackClock,
+                activeTurn: clocks.activeTurn,
+              }
+            : null
+        );
+        setTree(nextTree);
+      } else {
+        const parsed = importPgnToTree(game.pgn);
+        if (parsed) {
+          let tipped = stepToEnd(parsed);
+          if (tcHeader && !tipped.headers.TimeControl) {
+            tipped = updateGameHeaders(tipped, { TimeControl: tcHeader });
+          }
+          lastBroadcastTipNodeIdRef.current = tipped.currentNodeId;
+          const clocks = extractLatestBroadcastClocks(tipped);
           setLiveClocks(
             clocks.whiteClock || clocks.blackClock
               ? {
@@ -901,25 +929,17 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
                 }
               : null
           );
-          setTree(res.tree);
-        } else {
-          const parsed = importPgnToTree(game.pgn);
-          if (parsed) {
-            const tipped = stepToEnd(parsed);
-            lastBroadcastTipNodeIdRef.current = tipped.currentNodeId;
-            const clocks = extractLatestBroadcastClocks(tipped);
-            setLiveClocks(
-              clocks.whiteClock || clocks.blackClock
-                ? {
-                    white: clocks.whiteClock,
-                    black: clocks.blackClock,
-                    activeTurn: clocks.activeTurn,
-                  }
-                : null
-            );
-            setTree(tipped);
-          }
+          setTree(tipped);
         }
+      }
+    },
+    [onResetAnalysisOverlays, setTree]
+  );
+
+  const selectBroadcastGame = useCallback(
+    (game: BroadcastBoardGame) => {
+      transitionStudioModeRef.current('load_game', () => {
+        loadBroadcastGameIntoTree(game);
         showToast(
           isNl
             ? `Live partij geladen: ${game.white} – ${game.black}`
@@ -928,7 +948,23 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         );
       });
     },
-    [isNl, onResetAnalysisOverlays, setTree, showToast, transitionStudioModeRef]
+    [isNl, loadBroadcastGameIntoTree, showToast, transitionStudioModeRef]
+  );
+
+  const analyzeGameInStudio = useCallback(
+    (game: BroadcastBoardGame) => {
+      transitionStudioModeRef.current('load_game', () => {
+        loadBroadcastGameIntoTree(game);
+        onAnalyzeInStudio?.();
+        showToast(
+          isNl
+            ? `Analyse in Studio gestart: ${game.white} – ${game.black}`
+            : `Analyzing in Studio: ${game.white} – ${game.black}`,
+          'success'
+        );
+      });
+    },
+    [isNl, loadBroadcastGameIntoTree, onAnalyzeInStudio, showToast, transitionStudioModeRef]
   );
 
   const sendGameToRepertoire = useCallback(
@@ -1067,6 +1103,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     activeRoundName,
     refreshActiveRound,
     selectBroadcastGame,
+    analyzeGameInStudio,
     sendGameToRepertoire,
     sendGameToHorizon,
     saveGameToDatabase,

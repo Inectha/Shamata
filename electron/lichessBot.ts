@@ -44,6 +44,7 @@ export interface LichessBotConfig {
   shamataStyle: string;
   customOptions: Record<string, string | number | boolean>;
   usePolyglotBook: boolean;
+  bookPath?: string;
   bookMaxPlies: number;
   bookPickMode: 'best' | 'weighted';
   ratedMode: 'both' | 'rated' | 'casual';
@@ -332,6 +333,7 @@ function createDefaultConfig(defaultEnginePath: string): LichessBotConfig {
     shamataStyle: '',
     customOptions: {},
     usePolyglotBook: true,
+    bookPath: '',
     bookMaxPlies: 12,
     bookPickMode: 'weighted',
     ratedMode: 'both',
@@ -727,6 +729,12 @@ export class LichessBotService {
         ? { ...patch.customOptions }
         : this.config.customOptions,
     };
+    if (typeof this.config.bookPath === 'string') {
+      this.config.bookPath = this.config.bookPath.trim();
+    }
+    if (typeof this.config.syzygyPath === 'string') {
+      this.config.syzygyPath = this.config.syzygyPath.trim();
+    }
     if (!this.config.enginePath && this.defaultEnginePath) {
       this.config.enginePath = this.defaultEnginePath;
     }
@@ -1818,9 +1826,38 @@ export class LichessBotService {
       game.state.uciMoves.length < this.config.bookMaxPlies
     ) {
       try {
-        const bookMoves: PolyglotBookMove[] = await this.getBookManager().queryPosition(
-          game.state.currentFen
-        );
+        const customBookPath = (this.config.bookPath || '').trim();
+        let bookMoves: PolyglotBookMove[] = [];
+        if (customBookPath) {
+          let customBookValid = false;
+          try {
+            if (fs.existsSync(customBookPath)) {
+              const stat = fs.statSync(customBookPath);
+              customBookValid = stat.isFile() && stat.size >= 16 && stat.size % 16 === 0;
+            }
+          } catch {
+            customBookValid = false;
+          }
+          if (customBookValid) {
+            bookMoves = await this.getBookManager().queryFile(
+              customBookPath,
+              game.state.currentFen
+            );
+          } else {
+            this.addLog(
+              'warn',
+              'engine',
+              this.tr(
+                `[${game.state.gameId}] Custom Polyglot book missing or invalid (${customBookPath}); falling back to global book / UCI search.`,
+                `[${game.state.gameId}] Aangepast Polyglot-boek ontbreekt of is ongeldig (${customBookPath}); valt terug op globaal boek / UCI-zoekopdracht.`
+              )
+            );
+            bookMoves = await this.getBookManager().queryPosition(game.state.currentFen);
+          }
+        } else {
+          bookMoves = await this.getBookManager().queryPosition(game.state.currentFen);
+        }
+
         if (bookMoves.length > 0) {
           let chosen = bookMoves[0];
           if (this.config.bookPickMode === 'weighted') {
@@ -1840,16 +1877,24 @@ export class LichessBotService {
               'game',
               'engine',
               this.tr(
-                `[${game.state.gameId}] Book move: ${chosen.san} (${chosen.uci})`,
-                `[${game.state.gameId}] Boekzet: ${chosen.san} (${chosen.uci})`
+                `[${game.state.gameId}] Book move: ${chosen.san} (${chosen.uci})${chosen.bookName ? ` [${chosen.bookName}]` : ''}`,
+                `[${game.state.gameId}] Boekzet: ${chosen.san} (${chosen.uci})${chosen.bookName ? ` [${chosen.bookName}]` : ''}`
               )
             );
             await this.postMoveToLichess(game.state.gameId, chosen.uci, false);
             return;
           }
         }
-      } catch {
-        // fall through to UCI search
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : String(err);
+        this.addLog(
+          'warn',
+          'engine',
+          this.tr(
+            `[${game.state.gameId}] Polyglot book lookup failed (${detail}); falling through to UCI search.`,
+            `[${game.state.gameId}] Polyglot-boekzoekopdracht mislukt (${detail}); schakelt over naar UCI-zoekopdracht.`
+          )
+        );
       }
     }
 
@@ -1886,7 +1931,7 @@ export class LichessBotService {
       ponder: this.config.ponder,
       threads: this.config.threads,
       hash: this.config.hashMb,
-      syzygyPath: this.config.syzygyPath || undefined,
+      syzygyPath: this.config.syzygyPath?.trim() || undefined,
       eloLimit: this.config.eloLimit,
       customOptions,
       isNewGame: isNewGame || game.state.uciMoves.length < 2,
@@ -2201,6 +2246,12 @@ export class LichessBotService {
             ...(raw.config.allowedSpeeds || {}),
           },
         };
+        if (typeof this.config.bookPath === 'string') {
+          this.config.bookPath = this.config.bookPath.trim();
+        }
+        if (typeof this.config.syzygyPath === 'string') {
+          this.config.syzygyPath = this.config.syzygyPath.trim();
+        }
         const chatMigration = migrateLegacyLichessBotChat(this.config);
         if (chatMigration.migrated) {
           if (chatMigration.greetingChat !== undefined) {

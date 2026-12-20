@@ -632,7 +632,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 </span>
                 <button
                   onClick={onCancelDatabaseImport}
-                  className="rounded border border-[#542E2B] bg-[#2A1918] px-2 py-0.5 text-[11px] text-[#F2A19B] hover:bg-[#3A201E]"
+                  className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/10 hover:text-[#9E4640]"
                 >
                   {t(lang, 'cancel')}
                 </button>

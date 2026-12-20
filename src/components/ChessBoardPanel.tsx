@@ -28,6 +28,7 @@ import {
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
+import { deriveRefutationSanMoves } from '../core/refutationArrows';
 import type {
   BoardArrow,
   BoardFrameStyleId,
@@ -96,7 +97,9 @@ interface ChessBoardPanelProps {
   playSession: PlaySession | null;
   liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor } | null;
   refutationArrows?: BoardArrow[];
+  refutationSanMoves?: string[];
   onClearRefutationArrows?: () => void;
+  broadcastPresentationActive?: boolean;
   canInteractMove?: boolean;
   boardLockReason?: string | null;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
@@ -206,7 +209,9 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   playSession,
   liveClocks = null,
   refutationArrows = [],
+  refutationSanMoves,
   onClearRefutationArrows,
+  broadcastPresentationActive = false,
   canInteractMove = true,
   boardLockReason = null,
   onPlayMove,
@@ -296,18 +301,20 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     const evalBarW = effectiveShowEvalBar ? 36 : 0;
     const extraW = evalBarW + (coordsPlacement === 'outside' ? 14 : 0);
     const extraCoordsH = coordsPlacement === 'outside' ? 12 : 0;
+    const verticalReserve = broadcastPresentationActive ? 116 : 130;
+    const narrowVerticalReserve = broadcastPresentationActive ? 124 : 160;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
         const availW = Math.max(248, width - 28 - extraW);
-        const singleRowAvailH = Math.max(248, height - 130 - extraCoordsH);
+        const singleRowAvailH = Math.max(248, height - verticalReserve - extraCoordsH);
         const tentativeSize = Math.max(
           248,
           Math.floor(Math.min(availW, singleRowAvailH) / 8) * 8
         );
         const isNarrowFooter = tentativeSize + evalBarW < 500;
         const availH = isNarrowFooter
-          ? Math.max(248, height - 160 - extraCoordsH)
+          ? Math.max(248, height - narrowVerticalReserve - extraCoordsH)
           : singleRowAvailH;
         const size = Math.floor(Math.min(availW, availH) / 8) * 8;
         setBoardSize(Math.max(248, size));
@@ -315,7 +322,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [effectiveShowEvalBar, coordsPlacement]);
+  }, [effectiveShowEvalBar, coordsPlacement, broadcastPresentationActive]);
 
   const legalTargets = useMemo(() => {
     const activeSq = dragging?.square ?? selectedSquare;
@@ -523,8 +530,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     }
   };
 
+  const hasActiveRefutation =
+    !blindCalcMode && Array.isArray(refutationArrows) && refutationArrows.length > 0;
+
   const allArrowsToRender = useMemo(() => {
-    const list: Array<BoardArrow & { offsetPx?: number }> = [];
+    const list: Array<BoardArrow & { offsetPx?: number; kind?: 'engine' | 'threat' | 'hint' | 'user' | 'drag' }> = [];
 
     if (effectiveShowEngineArrows) {
       const pairCounts = new Map<string, number>();
@@ -532,36 +542,26 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         const key = `${a.from}-${a.to}`;
         const seen = pairCounts.get(key) ?? 0;
         pairCounts.set(key, seen + 1);
+        const baseOpacity = a.opacity ?? 0.78;
         list.push({
           ...a,
+          opacity: hasActiveRefutation ? Math.min(0.14, baseOpacity) : baseOpacity,
           offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 7 : -7,
+          kind: 'engine',
         });
       }
     }
 
     if (threatArrow && !blindCalcMode) {
-      list.push({ ...threatArrow, offsetPx: 0 });
+      list.push({ ...threatArrow, offsetPx: 0, kind: 'threat' });
     }
 
     if (hintArrow) {
-      list.push({ ...hintArrow, offsetPx: 0 });
-    }
-
-    if (!blindCalcMode && refutationArrows && refutationArrows.length > 0) {
-      const pairCounts = new Map<string, number>();
-      for (const ra of refutationArrows) {
-        const key = `${ra.from}-${ra.to}`;
-        const seen = pairCounts.get(key) ?? 0;
-        pairCounts.set(key, seen + 1);
-        list.push({
-          ...ra,
-          offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 6 : -6,
-        });
-      }
+      list.push({ ...hintArrow, offsetPx: 0, kind: 'hint' });
     }
 
     for (const ua of userArrows) {
-      list.push({ ...ua, offsetPx: 0 });
+      list.push({ ...ua, offsetPx: 0, kind: 'user' });
     }
 
     if (rightDragFrom && rightDragCurrent && rightDragFrom !== rightDragCurrent) {
@@ -571,6 +571,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         color: '#D4A253',
         opacity: 0.55,
         width: 14,
+        kind: 'drag',
       });
     }
 
@@ -578,14 +579,131 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   }, [
     effectiveShowEngineArrows,
     engineArrows,
+    hasActiveRefutation,
     threatArrow,
     blindCalcMode,
     hintArrow,
-    refutationArrows,
     userArrows,
     rightDragFrom,
     rightDragCurrent,
   ]);
+
+  const refutationArrowsToRender = useMemo(() => {
+    if (!hasActiveRefutation) return [];
+    const list: Array<BoardArrow & { offsetPx?: number }> = [];
+    const pairCounts = new Map<string, number>();
+    for (let idx = 0; idx < refutationArrows.length; idx++) {
+      const ra = refutationArrows[idx];
+      const key = `${ra.from}-${ra.to}`;
+      const seen = pairCounts.get(key) ?? 0;
+      pairCounts.set(key, seen + 1);
+      list.push({
+        ...ra,
+        dashed: true,
+        label: ra.label ?? String(idx + 1),
+        offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 6 : -6,
+      });
+    }
+    return list;
+  }, [hasActiveRefutation, refutationArrows]);
+
+  const refutationSanPreview = useMemo(() => {
+    if (!hasActiveRefutation) return '';
+    const sans =
+      refutationSanMoves && refutationSanMoves.length > 0
+        ? refutationSanMoves.slice(0, 4)
+        : deriveRefutationSanMoves(fen, refutationArrows);
+    return sans.join(' ');
+  }, [hasActiveRefutation, refutationSanMoves, fen, refutationArrows]);
+
+  const renderSvgArrow = (
+    arrow: BoardArrow & { offsetPx?: number; kind?: string },
+    key: string,
+    forceDashed = false
+  ) => {
+    const fromCoord = squareToVisualCoords(arrow.from, flipped);
+    const toCoord = squareToVisualCoords(arrow.to, flipped);
+    if (!fromCoord || !toCoord) return null;
+
+    const x1 = fromCoord.col * 100 + 50;
+    const y1 = fromCoord.row * 100 + 50;
+    const x2 = toCoord.col * 100 + 50;
+    const y2 = toCoord.row * 100 + 50;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy);
+    if (len < 1) return null;
+
+    const ux = dx / len;
+    const uy = dy / len;
+    const px = -uy * (arrow.offsetPx ?? 0);
+    const py = ux * (arrow.offsetPx ?? 0);
+
+    const strokeW = arrow.width ?? 14;
+    const headLen = strokeW * 2.35;
+    const headWidth = strokeW * 2.0;
+    const startInset = 20;
+    const endInset = 14;
+
+    const sx = x1 + ux * startInset + px;
+    const sy = y1 + uy * startInset + py;
+    const tipX = x2 - ux * endInset + px;
+    const tipY = y2 - uy * endInset + py;
+    const shaftEndX = tipX - ux * headLen;
+    const shaftEndY = tipY - uy * headLen;
+
+    const leftX = shaftEndX - uy * (headWidth / 2);
+    const leftY = shaftEndY + ux * (headWidth / 2);
+    const rightX = shaftEndX + uy * (headWidth / 2);
+    const rightY = shaftEndY - ux * (headWidth / 2);
+
+    return (
+      <g
+        key={key}
+        opacity={arrow.opacity ?? 0.68}
+        data-arrow-kind={arrow.kind}
+      >
+        <line
+          x1={sx}
+          y1={sy}
+          x2={shaftEndX}
+          y2={shaftEndY}
+          stroke={arrow.color}
+          strokeWidth={strokeW}
+          strokeLinecap="round"
+          strokeDasharray={forceDashed || arrow.dashed ? '18 12' : undefined}
+        />
+        <polygon
+          points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
+          fill={arrow.color}
+        />
+        {arrow.label && (
+          <g>
+            <circle
+              cx={sx + ux * 18}
+              cy={sy + uy * 18}
+              r={12}
+              fill="var(--sh-bg-panel)"
+              stroke={arrow.color}
+              strokeWidth={2}
+            />
+            <text
+              x={sx + ux * 18}
+              y={sy + uy * 18 + 4.5}
+              textAnchor="middle"
+              fill="var(--sh-text-primary)"
+              fontSize={14}
+              fontWeight={700}
+              fontFamily="JetBrains Mono, Consolas, monospace"
+            >
+              {arrow.label}
+            </text>
+          </g>
+        )}
+      </g>
+    );
+  };
 
   const whiteBarPct = evalToWhiteBarPercent(evalCp, evalMate);
   const evalText = formatEval(evalCp, evalMate);
@@ -617,22 +735,41 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
     return (
       <div
-        className="flex items-center justify-between gap-2 px-1 py-1.5"
+        data-testid={broadcastPresentationActive ? `broadcast-player-strip-${side}` : undefined}
+        data-broadcast-presentation={broadcastPresentationActive ? 'true' : undefined}
+        className={
+          broadcastPresentationActive
+            ? 'flex items-center justify-between gap-3 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-3 py-2 shadow-sm'
+            : 'flex items-center justify-between gap-2 px-1 py-1.5'
+        }
         style={{ width: stripWidth }}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden pl-1 py-0.5">
           <span
-            className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-all ${
+            className={`${broadcastPresentationActive ? 'h-3 w-3' : 'h-2.5 w-2.5'} shrink-0 rounded-full border transition-all ${
               isWhite
                 ? 'border-[#C99A5B]/60 bg-[#F2ECE1]'
                 : 'border-[#787067] bg-[#282320]'
             } ${isTurn ? 'ring-2 ring-[#C99A5B]/60' : 'opacity-70'}`}
           />
-          <span className="min-w-0 truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]">
+          <span
+            className={
+              broadcastPresentationActive
+                ? 'min-w-0 truncate text-[15px] sm:text-[16px] font-semibold tracking-tight text-[var(--sh-text-primary)]'
+                : 'min-w-0 truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]'
+            }
+          >
             {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}
           </span>
           {elo && (
-            <span className="shrink-0 rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] text-[#9A938A]">
+            <span
+              data-testid={broadcastPresentationActive ? `broadcast-elo-${side}` : undefined}
+              className={
+                broadcastPresentationActive
+                  ? 'shrink-0 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums text-[var(--sh-text-secondary)]'
+                  : 'shrink-0 rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#9A938A]'
+              }
+            >
               {elo}
             </span>
           )}
@@ -648,7 +785,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
               </div>
             ))}
             {adv > 0 && (
-              <span className="ml-1 shrink-0 font-mono text-[11px] font-medium text-[#C99A5B]">
+              <span className="ml-1 shrink-0 font-mono text-[11px] font-medium tabular-nums text-[#C99A5B]">
                 +{adv}
               </span>
             )}
@@ -658,11 +795,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         <div className="flex shrink-0 items-center gap-2">
           {playSession && playSession.timeControl && clockMs !== null ? (
             <div
-              className={`rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider transition-colors ${
-                isTurn && playSession.status === 'playing'
-                  ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
-                  : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
-              }`}
+              className={
+                broadcastPresentationActive
+                  ? `rounded-md border px-3 py-1 font-mono text-[15px] font-bold tracking-wider tabular-nums transition-colors ${
+                      isTurn && playSession.status === 'playing'
+                        ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
+                        : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
+                    }`
+                  : `rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
+                      isTurn && playSession.status === 'playing'
+                        ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
+                        : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+                    }`
+              }
             >
               {formatClockMs(clockMs)}
             </div>
@@ -670,11 +815,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             liveClockText && (
               <div
                 data-testid={`live-clock-${side}`}
-                className={`rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider transition-colors ${
-                  isLiveClockActive
-                    ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
-                    : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
-                }`}
+                className={
+                  broadcastPresentationActive
+                    ? `rounded-md border px-3 py-1 font-mono text-[15px] font-bold tracking-wider tabular-nums transition-colors ${
+                        isLiveClockActive
+                          ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
+                          : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
+                      }`
+                    : `rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
+                        isLiveClockActive
+                          ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
+                          : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+                      }`
+                }
               >
                 {liveClockText}
               </div>
@@ -692,7 +845,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     <div
       ref={containerRef}
       onContextMenu={(e) => e.preventDefault()}
-      className="relative flex h-full w-full flex-col items-center justify-between bg-[#161514] px-3 py-2 select-none"
+      data-broadcast-presentation={broadcastPresentationActive ? 'true' : undefined}
+      className={`relative flex h-full w-full flex-col items-center justify-between bg-[#161514] px-3 ${
+        broadcastPresentationActive ? 'py-1.5' : 'py-2'
+      } select-none`}
     >
       {/* Top Player Strip */}
       <div className="flex w-full flex-col items-center">{renderPlayerStrip(topColor)}</div>
@@ -963,95 +1119,29 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             )}
           </div>
 
-          {/* Vector Arrow Overlay */}
+          {/* Standard Vector Arrow Overlay (Engine PV, Threat, Hint, User [%cal]) */}
           <svg
+            data-testid="board-arrows-layer"
             viewBox="0 0 800 800"
             className="pointer-events-none absolute inset-0 h-full w-full"
           >
-            {allArrowsToRender.map((arrow, idx) => {
-              const fromCoord = squareToVisualCoords(arrow.from, flipped);
-              const toCoord = squareToVisualCoords(arrow.to, flipped);
-              if (!fromCoord || !toCoord) return null;
-
-              const x1 = fromCoord.col * 100 + 50;
-              const y1 = fromCoord.row * 100 + 50;
-              const x2 = toCoord.col * 100 + 50;
-              const y2 = toCoord.row * 100 + 50;
-
-              const dx = x2 - x1;
-              const dy = y2 - y1;
-              const len = Math.hypot(dx, dy);
-              if (len < 1) return null;
-
-              const ux = dx / len;
-              const uy = dy / len;
-              const px = -uy * (arrow.offsetPx ?? 0);
-              const py = ux * (arrow.offsetPx ?? 0);
-
-              const strokeW = arrow.width ?? 14;
-              const headLen = strokeW * 2.35;
-              const headWidth = strokeW * 2.25;
-              const startInset = 20;
-              const endInset = 14;
-
-              const sx = x1 + ux * startInset + px;
-              const sy = y1 + uy * startInset + py;
-              const tipX = x2 - ux * endInset + px;
-              const tipY = y2 - uy * endInset + py;
-              const shaftEndX = tipX - ux * headLen;
-              const shaftEndY = tipY - uy * headLen;
-
-              const leftX = shaftEndX - uy * (headWidth / 2);
-              const leftY = shaftEndY + ux * (headWidth / 2);
-              const rightX = shaftEndX + uy * (headWidth / 2);
-              const rightY = shaftEndY - ux * (headWidth / 2);
-
-              return (
-                <g
-                  key={`${arrow.from}-${arrow.to}-${arrow.color}-${idx}`}
-                  opacity={arrow.opacity ?? 0.78}
-                >
-                  <line
-                    x1={sx}
-                    y1={sy}
-                    x2={shaftEndX}
-                    y2={shaftEndY}
-                    stroke={arrow.color}
-                    strokeWidth={strokeW}
-                    strokeLinecap="round"
-                    strokeDasharray={arrow.dashed ? '18 12' : undefined}
-                  />
-                  <polygon
-                    points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
-                    fill={arrow.color}
-                  />
-                  {arrow.label && (
-                    <g>
-                      <circle
-                        cx={sx + ux * 18}
-                        cy={sy + uy * 18}
-                        r={15}
-                        fill="#161514"
-                        stroke={arrow.color}
-                        strokeWidth={3}
-                      />
-                      <text
-                        x={sx + ux * 18}
-                        y={sy + uy * 18 + 5.5}
-                        textAnchor="middle"
-                        fill="#F4EFE6"
-                        fontSize={17}
-                        fontWeight={700}
-                        fontFamily="Consolas, monospace"
-                      >
-                        {arrow.label}
-                      </text>
-                    </g>
-                  )}
-                </g>
-              );
-            })}
+            {allArrowsToRender.map((arrow, idx) =>
+              renderSvgArrow(arrow, `${arrow.from}-${arrow.to}-${arrow.color}-${idx}`)
+            )}
           </svg>
+
+          {/* Exclusive "Why not X?" Refutation Overlay Layer */}
+          {hasActiveRefutation && (
+            <svg
+              data-testid="refutation-arrows-layer"
+              viewBox="0 0 800 800"
+              className="pointer-events-none absolute inset-0 z-10 h-full w-full"
+            >
+              {refutationArrowsToRender.map((arrow, idx) =>
+                renderSvgArrow(arrow, `ref-${arrow.from}-${arrow.to}-${idx}`, true)
+              )}
+            </svg>
+          )}
 
           {/* Promotion Chooser Overlay */}
           {pendingPromotion && (
@@ -1128,25 +1218,44 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         {renderPlayerStrip(bottomColor)}
 
         {(() => {
+          const clearRefutationPill =
+            hasActiveRefutation && onClearRefutationArrows ? (
+              <button
+                type="button"
+                data-testid="clear-refutation-arrows"
+                onClick={onClearRefutationArrows}
+                title={t(lang, 'broadcastClearRefutation')}
+                aria-label={t(lang, 'broadcastClearRefutation')}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#743832] bg-[#2E1A19] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#F4B0AA] transition hover:bg-[#3A201E] broadcast-alert-critical"
+              >
+                <X className="h-3 w-3 shrink-0" />
+                <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
+                {refutationSanPreview && (
+                  <span
+                    data-testid="refutation-san-preview"
+                    className="max-w-[140px] truncate font-mono text-[10px] tabular-nums text-[#FCE0DC]"
+                  >
+                    {refutationSanPreview}
+                  </span>
+                )}
+              </button>
+            ) : null;
+
+          if (broadcastPresentationActive) {
+            return clearRefutationPill ? (
+              <div className="flex items-center justify-center pt-0.5" style={{ width: stripWidth }}>
+                {clearRefutationPill}
+              </div>
+            ) : null;
+          }
+
           const footerStatusContent = (
             <div
               className={`flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden ${
                 isNarrowFooter ? '' : 'pr-2'
               }`}
             >
-              {refutationArrows && refutationArrows.length > 0 && !blindCalcMode && onClearRefutationArrows && (
-                <button
-                  type="button"
-                  data-testid="clear-refutation-arrows"
-                  onClick={onClearRefutationArrows}
-                  title={t(lang, 'broadcastClearRefutation')}
-                  aria-label={t(lang, 'broadcastClearRefutation')}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#743832] bg-[#2E1A19] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#F4B0AA] transition hover:bg-[#3A201E] broadcast-alert-critical"
-                >
-                  <X className="h-3 w-3 shrink-0" />
-                  <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
-                </button>
-              )}
+              {clearRefutationPill}
               {boardLockReason ? (
                 <span
                   data-testid="board-lock-pill"

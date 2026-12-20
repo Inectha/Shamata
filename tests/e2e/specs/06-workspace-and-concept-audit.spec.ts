@@ -4,7 +4,7 @@ import * as path from 'path';
 import { launchShamata } from '../fixtures/electronApp';
 
 test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', () => {
-  test('audits all 6 workspaces and all 5 topbar menus across 6 viewports in EN & NL with zero overflow/clipping and captures screenshots', async () => {
+  test('audits all 4 pillars + Focus and all 5 topbar menus across 6 viewports in EN & NL with zero overflow/clipping and captures screenshots', async () => {
     test.setTimeout(240_000);
 
     const outDir = path.resolve(__dirname, '../../../test-results/workspace-audit');
@@ -21,16 +21,15 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
 
       // Capture default startup preset before any user clicks
       const defaultCenterPill = (
-        await page.locator('header button').nth(5).innerText().catch(() => '')
+        await page.getByTestId('pillar-btn-analysis').innerText().catch(() => '')
       ).trim();
 
       const presets = [
-        { id: 'analysis', index: 0 },
-        { id: 'studio', index: 1 },
-        { id: 'focus', index: 2 },
-        { id: 'preparation', index: 3 },
-        { id: 'play', index: 4 },
-        { id: 'lichess-bot', index: 5 },
+        { id: 'analysis', index: 0, isFocus: false },
+        { id: 'prep', index: 1, isFocus: false },
+        { id: 'arena', index: 2, isFocus: false },
+        { id: 'live', index: 3, isFocus: false },
+        { id: 'focus', index: 4, isFocus: true },
       ] as const;
 
       const viewports = [
@@ -118,21 +117,27 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
           }
         }
 
-        // 2. Audit all 6 workspace presets across all 6 standard laptop/desktop viewports
+        // 2. Audit all 4 pillars + Focus across all 6 standard laptop/desktop viewports
         for (const vp of viewports) {
           await page.setViewportSize({ width: vp.width, height: vp.height });
           await page.waitForTimeout(220);
 
           for (const preset of presets) {
-            const wsMenuBtn = page.locator('header nav > div').nth(3).locator('button').first();
-            await wsMenuBtn.click();
-            await page.waitForTimeout(100);
+            if (preset.isFocus) {
+              await page.getByTestId('pillar-btn-analysis').click();
+              await page.waitForTimeout(100);
+              await page.getByTestId('topbar-focus-btn').click();
+            } else {
+              const wsMenuBtn = page.locator('header nav > div').nth(3).locator('button').first();
+              await wsMenuBtn.click();
+              await page.waitForTimeout(100);
 
-            const dropdownItems = page
-              .locator('header nav > div')
-              .nth(3)
-              .locator('div.absolute button');
-            await dropdownItems.nth(preset.index).click();
+              const dropdownItems = page
+                .locator('header nav > div')
+                .nth(3)
+                .locator('div.absolute button');
+              await dropdownItems.nth(preset.index).click();
+            }
             await page.waitForTimeout(300);
 
             const docOverflow = await session.auditDocumentOverflow();
@@ -162,48 +167,45 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
               };
             });
 
-            // Verify center workspace switcher distinguishes studio vs analysis and exposes Focus at >= 1080px
+            // Verify center 4-pillar switcher + Focus pill at >= 1080px
             const centerSwitcherCheck = await page.evaluate(
               ({ expectedPreset, currentLang }) => {
                 const header = document.querySelector('header');
                 if (!header) return { ok: false, reason: 'missing header' };
-                const btns = Array.from(
-                  header.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')
-                ).filter((b) => {
-                    if (b.closest('nav')) return false;
-                    const s = getComputedStyle(b);
-                    const r = b.getBoundingClientRect();
-                    return s.display !== 'none' && r.width > 0 && r.height > 0;
-                  }
-                );
-                const findBtn = (re: RegExp) =>
-                  btns.find((b) => re.test((b.innerText || '').trim()));
-                const isActive = (el?: Element) =>
-                  Boolean(
-                    el &&
-                      (el.getAttribute('aria-pressed') === 'true' ||
-                        el.className.includes('bg-[#2C251D]'))
-                  );
+                const findByTestId = (id: string) =>
+                  header.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+                const isVisible = (el: HTMLElement | null) => {
+                  if (!el) return false;
+                  const s = getComputedStyle(el);
+                  const r = el.getBoundingClientRect();
+                  return s.display !== 'none' && r.width > 0 && r.height > 0;
+                };
+                const isActive = (el?: Element | null) =>
+                  Boolean(el && el.getAttribute('aria-pressed') === 'true');
 
-                const studioBtn = findBtn(/^Shamata Studio$/i);
-                const analysisBtn = findBtn(
-                  currentLang === 'nl' ? /^Analyse$/i : /^Analysis$/i
-                );
-                const focusBtn = findBtn(/^Focus$/i);
-                const prepBtn = findBtn(
-                  currentLang === 'nl' ? /^Voorbereiding$/i : /^Preparation$/i
-                );
-                const playBtn = findBtn(
-                  currentLang === 'nl' ? /^Spelen & Coach$/i : /^Play & Coach$/i
-                );
-                const botBtn = findBtn(/^Lichess Bot$/i);
+                const analysisBtn = findByTestId('pillar-btn-analysis');
+                const prepBtn = findByTestId('pillar-btn-prep');
+                const arenaBtn = findByTestId('pillar-btn-arena');
+                const liveBtn = findByTestId('pillar-btn-live');
+                const focusBtn = findByTestId('topbar-focus-btn');
+
+                const expectedAnalysisLabel = currentLang === 'nl' ? 'Analyse' : 'Analysis';
+                const analysisLabelOk =
+                  (analysisBtn?.innerText || '').trim() === expectedAnalysisLabel;
 
                 return {
-                  hasAll6: Boolean(
-                    studioBtn && analysisBtn && focusBtn && prepBtn && playBtn && botBtn
+                  hasAll4PillarsAndFocus: Boolean(
+                    isVisible(analysisBtn) &&
+                      isVisible(prepBtn) &&
+                      isVisible(arenaBtn) &&
+                      isVisible(liveBtn) &&
+                      isVisible(focusBtn) &&
+                      analysisLabelOk
                   ),
-                  studioActive: isActive(studioBtn),
                   analysisActive: isActive(analysisBtn),
+                  prepActive: isActive(prepBtn),
+                  arenaActive: isActive(arenaBtn),
+                  liveActive: isActive(liveBtn),
                   focusActive: isActive(focusBtn),
                   expectedPreset,
                 };
@@ -279,15 +281,21 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
             expect(tabClipIssues, `Dockview tab clipping in ${cellTag}`).toEqual([]);
             expect(topbarMetrics.ok, `Topbar collision/overflow in ${cellTag}: ${JSON.stringify(topbarMetrics)}`).toBe(true);
             expect(
-              centerSwitcherCheck.hasAll6,
-              `Missing center switcher pill(s) in ${cellTag}: ${JSON.stringify(centerSwitcherCheck)}`
+              centerSwitcherCheck.hasAll4PillarsAndFocus,
+              `Missing center pillar/focus pill(s) in ${cellTag}: ${JSON.stringify(centerSwitcherCheck)}`
             ).toBe(true);
-            if (preset.id === 'studio') {
-              expect(centerSwitcherCheck.studioActive, `Studio active mismatch in ${cellTag}`).toBe(true);
-              expect(centerSwitcherCheck.analysisActive, `Analysis active during Studio in ${cellTag}`).toBe(false);
-            } else if (preset.id === 'analysis') {
+            if (preset.id === 'analysis') {
               expect(centerSwitcherCheck.analysisActive, `Analysis active mismatch in ${cellTag}`).toBe(true);
-              expect(centerSwitcherCheck.studioActive, `Studio active during Analysis in ${cellTag}`).toBe(false);
+              expect(centerSwitcherCheck.focusActive, `Focus active during Analysis in ${cellTag}`).toBe(false);
+            } else if (preset.id === 'prep') {
+              expect(centerSwitcherCheck.prepActive, `Prep active mismatch in ${cellTag}`).toBe(true);
+            } else if (preset.id === 'arena') {
+              expect(centerSwitcherCheck.arenaActive, `Arena active mismatch in ${cellTag}`).toBe(true);
+            } else if (preset.id === 'live') {
+              expect(centerSwitcherCheck.liveActive, `Live active mismatch in ${cellTag}`).toBe(true);
+            } else if (preset.id === 'focus') {
+              expect(centerSwitcherCheck.focusActive, `Focus active mismatch in ${cellTag}`).toBe(true);
+              expect(centerSwitcherCheck.analysisActive, `Orthogonal pillar lost during Focus in ${cellTag}`).toBe(true);
             }
 
             expect(moveTreeGeo.present, `MoveTree missing in ${cellTag}`).toBe(true);
@@ -330,8 +338,8 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
         'utf-8'
       );
 
-      expect(Object.keys(results.workspaces.en).length).toBe(6);
-      expect(Object.keys(results.workspaces.nl).length).toBe(6);
+      expect(Object.keys(results.workspaces.en).length).toBe(5);
+      expect(Object.keys(results.workspaces.nl).length).toBe(5);
       session.assertNoRuntimeErrors();
     } finally {
       await session.close();

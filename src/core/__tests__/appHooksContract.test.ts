@@ -32,6 +32,7 @@ describe('App domain hooks & storageKeys contract (R1.3)', () => {
       CUSTOM_THEME: 'shamata.customTheme.v1',
       USER_PROFILE: 'shamata.userProfile.v1',
       RATING_LEDGER: 'shamata.ratingLedger.v1',
+      UNIFIED_INSIGHT_VIEW: 'shamata.unifiedInsightView.v1',
     });
   });
 

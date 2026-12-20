@@ -1,7 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { DockviewApi, IDockviewPanelHeaderProps } from 'dockview';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { ClosableDockTab, DOCK_TAB_COMPONENTS } from '../../components/StudioDockPanels';
+import {
+  openPanelOnDockviewApi,
+  resolveRestorablePillarLayout,
+} from '../../hooks/useDockviewWorkspace';
+import type { WorkspacePresetId } from '../../types/chess';
 import { TRANSLATIONS } from '../i18n';
+import { migrateLayoutV3ToV4 } from '../layoutMigration';
 import { STORAGE_KEYS } from '../storageKeys';
 
 const SRC_ROOT = path.resolve(__dirname, '..', '..');
@@ -38,14 +48,29 @@ function validateCustomLayoutEnvelope(
 }
 
 describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
-  it('enforces CUSTOM_LAYOUT_SCHEMA_VERSION = 3 and rejects v1, v2, corrupt, and grid-less payloads', () => {
+  it('enforces CUSTOM_LAYOUT_SCHEMA_VERSION = 4 and migrates V3 cleanly while rejecting invalid payloads', () => {
     const appSrc = readSrc('App.tsx');
     const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
+    const layoutMigrationSrc = readSrc('core/layoutMigration.ts');
+    const modalsSrc = readSrc('components/StudioModals.tsx');
+
     expect(appSrc).toContain('useDockviewWorkspace(');
-    expect(dockWorkspaceSrc).toContain('export const CUSTOM_LAYOUT_SCHEMA_VERSION = 3;');
+    expect(layoutMigrationSrc).toContain('export const CUSTOM_LAYOUT_SCHEMA_VERSION = 4;');
+    expect(dockWorkspaceSrc).toContain('export { CUSTOM_LAYOUT_SCHEMA_VERSION };');
     expect(dockWorkspaceSrc).toContain("if (!api.getPanel('board') || !api.getPanel('tree'))");
     expect(appSrc).toContain('role="dialog"');
     expect(STORAGE_KEYS.CUSTOM_LAYOUT).toBe('shamata.customLayout.v1');
+
+    // Atomic modal/dock cleanup: duplicate modal states and blocks are completely removed
+    for (const removed of [
+      'showDatabaseBrowser',
+      'showHorizonModal',
+      'showOpponentPrepModal',
+      'showRepertoireStudioModal',
+    ]) {
+      expect(appSrc).not.toContain(removed);
+      expect(modalsSrc).not.toContain(removed);
+    }
 
     expect(validateCustomLayoutEnvelope(null).ok).toBe(false);
     expect(validateCustomLayoutEnvelope('{bad json').ok).toBe(false);
@@ -57,53 +82,74 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(validateCustomLayoutEnvelope(JSON.stringify({ version: 3, layout: { grid: {}, panels: {} } })).ok).toBe(true);
   });
 
-  it('registers coreTab with hideClose, concise panel titles, and non-MoveTree-blocking handleOpenPanel anchors', () => {
+  it('registers coreTab with hideClose, ClosableDockTab, and NEVER attaches coreTab in handleOpenPanel', () => {
     const appSrc = readSrc('App.tsx');
     const dockPanelsSrc = readSrc('components/StudioDockPanels.tsx');
     const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
 
-    // coreTab hides close button on permanent preset panels
+    // coreTab hides close button on pinned core panels while ClosableDockTab handles closable tabs
     expect(dockPanelsSrc).toContain('<DockviewDefaultTab {...props} hideClose />');
+    expect(dockPanelsSrc).toContain('export const ClosableDockTab');
     expect(appSrc).toContain('components={DOCK_COMPONENTS}');
     expect(appSrc).toContain('tabComponents={DOCK_TAB_COMPONENTS}');
+    expect(appSrc).toContain('defaultTabComponent={ClosableDockTab}');
 
-    // On-demand panels stay closable (no coreTab) while core panels use coreTab
-    expect(dockWorkspaceSrc).toContain("panelId === 'horizon'");
-    expect(dockWorkspaceSrc).toContain("panelId === 'database'");
-    expect(dockWorkspaceSrc).toContain("panelId === 'opponentPrep'");
-    expect(dockWorkspaceSrc).toContain("panelId === 'repertoire'");
-    expect(dockWorkspaceSrc).toContain("panelId === 'engineMatch'");
-    expect(dockWorkspaceSrc).toContain("...(isOnDemandClosable ? {} : { tabComponent: 'coreTab' })");
-
-    // handleOpenPanel prefers center workbench candidates over MoveTree
-    const openPanelBlock = dockWorkspaceSrc.match(/const handleOpenPanel = useCallback\([\s\S]*?\}, \[\]\);/)?.[0];
+    // openPanelOnDockviewApi prefers center workbench candidates over MoveTree and NEVER attaches coreTab
+    const openPanelBlock = dockWorkspaceSrc
+      .replace(/\r\n/g, '\n')
+      .match(/export function openPanelOnDockviewApi\([\s\S]*?\n\}\n/)?.[0];
     expect(openPanelBlock).toBeDefined();
+    expect(openPanelBlock).not.toContain("tabComponent: 'coreTab'");
     expect(openPanelBlock).toContain("api.getPanel('preparation')");
     expect(openPanelBlock).toContain("api.getPanel('studio')");
     expect(openPanelBlock).toContain("api.getPanel('lichessBot')");
     expect(openPanelBlock).toContain('!treePanel || p.group !== treePanel.group');
 
+    // Auto-pillar routing for exclusive tools
+    expect(openPanelBlock).toContain("panelId === 'engineMatch'");
+    expect(openPanelBlock).toContain("targetPillar = 'arena'");
+
+    // Prep pillar center group defaults to 2 core tabs (preparation + repertoire) to avoid tab overflow at 1080x700 / 1280x720
+    const prepBlock = dockWorkspaceSrc
+      .replace(/\r\n/g, '\n')
+      .match(/\} else if \(preset === 'prep'\) \{[\s\S]*?\} else if \(preset === 'arena'\) \{/)?.[0];
+    expect(prepBlock).toBeDefined();
+    expect(prepBlock).toContain("id: 'preparation'");
+    expect(prepBlock).toContain("id: 'repertoire'");
+    expect(prepBlock).not.toContain("id: 'database'");
+    expect(prepBlock).not.toContain("id: 'opponentPrep'");
+
     // Pinned Dockview tab titles preserved across getPanelTitle, lang effect, preset, and restore
     expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'Database Browser';");
   });
 
-  it('keeps all 6 workspace presets and responsive <1340px breakpoints in StudioTopBar.tsx', () => {
+  it('keeps 4-pillar workspace switcher, orthogonal Focus, inline Named Presets, and responsive <1340px breakpoints in StudioTopBar.tsx', () => {
     const topBarSrc = readSrc('components/StudioTopBar.tsx');
 
-    // All 6 presets in center switcher
-    for (const id of ["'studio'", "'analysis'", "'preparation'", "'play'", "'lichess-bot'", "'focus'"]) {
+    // 4 pillars in center switcher + orthogonal Focus button
+    for (const id of ["'analysis'", "'prep'", "'arena'", "'live'"]) {
       expect(topBarSrc).toContain(`id: ${id}`);
     }
-    // Distinguishes Studio vs Analysis active state
-    expect(topBarSrc).toContain("active: activePreset === 'studio'");
     expect(topBarSrc).toContain("active: activePreset === 'analysis'");
+    expect(topBarSrc).toContain("active: activePreset === 'prep'");
+    expect(topBarSrc).toContain("active: activePreset === 'arena'");
+    expect(topBarSrc).toContain("active: activePreset === 'live'");
+    expect(topBarSrc).toContain('data-testid="topbar-focus-btn"');
+    expect(topBarSrc).toContain('aria-pressed={focusActive}');
+
+    // Calm inline Named Custom Presets UI without window.prompt()
+    expect(topBarSrc).toContain('data-testid="named-preset-input"');
+    expect(topBarSrc).not.toContain('window.prompt');
+
+    // MenuItem migrated to semantic --sh-* tokens
+    expect(topBarSrc).toContain('text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]');
 
     // Responsive <1340px compact breakpoints & Electron caption spacer
-    expect(topBarSrc).toContain('hidden text-[17px] font-semibold tracking-wider text-[#F4EFE6] min-[1340px]:inline');
+    expect(topBarSrc).toContain('hidden text-[17px] font-semibold tracking-wider text-[var(--sh-text-primary)] min-[1340px]:inline');
     expect(topBarSrc).toContain('hidden min-[1340px]:inline">Ctrl+K');
     expect(topBarSrc).toContain('hidden min-[1340px]:inline">Update v{availableUpdateVersion}');
     expect(topBarSrc).toContain('min-[1340px]:hidden">v{availableUpdateVersion}');
-    expect(topBarSrc).toContain('w-[138px] shrink-0');
+    expect(topBarSrc).toContain('windowMinimize?.()');
 
     // 2-column grids and scroll-bounded dropdown popovers (< 600px vertical headroom)
     expect(topBarSrc).toContain('w-[430px]');
@@ -202,5 +248,157 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     // EN/NL parity check for MoveTree compact labels
     expect(TRANSLATIONS.en.newBtn).toBe('New');
     expect(TRANSLATIONS.nl.newBtn).toBe('Nieuw');
+  });
+
+  it('renders closable close button on ClosableDockTab, omits it on coreTab, and closes added panels without resetting preset', () => {
+    const headerProps = {
+      api: {
+        title: 'Database Browser',
+        onDidTitleChange: () => ({ dispose: () => {} }),
+        close: () => {},
+      },
+      containerApi: {},
+      params: {},
+      tabLocation: 'header',
+    } as unknown as IDockviewPanelHeaderProps;
+
+    const closableHtml = renderToStaticMarkup(React.createElement(ClosableDockTab, headerProps));
+    expect(closableHtml).toContain('dv-default-tab-action');
+    expect(closableHtml).toContain('Database Browser');
+
+    const coreTabHtml = renderToStaticMarkup(
+      React.createElement(DOCK_TAB_COMPONENTS.coreTab, headerProps)
+    );
+    expect(coreTabHtml).not.toContain('dv-default-tab-action');
+    expect(coreTabHtml).toContain('Database Browser');
+
+    // Mock DockviewApi behavioral harness for openPanelOnDockviewApi + closing without preset reset
+    interface MockPanel {
+      id: string;
+      component: string;
+      title: string;
+      tabComponent?: string;
+      group: { id: string };
+      api: { setActive: () => void; close: () => void };
+    }
+    const panelMap = new Map<string, MockPanel>();
+    let activePreset: WorkspacePresetId = 'analysis';
+    let clearCount = 0;
+
+    const seedPanel = (id: string, groupId: string, tabComponent?: string): MockPanel => {
+      const panel: MockPanel = {
+        id,
+        component: id,
+        title: id,
+        tabComponent,
+        group: { id: groupId },
+        api: {
+          setActive: () => {},
+          close: () => {
+            panelMap.delete(id);
+          },
+        },
+      };
+      panelMap.set(id, panel);
+      return panel;
+    };
+
+    seedPanel('board', 'g-board', 'coreTab');
+    seedPanel('studio', 'g-center');
+    seedPanel('tree', 'g-tree', 'coreTab');
+
+    const mockApi = {
+      get panels() {
+        return Array.from(panelMap.values());
+      },
+      getPanel: (id: string) => panelMap.get(id),
+      clear: () => {
+        clearCount += 1;
+        panelMap.clear();
+      },
+      addPanel: (opts: {
+        id: string;
+        component: string;
+        title: string;
+        tabComponent?: string;
+        position?: { referencePanel?: MockPanel };
+      }) => {
+        const groupId = opts.position?.referencePanel?.group.id ?? 'g-center';
+        return seedPanel(opts.id, groupId, opts.tabComponent);
+      },
+    } as unknown as DockviewApi;
+
+    const applyPresetStub = (next: WorkspacePresetId) => {
+      activePreset = next;
+      mockApi.clear();
+      seedPanel('board', 'g-board', 'coreTab');
+      seedPanel(next === 'arena' ? 'play' : next === 'prep' ? 'preparation' : 'studio', 'g-center');
+      seedPanel('tree', 'g-tree', 'coreTab');
+    };
+
+    // Add 'story' manually in 'analysis' -> omits coreTab, anchors to center group, closing keeps preset intact
+    openPanelOnDockviewApi({
+      api: mockApi,
+      panelId: 'story',
+      lang: 'en',
+      activePreset,
+      focusActive: false,
+      broadcastPresentationActive: false,
+      applyWorkspacePreset: applyPresetStub,
+      exitFocusMode: () => {},
+    });
+    const addedStory = panelMap.get('story');
+    expect(addedStory).toBeDefined();
+    expect(addedStory?.tabComponent).toBeUndefined();
+    expect(addedStory?.group.id).toBe('g-center');
+    expect(clearCount).toBe(0);
+
+    addedStory?.api.close();
+    expect(panelMap.has('story')).toBe(false);
+    expect(panelMap.has('board')).toBe(true);
+    expect(panelMap.has('studio')).toBe(true);
+    expect(panelMap.has('tree')).toBe(true);
+    expect(activePreset).toBe('analysis');
+    expect(clearCount).toBe(0);
+
+    // Auto-pillar switch for 'engineMatch' -> 'arena' without coreTab
+    openPanelOnDockviewApi({
+      api: mockApi,
+      panelId: 'engineMatch',
+      lang: 'en',
+      activePreset,
+      focusActive: false,
+      broadcastPresentationActive: false,
+      applyWorkspacePreset: applyPresetStub,
+      exitFocusMode: () => {},
+    });
+    expect(activePreset).toBe('arena');
+    expect(panelMap.get('engineMatch')?.tabComponent).toBeUndefined();
+  });
+
+  it('resolveRestorablePillarLayout never restores an arbitrary mismatched pillar layout', () => {
+    const store = migrateLayoutV3ToV4(
+      JSON.stringify({
+        schemaVersion: 4,
+        activePillar: 'prep',
+        focusActive: false,
+        layouts: {
+          live: { grid: { root: { type: 'leaf', data: { id: 'g1', views: ['board', 'tree'] } } } },
+        },
+        customPresets: [],
+      })
+    ).store;
+
+    // Neither currentPillar ('analysis') nor store.activePillar ('prep') has a saved layout -> must NOT steal 'live'
+    expect(resolveRestorablePillarLayout(store, 'analysis', false)).toBeNull();
+    expect(resolveRestorablePillarLayout(store, 'analysis', true)).toBeNull();
+
+    // When store.activePillar ('prep') DOES have a layout, initial fallback returns 'prep' explicitly so caller syncs activePreset
+    store.layouts.prep = {
+      grid: { root: { type: 'leaf', data: { id: 'g1', views: ['board', 'tree'] } } },
+    };
+    expect(resolveRestorablePillarLayout(store, 'analysis', false)).toBeNull();
+    const initialFallback = resolveRestorablePillarLayout(store, 'analysis', true);
+    expect(initialFallback?.pillar).toBe('prep');
   });
 });

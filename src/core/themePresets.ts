@@ -241,6 +241,27 @@ export const STUDIO_BUNDLES: StudioBundlePreset[] = [
     swatches: ['#DFD3C3', '#8C735B', '#C99A5B'],
   },
   {
+    id: 'grandmaster_salon_light',
+    name: 'Grandmaster Salon (Light)',
+    nameNl: 'Grootmeester Salon (Licht)',
+    subtitle: 'Warm parchment, walnut grain & burnished gold',
+    subtitleNl: 'Warm perkament, walnootnerf & bronsgoud',
+    uiTheme: 'light',
+    boardTheme: 'walnut',
+    pieceSet: 'atelier',
+    customTheme: {
+      texture: 'wood',
+      textureIntensity: 60,
+      frameStyle: 'beveled',
+      coordsPlacement: 'inside',
+      pieceScale: 88,
+      pieceShadow: 'soft',
+      accentColor: '#9A6C2B',
+      useCustomAccent: true,
+    },
+    swatches: ['#DFD3C3', '#8C735B', '#9A6C2B'],
+  },
+  {
     id: 'midnight_analysis',
     name: 'Midnight Analysis',
     nameNl: 'Middernacht Analyse',
@@ -421,6 +442,154 @@ export function getRelativeLuminance(hex: string): number {
   const g = toLinear(parseInt(safe.slice(3, 5), 16));
   const b = toLinear(parseInt(safe.slice(5, 7), 16));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function getWcagContrastRatio(hexA: string, hexB: string): number {
+  const lumA = getRelativeLuminance(hexA);
+  const lumB = getRelativeLuminance(hexB);
+  const lighter = Math.max(lumA, lumB);
+  const darker = Math.min(lumA, lumB);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+export function isLightTheme(uiTheme: UiThemeId): boolean {
+  return getUiThemeMeta(uiTheme).isLight;
+}
+
+function mixHex(hexA: string, hexB: string, t: number): string {
+  const a = normalizeHex(hexA, '#888888');
+  const b = normalizeHex(hexB, '#888888');
+  const clamped = Math.max(0, Math.min(1, t));
+  const r1 = parseInt(a.slice(1, 3), 16);
+  const g1 = parseInt(a.slice(3, 5), 16);
+  const b1 = parseInt(a.slice(5, 7), 16);
+  const r2 = parseInt(b.slice(1, 3), 16);
+  const g2 = parseInt(b.slice(3, 5), 16);
+  const b2 = parseInt(b.slice(5, 7), 16);
+  const r = Math.round(r1 + (r2 - r1) * clamped);
+  const g = Math.round(g1 + (g2 - g1) * clamped);
+  const bl = Math.round(b1 + (b2 - b1) * clamped);
+  const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, '0').toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(bl)}`;
+}
+
+function clampHexToward(
+  rawHex: string,
+  targetHex: string,
+  surfaces: string[],
+  minRatio = 4.55
+): string {
+  const minContrast = (candidate: string) =>
+    Math.min(...surfaces.map((s) => getWcagContrastRatio(candidate, s)));
+  if (minContrast(rawHex) >= 4.5) return rawHex;
+
+  let lo = 0;
+  let hi = 1;
+  let best = targetHex;
+  for (let i = 0; i < 24; i++) {
+    const mid = (lo + hi) / 2;
+    const candidate = mixHex(rawHex, targetHex, mid);
+    if (minContrast(candidate) >= minRatio) {
+      best = candidate;
+      hi = mid;
+    } else {
+      lo = mid;
+    }
+  }
+  return minContrast(best) >= 4.5 ? best : targetHex;
+}
+
+export interface AccentContrastValidation {
+  safeTextHex: string;
+  safeFillHex: string;
+  contrastOnPanel: number;
+  contrastOnFill: number;
+  isLowContrast: boolean;
+  clamped: boolean;
+}
+
+export function validateAndClampAccent(
+  accentHex: string,
+  uiTheme: UiThemeId
+): AccentContrastValidation {
+  const meta = getUiThemeMeta(uiTheme);
+  const normalized = normalizeHex(accentHex, meta.defaultAccent);
+  const light = meta.isLight;
+  const panelRef = light ? '#F7F3EC' : '#181715';
+  const themePanelRef = meta.swatches[1];
+
+  const contrastOnPanel = getWcagContrastRatio(normalized, panelRef);
+  const contrastOnThemePanel = getWcagContrastRatio(normalized, themePanelRef);
+  const isLowContrast = contrastOnPanel < 4.5 || contrastOnThemePanel < 4.5;
+
+  const textTarget = light ? '#181410' : '#F7F3EC';
+  const safeTextHex = isLowContrast
+    ? clampHexToward(normalized, textTarget, [panelRef, themePanelRef], 4.55)
+    : normalized;
+
+  const darkInk = '#161514';
+  const lightInk = '#FAF7F1';
+  const rawFillBest = Math.max(
+    getWcagContrastRatio(normalized, darkInk),
+    getWcagContrastRatio(normalized, lightInk)
+  );
+  let safeFillHex = normalized;
+  if (rawFillBest < 4.5) {
+    const fillTarget = light ? '#2B241C' : '#E8DFD1';
+    safeFillHex = clampHexToward(
+      normalized,
+      fillTarget,
+      [light ? lightInk : darkInk],
+      4.55
+    );
+  }
+  const contrastOnFill = Math.max(
+    getWcagContrastRatio(safeFillHex, darkInk),
+    getWcagContrastRatio(safeFillHex, lightInk)
+  );
+
+  return {
+    safeTextHex,
+    safeFillHex,
+    contrastOnPanel,
+    contrastOnFill,
+    isLowContrast,
+    clamped: safeTextHex !== normalized || safeFillHex !== normalized,
+  };
+}
+
+export function applyCustomThemeCssVars(
+  cfg: CustomThemeConfig,
+  uiTheme: UiThemeId = 'dark'
+): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const lightHex = normalizeHex(cfg.lightSquare, DEFAULT_CUSTOM_THEME.lightSquare);
+  const darkHex = normalizeHex(cfg.darkSquare, DEFAULT_CUSTOM_THEME.darkSquare);
+  const borderHex = normalizeHex(cfg.borderColor, DEFAULT_CUSTOM_THEME.borderColor);
+  const highlightHex = normalizeHex(cfg.highlightColor, DEFAULT_CUSTOM_THEME.highlightColor);
+  const accentHex = normalizeHex(cfg.accentColor, DEFAULT_CUSTOM_THEME.accentColor);
+
+  root.style.setProperty('--shamata-custom-light', lightHex);
+  root.style.setProperty('--shamata-custom-dark', darkHex);
+  root.style.setProperty('--shamata-custom-border', borderHex);
+  root.style.setProperty('--shamata-custom-last-light', hexToRgba(highlightHex, 0.42));
+  root.style.setProperty('--shamata-custom-last-dark', hexToRgba(highlightHex, 0.48));
+  root.style.setProperty('--shamata-custom-coord-light', getContrastCoordColor(lightHex));
+  root.style.setProperty('--shamata-custom-coord-dark', getContrastCoordColor(darkHex));
+  root.style.setProperty('--shamata-custom-w-stroke', normalizeHex(cfg.whitePieceStroke, '#231F1C'));
+  root.style.setProperty('--shamata-custom-b-stroke', normalizeHex(cfg.blackPieceStroke, '#120F0D'));
+
+  if (cfg.useCustomAccent) {
+    const validation = validateAndClampAccent(accentHex, uiTheme);
+    root.style.setProperty('--shamata-accent', accentHex);
+    root.style.setProperty('--sh-accent-text', validation.safeTextHex);
+    root.setAttribute('data-custom-accent', 'true');
+  } else {
+    root.style.removeProperty('--shamata-accent');
+    root.style.removeProperty('--sh-accent-text');
+    root.removeAttribute('data-custom-accent');
+  }
 }
 
 export function getContrastCoordColor(squareHex: string): string {

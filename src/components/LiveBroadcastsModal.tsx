@@ -239,7 +239,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               aria-pressed={followLive}
               className={`flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition ${
                 followLive
-                  ? 'border-[#5F9E75] bg-[#1D2D22] text-[#9EE2B2]'
+                  ? 'border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_45%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_14%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
                   : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
               }`}
             >

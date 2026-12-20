@@ -131,9 +131,8 @@ test.describe('03 — Horizon Minimax & Engine Discovery', () => {
         await expect(horizonHeading).toBeHidden();
       }
 
-      // Switch to Play & Coach workspace and open Engine Match Arena tab without lock errors
-      const playModeBtn = page.locator('header').getByRole('button', { name: /Play & Coach|Spelen & Coach/i }).first();
-      await playModeBtn.click();
+      // Switch to Arena workspace and open Engine Match Arena tab without lock errors
+      await page.getByTestId('pillar-btn-arena').click();
 
       const analysisMenuBtn = page.locator('header nav > div').nth(2).locator('button').first();
       await analysisMenuBtn.click();
@@ -308,8 +307,8 @@ test.describe('03 — Horizon Minimax & Engine Discovery', () => {
         .first()
         .click();
 
-      // Switch to Play & Coach -> Engine Match Arena
-      await page.locator('header').getByRole('button', { name: /Play & Coach|Spelen & Coach/i }).first().click();
+      // Switch to Arena -> Engine Match Arena
+      await page.getByTestId('pillar-btn-arena').click();
       const analysisMenuBtn = page.locator('header nav > div').nth(2).locator('button').first();
       await analysisMenuBtn.click();
       await page.getByRole('button', { name: /Engine Match Arena/i }).first().click();

@@ -256,9 +256,9 @@ async function switchLanguageViaTopBar(page: ShamataTestSession['page'], lang: '
   const label = lang === 'nl' ? 'Nederlands (Dutch)' : 'English (International)';
   await page.locator('header nav > div').nth(4).getByRole('button', { name: label }).click();
   if (lang === 'nl') {
-    await expect(page.locator('header').getByRole('button', { name: 'Voorbereiding' })).toBeVisible();
+    await expect(page.getByTestId('pillar-btn-analysis')).toHaveText('Analyse');
   } else {
-    await expect(page.locator('header').getByRole('button', { name: 'Preparation' })).toBeVisible();
+    await expect(page.getByTestId('pillar-btn-analysis')).toHaveText('Analysis');
   }
 }
 
@@ -555,9 +555,17 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
         expect(boardFooterGeometry.labelWidth).toBeGreaterThan(20);
       }
 
-      // 2. 1400x900: Preparation workspace with Database Browser Dockview tab active
+      // 2. 1400x900: Prep workspace with Database Browser Dockview tab opened via Workspace menu
       await page.setViewportSize({ width: 1400, height: 900 });
-      await page.locator('header').getByRole('button', { name: 'Preparation' }).click();
+      await page.getByTestId('pillar-btn-prep').click();
+
+      const wsMenuBtn = page.locator('header nav > div').nth(3).locator('button').first();
+      await wsMenuBtn.click();
+      await page
+        .locator('header nav > div')
+        .nth(3)
+        .getByRole('button', { name: /^Database Browser$/i })
+        .click();
 
       const dbTab = page.locator('.dv-tab', { hasText: /Database Browser/i }).first();
       await expect(dbTab).toBeVisible();

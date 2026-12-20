@@ -70,6 +70,7 @@ export function createDefaultLichessBotConfig(defaultEngine?: {
     shamataStyle: '',
     customOptions: {},
     usePolyglotBook: true,
+    bookPath: '',
     bookMaxPlies: 12,
     bookPickMode: 'weighted',
     ratedMode: 'both',
@@ -544,8 +545,39 @@ function sanitizeCustomOptions(val: unknown): Record<string, string | number | b
 }
 
 /**
+ * Merges a partial local config update onto an existing `LichessBotConfig`,
+ * trimming machine-local path strings (`bookPath`, `syzygyPath`).
+ */
+export function mergeLichessBotConfigUpdate(
+  current: LichessBotConfig,
+  patch: Partial<LichessBotConfig>
+): LichessBotConfig {
+  const next: LichessBotConfig = {
+    ...current,
+    ...patch,
+    allowedSpeeds: patch.allowedSpeeds
+      ? { ...current.allowedSpeeds, ...patch.allowedSpeeds }
+      : current.allowedSpeeds,
+    customOptions: patch.customOptions
+      ? { ...patch.customOptions }
+      : current.customOptions,
+  };
+  if (typeof next.bookPath === 'string') {
+    next.bookPath = next.bookPath.trim();
+  } else if (patch.bookPath !== undefined || next.bookPath !== undefined) {
+    next.bookPath = '';
+  }
+  if (typeof next.syzygyPath === 'string') {
+    next.syzygyPath = next.syzygyPath.trim();
+  } else {
+    next.syzygyPath = '';
+  }
+  return next;
+}
+
+/**
  * Exports a portable community Lichess bot configuration JSON string.
- * Machine-local engine bindings (`engineId`, `enginePath`, `syzygyPath`) are omitted
+ * Machine-local bindings (`engineId`, `enginePath`, `syzygyPath`, `bookPath`) are omitted
  * so local filesystem paths are never leaked when sharing configs.
  */
 export function exportLichessBotConfigJson(config: LichessBotConfig): string {
@@ -553,6 +585,7 @@ export function exportLichessBotConfigJson(config: LichessBotConfig): string {
     engineId: _omitEngineId,
     enginePath: _omitEnginePath,
     syzygyPath: _omitSyzygyPath,
+    bookPath: _omitBookPath,
     ...portableConfig
   } = config;
   return JSON.stringify(
@@ -571,7 +604,7 @@ export function exportLichessBotConfigJson(config: LichessBotConfig): string {
  * Rejects primitives, null, and JSON arrays (e.g. `[]`).
  * Explicitly allowlists, type-validates, and range-clamps portable `LichessBotConfig` fields
  * (never spreading untrusted objects or copying `__proto__`, `constructor`, `prototype`,
- * unknown keys, or machine-local `engineId`/`enginePath`/`engineName`/`syzygyPath`).
+ * unknown keys, or machine-local `engineId`/`enginePath`/`engineName`/`syzygyPath`/`bookPath`).
  */
 export function parseImportedLichessBotConfigJson(
   jsonText: string

@@ -33,7 +33,7 @@ import type {
 } from '../types/chess';
 import { MiniPreviewBoard } from './MiniPreviewBoard';
 
-interface MultiEnginePanelProps {
+export interface MultiEnginePanelProps {
   lang: LanguageId;
   fen: string;
   analysisFen: string;
@@ -233,7 +233,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
             >
               <Zap className="h-3 w-3 text-[#C99A5B]" />
               <span>{sharpness.label}</span>
-              <span className="font-mono text-[10px] opacity-75">{sharpness.score}</span>
+              <span className="font-mono text-[10px] tabular-nums opacity-75">{sharpness.score}</span>
             </div>
           )}
 
@@ -259,7 +259,10 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
       {/* Multi-Engine Disagreement Banner */}
       {!blindCalcMode && disagreement.hasDisagreement && (
-        <div className="border-b border-[#C99A5B]/30 bg-[#272119] px-3 py-2 text-[11.5px] text-[#E8C594]">
+        <div
+          data-testid="engine-disagreement-banner"
+          className="border-b border-[#C99A5B]/30 bg-[#272119] px-3 py-2 text-[11.5px] text-[#E8C594]"
+        >
           <div className="flex items-center gap-2">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
             <span className="font-medium">{t(lang, 'disagreementLabel')}</span>
@@ -282,7 +285,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 <Radar className="h-3.5 w-3.5" />
                 <span>{t(lang, 'xrayTelemetryTitle')}</span>
               </div>
-              <div className="flex items-center gap-2 font-mono text-[10.5px] text-[#B5C6CE]">
+              <div className="flex items-center gap-2 font-mono text-[10.5px] tabular-nums text-[#B5C6CE]">
                 <span>
                   {t(lang, 'centerLabel')} {telemetry.centerControl.white}:
                   {telemetry.centerControl.black}
@@ -327,7 +330,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 <div
                   key={br.candidateUci}
                   onClick={onRunHorizonExplore}
-                  className="flex cursor-pointer items-center justify-between rounded bg-[#181512] px-2 py-1 font-mono text-[11px] hover:bg-[#221D18]"
+                  className="flex cursor-pointer items-center justify-between rounded bg-[#181512] px-2 py-1 font-mono text-[11px] tabular-nums hover:bg-[#221D18]"
                 >
                   <span className="truncate pr-2 text-[#F2ECE1]">
                     <strong>{br.candidateSan}</strong>
@@ -412,7 +415,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] text-[#9A938A]">
+                  <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] tabular-nums text-[#9A938A]">
                     {config.enabled ? (
                       <>
                         <span>d{state.depth || 0}</span>
@@ -424,11 +427,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                             : formatNodesPerSec(state.nps)}
                         </span>
                       </>
-                    ) : (
-                      <span className="font-sans text-[10.5px] text-[#7E776E]">
-                        {lang === 'nl' ? 'Uit' : 'Off'}
-                      </span>
-                    )}
+                    ) : null}
 
                     <button
                       type="button"
@@ -444,17 +443,20 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                             ? `Zet ${config.name} aan`
                             : `Turn on ${config.name}`
                       }
-                      className={`relative inline-flex h-4.5 w-8 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+                      className={`inline-flex h-5 shrink-0 cursor-pointer items-center gap-1.5 rounded-[2px] border px-2 font-mono text-[10px] font-semibold tracking-wider uppercase transition ${
                         config.enabled
-                          ? 'border-[#C99A5B] bg-[#C99A5B]'
-                          : 'border-[#45403A] bg-[#2D2A26]'
+                          ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                          : 'border-[var(--sh-border-subtle)] bg-transparent text-[var(--sh-text-muted)] hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-secondary)]'
                       }`}
                     >
                       <span
-                        className={`inline-block h-3.5 w-3.5 rounded-full bg-[#161514] shadow transition-transform ${
-                          config.enabled ? 'translate-x-3.5' : 'translate-x-0.5'
+                        className={`h-1.5 w-1.5 rounded-[1px] ${
+                          config.enabled
+                            ? 'bg-[var(--sh-accent-text,#9A6C2B)]'
+                            : 'border border-current bg-transparent opacity-55'
                         }`}
                       />
+                      <span>{config.enabled ? (lang === 'nl' ? 'Aan' : 'On') : lang === 'nl' ? 'Uit' : 'Off'}</span>
                     </button>
                   </div>
                 </div>
@@ -469,7 +471,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
                 {wdl && (
                   <div className="border-b border-[#25221F] px-3 py-1.5">
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-[#9A938A]">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#9A938A]">
                       <span>
                         {t(lang, 'white')} {(wdl[0] / 10).toFixed(1)}%
                       </span>
@@ -519,7 +521,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                           className="group flex items-start gap-2 px-2.5 py-1.5 transition hover:bg-[#211F1C]"
                         >
                           <span
-                            className={`mt-0.5 inline-block w-[54px] shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold ${
+                            className={`mt-0.5 inline-block w-[54px] shrink-0 rounded px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold tabular-nums ${
                               isPositive
                                 ? 'bg-[#E5DDD0] text-[#191715]'
                                 : isNegative

@@ -53,6 +53,10 @@ import type {
   RepertoireNoveltyScanResponse,
   SavedLibraryGame,
 } from '../types/chess';
+import {
+  OpeningExplorerStrip,
+  type OpeningExplorerSourceOption,
+} from './OpeningExplorerStrip';
 
 interface PreparationPanelProps {
   lang: LanguageId;
@@ -236,7 +240,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
     return map;
   }, [repertoire, srsStore]);
 
-  const hasElectronDb = Boolean(window.shamata?.dbQueryGames);
+  const hasElectronDb = typeof window !== 'undefined' && Boolean(window.shamata?.dbQueryGames);
 
   const sourceNames = useMemo(() => {
     if (hasElectronDb && dbSources.length > 0) {
@@ -248,6 +252,30 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
     }
     return Array.from(set);
   }, [hasElectronDb, dbSources, databaseGames]);
+
+  const explorerSources = useMemo<OpeningExplorerSourceOption[]>(() => {
+    if (hasElectronDb && dbSources.length > 0) {
+      return dbSources.map((s) => ({ id: s.id, name: s.name }));
+    }
+    return sourceNames.map((name) => ({ id: name, name }));
+  }, [hasElectronDb, dbSources, sourceNames]);
+
+  const selectedExplorerSourceId = useMemo(() => {
+    if (dbSourceFilter === 'all') return 'all';
+    const matched = explorerSources.find(
+      (s) => s.id === dbSourceFilter || s.name === dbSourceFilter
+    );
+    return matched?.id ?? dbSourceFilter;
+  }, [dbSourceFilter, explorerSources]);
+
+  const handleExplorerSourceChange = (val: string) => {
+    if (!val || val === 'all') {
+      setDbSourceFilter('all');
+      return;
+    }
+    const matched = explorerSources.find((s) => s.id === val || s.name === val);
+    setDbSourceFilter(matched?.name ?? val);
+  };
 
   // Reset source filter if selected source was removed
   useEffect(() => {
@@ -333,20 +361,45 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
   }, [searchMode, fen, polyglotBooks.length]);
 
   useEffect(() => {
+    if (!hasElectronDb || !window.shamata?.dbQueryPosition) return;
+    let cancelled = false;
+
+    const timer = setTimeout(() => {
+      const options =
+        dbMinElo > 0 || dbSourceFilter !== 'all'
+          ? {
+              ...(dbMinElo > 0 ? { minElo: dbMinElo } : {}),
+              ...(dbSourceFilter !== 'all' ? { sourceId: selectedExplorerSourceId } : {}),
+            }
+          : undefined;
+      window.shamata
+        ?.dbQueryPosition(fen, options)
+        .then((res) => {
+          if (!cancelled && res) setBackendMoveStats(res.moveStats);
+        })
+        .catch(() => {});
+    }, 35);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    hasElectronDb,
+    fen,
+    dbMinElo,
+    dbSourceFilter,
+    selectedExplorerSourceId,
+    dbTotalGames,
+    dbSources.length,
+  ]);
+
+  useEffect(() => {
     if (!hasElectronDb || activeTab !== 'database' || searchMode === 'masters' || searchMode === 'book') return;
     let cancelled = false;
     const scope = searchMode === 'all' ? 'all' : searchMode === 'pawns' ? 'pawns' : 'position';
 
     const timer = setTimeout(() => {
-      if (searchMode === 'position') {
-        window.shamata
-          ?.dbQueryPosition(fen)
-          .then((res) => {
-            if (!cancelled && res) setBackendMoveStats(res.moveStats);
-          })
-          .catch(() => {});
-      }
-
       window.shamata
         ?.dbQueryGames({
           scope,
@@ -388,8 +441,14 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
   ]);
 
   const fallbackPosQuery = useMemo(
-    () => (hasElectronDb ? { moveStats: [] } : queryDatabaseByPosition(databaseGames, fen)),
-    [hasElectronDb, databaseGames, fen]
+    () =>
+      hasElectronDb
+        ? { moveStats: [] }
+        : queryDatabaseByPosition(databaseGames, fen, {
+            minElo: dbMinElo > 0 ? dbMinElo : undefined,
+            sourceName: dbSourceFilter !== 'all' ? dbSourceFilter : undefined,
+          }),
+    [hasElectronDb, databaseGames, fen, dbMinElo, dbSourceFilter]
   );
 
   const fallbackDisplayedGames = useMemo(() => {
@@ -628,6 +687,19 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
         )}
       </div>
 
+      {/* Compact Opening Explorer Strip (Always accessible inside Prep) */}
+      <OpeningExplorerStrip
+        lang={lang}
+        fen={fen}
+        moveStats={moveStats}
+        sources={explorerSources}
+        selectedSource={selectedExplorerSourceId}
+        minElo={dbMinElo}
+        onChangeSource={handleExplorerSourceChange}
+        onChangeMinElo={setDbMinElo}
+        onPlayMoveSan={onPlaySanMoveFromBook}
+      />
+
       {activeTab === 'database' && (
         <div className="flex flex-1 flex-col overflow-hidden">
           <div className="flex flex-col gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2 text-[11px]">
@@ -734,6 +806,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                 >
                   <option value={0}>Elo: All</option>
+                  <option value={2000}>2000+</option>
                   <option value={2200}>2200+</option>
                   <option value={2400}>2400+</option>
                   <option value={2600}>2600+</option>
@@ -1058,15 +1131,6 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               </>
             ) : (
               <>
-                {searchMode === 'position' && (
-                  <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
-                      {t(lang, 'moveStatsLocal')}
-                    </div>
-                    {renderMoveStatsTable(moveStats, t(lang, 'noMovesLocal'))}
-                  </div>
-                )}
-
                 <div>
                   <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                     <span>
@@ -1417,7 +1481,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         </span>
                       )}
                       {srsInfo && srsInfo.totalCards > 0 && (
-                        <span className="rounded bg-[#1F2520] px-1.5 py-0.5 font-mono text-[9.5px] text-[#9AD0A7]">
+                        <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--sh-text-secondary)]">
                           {srsInfo.dueCount > 0
                             ? `${srsInfo.dueCount} ${lang === 'nl' ? 'te oefenen' : 'due'}`
                             : lang === 'nl'
@@ -1431,9 +1495,9 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       <p className="mt-1 text-[11.5px] text-[var(--sh-text-muted)]">{chap.notes}</p>
                     )}
                     {srsInfo && srsInfo.totalCards > 0 && (
-                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
+                      <div className="mt-2 h-1 w-full overflow-hidden rounded-[1px] bg-[var(--sh-bg-elevated)]">
                         <div
-                          className="h-full bg-[#6FA87C] transition-all"
+                          className="h-full bg-[var(--sh-accent-text,#9A6C2B)] transition-all"
                           style={{
                             width: `${Math.round((srsInfo.masteredCount / srsInfo.totalCards) * 100)}%`,
                           }}

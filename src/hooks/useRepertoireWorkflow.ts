@@ -12,6 +12,7 @@ import {
   setNodeComment,
 } from '../core/gameTree';
 import { buildRepertoirePdfHtml } from '../core/pdfExport';
+import { t } from '../core/i18n';
 import {
   buildLineDrillQueue,
   buildPrefixTreeToNode,
@@ -79,6 +80,7 @@ export interface UseRepertoireWorkflowResult {
   activeDrill: ActiveDrillState | null;
   setActiveDrill: React.Dispatch<React.SetStateAction<ActiveDrillState | null>>;
   handleSaveCurrentTreeToRepertoire: (title: string, side: PieceColor, notes: string) => void;
+  handleQuickAddCurrentLineToRepertoire: () => string | null;
   handleSavePgnToRepertoire: (title: string, side: PieceColor, pgn: string, notes?: string) => void;
   handleExportRepertoireChapterPgn: (chapter: RepertoireChapter) => Promise<void>;
   handleExportRepertoireChapterPdf: (chapter: RepertoireChapter) => Promise<void>;
@@ -224,6 +226,76 @@ export function useRepertoireWorkflow(
     },
     [tree, opening, lang, showToast]
   );
+
+  const handleQuickAddCurrentLineToRepertoire = useCallback((): string | null => {
+    const pgn = exportTreeToPgn(tree);
+    const curNode = tree.nodes[tree.currentNodeId];
+    const side: PieceColor =
+      curNode?.turnBefore ??
+      getTurnFromFen(curNode?.fen ?? tree.nodes[tree.rootId]?.fen ?? '');
+    const defaultTitle = opening
+      ? `${opening.eco} ${opening.name}`
+      : tree.headers.White &&
+          tree.headers.Black &&
+          tree.headers.White !== 'White' &&
+          tree.headers.Black !== 'Black'
+        ? `${tree.headers.White} – ${tree.headers.Black}`
+        : lang === 'nl'
+          ? 'Studio Analyse Lijn'
+          : 'Studio Analysis Line';
+
+    const existing =
+      (opening?.eco
+        ? repertoire.find((c) => c.eco === opening.eco && c.side === side)
+        : undefined) ?? repertoire.find((c) => c.title === defaultTitle && c.side === side);
+
+    if (existing) {
+      const baseTree = importPgnToTree(existing.pgn) ?? createEmptyGameTree();
+      const merged = mergePgnIntoTree(baseTree, pgn);
+      const nextPgn = merged.ok ? exportTreeToPgn(merged.tree) : pgn;
+      setRepertoire((prev) => {
+        const updated = prev.map((c) =>
+          c.id === existing.id
+            ? { ...c, pgn: nextPgn, eco: existing.eco ?? opening?.eco, updatedAt: Date.now() }
+            : c
+        );
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+        } catch {
+          // persisted in userData via IPC
+        }
+        return updated;
+      });
+      showToast(t(lang, 'nextStepAddedToRepertoireToast'), 'success');
+      return existing.id;
+    }
+
+    const newId = `rep_${Date.now().toString(36)}`;
+    const notesParts = [
+      opening ? `${opening.eco} · ${opening.name}` : '',
+      tree.headers.TimeControl ? `TimeControl: ${tree.headers.TimeControl}` : '',
+    ].filter(Boolean);
+    const nextChapter: RepertoireChapter = {
+      id: newId,
+      title: defaultTitle,
+      side,
+      eco: opening?.eco ?? tree.headers.ECO,
+      pgn,
+      notes: notesParts.join(' · '),
+      updatedAt: Date.now(),
+    };
+    setRepertoire((prev) => {
+      const updated = [nextChapter, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
+      } catch {
+        // persisted in userData via IPC
+      }
+      return updated;
+    });
+    showToast(t(lang, 'nextStepAddedToRepertoireToast'), 'success');
+    return newId;
+  }, [tree, opening, lang, repertoire, showToast]);
 
   const handleSavePgnToRepertoire = useCallback(
     (title: string, side: PieceColor, pgn: string, notes = '') => {
@@ -927,6 +999,7 @@ export function useRepertoireWorkflow(
     activeDrill,
     setActiveDrill,
     handleSaveCurrentTreeToRepertoire,
+    handleQuickAddCurrentLineToRepertoire,
     handleSavePgnToRepertoire,
     handleExportRepertoireChapterPgn,
     handleExportRepertoireChapterPdf,

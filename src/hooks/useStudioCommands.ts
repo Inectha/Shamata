@@ -1,7 +1,9 @@
 import type React from 'react';
 import { useMemo } from 'react';
 import type { StudioCommand } from '../components/CommandPaletteModal';
+import type { PanelId } from '../components/StudioTopBar';
 import { t } from '../core/i18n';
+import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
 import type {
   BoardThemeId,
@@ -18,6 +20,12 @@ export interface UseStudioCommandsDeps {
   soundEnabled: boolean;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
   applyWorkspacePreset: (preset: WorkspacePresetId) => void;
+  handleOpenPanel: (panelId: PanelId) => void;
+  onToggleFocus?: () => void;
+  onToggleBroadcastPresentation?: () => void;
+  onTriggerSaveNamedPreset?: () => void;
+  customPresets?: NamedCustomPresetV4[];
+  onApplyNamedPreset?: (id: string) => void;
   handleChangeLanguage: (nextLang: LanguageId) => void;
   handleRunHorizonExplore: () => void;
   handleRunBatchReview: (movetimeMs: number) => void;
@@ -30,9 +38,7 @@ export interface UseStudioCommandsDeps {
   handleChangeBoardTheme: (theme: BoardThemeId) => void;
   handleChangePieceSet: (set: PieceSetId) => void;
   handleExportGamePdf: () => void | Promise<void>;
-  setShowOpponentPrepModal: React.Dispatch<React.SetStateAction<boolean>>;
   setDbBrowserScope: React.Dispatch<React.SetStateAction<'all' | 'position' | 'pawns'>>;
-  setShowDatabaseBrowser: React.Dispatch<React.SetStateAction<boolean>>;
   setShowEngineManagerModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowHelpManualModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowPlayerRatingModal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -42,10 +48,8 @@ export interface UseStudioCommandsDeps {
   setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
   setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
   setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
-  setShowRepertoireStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
-  setShowHorizonModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowThemeStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -58,6 +62,12 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     soundEnabled,
     transitionStudioModeRef,
     applyWorkspacePreset,
+    handleOpenPanel,
+    onToggleFocus,
+    onToggleBroadcastPresentation,
+    onTriggerSaveNamedPreset,
+    customPresets,
+    onApplyNamedPreset,
     handleChangeLanguage,
     handleRunHorizonExplore,
     handleRunBatchReview,
@@ -70,9 +80,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     handleChangeBoardTheme,
     handleChangePieceSet,
     handleExportGamePdf,
-    setShowOpponentPrepModal,
     setDbBrowserScope,
-    setShowDatabaseBrowser,
     setShowEngineManagerModal,
     setShowHelpManualModal,
     setShowPlayerRatingModal,
@@ -82,10 +90,8 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setIsAnalyzing,
     setShowBoardSetupModal,
     setFlipped,
-    setShowRepertoireStudioModal,
     setShowDownloadHubModal,
     setShowLiveBroadcastsModal,
-    setShowHorizonModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
   } = deps;
@@ -99,6 +105,14 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     const catStyle = isNl ? 'Stijl' : 'Appearance';
     const catHelp = isNl ? 'Help & Taal' : 'Help & Language';
 
+    const namedPresetCommands: StudioCommand[] = (customPresets ?? []).map((preset) => ({
+      id: `named_preset_${preset.id}`,
+      label: `${isNl ? 'Eigen Preset' : 'Custom Preset'}: ${preset.name}`,
+      category: catWorkspace,
+      keywords: `custom preset layout workspace ${preset.name} ${preset.basePillar}`,
+      action: () => onApplyNamedPreset?.(preset.id),
+    }));
+
     return [
       {
         id: 'opponent_prep',
@@ -107,7 +121,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
           : 'Open Opponent Scouting Dossier...',
         category: catAnalysis,
         keywords: 'opponent scouting prep profile tegenstander toernooi',
-        action: () => setShowOpponentPrepModal(true),
+        action: () => handleOpenPanel('opponentPrep'),
       },
       {
         id: 'open_db_browser',
@@ -119,7 +133,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         keywords: 'database db browser search filter games pgn',
         action: () => {
           setDbBrowserScope('all');
-          setShowDatabaseBrowser(true);
+          handleOpenPanel('database');
         },
       },
       {
@@ -153,62 +167,75 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
       },
       {
         id: 'preset_analysis',
-        label: isNl ? 'Werkbank: Diepe Analyse' : 'Workspace: Deep Analysis',
+        label: isNl
+          ? 'Werkbank: Analyse (Studio, Multi-Engine & Verhaal)'
+          : 'Workspace: Analysis (Studio, Multi-Engine & Story)',
         category: catWorkspace,
-        keywords: 'analyse analysis multi engine stockfish leela',
+        shortcut: 'Alt+1',
+        keywords: 'analyse analysis studio broadcast story multi engine stockfish leela',
         action: () =>
           transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('analysis')),
       },
       {
-        id: 'preset_studio',
-        label: t(lang, 'presetStudio'),
-        category: catWorkspace,
-        keywords: 'shamata studio broadcast commentaar story sharpness',
-        action: () =>
-          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('studio')),
-      },
-      {
-        id: 'preset_focus',
-        label: isNl
-          ? 'Werkbank: Focus Studio (Groot Bord)'
-          : 'Workspace: Focus Studio (Large Board)',
-        category: catWorkspace,
-        keywords: 'focus minimal board bord',
-        action: () =>
-          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('focus')),
-      },
-      {
         id: 'preset_prep',
         label: isNl
-          ? 'Werkbank: Openingen, Database & Repertoire'
-          : 'Workspace: Openings, Database & Repertoire',
+          ? 'Werkbank: Prep (Openingen, Database & Repertoire)'
+          : 'Workspace: Prep (Openings, Database & Repertoire)',
         category: catWorkspace,
-        keywords: 'openingen openings db masters repertoire',
+        shortcut: 'Alt+2',
+        keywords: 'prep preparation openingen openings db masters repertoire scout',
         action: () =>
-          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('preparation')),
+          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('prep')),
       },
       {
-        id: 'preset_play',
+        id: 'preset_arena',
         label: isNl
-          ? 'Werkbank: Spelen, Adaptief Sparren & Engine Match'
-          : 'Workspace: Play, Adaptive Sparring & Engine Match',
+          ? 'Werkbank: Arena (Sparren & Engine Match)'
+          : 'Workspace: Arena (Sparring & Engine Match)',
         category: catWorkspace,
-        keywords: 'spelen sparren play spar clock klok game engine match',
+        shortcut: 'Alt+3',
+        keywords: 'arena spelen sparren play spar clock klok game engine match',
         action: () =>
-          transitionStudioModeRef.current('sparring', () => applyWorkspacePreset('play')),
+          transitionStudioModeRef.current('sparring', () => applyWorkspacePreset('arena')),
       },
       {
-        id: 'preset_lichess_bot',
+        id: 'preset_live',
         label: isNl
-          ? 'Werkbank: Lichess Bot Studio (Online Bot Cockpit)'
-          : 'Workspace: Lichess Bot Studio (Online Bot Cockpit)',
+          ? 'Werkbank: Live & Bot (Lichess Bot & Broadcasts)'
+          : 'Workspace: Live & Bot (Lichess Bot & Broadcasts)',
         category: catWorkspace,
-        keywords: 'lichess bot online challenge stream api cockpit',
+        shortcut: 'Alt+4',
+        keywords: 'live lichess bot online challenge stream api cockpit broadcast',
         action: () =>
-          transitionStudioModeRef.current('lichess_bot', () =>
-            applyWorkspacePreset('lichess-bot')
-          ),
+          transitionStudioModeRef.current('lichess_bot', () => applyWorkspacePreset('live')),
       },
+      {
+        id: 'toggle_focus',
+        label: isNl
+          ? 'Focusmodus wisselen (Groot Bord)'
+          : 'Toggle Focus Mode (Large Board)',
+        category: catWorkspace,
+        shortcut: 'F11',
+        keywords: 'focus zen minimal board bord fullscreen',
+        action: () => onToggleFocus?.(),
+      },
+      {
+        id: 'toggle_broadcast_presentation',
+        label: isNl
+          ? 'Uitzendmodus wisselen (Klokken & Elo)'
+          : 'Toggle Broadcast Presentation Mode (Clocks & Elos)',
+        category: catWorkspace,
+        keywords: 'broadcast presentation mode clocks elo commentary',
+        action: () => onToggleBroadcastPresentation?.(),
+      },
+      {
+        id: 'save_named_preset',
+        label: t(lang, 'saveNamedPresetCommand'),
+        category: catWorkspace,
+        keywords: 'save named custom preset layout workspace',
+        action: () => onTriggerSaveNamedPreset?.(),
+      },
+      ...namedPresetCommands,
       {
         id: 'player_rating_dossier',
         label: isNl
@@ -398,7 +425,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         label: isNl ? 'Open Openingsrepertoire Studio' : 'Open Repertoire Studio',
         category: catAnalysis,
         keywords: 'repertoire opening srs drill',
-        action: () => setShowRepertoireStudioModal(true),
+        action: () => handleOpenPanel('repertoire'),
       },
       {
         id: 'open_database_browser',
@@ -406,7 +433,10 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         category: catAnalysis,
         shortcut: 'Ctrl+D',
         keywords: 'database pgn games search',
-        action: () => setShowDatabaseBrowser(true),
+        action: () => {
+          setDbBrowserScope('all');
+          handleOpenPanel('database');
+        },
       },
       {
         id: 'open_download_hub',
@@ -429,14 +459,14 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         label: isNl ? 'Open Tegenstander-voorbereiding' : 'Open Opponent Prep',
         category: catAnalysis,
         keywords: 'opponent prep tegenstander',
-        action: () => setShowOpponentPrepModal(true),
+        action: () => handleOpenPanel('opponentPrep'),
       },
       {
         id: 'open_horizon_modal',
         label: isNl ? 'Open Horizon Minimax Verkenner' : 'Open Horizon Minimax Explorer',
         category: catAnalysis,
         keywords: 'horizon minimax tree search',
-        action: () => setShowHorizonModal(true),
+        action: () => handleOpenPanel('horizon'),
       },
       {
         id: 'open_broadcast_analysis',
@@ -524,6 +554,12 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     transitionStudioModeRef,
     handleChangeLanguage,
     applyWorkspacePreset,
+    handleOpenPanel,
+    onToggleFocus,
+    onToggleBroadcastPresentation,
+    onTriggerSaveNamedPreset,
+    customPresets,
+    onApplyNamedPreset,
     handleRunHorizonExplore,
     showXRay,
     blindCalcMode,
@@ -538,9 +574,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     handleChangeUiTheme,
     handleChangePieceSet,
     handleExportGamePdf,
-    setShowOpponentPrepModal,
     setDbBrowserScope,
-    setShowDatabaseBrowser,
     setShowEngineManagerModal,
     setShowHelpManualModal,
     setShowPlayerRatingModal,
@@ -550,10 +584,8 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setIsAnalyzing,
     setShowBoardSetupModal,
     setFlipped,
-    setShowRepertoireStudioModal,
     setShowDownloadHubModal,
     setShowLiveBroadcastsModal,
-    setShowHorizonModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
   ]);

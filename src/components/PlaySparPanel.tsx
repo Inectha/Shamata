@@ -78,6 +78,7 @@ interface PlaySparPanelProps {
   onSaveGamePgn: () => void;
   onSaveGameToLibrary: () => void;
   onSwitchToPostMortem: () => void;
+  onAnalyzeInStudio?: () => void;
   onStartEngineMatch: (config: EngineMatchConfig) => void;
   onTogglePauseMatchAfterGame: () => void;
   onStopEngineMatch: () => void;
@@ -119,6 +120,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   onSaveGamePgn,
   onSaveGameToLibrary,
   onSwitchToPostMortem,
+  onAnalyzeInStudio,
   onStartEngineMatch,
   onTogglePauseMatchAfterGame,
   onStopEngineMatch,
@@ -598,8 +600,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <span
                         className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[11px] font-medium ${
                           playSession.engineThinking
-                            ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#E7BE84]'
-                            : 'border-[#3A5A42] bg-[#263228] text-[#9AD0A7]'
+                            ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
+                            : 'border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_45%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_14%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
                         }`}
                       >
                         {playSession.engineThinking && (
@@ -716,7 +718,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                                 : 'Note: Requesting a Hint converts game to Unrated'
                               : undefined
                           }
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[#E7BE84] transition hover:border-[#C99A5B] disabled:opacity-40"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] transition hover:border-[var(--shamata-accent,#C99A5B)] hover:text-[var(--shamata-accent,#C99A5B)] disabled:opacity-40"
                         >
                           {hintLoading ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -754,7 +756,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                         <button
                           onClick={onResignPlaySession}
-                          className="flex items-center gap-1.5 rounded border border-[#5A302D] bg-[#2B1B1A] px-2.5 py-1.5 text-xs text-[#F09A94] transition hover:bg-[#3A2220]"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
                         >
                           <Flag className="h-3.5 w-3.5" />
                           <span>{t(lang, 'resignBtn')}</span>
@@ -770,11 +772,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                           <span>{t(lang, 'saveAsPgnBtn')}</span>
                         </button>
                         <button
-                          onClick={onSwitchToPostMortem}
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                          type="button"
+                          data-testid="spar-next-step-analyze"
+                          onClick={onAnalyzeInStudio ?? onSwitchToPostMortem}
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
                         >
                           <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
-                          <span>{t(lang, 'analyzePositionBtn')}</span>
+                          <span>{t(lang, 'nextStepAnalyzeInStudio')}</span>
                         </button>
                       </div>
                     </div>
@@ -815,11 +819,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       </div>
 
                       <button
-                        onClick={onSwitchToPostMortem}
-                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2 text-xs font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] hover:bg-[var(--sh-bg-elevated)]"
+                        type="button"
+                        data-testid="spar-next-step-analyze"
+                        onClick={onAnalyzeInStudio ?? onSwitchToPostMortem}
+                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/60 bg-[var(--sh-bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] hover:bg-[var(--sh-bg-elevated)]"
                       >
                         <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
-                        <span>{t(lang, 'openPostMortemBtn')}</span>
+                        <span>{t(lang, 'nextStepAnalyzeInStudio')}</span>
                       </button>
 
                       <button
@@ -1010,7 +1016,10 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
-                        {isNl ? '🎓 Training + Coach' : '🎓 Training + Coach'}
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                          <span>{isNl ? 'Training + Coach' : 'Training + Coach'}</span>
+                        </span>
                       </button>
                       <button
                         type="button"
@@ -1022,7 +1031,10 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
-                        {isNl ? '🏆 Rated Elo-partij' : '🏆 Rated Elo Game'}
+                        <span className="inline-flex items-center justify-center gap-1.5">
+                          <Award className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                          <span>{isNl ? 'Rated Elo-partij' : 'Rated Elo Game'}</span>
+                        </span>
                       </button>
                     </div>
                     <div className="text-[10px] text-[var(--sh-text-muted)]">

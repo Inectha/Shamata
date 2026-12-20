@@ -111,11 +111,40 @@ export interface DatabaseQueryResult {
   matchingGames: DatabaseGameRecord[];
 }
 
+export interface DatabasePositionQueryOptions {
+  minElo?: number;
+  sourceName?: string;
+}
+
+function extractYearFromDate(dateStr?: string): number | undefined {
+  if (!dateStr) return undefined;
+  const match = /^(\d{4})/.exec(dateStr.trim());
+  if (!match) return undefined;
+  const yr = parseInt(match[1], 10);
+  return Number.isFinite(yr) && yr >= 1000 && yr <= 2999 ? yr : undefined;
+}
+
+function getGameAvgElo(g: DatabaseGameRecord): number {
+  const w = Number(g.whiteElo);
+  const b = Number(g.blackElo);
+  const hasW = Number.isFinite(w) && w > 0;
+  const hasB = Number.isFinite(b) && b > 0;
+  if (hasW && hasB) return (w + b) / 2;
+  if (hasW) return w;
+  if (hasB) return b;
+  return 0;
+}
+
 export function queryDatabaseByPosition(
   games: DatabaseGameRecord[],
-  fen: string
+  fen: string,
+  options?: DatabasePositionQueryOptions
 ): DatabaseQueryResult {
   const targetEpd = normalizeEpd(fen);
+  const minElo = typeof options?.minElo === 'number' && options.minElo > 0 ? options.minElo : 0;
+  const sourceName = options?.sourceName?.trim();
+  const hasSourceFilter = Boolean(sourceName && sourceName !== 'all');
+
   const matchingGames: DatabaseGameRecord[] = [];
   const statMap = new Map<
     string,
@@ -128,10 +157,15 @@ export function queryDatabaseByPosition(
       blackWins: number;
       eloSum: number;
       eloCount: number;
+      lastYear?: number;
     }
   >();
 
   for (const game of games) {
+    if (hasSourceFilter && game.sourceName !== sourceName) continue;
+    const avgElo = getGameAvgElo(game);
+    if (minElo > 0 && avgElo < minElo) continue;
+
     const hit = game.positions[targetEpd];
     if (!hit) continue;
     matchingGames.push(game);
@@ -157,11 +191,14 @@ export function queryDatabaseByPosition(
     else if (game.result === '0-1') entry.blackWins += 1;
     else if (game.result === '1/2-1/2') entry.draws += 1;
 
-    const wElo = Number(game.whiteElo);
-    const bElo = Number(game.blackElo);
-    if (Number.isFinite(wElo) && wElo > 1000 && Number.isFinite(bElo) && bElo > 1000) {
-      entry.eloSum += (wElo + bElo) / 2;
+    if (avgElo > 1000) {
+      entry.eloSum += avgElo;
       entry.eloCount += 1;
+    }
+
+    const yr = extractYearFromDate(game.date);
+    if (yr !== undefined && (entry.lastYear === undefined || yr > entry.lastYear)) {
+      entry.lastYear = yr;
     }
   }
 
@@ -175,6 +212,7 @@ export function queryDatabaseByPosition(
       draws: e.draws,
       blackWins: e.blackWins,
       avgElo: e.eloCount > 0 ? Math.round(e.eloSum / e.eloCount) : undefined,
+      lastYear: e.lastYear,
     }));
 
   return { moveStats, matchingGames };
@@ -211,17 +249,6 @@ export interface DatabaseFilterOptions {
   sourceName: string; // 'all' or specific source
   sortBy: DatabaseSortColumn;
   sortDir: 'asc' | 'desc';
-}
-
-function getGameAvgElo(g: DatabaseGameRecord): number {
-  const w = Number(g.whiteElo);
-  const b = Number(g.blackElo);
-  const hasW = Number.isFinite(w) && w > 0;
-  const hasB = Number.isFinite(b) && b > 0;
-  if (hasW && hasB) return (w + b) / 2;
-  if (hasW) return w;
-  if (hasB) return b;
-  return 0;
 }
 
 export function filterAndSortDatabaseGames(

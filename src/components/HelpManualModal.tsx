@@ -75,24 +75,26 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
 
           <div className="flex items-center gap-2">
             {/* Inline Language Switcher */}
-            <div className="flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5 text-[11px]">
-              <Globe className="ml-1.5 h-3.5 w-3.5 text-[#C99A5B]" />
+            <div className="flex items-center gap-0.5 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-0.5 text-[11px]">
+              <Globe className="ml-1.5 mr-0.5 h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
               <button
+                type="button"
                 onClick={() => onChangeLanguage('en')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'en'
-                    ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-sm'
+                    : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 English
               </button>
               <button
+                type="button"
                 onClick={() => onChangeLanguage('nl')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
+                className={`rounded-[2px] border px-2 py-0.5 font-medium transition ${
                   lang === 'nl'
-                    ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-sm'
+                    : 'border-transparent text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 Nederlands

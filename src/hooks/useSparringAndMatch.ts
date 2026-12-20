@@ -70,6 +70,14 @@ import type {
 } from '../types/chess';
 import type { ActiveDrillState } from './useRepertoireWorkflow';
 
+function formatPgnClockTag(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `[%clk ${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}]`;
+}
+
 function computeEngineMovetimeMs(
   pace: EnginePaceId,
   engineRemainingMs: number | null
@@ -317,6 +325,16 @@ export function useSparringAndMatch(
   const applySparringPlayerMoveIncrement = useCallback(() => {
     if (playSession?.active && playSession.status === 'playing' && playSession.timeControl) {
       const incMs = playSession.timeControl.incrementSec * 1000;
+      const nextPlayerMs =
+        (playSession.playerColor === 'w' ? playSession.whiteTimeMs : playSession.blackTimeMs) +
+        incMs;
+      const clkTag = formatPgnClockTag(nextPlayerMs);
+      setTree((prevTree) => {
+        const cur = prevTree.nodes[prevTree.currentNodeId];
+        if (!cur || cur.id === prevTree.rootId || cur.comment?.includes('[%clk')) return prevTree;
+        const nextComment = cur.comment?.trim() ? `${cur.comment.trim()} ${clkTag}` : clkTag;
+        return setNodeComment(prevTree, cur.id, nextComment);
+      });
       setPlaySession((prev) => {
         if (!prev) return null;
         return prev.playerColor === 'w'
@@ -324,7 +342,15 @@ export function useSparringAndMatch(
           : { ...prev, blackTimeMs: prev.blackTimeMs + incMs };
       });
     }
-  }, [playSession?.active, playSession?.status, playSession?.timeControl]);
+  }, [
+    playSession?.active,
+    playSession?.status,
+    playSession?.timeControl,
+    playSession?.playerColor,
+    playSession?.whiteTimeMs,
+    playSession?.blackTimeMs,
+    setTree,
+  ]);
 
   // Reset hintArrow when FEN changes
   useEffect(() => {
@@ -593,6 +619,11 @@ export function useSparringAndMatch(
 
       playChessSound(getSoundKindForSan(played.san), soundEnabled);
 
+      const engineNextClkMs = playSession.timeControl
+        ? (turn === 'w' ? playSession.whiteTimeMs : playSession.blackTimeMs) + incMs
+        : null;
+      const engineClkTag = engineNextClkMs !== null ? formatPgnClockTag(engineNextClkMs) : null;
+
       setTree((prevTree) => {
         const updated = addMoveAtNode(
           prevTree,
@@ -601,7 +632,14 @@ export function useSparringAndMatch(
           played.to,
           promoRole
         );
-        return updated ?? prevTree;
+        if (!updated) return prevTree;
+        if (!engineClkTag) return updated;
+        const moved = updated.nodes[updated.currentNodeId];
+        if (!moved || moved.comment?.includes('[%clk')) return updated;
+        const nextComment = moved.comment?.trim()
+          ? `${moved.comment.trim()} ${engineClkTag}`
+          : engineClkTag;
+        return setNodeComment(updated, moved.id, nextComment);
       });
 
       inFlightPlayKeyRef.current = null;
@@ -936,6 +974,9 @@ export function useSparringAndMatch(
               : undefined,
         ...(cfg.playerColor === 'w' && playerTitle ? { WhiteTitle: playerTitle } : {}),
         ...(cfg.playerColor === 'b' && playerTitle ? { BlackTitle: playerTitle } : {}),
+        ...(cfg.timeControl
+          ? { TimeControl: `${cfg.timeControl.initialSec}+${cfg.timeControl.incrementSec}` }
+          : {}),
       });
 
       const initTimeMs = cfg.timeControl ? cfg.timeControl.initialSec * 1000 : 0;
@@ -1210,7 +1251,7 @@ export function useSparringAndMatch(
   const handleSparFromCurrentPosition = useCallback(() => {
     transitionStudioModeRef.current('sparring', () => {
       setIsAnalyzing(false);
-      applyWorkspacePreset('play');
+      applyWorkspacePreset('arena');
       showToast(
         lang === 'nl'
           ? 'Huidige stelling klaargezet in Play & Spar — kies kleur/engine en start direct.'
@@ -1224,7 +1265,7 @@ export function useSparringAndMatch(
     (nodeId: string) => {
       transitionStudioModeRef.current('sparring', () => {
         setTree((t) => navigateToNode(t, nodeId));
-        applyWorkspacePreset('play');
+        applyWorkspacePreset('arena');
         showToast(
           lang === 'nl'
             ? 'Stelling geladen in Play & Spar — start direct vanaf deze zet.'
@@ -1311,6 +1352,9 @@ export function useSparringAndMatch(
   ]);
 
   const handleSwitchToPostMortem = useCallback(() => {
+    const tc = playSession?.timeControl;
+    const whiteMs = playSession?.whiteTimeMs ?? 0;
+    const blackMs = playSession?.blackTimeMs ?? 0;
     cancelAllPlayRequests();
     activePlaySessionIdRef.current = null;
     setHintArrow(null);
@@ -1318,9 +1362,35 @@ export function useSparringAndMatch(
     if (engineMatchRef.current?.status === 'running') {
       stopActiveEngineMatchNow();
     }
+    if (tc) {
+      setTree((prev) => {
+        let next = prev.headers.TimeControl
+          ? prev
+          : updateGameHeaders(prev, {
+              TimeControl: `${tc.initialSec}+${tc.incrementSec}`,
+            });
+        const cur = next.nodes[next.currentNodeId];
+        if (cur && cur.id !== next.rootId && !cur.comment?.includes('[%clk')) {
+          const ms = cur.turnBefore === 'b' ? blackMs : whiteMs;
+          const clkTag = formatPgnClockTag(ms);
+          const nextComment = cur.comment?.trim() ? `${cur.comment.trim()} ${clkTag}` : clkTag;
+          next = setNodeComment(next, cur.id, nextComment);
+        }
+        return next;
+      });
+    }
     setIsAnalyzing(true);
-    applyWorkspacePreset('studio');
-  }, [applyWorkspacePreset, cancelAllPlayRequests, stopActiveEngineMatchNow, setIsAnalyzing]);
+    applyWorkspacePreset('analysis');
+  }, [
+    playSession?.timeControl,
+    playSession?.whiteTimeMs,
+    playSession?.blackTimeMs,
+    applyWorkspacePreset,
+    cancelAllPlayRequests,
+    stopActiveEngineMatchNow,
+    setIsAnalyzing,
+    setTree,
+  ]);
 
   /* Player Rating Modal Handlers */
   const handleCalibrateStartingElo = useCallback(

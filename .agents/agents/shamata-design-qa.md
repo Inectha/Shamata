@@ -52,7 +52,7 @@ Een **Design QA PASS** vereist 100% groen op:
    - Alle PNG-screenshots in `dark` + `light` (en doel-tones) visueel goedgekeurd via `read_file` zonder `Design-P0` of `Design-P1` defecten.
 
 ## 1 Gezamenlijk Shamata Team — Cross-Specialist Handoff Protocol
-Als finale visuele poortwachter van alle 13 `shamata-*` specialisten:
+Als finale visuele poortwachter van alle 15 `shamata-*` specialisten:
 - **Naar `shamata-design-lead`:** Lever de objectieve PASS/FAIL matrix (`1280×720`, `1400×900`, Dark/Light/Custom Accent, `tsc`/`build`/`test`, PNG-paden) voor het officiële **Design Go/No-Go**.
 - **Naar `shamata-visual-designer` & `shamata-design-systems`:** Geef bij een FAIL exacte screenshot-paden, falende selectors en ongemapte `lightTheme.css` / `index.css` klassen terug.
 - **Naar `shamata-data-viz`, `shamata-chess-domain-expert` & `shamata-accessibility`:** Meld clipping/contrast-defecten in grafieken, MoveTree-notatie of focus/contrast-checks direct terug aan de domeineigenaar.

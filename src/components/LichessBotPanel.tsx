@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Award,
+  BookOpen,
   Bot,
   Check,
   Cpu,
@@ -8,6 +9,7 @@ import {
   Eye,
   EyeOff,
   Filter,
+  FolderOpen,
   Gauge,
   KeyRound,
   Loader2,
@@ -30,7 +32,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { computeEngineAutotune, fetchHardwareProfile } from '../core/engineAutotune';
 import { t } from '../core/i18n';
 import {
@@ -173,9 +175,13 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
   const [blacklistText, setBlacklistText] = useState(
     Array.isArray(snapshot.config.blacklist) ? snapshot.config.blacklist.join(', ') : ''
   );
+  const [syzygyDraft, setSyzygyDraft] = useState(snapshot.config.syzygyPath || '');
   const configFileInputRef = useRef<HTMLInputElement>(null);
 
   const cfg = snapshot.config;
+  useEffect(() => {
+    setSyzygyDraft(cfg.syzygyPath || '');
+  }, [cfg.syzygyPath]);
   const isOnline =
     snapshot.connectionStatus === 'online' ||
     snapshot.connectionStatus === 'connecting' ||
@@ -308,6 +314,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
         enginePath: _omitEnginePath,
         engineName: _omitEngineName,
         syzygyPath: _omitSyzygyPath,
+        bookPath: _omitBookPath,
         ...portablePatch
       } = imported;
       await onUpdateConfig(portablePatch);
@@ -480,10 +487,10 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
         {(snapshot.lastError || localBanner) && (
           <div
             data-testid="lichess-bot-banner"
-            className={`flex items-start justify-between gap-2 rounded border px-3 py-2 text-[11px] ${
+            className={`flex items-start justify-between gap-2 rounded-[2px] border px-3 py-2 text-[11px] ${
               localBanner?.kind === 'ok' && !snapshot.lastError
-                ? 'border-[#336040] bg-[#182B1E] text-[#9AD0A7]'
-                : 'border-[#7A3530] bg-[#2D1917] text-[#F4A6A1]'
+                ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                : 'border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
             }`}
           >
             <span>{snapshot.lastError || localBanner?.text}</span>
@@ -645,7 +652,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                           engineId: chosen.id,
                           engineName: chosen.name,
                           enginePath: chosen.path,
-                          syzygyPath: chosen.syzygyPath || cfg.syzygyPath,
+                          syzygyPath: cfg.syzygyPath?.trim()
+                            ? cfg.syzygyPath
+                            : (chosen.syzygyPath || ''),
                         });
                       }
                     }}
@@ -1344,10 +1353,10 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     Lichess Personal Access Token (`bot:play`)
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 text-[9.5px] font-semibold ${
+                    className={`rounded-[2px] border px-1.5 py-0.5 text-[9.5px] font-medium ${
                       snapshot.hasSavedToken
-                        ? 'border-[#2F5239] bg-[#19291E] text-[#9AD0A7]'
-                        : 'border-[#5A472B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                        ? 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
+                        : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                     }`}
                   >
                     {snapshot.hasSavedToken
@@ -1387,7 +1396,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     <button
                       onClick={() => void onClearToken()}
                       title={isNl ? 'Verwijder opgeslagen token' : 'Clear saved token'}
-                      className="rounded border border-[#63322E] bg-[#2D1A18] px-2 py-1 text-[#F2A49E]"
+                      className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[var(--sh-text-muted)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/10 hover:text-[#9E4640]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -1470,7 +1479,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                           engineId: chosen.id,
                           engineName: chosen.name,
                           enginePath: chosen.path,
-                          syzygyPath: chosen.syzygyPath || cfg.syzygyPath,
+                          syzygyPath: cfg.syzygyPath?.trim()
+                            ? cfg.syzygyPath
+                            : (chosen.syzygyPath || ''),
                         });
                       }
                     }}
@@ -1574,52 +1585,217 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 </div>
 
                 <div className="border-t border-[var(--sh-border-subtle)] pt-2">
-                  <label className="flex cursor-pointer items-center justify-between">
-                    <span className="text-[11px] text-[var(--sh-text-secondary)]">
-                      {isNl
-                        ? `Gebruik Polyglot Openingsboek (${hasOpeningBooks ? 'actief' : 'geen boek'})`
-                        : `Use Polyglot Opening Book (${hasOpeningBooks ? 'ready' : 'none'})`}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={cfg.usePolyglotBook}
-                      onChange={(e) =>
-                        void onUpdateConfig({ usePolyglotBook: e.target.checked })
-                      }
-                      className="accent-[#C99A5B]"
-                    />
-                  </label>
-                  {cfg.usePolyglotBook && (
-                    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
-                      <select
-                        value={cfg.bookMaxPlies}
-                        onChange={(e) =>
-                          void onUpdateConfig({ bookMaxPlies: Number(e.target.value) })
-                        }
-                        className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px]"
-                      >
-                        {[8, 12, 16, 24].map((pl) => (
-                          <option key={pl} value={pl}>
-                            Max {pl} plies
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={cfg.bookPickMode}
-                        onChange={(e) =>
-                          void onUpdateConfig({
-                            bookPickMode: e.target.value as 'best' | 'weighted',
-                          })
-                        }
-                        className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px]"
-                      >
-                        <option value="weighted">
-                          {isNl ? 'Gewogen variatie' : 'Weighted variety'}
-                        </option>
-                        <option value="best">{isNl ? 'Beste gewicht' : 'Best weight'}</option>
-                      </select>
-                    </div>
-                  )}
+                  {(() => {
+                    const customBookPath = (cfg.bookPath || '').trim();
+                    const customBookName = customBookPath
+                      ? customBookPath.split(/[\\/]/).pop() || customBookPath
+                      : '';
+                    const bookReady = Boolean(customBookPath) || hasOpeningBooks;
+                    return (
+                      <>
+                        <label className="flex cursor-pointer items-center justify-between">
+                          <span className="text-[11px] text-[var(--sh-text-secondary)]">
+                            {isNl
+                              ? `Gebruik Polyglot Openingsboek (${bookReady ? 'actief' : 'geen boek'})`
+                              : `Use Polyglot Opening Book (${bookReady ? 'ready' : 'none'})`}
+                          </span>
+                          <input
+                            type="checkbox"
+                            checked={cfg.usePolyglotBook}
+                            onChange={(e) =>
+                              void onUpdateConfig({ usePolyglotBook: e.target.checked })
+                            }
+                            className="accent-[#C99A5B]"
+                          />
+                        </label>
+                        {cfg.usePolyglotBook && (
+                          <div className="mt-1.5 space-y-2">
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <select
+                                value={cfg.bookMaxPlies}
+                                onChange={(e) =>
+                                  void onUpdateConfig({ bookMaxPlies: Number(e.target.value) })
+                                }
+                                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px]"
+                              >
+                                {[8, 12, 16, 24].map((pl) => (
+                                  <option key={pl} value={pl}>
+                                    Max {pl} plies
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                value={cfg.bookPickMode}
+                                onChange={(e) =>
+                                  void onUpdateConfig({
+                                    bookPickMode: e.target.value as 'best' | 'weighted',
+                                  })
+                                }
+                                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px]"
+                              >
+                                <option value="weighted">
+                                  {isNl ? 'Gewogen variatie' : 'Weighted variety'}
+                                </option>
+                                <option value="best">{isNl ? 'Beste gewicht' : 'Best weight'}</option>
+                              </select>
+                            </div>
+
+                            {/* Per-Bot Custom Polyglot .bin Picker */}
+                            <div className="space-y-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="flex items-center gap-1 text-[10px] font-semibold text-[var(--sh-text-muted)]">
+                                  <BookOpen className="h-3 w-3 text-[#C99A5B]" />
+                                  <span>{t(lang, 'lichessBotBookLabel')}</span>
+                                </span>
+                                <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--sh-text-secondary)]">
+                                  {customBookPath
+                                    ? t(lang, 'lichessBotBookCustomActive')
+                                    : hasOpeningBooks
+                                      ? t(lang, 'lichessBotBookGlobalDefault')
+                                      : t(lang, 'lichessBotBookNoGlobal')}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <div
+                                  title={customBookPath || t(lang, 'lichessBotBookGlobalDefault')}
+                                  className="min-w-0 flex-1 truncate rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 font-mono text-[10.5px] text-[var(--sh-text-primary)]"
+                                >
+                                  {customBookPath
+                                    ? customBookName
+                                    : t(lang, 'lichessBotBookGlobalDefault')}
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid="bot-book-path-picker"
+                                  onClick={async () => {
+                                    const chosen =
+                                      (await window.shamata?.selectBotBookBinFile?.()) ??
+                                      (await window.shamata?.selectAnyFile?.(
+                                        t(lang, 'lichessBotBookPickerTitle')
+                                      ));
+                                    if (chosen && chosen.trim()) {
+                                      await onUpdateConfig({ bookPath: chosen.trim() });
+                                    }
+                                  }}
+                                  className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                                >
+                                  <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                                  <span>{t(lang, 'lichessBotBookChooseBtn')}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid="bot-book-path-clear"
+                                  disabled={!customBookPath}
+                                  title={t(lang, 'lichessBotBookClearBtn')}
+                                  onClick={() => void onUpdateConfig({ bookPath: '' })}
+                                  className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                                >
+                                  <X className="h-3 w-3" />
+                                  <span>{t(lang, 'lichessBotBookClearBtn')}</span>
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </div>
+
+                {/* Per-Bot Syzygy Tablebase Folder Picker */}
+                <div className="border-t border-[var(--sh-border-subtle)] pt-2">
+                  {(() => {
+                    const selectedEngine =
+                      engines.find((e) => e.id === cfg.engineId) ??
+                      engines.find((e) => e.path === cfg.enginePath) ??
+                      engines[0];
+                    const customSyzygy = (cfg.syzygyPath || '').trim();
+                    const engineSyzygy = (selectedEngine?.syzygyPath || '').trim();
+                    return (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <label className="text-[10.5px] font-semibold text-[var(--sh-text-muted)]">
+                            {t(lang, 'lichessBotSyzygyLabel')}
+                          </label>
+                          <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--sh-text-secondary)]">
+                            {customSyzygy
+                              ? t(lang, 'lichessBotSyzygyStatusCustom')
+                              : engineSyzygy
+                                ? t(lang, 'lichessBotSyzygyStatusEngine')
+                                : t(lang, 'lichessBotSyzygyStatusNone')}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            aria-label={t(lang, 'lichessBotSyzygyLabel')}
+                            value={syzygyDraft}
+                            placeholder={t(lang, 'lichessBotSyzygyPlaceholder')}
+                            onChange={(e) => setSyzygyDraft(e.target.value)}
+                            onBlur={() => {
+                              const trimmed = syzygyDraft.trim();
+                              if (trimmed !== (cfg.syzygyPath || '').trim()) {
+                                void onUpdateConfig({ syzygyPath: trimmed });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.currentTarget.blur();
+                              }
+                            }}
+                            className="min-w-0 flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 font-mono text-[10.5px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            data-testid="bot-syzygy-path-picker"
+                            onClick={async () => {
+                              const chosenDir = await window.shamata?.selectSyzygyDirectory?.();
+                              if (chosenDir && chosenDir.trim()) {
+                                const trimmed = chosenDir.trim();
+                                setSyzygyDraft(trimmed);
+                                await onUpdateConfig({ syzygyPath: trimmed });
+                              }
+                            }}
+                            className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                          >
+                            <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                            <span>{t(lang, 'lichessBotSyzygyChooseBtn')}</span>
+                          </button>
+                          <button
+                            type="button"
+                            data-testid="bot-syzygy-path-clear"
+                            disabled={!customSyzygy && !syzygyDraft.trim()}
+                            title={t(lang, 'lichessBotSyzygyClearBtn')}
+                            onClick={() => {
+                              setSyzygyDraft('');
+                              void onUpdateConfig({ syzygyPath: '' });
+                            }}
+                            className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                          >
+                            <X className="h-3 w-3" />
+                            <span>{t(lang, 'lichessBotSyzygyClearBtn')}</span>
+                          </button>
+                        </div>
+                        {!customSyzygy && engineSyzygy && (
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--sh-text-muted)]">
+                            <span className="min-w-0 truncate font-mono" title={engineSyzygy}>
+                              {engineSyzygy}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSyzygyDraft(engineSyzygy);
+                                void onUpdateConfig({ syzygyPath: engineSyzygy });
+                              }}
+                              className="shrink-0 text-[#C99A5B] underline-offset-2 hover:underline"
+                            >
+                              {t(lang, 'lichessBotSyzygyUseEngineBtn')}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             )}

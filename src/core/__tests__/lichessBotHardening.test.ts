@@ -1,10 +1,23 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { describe, expect, it } from 'vitest';
+import {
+  computePolyglotZobrist,
+  encodePolyglotKeyMove,
+  PolyglotBookManager,
+} from '../../../electron/polyglotBook';
+import {
+  computeWarmWorkerSyzygyOptionUpdate,
+  resolveEffectivePlaySyzygyPath,
+} from '../../../electron/uciManager';
 import {
   computeBotReconnectDelayMs,
   createDefaultLichessBotConfig,
   ENGLISH_DEFAULT_GOODBYE_CHAT,
   ENGLISH_DEFAULT_GREETING_CHAT,
   exportLichessBotConfigJson,
+  mergeLichessBotConfigUpdate,
   migrateLegacyLichessBotChat,
   parseImportedLichessBotConfigJson,
 } from '../lichessBotConfig';
@@ -34,7 +47,8 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     cfg.threads = 4;
     cfg.hashMb = 256;
     cfg.moveOverheadMs = 150;
-    cfg.syzygyPath = 'D:/Syzygy/345';
+    cfg.syzygyPath = 'D:/Syzygy/345;E:/Syzygy/6';
+    cfg.bookPath = 'D:/Books/gm2001.bin';
     cfg.whitelist = ['GM_Friend', 'ClubMate'];
 
     const json = exportLichessBotConfigJson(cfg);
@@ -48,6 +62,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(exportedEnvelope.config.engineId).toBeUndefined();
     expect(exportedEnvelope.config.enginePath).toBeUndefined();
     expect(exportedEnvelope.config.syzygyPath).toBeUndefined();
+    expect(exportedEnvelope.config.bookPath).toBeUndefined();
 
     const imported = parseImportedLichessBotConfigJson(json);
     expect(imported).not.toBeNull();
@@ -59,6 +74,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(imported?.enginePath).toBeUndefined();
     expect(imported?.engineName).toBeUndefined();
     expect(imported?.syzygyPath).toBeUndefined();
+    expect(imported?.bookPath).toBeUndefined();
 
     const clamped = parseImportedLichessBotConfigJson(
       JSON.stringify({
@@ -70,6 +86,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
         enginePath: 'C:/evil/other.exe',
         engineName: 'Foreign Engine',
         syzygyPath: 'Z:/bad/syzygy',
+        bookPath: 'Z:/bad/custom-book.bin',
       })
     );
     expect(clamped?.threads).toBe(64);
@@ -80,6 +97,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(clamped?.enginePath).toBeUndefined();
     expect(clamped?.engineName).toBeUndefined();
     expect(clamped?.syzygyPath).toBeUndefined();
+    expect(clamped?.bookPath).toBeUndefined();
 
     expect(parseImportedLichessBotConfigJson('{invalid')).toBeNull();
     expect(parseImportedLichessBotConfigJson('[]')).toBeNull();
@@ -190,7 +208,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(importedLegacy?.goodbyeChat).toBe(ENGLISH_DEFAULT_GOODBYE_CHAT);
   });
 
-  it('computes ChessSoundKind on move increment, gameEnd once on completion, and resets when exiting lichess-bot', () => {
+  it('computes ChessSoundKind on move increment, gameEnd once on completion, and resets when exiting live', () => {
     const baseGame: LichessLiveGameState = {
       gameId: 'G1',
       rated: false,
@@ -217,7 +235,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     };
 
     const s1 = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [baseGame],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -227,7 +245,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(s1.nextState).toEqual({ gameId: 'G1', moveCount: 1, status: 'started' });
 
     const sCapture = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [{ ...baseGame, uciMoves: ['e2e4', 'd7d5'], lastMoveSan: 'exd5' }],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -236,7 +254,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(sCapture.sound).toBe('capture');
 
     const sCheck = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [{ ...baseGame, uciMoves: ['e2e4', 'd7d5', 'f1b5'], lastMoveSan: 'Bb5+' }],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -245,7 +263,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(sCheck.sound).toBe('check');
 
     const sCastle = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [
         { ...baseGame, uciMoves: ['e2e4', 'd7d5', 'f1b5', 'c8d7'], lastMoveSan: 'O-O' },
       ],
@@ -271,7 +289,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     };
 
     const sEnd = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [],
       recentGames: [completedRecord],
       selectedLiveGameId: null,
@@ -282,7 +300,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
 
     // Subsequent poll does not replay gameEnd
     const sAfterEnd = computeLichessBotSoundAction({
-      activePreset: 'lichess-bot',
+      activePreset: 'live',
       activeGames: [],
       recentGames: [completedRecord],
       selectedLiveGameId: null,
@@ -290,9 +308,9 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     });
     expect(sAfterEnd.sound).toBeNull();
 
-    // Exiting lichess-bot preset returns null sound and clears tracker state
+    // Exiting live preset returns null sound and clears tracker state
     const sExited = computeLichessBotSoundAction({
-      activePreset: 'studio',
+      activePreset: 'analysis',
       activeGames: [baseGame],
       recentGames: [],
       selectedLiveGameId: 'G1',
@@ -301,7 +319,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     expect(sExited).toEqual({ sound: null, nextState: null });
   });
 
-  it('resolveFollowedBotEvalCp returns lastEvalWhiteCp only when following live position in lichess-bot preset', () => {
+  it('resolveFollowedBotEvalCp returns lastEvalWhiteCp only when following live position in live preset', () => {
     const liveGame: LichessLiveGameState = {
       gameId: 'LIVE99',
       rated: true,
@@ -329,7 +347,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
 
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [liveGame],
         selectedLiveGameId: 'LIVE99',
         siteHeader: 'https://lichess.org/LIVE99',
@@ -340,7 +358,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     // Stepped back to earlier FEN -> returns null
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [liveGame],
         selectedLiveGameId: 'LIVE99',
         siteHeader: 'https://lichess.org/LIVE99',
@@ -351,7 +369,7 @@ describe('lichessBotHardening (L2 -> L3)', () => {
     // Unrelated Lichess siteHeader -> returns null
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'lichess-bot',
+        activePreset: 'live',
         activeGames: [liveGame],
         selectedLiveGameId: 'LIVE99',
         siteHeader: 'https://lichess.org/OTHERGAME',
@@ -359,15 +377,178 @@ describe('lichessBotHardening (L2 -> L3)', () => {
       })
     ).toBeNull();
 
-    // Outside lichess-bot preset -> returns null
+    // Outside live preset -> returns null
     expect(
       resolveFollowedBotEvalCp({
-        activePreset: 'studio',
+        activePreset: 'analysis',
         activeGames: [liveGame],
         selectedLiveGameId: 'LIVE99',
         siteHeader: 'https://lichess.org/LIVE99',
         currentFen: liveGame.currentFen,
       })
     ).toBeNull();
+  });
+
+  it('defaults bookPath to empty string and trims bookPath/syzygyPath in mergeLichessBotConfigUpdate', () => {
+    const base = createDefaultLichessBotConfig();
+    expect(base.bookPath).toBe('');
+    expect(base.syzygyPath).toBe('');
+
+    const updated = mergeLichessBotConfigUpdate(base, {
+      bookPath: '  D:/Books/custom_bot.bin  ',
+      syzygyPath: '  D:/Syzygy/345;E:/Syzygy/6  ',
+    });
+    expect(updated.bookPath).toBe('D:/Books/custom_bot.bin');
+    expect(updated.syzygyPath).toBe('D:/Syzygy/345;E:/Syzygy/6');
+    expect(updated.allowedSpeeds.blitz).toBe(true);
+
+    const cleared = mergeLichessBotConfigUpdate(updated, { bookPath: '   ' });
+    expect(cleared.bookPath).toBe('');
+
+    const coerced = mergeLichessBotConfigUpdate(updated, {
+      bookPath: null as unknown as string,
+      syzygyPath: 123 as unknown as string,
+    });
+    expect(coerced.bookPath).toBe('');
+    expect(coerced.syzygyPath).toBe('');
+  });
+
+  it('resolves play-worker SyzygyPath fallback from matching engine config and resets stale warm worker paths', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-syzygy-test-'));
+    try {
+      const syzA = path.join(tmpDir, 'syzygyA');
+      const syzB = path.join(tmpDir, 'syzygyB');
+      fs.mkdirSync(syzA, { recursive: true });
+      fs.mkdirSync(syzB, { recursive: true });
+
+      const engines = [
+        {
+          name: 'Other Engine',
+          path: path.join(tmpDir, 'other.exe'),
+          enabled: true,
+          syzygyPath: syzA,
+        },
+        {
+          name: 'Shamata-NNUE',
+          path: path.join(tmpDir, 'shamata.exe'),
+          enabled: false,
+          syzygyPath: syzB,
+        },
+      ];
+
+      // Explicit per-bot path wins
+      expect(
+        resolveEffectivePlaySyzygyPath(`  ${syzA}  `, path.join(tmpDir, 'shamata.exe'), engines)
+      ).toBe(syzA);
+
+      // Empty/undefined falls back to exact matching engine path first
+      expect(
+        resolveEffectivePlaySyzygyPath(undefined, path.join(tmpDir, 'shamata.exe'), engines)
+      ).toBe(syzB);
+
+      // Unknown engine path falls back to enabled engine with syzygyPath, then Shamata engine
+      expect(
+        resolveEffectivePlaySyzygyPath('', path.join(tmpDir, 'unlisted.exe'), engines)
+      ).toBe(syzA);
+      expect(
+        resolveEffectivePlaySyzygyPath('', path.join(tmpDir, 'unlisted.exe'), [
+          { ...engines[0], enabled: false, syzygyPath: '' },
+          engines[1],
+        ])
+      ).toBe(syzB);
+
+      // Warm worker state transitions: set -> unchanged -> cleared (resets to '') -> stays cleared -> set again
+      const step1 = computeWarmWorkerSyzygyOptionUpdate(syzA, null);
+      expect(step1).toEqual({
+        shouldSendOption: true,
+        optionValue: syzA,
+        nextLastApplied: syzA,
+      });
+
+      const step2 = computeWarmWorkerSyzygyOptionUpdate(syzA, step1.nextLastApplied);
+      expect(step2).toEqual({
+        shouldSendOption: false,
+        optionValue: syzA,
+        nextLastApplied: syzA,
+      });
+
+      const step3 = computeWarmWorkerSyzygyOptionUpdate(undefined, step2.nextLastApplied);
+      expect(step3).toEqual({
+        shouldSendOption: true,
+        optionValue: '',
+        nextLastApplied: '',
+      });
+
+      const step4 = computeWarmWorkerSyzygyOptionUpdate('', step3.nextLastApplied);
+      expect(step4).toEqual({
+        shouldSendOption: false,
+        optionValue: '',
+        nextLastApplied: '',
+      });
+
+      const step5 = computeWarmWorkerSyzygyOptionUpdate(syzB, step4.nextLastApplied);
+      expect(step5).toEqual({
+        shouldSendOption: true,
+        optionValue: syzB,
+        nextLastApplied: syzB,
+      });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('queries a specific Polyglot .bin book via PolyglotBookManager.queryFile without mutating books.json', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-bot-book-'));
+    try {
+      const storageDir = path.join(tmpDir, 'storage');
+      const customBinPath = path.join(tmpDir, 'custom-opening.bin');
+      const startFen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      const key = computePolyglotZobrist(startFen);
+
+      const entries = [
+        { uci: 'e2e4', weight: 800, learn: 1 },
+        { uci: 'd2d4', weight: 200, learn: 0 },
+      ];
+      const buf = Buffer.alloc(entries.length * 16);
+      entries.forEach((entry, idx) => {
+        const offset = idx * 16;
+        buf.writeBigUInt64BE(key, offset);
+        buf.writeUInt16BE(encodePolyglotKeyMove(entry.uci), offset + 8);
+        buf.writeUInt16BE(entry.weight, offset + 10);
+        buf.writeUInt32BE(entry.learn, offset + 12);
+      });
+      fs.writeFileSync(customBinPath, buf);
+
+      const manager = new PolyglotBookManager(storageDir);
+      expect(manager.listBooks()).toEqual([]);
+
+      const moves = await manager.queryFile(customBinPath, startFen);
+      expect(moves.length).toBe(2);
+      expect(moves[0]).toMatchObject({
+        uci: 'e2e4',
+        san: 'e4',
+        weight: 800,
+        percent: 80,
+        bookName: 'custom-opening.bin',
+      });
+      expect(moves[1]).toMatchObject({
+        uci: 'd2d4',
+        san: 'd4',
+        weight: 200,
+        percent: 20,
+        bookName: 'custom-opening.bin',
+      });
+      // Global book list must remain untouched
+      expect(manager.listBooks()).toEqual([]);
+      expect(await manager.queryPosition(startFen)).toEqual([]);
+
+      // Missing or invalid files return [] safely
+      expect(await manager.queryFile(path.join(tmpDir, 'missing.bin'), startFen)).toEqual([]);
+      const badBin = path.join(tmpDir, 'corrupt.bin');
+      fs.writeFileSync(badBin, Buffer.from([1, 2, 3, 4, 5]));
+      expect(await manager.queryFile(badBin, startFen)).toEqual([]);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

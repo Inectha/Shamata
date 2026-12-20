@@ -52,7 +52,7 @@ Na UI/layout-aanpassingen:
 - **Nooit automatisch naar GitHub pushen of taggen.**
 
 ## 1 Gezamenlijk Shamata Team — Cross-Specialist Handoff Protocol
-- **Teamprincipe:** Werk altijd geïntegreerd binnen alle 13 `shamata-*` specialisten.
+- **Teamprincipe:** Werk altijd geïntegreerd binnen alle 15 `shamata-*` specialisten.
 - **Naar `shamata-ux-researcher`:** Lever flow-aannames en click-count doelen aan om frictie per schaakpersona (clubspeler, commentator, toernooispeler) te toetsen.
 - **Naar `shamata-design-systems` & `shamata-visual-designer`:** Geef de component-structuur, spacing en hiërarchie door voor Warm Studio token-mapping (`src/lightTheme.css`) en PNG-polijst.
 - **Naar `shamata-ux-writer`:** Stem CTA-labels, empty-state microcopy, tooltips en `src/core/i18n.ts` (`en`/`nl`) sleutels af.

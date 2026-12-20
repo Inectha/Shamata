@@ -361,7 +361,7 @@ export function parseUciInfoLine(
   };
 }
 
-function resolveValidSyzygyPath(rawPath?: string): string | null {
+export function resolveValidSyzygyPath(rawPath?: string): string | null {
   if (!rawPath || !rawPath.trim()) return null;
   const validDirs = rawPath
     .split(path.delimiter)
@@ -369,6 +369,54 @@ function resolveValidSyzygyPath(rawPath?: string): string | null {
     .filter((d) => Boolean(d) && fs.existsSync(d));
   if (validDirs.length === 0) return null;
   return validDirs.join(path.delimiter);
+}
+
+export function resolveEffectivePlaySyzygyPath(
+  explicitSyzygyPath: string | undefined,
+  enginePath: string,
+  configuredEngines: Array<Pick<EngineConfig, 'path' | 'syzygyPath' | 'enabled' | 'name'>>
+): string | undefined {
+  const trimmedExplicit = typeof explicitSyzygyPath === 'string' ? explicitSyzygyPath.trim() : '';
+  if (trimmedExplicit) return trimmedExplicit;
+
+  const normalizedTarget = enginePath ? path.resolve(enginePath).toLowerCase() : '';
+  if (normalizedTarget) {
+    const byPath = configuredEngines.find(
+      (cfg) =>
+        Boolean(cfg.path) &&
+        path.resolve(cfg.path).toLowerCase() === normalizedTarget &&
+        Boolean(cfg.syzygyPath?.trim())
+    );
+    if (byPath?.syzygyPath?.trim()) return byPath.syzygyPath.trim();
+  }
+
+  const enabledFallback = configuredEngines.find(
+    (cfg) => cfg.enabled && Boolean(cfg.syzygyPath?.trim())
+  );
+  if (enabledFallback?.syzygyPath?.trim()) return enabledFallback.syzygyPath.trim();
+
+  const shamataFallback = configuredEngines.find(
+    (cfg) => /shamata/i.test(cfg.name || cfg.path || '') && Boolean(cfg.syzygyPath?.trim())
+  );
+  return shamataFallback?.syzygyPath?.trim() || undefined;
+}
+
+export function computeWarmWorkerSyzygyOptionUpdate(
+  rawSyzygyPath: string | undefined,
+  lastApplied: string | null
+): { shouldSendOption: boolean; optionValue: string; nextLastApplied: string | null } {
+  const desiredSyzygy = typeof rawSyzygyPath === 'string' ? rawSyzygyPath.trim() : '';
+  const validSyz = desiredSyzygy ? resolveValidSyzygyPath(desiredSyzygy) : null;
+  if (validSyz) {
+    if (lastApplied !== validSyz) {
+      return { shouldSendOption: true, optionValue: validSyz, nextLastApplied: validSyz };
+    }
+    return { shouldSendOption: false, optionValue: validSyz, nextLastApplied: lastApplied };
+  }
+  if (lastApplied) {
+    return { shouldSendOption: true, optionValue: '', nextLastApplied: '' };
+  }
+  return { shouldSendOption: false, optionValue: '', nextLastApplied: lastApplied };
 }
 
 class SingleUciProcess {
@@ -1018,11 +1066,14 @@ class PersistentUciPlayWorker {
       this.lastHashApplied = desiredHash;
     }
 
-    const validSyz = resolveValidSyzygyPath(payload.syzygyPath);
-    if (validSyz && this.lastSyzygyPathApplied !== validSyz) {
-      this.setOption('syzygypath', validSyz);
-      this.lastSyzygyPathApplied = validSyz;
+    const syzUpdate = computeWarmWorkerSyzygyOptionUpdate(
+      payload.syzygyPath,
+      this.lastSyzygyPathApplied
+    );
+    if (syzUpdate.shouldSendOption) {
+      this.setOption('syzygypath', syzUpdate.optionValue);
     }
+    this.lastSyzygyPathApplied = syzUpdate.nextLastApplied;
 
     const overheadMs =
       typeof payload.moveOverheadMs === 'number' && Number.isFinite(payload.moveOverheadMs)
@@ -1929,6 +1980,14 @@ export class UciMultiEngineManager {
     canceled?: boolean;
     error?: string;
   }> {
+    const orderedConfigs = this.orderedIds
+      .map((id) => this.engines.get(id)?.config)
+      .filter((c): c is EngineConfig => Boolean(c));
+    const effectiveSyzygyPath = resolveEffectivePlaySyzygyPath(
+      payload.syzygyPath,
+      payload.enginePath,
+      orderedConfigs
+    );
     const worker = this.getPlayWorker(payload.workerSlot ?? 'sparring');
     return worker.playMove({
       sessionId: payload.sessionId ?? 'default',
@@ -1942,7 +2001,7 @@ export class UciMultiEngineManager {
       ponder: payload.ponder,
       threads: payload.threads,
       hash: payload.hash,
-      syzygyPath: payload.syzygyPath,
+      syzygyPath: effectiveSyzygyPath,
       eloLimit: payload.eloLimit,
       customOptions: payload.customOptions,
       isNewGame: payload.isNewGame,

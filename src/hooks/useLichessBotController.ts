@@ -144,7 +144,7 @@ export function useLichessBotController(
       playChessSound(soundAction.sound, soundEnabled);
     }
 
-    if (activePreset !== 'lichess-bot' || lichessBotSnapshot.activeGames.length === 0) {
+    if (activePreset !== 'live' || lichessBotSnapshot.activeGames.length === 0) {
       return;
     }
     const targetGame =

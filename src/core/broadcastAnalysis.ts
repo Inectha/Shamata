@@ -1,4 +1,10 @@
-import type { BatchEvalResultItem, BoardArrow, GameTree, LanguageId } from '../types/chess';
+import type {
+  BatchEvalResultItem,
+  BoardArrow,
+  GameTree,
+  LanguageId,
+  TimeTroubleRiskTier,
+} from '../types/chess';
 import { getCheckedKingSquare, playUciOnFen } from './chessRules';
 import {
   classifyGameEvaluations,
@@ -207,6 +213,152 @@ export function computeTimeTroubleRiskScore(
           ? 'moderate'
           : 'low';
   return { riskScore, riskLevel };
+}
+
+export type { TimeTroubleRiskTier };
+
+export interface TimeTroubleRiskInput {
+  clockSeconds: number | null | undefined;
+  timeControlRaw: string | null | undefined;
+  opponentClockSeconds?: number | null;
+  sharpnessScore?: number | null;
+  bestSecondBestGapCp?: number | null;
+  legalMoveCount?: number | null;
+}
+
+export function parseTimeControlHeader(
+  raw: string | null | undefined
+): { baseSeconds: number; incrementSeconds: number } | null {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '?' || trimmed === '-' || trimmed === '*') {
+    return null;
+  }
+
+  // Handle multi-stage PGN TimeControl headers such as "40/5400+30:1800+30"
+  const firstStage = trimmed.split(':')[0]?.trim() ?? '';
+  if (!firstStage) return null;
+
+  let timePart = firstStage;
+  const slashIdx = firstStage.indexOf('/');
+  if (slashIdx !== -1) {
+    const movesPart = firstStage.slice(0, slashIdx).trim();
+    if (!/^\d+$/.test(movesPart) || Number(movesPart) <= 0) {
+      return null;
+    }
+    timePart = firstStage.slice(slashIdx + 1).trim();
+  }
+
+  const match = /^(\d+(?:\.\d+)?)(?:\+(\d+(?:\.\d+)?))?$/.exec(timePart);
+  if (!match) return null;
+
+  const baseSeconds = Number(match[1]);
+  const incrementSeconds = match[2] !== undefined ? Number(match[2]) : 0;
+  if (
+    !Number.isFinite(baseSeconds) ||
+    !Number.isFinite(incrementSeconds) ||
+    baseSeconds < 0 ||
+    incrementSeconds < 0 ||
+    (baseSeconds <= 0 && incrementSeconds <= 0)
+  ) {
+    return null;
+  }
+
+  return { baseSeconds, incrementSeconds };
+}
+
+export function computeTimeTroubleRiskBadge(
+  input: TimeTroubleRiskInput
+): { tier: TimeTroubleRiskTier; effectiveBufferSec: number; reasonKey: string } | null {
+  if (
+    typeof input.clockSeconds !== 'number' ||
+    !Number.isFinite(input.clockSeconds) ||
+    input.clockSeconds < 0
+  ) {
+    return null;
+  }
+
+  const tc = parseTimeControlHeader(input.timeControlRaw);
+  if (!tc) {
+    return null;
+  }
+
+  const clockSeconds = input.clockSeconds;
+  const effectiveBufferSec = clockSeconds + tc.incrementSeconds * 2;
+  const sharpness =
+    typeof input.sharpnessScore === 'number' && Number.isFinite(input.sharpnessScore)
+      ? Math.max(0, Math.min(100, input.sharpnessScore))
+      : 45;
+
+  const oppClock =
+    typeof input.opponentClockSeconds === 'number' &&
+    Number.isFinite(input.opponentClockSeconds) &&
+    input.opponentClockSeconds >= 0
+      ? input.opponentClockSeconds
+      : null;
+  const oppGap = oppClock !== null ? oppClock - clockSeconds : 0;
+
+  let basePressure: number;
+  if (effectiveBufferSec <= 25) basePressure = 82;
+  else if (effectiveBufferSec <= 45) basePressure = 66;
+  else if (effectiveBufferSec <= 90) basePressure = 48;
+  else if (effectiveBufferSec <= 180) basePressure = 28;
+  else if (effectiveBufferSec <= 360) basePressure = 14;
+  else basePressure = 4;
+
+  // In ultra-short bullet games (base <= 120s), having >= 50% of base time left shouldn't look critical
+  if (tc.baseSeconds > 0 && tc.baseSeconds <= 120 && effectiveBufferSec / tc.baseSeconds >= 0.5) {
+    basePressure = Math.min(basePressure, 25);
+  }
+
+  const sharpnessDelta = sharpness >= 75 ? 16 : sharpness >= 55 ? 8 : sharpness < 25 ? -10 : 0;
+  const suddenDeathDelta = tc.incrementSeconds === 0 && clockSeconds <= 45 ? 8 : 0;
+
+  let oppDelta = 0;
+  if (oppGap >= 120) {
+    oppDelta = 18;
+  } else if (oppClock !== null && oppClock < 60 && oppGap <= -60) {
+    oppDelta = -14;
+  }
+
+  const score = basePressure + sharpnessDelta + suddenDeathDelta + oppDelta;
+
+  let tier: TimeTroubleRiskTier = score >= 75 ? 'Crit' : score >= 45 ? 'High' : 'Low';
+
+  const isSingularMove =
+    input.legalMoveCount === 1 ||
+    (typeof input.bestSecondBestGapCp === 'number' &&
+      Number.isFinite(input.bestSecondBestGapCp) &&
+      input.bestSecondBestGapCp >= 250 &&
+      effectiveBufferSec >= Math.max(15, tc.incrementSeconds * 1.5));
+
+  let mitigatedBySingularity = false;
+  if (isSingularMove) {
+    if (tier === 'Crit') {
+      tier = 'High';
+      mitigatedBySingularity = true;
+    } else if (tier === 'High') {
+      tier = 'Low';
+      mitigatedBySingularity = true;
+    }
+  }
+
+  let reasonKey = 'timeTroubleReasonComfortable';
+  if (mitigatedBySingularity) {
+    reasonKey = 'timeTroubleReasonForcedMove';
+  } else if (oppGap >= 120 && tier !== 'Low') {
+    reasonKey = 'timeTroubleReasonOppAdvantage';
+  } else if (tier === 'Crit' || (tier === 'High' && sharpness >= 55)) {
+    reasonKey = 'timeTroubleReasonSharpLowClock';
+  } else if (tier === 'High') {
+    reasonKey = 'timeTroubleReasonLowBuffer';
+  }
+
+  return {
+    tier,
+    effectiveBufferSec,
+    reasonKey,
+  };
 }
 
 function scoreToCp(evalCp: number | null | undefined, evalMate: number | null | undefined): number {

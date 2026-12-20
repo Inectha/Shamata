@@ -7,7 +7,7 @@ import { UI_THEMES, type UiThemeMeta } from '../../../src/core/themePresets';
 import { launchShamata, type ShamataTestSession } from '../fixtures/electronApp';
 import { startLocalMockServer } from '../mocks/localMockServer';
 
-const OUT_DIR = path.resolve(__dirname, '../../../test-results/visual-designer/v1.5.3');
+const OUT_DIR = path.resolve(__dirname, '../../../test-results/visual-designer/v2.0.0');
 
 async function switchTheme(
   page: ShamataTestSession['page'],
@@ -141,7 +141,7 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
       await page.locator('input[type="text"]').last().fill('rnbqkbnr/pppp1ppp/8/4p3/8/5P2/PPPPP1PP/RNBQKBNR w KQkq - 0 2');
       await page.locator('button:has-text("Open in Analysis")').first().click();
 
-      await page.locator('header button[aria-pressed]').filter({ hasText: /^Play & Coach$/i }).first().click();
+      await page.getByTestId('pillar-btn-arena').click();
       // Select Training + Coach (unrated) + Mistakes (>=1.2) + 5+3 Blitz clock + From Current Position
       const trainingBtn = page.getByRole('button', { name: /Training \+ Coach/i });
       if (await trainingBtn.isEnabled()) {
@@ -210,7 +210,7 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
 
       // 4. LichessBotPanel (online via localMockServer) at 1280x720 (Dark & Light)
       await page.setViewportSize({ width: 1280, height: 720 });
-      await page.locator('header').getByRole('button', { name: /^Lichess Bot$/i }).click();
+      await page.getByTestId('pillar-btn-live').click();
       await page.evaluate(async () => {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const api = (window as any).shamata;
@@ -234,7 +234,7 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
 
       // 5. PreparationPanel (Repertoire + Book) at 1400x900
       await page.setViewportSize({ width: 1400, height: 900 });
-      await page.locator('header').getByRole('button', { name: /^Preparation$/i }).click();
+      await page.getByTestId('pillar-btn-prep').click();
       await page.getByRole('button', { name: /Repertoire/i }).first().click();
       await page.waitForTimeout(200);
       expect(await session.auditLayoutOverflow()).toEqual([]);
@@ -438,10 +438,10 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
       await page.screenshot({ path: path.join(OUT_DIR, '01-board-promotion-dialog-1280x720.png') });
       await page.keyboard.press('Escape');
 
-      // 2. 05-studio-analysis-panels: active live ShamataStudio + MultiEngine in light_cool & light_sage
-      await page.locator('header button[aria-pressed]').filter({ hasText: /^Shamata Studio$/i }).first().click();
-      const startAnalysisBtn = page.getByRole('button', { name: /^Start$/i }).first();
-      const liveIndicator = page.getByRole('button', { name: /^Pause|Pauze$/i }).first().or(page.getByText(/LIVE|Depth:/i).first());
+      // 2. 05-studio-analysis-panels: active live UnifiedInsightPanel (Insight & Multi-Engine PV) in light_cool & light_sage
+      await page.getByTestId('pillar-btn-analysis').click();
+      const startAnalysisBtn = page.getByTestId('unified-toggle-analysis-btn').filter({ hasText: /^Start$/i }).first();
+      const liveIndicator = page.getByTestId('unified-toggle-analysis-btn').filter({ hasText: /^Pause|Pauze$/i }).first();
       await startAnalysisBtn.or(liveIndicator).first().waitFor({ state: 'visible', timeout: 10_000 });
       if (await startAnalysisBtn.isVisible().catch(() => false)) {
         await startAnalysisBtn.click();
@@ -453,7 +453,7 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
       await page.screenshot({ path: path.join(OUT_DIR, '05-studio-panel-light-cool-1280x720.png') });
 
       await switchTheme(page, 'light_sage');
-      await page.locator('.dv-tab', { hasText: /^Engines$/i }).first().click();
+      await page.getByTestId('unified-tab-engines').first().click();
       await page.waitForTimeout(250);
       expect(await session.auditLayoutOverflow()).toEqual([]);
       await page.screenshot({ path: path.join(OUT_DIR, '05-multiengine-panel-light-sage-1280x720.png') });

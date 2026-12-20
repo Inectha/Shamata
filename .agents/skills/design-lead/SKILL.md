@@ -5,7 +5,7 @@ description: Lead and orchestrate Shamata's Schaakapp Design Team via the automa
 
 # Shamata Design Lead Workflow (`design-lead`)
 
-Volg deze workflow wanneer `shamata-app-pm`, een gebruiker of een UI/UX-wijziging om orkestratie van het 10-koppige **Top Team: Schaakapp Design** (en afstemming met alle 13 `shamata-*` specialisten) vraagt op de **Shamata Chess App**.
+Volg deze workflow wanneer `shamata-app-pm`, een gebruiker of een UI/UX-wijziging om orkestratie van het **11-koppige Top Team: Schaakapp Design** (onderdeel van alle **15 `shamata-*` specialisten** in de GUI-repo) vraagt op de **Shamata Chess App**.
 
 ## 1. Verplichte Pre-Audit & Trigger Routing
 1. Lees altijd eerst:

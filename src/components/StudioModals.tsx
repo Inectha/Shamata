@@ -142,12 +142,6 @@ export interface StudioModalsProps {
   studioCommands: StudioCommand[];
   showCommandPalette: boolean;
   setShowCommandPalette: React.Dispatch<React.SetStateAction<boolean>>;
-  showHorizonModal: boolean;
-  setShowHorizonModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showOpponentPrepModal: boolean;
-  setShowOpponentPrepModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showRepertoireStudioModal: boolean;
-  setShowRepertoireStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
   showEngineManagerModal: boolean;
   setShowEngineManagerModal: React.Dispatch<React.SetStateAction<boolean>>;
   showHelpManualModal: boolean;
@@ -156,8 +150,6 @@ export interface StudioModalsProps {
   setShowWelcomeModal: React.Dispatch<React.SetStateAction<boolean>>;
   showUpdateModal: boolean;
   setShowUpdateModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showDatabaseBrowser: boolean;
-  setShowDatabaseBrowser: React.Dispatch<React.SetStateAction<boolean>>;
   showPlayerRatingModal: boolean;
   setShowPlayerRatingModal: React.Dispatch<React.SetStateAction<boolean>>;
   showBoardSetupModal: boolean;
@@ -375,91 +367,6 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
         />
       )}
 
-      {props.showHorizonModal && (
-        <Suspense fallback={null}>
-          <HorizonMinimaxModal
-            lang={lang}
-            currentFen={props.horizonRootFen ?? currentFen}
-            hasActiveGameContent={Object.keys(tree.nodes).length > 1}
-            pieceSet={props.pieceSet}
-            boardTheme={props.boardTheme}
-            engines={props.engineConfigs}
-            config={props.horizonConfig}
-            running={props.horizonRunning}
-            status={props.horizonStatus}
-            progressStep={props.horizonProgress.step}
-            progressTotal={props.horizonProgress.total}
-            nodesEvaluated={props.horizonNodesEvaluated}
-            branches={props.horizonBranches}
-            onChangeConfig={props.handleChangeHorizonConfig}
-            onStartExplore={(mergeExisting, boostDepth) =>
-              void props.handleStartHorizonExplore(Boolean(mergeExisting), Boolean(boostDepth))
-            }
-            onStopExplore={props.handleStopHorizonExplore}
-            onJumpToBranch={props.handleJumpToHorizonBranch}
-            onInsertBranchToTree={props.handleInsertHorizonBranch}
-            onUpdateBranchMeta={props.handleUpdateHorizonBranchMeta}
-            onSaveProject={() => void props.handleSaveHorizonProject()}
-            onExportPdf={() => void props.handleExportHorizonPdf()}
-            onOpenProject={() => void props.handleOpenHorizonProject()}
-            onClose={() => props.setShowHorizonModal(false)}
-          />
-        </Suspense>
-      )}
-
-      {props.showOpponentPrepModal && (
-        <Suspense fallback={null}>
-          <OpponentPrepModal
-            lang={lang}
-            currentFen={currentFen}
-            initialPlayerName={props.opponentPrepInitialPlayer}
-            userProfile={props.userProfile}
-            onNotifyToast={props.showToast}
-            onClose={() => {
-              props.setShowOpponentPrepModal(false);
-              props.setOpponentPrepInitialPlayer(undefined);
-            }}
-            onLoadGameById={(gid) => void props.handleLoadDbGameByIdAtPly(gid, 0)}
-            onSparGameById={(gid) => void props.handleSparFromDbGameByIdAtPly(gid, 0)}
-            onPlaySanFromPosition={(san) => {
-              const played = playSanOnFen(currentFen, san);
-              if (played) {
-                playChessSound(getSoundKindForSan(played.san), props.soundEnabled);
-                setTree((t) => addMoveToTree(t, played.from, played.to) ?? t);
-              }
-            }}
-            onOpenHorizonCounterPrep={() => props.setShowHorizonModal(true)}
-          />
-        </Suspense>
-      )}
-
-      {props.showRepertoireStudioModal && (
-        <Suspense fallback={null}>
-          <RepertoireStudioModal
-            lang={lang}
-            repertoire={props.repertoire}
-            srsStore={props.srsStore}
-            currentTree={tree}
-            onClose={() => props.setShowRepertoireStudioModal(false)}
-            onSaveCurrentTreeAsChapter={props.handleSaveCurrentTreeToRepertoire}
-            onImportPgnChapter={() => void props.handleImportPgnToRepertoire()}
-            onUpdateChapterMeta={props.handleUpdateRepertoireChapterMeta}
-            onUpdateChapterFromCurrentTree={props.handleUpdateChapterFromCurrentTree}
-            onMergePgnIntoChapter={props.handleMergePgnIntoChapter}
-            onDeleteChapter={props.handleDeleteRepertoireChapter}
-            onOpenChapterTreeAtNode={props.handleOpenChapterTreeAtNode}
-            onStartDrill={(chap, mode) => props.handleStartRepertoireDrill(chap, mode)}
-            onStartLineDrill={props.handleStartRepertoireLineDrill}
-            onResetChapterSrs={props.handleResetChapterSrs}
-            onScanNovelties={props.handleScanRepertoireNovelties}
-            onAddDeviationToChapter={props.handleAddDeviationToRepertoireChapter}
-            onLoadDatabaseGameById={(gid) => void props.handleLoadDbGameByIdAtPly(gid, 0)}
-            onExportPgn={(chap) => void props.handleExportRepertoireChapterPgn(chap)}
-            onExportPdf={(chap) => void props.handleExportRepertoireChapterPdf(chap)}
-          />
-        </Suspense>
-      )}
-
       {props.showEngineManagerModal && (
         <Suspense fallback={null}>
           <EngineManagerModal
@@ -519,33 +426,6 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
         onUpdateInfoChange={(next) => props.setUpdateInfo(next)}
       />
 
-      {props.showDatabaseBrowser && (
-        <Suspense fallback={null}>
-          <DatabaseBrowserModal
-            lang={lang}
-            currentBoardFen={currentFen}
-            databaseGames={props.databaseGames}
-            dbSources={props.dbSources}
-            dbTotalGames={props.dbTotalGames}
-            dbImportProgress={props.dbImportProgress}
-            lastImportedDb={props.lastImportedDb}
-            pieceSet={props.pieceSet}
-            boardTheme={props.boardTheme}
-            initialScope={props.dbBrowserScope}
-            onClose={() => props.setShowDatabaseBrowser(false)}
-            onImportDatabasePgnFile={props.handleImportDatabasePgnFile}
-            onCancelDatabaseImport={props.handleCancelDatabaseImport}
-            onRemoveDatabaseSource={props.handleRemoveDatabaseSource}
-            onLoadGameByIdAtPly={props.handleLoadDbGameByIdAtPly}
-            onSparFromGameByIdAtPly={props.handleSparFromDbGameByIdAtPly}
-            onScoutPlayer={(playerName) => {
-              props.setOpponentPrepInitialPlayer(playerName);
-              props.setShowOpponentPrepModal(true);
-            }}
-          />
-        </Suspense>
-      )}
-
       {props.showPlayerRatingModal && (
         <Suspense fallback={null}>
           <PlayerRatingModal
@@ -594,7 +474,7 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
               props.transitionStudioMode('sparring', () => {
                 const defaultEng = props.engineConfigs[0] ?? props.cloudEngines[0];
                 const turnColor = getTurnFromFen(customFen);
-                props.applyWorkspacePreset('play');
+                props.applyWorkspacePreset('arena');
                 if (defaultEng) {
                   props.startPlayWithExplicitFen(
                     {
@@ -661,15 +541,16 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
             }}
             onOpenDatabaseBrowser={() => {
               props.setDbBrowserScope('all');
-              props.setShowDatabaseBrowser(true);
+              props.setShowDownloadHubModal(false);
+              props.handleOpenPanel('database');
             }}
             onActivateBook={() => {
-              props.applyWorkspacePreset('analysis');
-              props.setShowDatabaseBrowser(false);
+              props.applyWorkspacePreset('prep');
+              props.handleOpenPanel('preparation');
               props.showToast(
                 lang === 'nl'
-                  ? 'Openingsboek beschikbaar in het Analyse-/Boekpaneel.'
-                  : 'Opening book is active in the Analysis / Book panel.',
+                  ? 'Openingsboek beschikbaar in het Prep / Boekpaneel.'
+                  : 'Opening book is active in the Prep / Book panel.',
                 'info'
               );
             }}

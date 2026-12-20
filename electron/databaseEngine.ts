@@ -87,6 +87,7 @@ export interface BackendPositionMoveStat {
   draws: number;
   blackWins: number;
   avgElo?: number;
+  lastYear?: number;
 }
 
 interface ManifestFile {
@@ -103,6 +104,14 @@ function getGameAvgElo(g: IndexedCompactGame): number {
   if (hasW) return w;
   if (hasB) return b;
   return 0;
+}
+
+function extractYearFromDate(dateStr?: string): number | undefined {
+  if (!dateStr) return undefined;
+  const match = /^(\d{4})/.exec(dateStr.trim());
+  if (!match) return undefined;
+  const yr = parseInt(match[1], 10);
+  return Number.isFinite(yr) && yr >= 1000 && yr <= 2999 ? yr : undefined;
 }
 
 function toSummary(g: IndexedCompactGame): DatabaseGameSummary {
@@ -721,7 +730,10 @@ export class PersistentDatabaseEngine {
     return { ok: true, durationMs: res.durationMs };
   }
 
-  async queryPosition(fen: string): Promise<{
+  async queryPosition(
+    fen: string,
+    options?: { minElo?: number; sourceId?: string }
+  ): Promise<{
     moveStats: BackendPositionMoveStat[];
     matchingCount: number;
   }> {
@@ -732,6 +744,14 @@ export class PersistentDatabaseEngine {
     const hits = this.posLookup.get(hashes.posHash);
     if (!hits || hits.length === 0) return { moveStats: [], matchingCount: 0 };
 
+    const minElo = typeof options?.minElo === 'number' && options.minElo > 0 ? options.minElo : 0;
+    const rawSource = options?.sourceId?.trim();
+    const hasSourceFilter = Boolean(rawSource && rawSource !== 'all');
+    const matchesId = hasSourceFilter && this.sources.some((s) => s.id === rawSource);
+    const matchesName =
+      !matchesId && hasSourceFilter && this.sources.some((s) => s.name === rawSource);
+
+    let matchingCount = 0;
     const seenGames = new Set<number>();
     const statMap = new Map<
       string,
@@ -743,6 +763,7 @@ export class PersistentDatabaseEngine {
         blackWins: number;
         eloSum: number;
         eloCount: number;
+        lastYear?: number;
       }
     >();
 
@@ -755,6 +776,20 @@ export class PersistentDatabaseEngine {
       const plyIdx = packed % 8192;
       const g = this.games[gameIdx];
       if (!g) continue;
+
+      if (hasSourceFilter) {
+        if (matchesId) {
+          if (g.sourceId !== rawSource) continue;
+        } else if (matchesName) {
+          if (g.sourceName !== rawSource) continue;
+        } else if (g.sourceId !== rawSource && g.sourceName !== rawSource) {
+          continue;
+        }
+      }
+
+      if (minElo > 0 && getGameAvgElo(g) < minElo) continue;
+
+      matchingCount += 1;
 
       // Extract the move played at plyIdx cleanly from sansLine (or on-disk SHDB v3 blob)
       const sansLine = plyIdx < g.plyCount ? this.resolveGameSans(g) : '';
@@ -785,6 +820,11 @@ export class PersistentDatabaseEngine {
         entry.eloSum += avg;
         entry.eloCount += 1;
       }
+
+      const yr = extractYearFromDate(g.date);
+      if (yr !== undefined && (entry.lastYear === undefined || yr > entry.lastYear)) {
+        entry.lastYear = yr;
+      }
     }
 
     const moveStats: BackendPositionMoveStat[] = Array.from(statMap.values())
@@ -798,11 +838,12 @@ export class PersistentDatabaseEngine {
         draws: e.draws,
         blackWins: e.blackWins,
         avgElo: e.eloCount > 0 ? Math.round(e.eloSum / e.eloCount) : undefined,
+        lastYear: e.lastYear,
       }));
 
     return {
       moveStats,
-      matchingCount: seenGames.size,
+      matchingCount,
     };
   }
 

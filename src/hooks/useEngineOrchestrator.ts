@@ -73,6 +73,7 @@ export interface UseEngineOrchestratorDeps {
   setBlindCalcMode: React.Dispatch<React.SetStateAction<boolean>>;
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  onOpenHorizonPanel?: () => void;
 }
 
 export interface UseEngineOrchestratorResult {
@@ -95,8 +96,7 @@ export interface UseEngineOrchestratorResult {
   primaryEvalCp: number | null;
   primaryEvalMate: number | null;
   primaryWdl: [number, number, number] | undefined;
-  showHorizonModal: boolean;
-  setShowHorizonModal: React.Dispatch<React.SetStateAction<boolean>>;
+  bestSecondBestGapCp: number | null;
   horizonConfig: HorizonConfig;
   horizonRunning: boolean;
   horizonStatus: string | null;
@@ -161,6 +161,7 @@ export function useEngineOrchestrator(
     setBlindCalcMode,
     showToast,
     transitionStudioModeRef,
+    onOpenHorizonPanel,
   } = deps;
 
   const [engineConfigs, setEngineConfigs] = useState<EngineConfig[]>(() => {
@@ -191,7 +192,6 @@ export function useEngineOrchestrator(
   const [isThreatMode, setIsThreatMode] = useState(false);
 
   // Horizon Minimax Studio state
-  const [showHorizonModal, setShowHorizonModal] = useState(false);
   const [horizonConfig, setHorizonConfig] = useState<HorizonConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.HORIZON_CONFIG);
@@ -399,6 +399,17 @@ export function useEngineOrchestrator(
     if (!st || st.fen !== currentFen || st.isThreatSearch) return null;
     return st;
   }, [engineConfigs, engineStates, currentFen]);
+
+  const bestSecondBestGapCp = useMemo(() => {
+    if (!primaryActiveState || primaryActiveState.lines.length < 2) return null;
+    const toCp = (l: (typeof primaryActiveState.lines)[number]) =>
+      l.scoreMate !== null && l.scoreMate !== 0
+        ? l.scoreMate > 0
+          ? 1200
+          : -1200
+        : (l.scoreCp ?? 0);
+    return Math.abs(toCp(primaryActiveState.lines[0]) - toCp(primaryActiveState.lines[1]));
+  }, [primaryActiveState]);
 
   useEffect(() => {
     if (!primaryActiveState || primaryActiveState.lines.length === 0) return;
@@ -1102,8 +1113,8 @@ export function useEngineOrchestrator(
   }, [lang, setTree, showToast, transitionStudioModeRef]);
 
   const handleRunHorizonExplore = useCallback(() => {
-    setShowHorizonModal(true);
-  }, []);
+    onOpenHorizonPanel?.();
+  }, [onOpenHorizonPanel]);
 
   const handleExploreHorizonFromNode = useCallback(
     (nodeId: string) => {
@@ -1111,9 +1122,9 @@ export function useEngineOrchestrator(
       const targetFen = tree.nodes[nodeId]?.fen ?? currentFen;
       setHorizonRootFen(targetFen);
       setHorizonBranches([]);
-      setShowHorizonModal(true);
+      onOpenHorizonPanel?.();
     },
-    [tree.nodes, currentFen, setTree]
+    [tree.nodes, currentFen, setTree, onOpenHorizonPanel]
   );
 
   const handleJumpToHorizonBranch = useCallback(
@@ -1231,8 +1242,7 @@ export function useEngineOrchestrator(
     primaryEvalCp,
     primaryEvalMate,
     primaryWdl,
-    showHorizonModal,
-    setShowHorizonModal,
+    bestSecondBestGapCp,
     horizonConfig,
     horizonRunning,
     horizonStatus,

@@ -82,15 +82,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+        className="w-full max-w-lg overflow-hidden rounded-[4px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
         role="dialog"
         aria-modal="true"
         aria-label="Command Palette"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--sh-border-subtle)] px-3.5 py-2.5">
-          <Search className="h-4 w-4 text-[#C99A5B]" />
+        <div className="flex items-center gap-2.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3.5 py-2.5">
+          <Search className="h-4 w-4 shrink-0 text-[var(--sh-text-muted)]" />
           <input
             ref={inputRef}
             type="text"
@@ -102,9 +102,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             aria-activedescendant={
               filtered[selectedIdx] ? `cmd-opt-${filtered[selectedIdx].id}` : undefined
             }
-            className="w-full bg-transparent text-sm text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:outline-none"
+            style={{ boxShadow: 'none' }}
+            className="w-full border-0 bg-transparent text-sm text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] outline-none focus:outline-none focus:ring-0"
           />
-          <kbd className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-muted)]">
+          <kbd className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-muted)]">
             Esc
           </kbd>
         </div>
@@ -134,20 +135,20 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                   onClose();
                   cmd.action();
                 }}
-                className={`flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-xs transition ${
+                className={`flex w-full items-center justify-between rounded-[2px] border-l-2 px-3 py-2 text-left text-xs transition ${
                   idx === selectedIdx
-                    ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] ring-1 ring-[#C99A5B]/45'
-                    : 'text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)]'
+                    ? 'border-l-[var(--sh-accent-text,#9A6C2B)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                    : 'border-l-transparent text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)]/60'
                 }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[#C99A5B]">
+                  <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-1.5 py-0.5 font-mono text-[9.5px] font-medium text-[var(--sh-text-muted)]">
                     {cmd.category}
                   </span>
                   <span>{cmd.label}</span>
                 </div>
                 {cmd.shortcut && (
-                  <kbd className="rounded bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] text-[var(--sh-text-muted)]">
+                  <kbd className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-muted)]">
                     {cmd.shortcut}
                   </kbd>
                 )}

@@ -147,7 +147,7 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                   <Loader2 className="h-4 w-4 animate-spin text-[#C99A5B]" />
                   {isNl ? 'Partij wordt geanalyseerd...' : 'Analyzing game...'}
                 </span>
-                <span className="font-mono text-[#E8BF84]">
+                <span className="font-mono tabular-nums text-[#E8BF84]">
                   {progress?.completed ?? 0} / {progress?.total ?? totalMoves} ({pct}%)
                 </span>
               </div>
@@ -189,10 +189,10 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                     {isNl ? 'Wit' : 'White'}
                   </div>
                   <div className="mt-1 flex items-baseline justify-between">
-                    <span className="font-mono text-2xl font-bold text-[#F4EFE6]">
+                    <span className="font-mono text-2xl font-bold tabular-nums text-[#F4EFE6]">
                       {report.whiteAccuracy}%
                     </span>
-                    <span className="font-mono text-[11px] text-[#9A938A]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#9A938A]">
                       {report.whiteAcpl} ACPL
                     </span>
                   </div>
@@ -202,10 +202,10 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                     {isNl ? 'Zwart' : 'Black'}
                   </div>
                   <div className="mt-1 flex items-baseline justify-between">
-                    <span className="font-mono text-2xl font-bold text-[#F4EFE6]">
+                    <span className="font-mono text-2xl font-bold tabular-nums text-[#F4EFE6]">
                       {report.blackAccuracy}%
                     </span>
-                    <span className="font-mono text-[11px] text-[#9A938A]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#9A938A]">
                       {report.blackAcpl} ACPL
                     </span>
                   </div>
@@ -265,7 +265,7 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                   {report.hasClockData && report.peakTimeTroubleRisk && (
                     <span
                       data-testid="broadcast-peak-risk-badge"
-                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${RISK_BADGE_CLASS[report.peakTimeTroubleRisk.riskLevel]}`}
+                      className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums ${RISK_BADGE_CLASS[report.peakTimeTroubleRisk.riskLevel]}`}
                     >
                       <span>{getRiskLabel(lang, report.peakTimeTroubleRisk.riskLevel)}</span>
                       <span>·</span>
@@ -307,9 +307,9 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                           <span className="font-mono font-semibold text-[#ECE7DF]">
                             {item.moveNumber}.{item.color === 'b' ? '..' : ''} {item.san}
                           </span>
-                          <span className="font-mono text-[11px] text-[#C99A5B]">{item.clockText}</span>
+                          <span className="font-mono text-[11px] tabular-nums text-[#C99A5B]">{item.clockText}</span>
                         </span>
-                        <span className="flex shrink-0 items-center gap-2 font-mono text-[10.5px] text-[#9A938A]">
+                        <span className="flex shrink-0 items-center gap-2 font-mono text-[10.5px] tabular-nums text-[#9A938A]">
                           <span>
                             {t(lang, 'broadcastSharpnessLabel')} {item.sharpnessScore}/100
                           </span>
@@ -364,7 +364,7 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                             />
                             <span className="truncate text-[#ECE7DF]">{tp.headline}</span>
                           </span>
-                          <span className="shrink-0 font-mono text-[10.5px] text-[#8E877E]">
+                          <span className="shrink-0 font-mono text-[10.5px] tabular-nums text-[#8E877E]">
                             -{tp.lossCp} cp
                           </span>
                         </button>

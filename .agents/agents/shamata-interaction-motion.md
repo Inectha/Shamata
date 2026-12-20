@@ -52,7 +52,7 @@ Na elke wijziging aan `ChessBoardPanel.tsx`, `MiniPreviewBoard.tsx`, `soundEffec
 - **Nooit automatisch naar GitHub pushen of taggen.**
 
 ## 1 Gezamenlijk Shamata Team — Cross-Specialist Handoff Protocol
-- **Teamprincipe:** Werk altijd geïntegreerd binnen alle 13 `shamata-*` specialisten.
+- **Teamprincipe:** Werk altijd geïntegreerd binnen alle 15 `shamata-*` specialisten.
 - **Naar `shamata-visual-designer`:** Stem schaduw- (`pieceShadow`: `none`, `soft`, `deep`), schaal- (`pieceScale`) en highlight-gedrag tijdens slepen en hover-previews af.
 - **Naar `shamata-accessibility`:** Garandeer volledige toetsenbordbediening (pijltjestoetsen voor zettennavigatie, Escape om promotie/modals te sluiten, focuszichtbaarheid) en visuele alternatieven voor alle Web Audio cues.
 - **Naar `shamata-product-designer` & `shamata-chess-domain-expert`:** Valideer lock-duidelijkheid (`computeBoardInteractionState`), promotie-ergonomie en legale-zetregels (`getStandardLegalTargets`).

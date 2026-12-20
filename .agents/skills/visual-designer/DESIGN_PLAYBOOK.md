@@ -69,3 +69,42 @@ Dit playbook legt bewezen visuele valkuilen, materiaaleisen en CSS-contracten in
   2. **Hardcoded overlays (`ChessBoardPanel.tsx`):** De promotiekiezer gebruikte `bg-[#1E1D1B]` / `bg-[#262421]` zonder `role="dialog"` of piece `aria-label`s.
   3. **Bilingual string leakage in EN-modus:** PNG-inspectie van `LichessBotPanel` (`D0 · wacht`, `Polyglot Boek`) en `BroadcastAnalysisModal` (`ms/zet`, `1 plies`) onthulde vergeten NL-literals die enkel in echte screenshots zichtbaar werden.
 - **Ontwerpregel:** Voorzie elke kaart-header met badge van `flex-wrap gap-1.5` (`whitespace-nowrap` op badges), migreer elke board-overlay naar `--sh-bg-*` + ARIA dialog/labels, en verifieer Engelse schermafdrukken actief op Nederlandse restlabels en enkelvoud/meervoud (`1 ply` vs `plies`).
+
+## 12. Thema-Harmonie op Actieknoppen, Status-Badges & Afgesneden Turn-Rings (`v2.0` Review)
+- **Defectklassen:**
+  1. **Kleuraccent-eilanden:** Actieknoppen en badges (zoals blauwe `--sh-status-info-*` op `+ Add to Repertoire` en `Shamata-NNUE` badge, of vaste groene/rode/amber `Your turn` / `Resign` / `Hint`-knoppen in `PlaySparPanel.tsx`) botsten visueel tegen het gekozen studio-thema (bijv. blauw in bruin Warm Studio, of warm amber in koel blauw Cool Porcelain).
+  2. **Afgesneden `ring-2` in `overflow-hidden`:** Het actieve beurtrondje in `ChessBoardPanel.tsx` kreeg zijn `ring-2` links/boven/onder afgeknipt door `overflow-hidden` zonder `pl-1 py-0.5`.
+- **Ontwerpregel (standaard in de workflow voor alle 8 thema's):**
+  1. Reserveer `--sh-status-info-*` / `danger` / `success` uitsluitend voor echte **semantische statussignalen of hover-waarschuwingen** — nooit als vaste felle kleur op ruststaat-actieknoppen.
+  2. Gebruik voor actieknoppen en eigen merkbadges (`Shamata-NNUE`, `Your turn`, `Hint`) altijd `--sh-bg-elevated`, `--sh-border-strong`, `--sh-text-primary` en `var(--shamata-accent)` met `color-mix`, zodat alles in **alle 8 thema's** én `data-custom-accent="true"` volledig homogeen meebeweegt.
+  3. **Strakkere desktop-knopgeometrie & tactiele diepte:** Omrande actieknoppen gebruiken de centrale tokens `--sh-btn-radius: 3px` (scherper dan ronde `6–8px` web-pills, behalve echte ronde iconen/badges), `--sh-btn-shadow`, `--sh-btn-shadow-hover` en `--sh-btn-shadow-active` voor subtiele diepte over alle 8 thema's.
+  4. Geef elke `overflow-hidden` flex-rij met `ring-*` indicators minimaal `pl-1 py-0.5` zodat de buitenring nooit wordt afgesneden.
+  5. **Design QA Gate-eis:** Bij elke screenshot-audit over alle thema's actief scannen op losse kleuraccent-eilanden, te ronde/platte knopstijlen en afgesneden `ring-*` randen — contrast alleen is nooit voldoende voor een **Design GO**.
+
+## 13. Offline-First Typografie & Zakelijke Studio-Klasse (`index.html`, `src/index.css`)
+- **Defectklasse:** Hoewel `SHAMATA_CONCEPT.md` drie merklettertypes voorschrijft (`Inter`, `Cormorant Garamond`, `JetBrains Mono`), stonden er in `public/` en `src/` **nul lokale fontbestanden (`.woff2`)** — alles hing af van Google Fonts CDN in `index.html`. Offline of bij trage start valt de app terug op `Segoe UI` / `Georgia` / `Consolas`. Daarnaast werd `font-display` (`Cormorant Garamond`) maar op 4 plekken gebruikt (`StudioTopBar`, `WelcomeModal`, `HelpManualModal`, `ErrorBoundary`).
+- **Ontwerpregel:**
+  1. Bundel `Inter`, `Cormorant Garamond` en `JetBrains Mono` lokaal als `.woff2` (via `public/fonts` of `@fontsource`) met `font-display: swap`, zodat de studio ook 100% offline exact dezelfde verfijnde klasse uitstraalt.
+  2. Bewaak de 3-stemmige hiërarchie voor een zakelijke desktop-look: **`Cormorant Garamond`** voor merk/titels/redactionele `Move Story`-koppen, **`Inter`** voor strakke UI/navigatie, en **`JetBrains Mono` (`tabular-nums`)** voor alle zetten, evaluaties, Elo's en klokken.
+
+## 13. `prep` / `live` Multi-Tab Dockview Breedte-Budget (`1080×700` & `1280×720`)
+- **Defectklasse:** Pijler-layouts waarvan het middenpaneel meerdere tabbladen naast elkaar toont — zoals `prep` (`DB & Repertoire` + `Repertoire`) en `live` (`Bot` + `Account` + `Bot Settings` + `Logs`) — knippen `.dv-tab` titels af of veroorzaken horizontale paneel-overflow zodra `boardW` puur als vast percentage van `vw` wordt berekend zonder ondergrens voor het middenpaneel.
+- **Ontwerpregel:**
+  1. Reserveer in `useDockviewWorkspace.ts` bij multi-tab pijlers expliciet minimale middenpaneel-breedte in de `boardW`-berekening (`dockInnerW - treeW - 340` voor `prep`, `dockInnerW - treeW - 364` voor `live`).
+  2. Hanteer korte tabtitels (`Bot`, `Bot Settings` / `Bot-Instellingen`, `Scout`) en verifieer `auditLayoutOverflow()` verplicht in `prep` én `live` op zowel `1080×700` als `1280×720`.
+
+## 14. `--sh-accent-text` Fallback-Lekkage in Light-Thema's (`useCustomAccent === false`)
+- **Defectklasse:** Componenten die `text-[var(--sh-accent-text,#E8BF84)]` (zoals filter-chips in `OpeningExplorerStrip.tsx` of actieve menu-items in `StudioTopBar.tsx`) gebruiken, lekken lichtgoud (`#E8BF84`) op licht perkament/porselein (`< 2.0:1` contrast) zodra een van de 8 themablokken `--sh-accent-text` mist óf wanneer `applyCustomThemeCssVars()` `--sh-accent-text` laat hangen na het uitschakelen van custom accent.
+- **Ontwerpregel:**
+  1. Alle 8 canonieke themablokken in `src/index.css` moeten expliciet een op het eigen paneel (`>= 4.5:1`) gekalibreerd `--sh-accent-text` token definiëren (bijv. `#7A5218` in `light`, `#1D4F85` in `light_cool`, `#1F5A38` in `light_sage`).
+  2. `applyCustomThemeCssVars()` in `src/core/themePresets.ts` zet bij `useCustomAccent === true` altijd `validateAndClampAccent(accentHex, uiTheme).safeTextHex` op `--sh-accent-text` en roept bij `useCustomAccent === false` expliciet `root.style.removeProperty('--sh-accent-text')` aan zodat het thema-eigen Light/Dark token onmiddellijk herstelt.
+  3. Verifieer alle 8 thema's mét én zonder `data-custom-accent="true"` via `themeContrastAndTokens.test.ts` en `09-visual-themes-and-contrast.spec.ts`.
+
+## 15. Executive Desktop Workbench & Tactile Depth (Canonieke Vormgevingsfilosofie `v2.0`)
+- **Kernprincipe:** Shamata moet aanvoelen als een **zakelijke, luxe, tastbare desktop-schaakwerkbank** (Warm Parchment Light als lichte hoofdstandaard + Espresso Dark als donkere tegenhanger) — **nooit** als een ronde, bonte web-/social-app.
+- **5 Harde Ontwerpwetten (unlayered afgedwongen in `src/index.css`):**
+  1. **Strakke Hoekgeometrie (`2px` / `3px` / `4px`):** Knoppen, tabs en invoervelden gebruiken `2px` (`--sh-radius-btn` / `--sh-radius-input`), kaarten en menu's `3px` (`--sh-radius-card` / `--sh-radius-menu`), en modals `4px` (`--sh-radius-modal`). Alleen echte statusdots, bord-/stukmarkers en radio's blijven rond.
+  2. **Machined Diepte & Inverted Pressed States:** Rustknoppen hebben een subtiele bovenrand-bevel en lichte onder-schaduw (`--sh-btn-bevel` + `--sh-btn-shadow`); actieve tabs en ingedrukte toggle-knoppen (`[aria-selected="true"]`, `[aria-pressed="true"]`) krijgen een **verdiepte inset-schaduw (`--sh-btn-shadow-pressed`)** zodat ingedrukt ook fysiek ingedrukt oogt.
+  3. **Geen Felle Kleurblokken of Kleurenfestijn:** Vermijd massieve oranje/blauwe/groene/rode knoppen en badges in ruststaat. Primaire knoppen en geselecteerde tabs gebruiken subtiele getinte bronzen/neutrale lagen (`--sh-primary-bg`, `--sh-bg-elevated`) met strakke `1px` randen; destructieve iconen/knoppen (`Trash2`, `Remove Engine`) blijven rustig neutraal totdat de gebruiker hovert.
+  4. **Monochrome Iconen & Rustige Checkboxes:** Gebruik nooit social-media/emoji-iconen (`🎓`, `🏆`) in de UI — uitsluitend strakke monochrome Lucide vectoriconen. Checkboxes gebruiken een eigen subtiele `14×14px` `2px` desktop-stijl (`--sh-bg-input` / `--sh-bg-elevated` + rustig vinkje) i.p.v. felle OS-kleurblokken.
+  5. **Rustige Modals & Command Palette:** Ook `Ctrl+K`, `WelcomeModal`, `UCI Engine Manager` en `Download Hub` volgen exact dezelfde rust, zonder blauwe web-focusringen of felle linkkleuren.

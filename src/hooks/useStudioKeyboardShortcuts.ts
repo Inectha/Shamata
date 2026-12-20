@@ -1,6 +1,7 @@
 import type React from 'react';
 import { useEffect, useRef } from 'react';
 import type { VariationPickerState } from '../components/MoveTreePanel';
+import type { PanelId } from '../components/StudioTopBar';
 import { getSoundKindForSan } from '../core/chessRules';
 import {
   getActiveLineageInfo,
@@ -20,7 +21,12 @@ import {
 } from '../core/gameTreeHistory';
 import { playChessSound } from '../core/soundEffects';
 import { STORAGE_KEYS } from '../core/storageKeys';
-import type { GameTree, LanguageId, UserPlayerProfile } from '../types/chess';
+import type {
+  GameTree,
+  LanguageId,
+  UserPlayerProfile,
+  WorkspacePresetId,
+} from '../types/chess';
 
 export interface UseStudioKeyboardShortcutsDeps {
   lang: LanguageId;
@@ -56,16 +62,8 @@ export interface UseStudioKeyboardShortcutsDeps {
   setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;
   showDownloadHubModal: boolean;
   setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showOpponentPrepModal: boolean;
-  setShowOpponentPrepModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showRepertoireStudioModal: boolean;
-  setShowRepertoireStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showHorizonModal: boolean;
-  setShowHorizonModal: React.Dispatch<React.SetStateAction<boolean>>;
   showHelpManualModal: boolean;
   setShowHelpManualModal: React.Dispatch<React.SetStateAction<boolean>>;
-  showDatabaseBrowser: boolean;
-  setShowDatabaseBrowser: React.Dispatch<React.SetStateAction<boolean>>;
   setDbBrowserScope: React.Dispatch<React.SetStateAction<'all' | 'position' | 'pawns'>>;
   showEngineManagerModal: boolean;
   setShowEngineManagerModal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -73,6 +71,15 @@ export interface UseStudioKeyboardShortcutsDeps {
   setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
   showCommandPalette: boolean;
   setShowCommandPalette: React.Dispatch<React.SetStateAction<boolean>>;
+  focusActive?: boolean;
+  onToggleFocus?: (force?: boolean) => void;
+  broadcastPresentationActive?: boolean;
+  onExitBroadcastPresentation?: () => void;
+  hasRefutationOverlay?: boolean;
+  onClearRefutationOverlay?: () => void;
+  onToggleRefutationShortcut?: () => void;
+  onOpenPanel?: (panelId: PanelId) => void;
+  onSwitchPillar?: (pillar: WorkspacePresetId) => void;
   setIsAutoPlaying: React.Dispatch<React.SetStateAction<boolean>>;
   setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
   setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
@@ -118,16 +125,8 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     setShowBroadcastModal,
     showDownloadHubModal,
     setShowDownloadHubModal,
-    showOpponentPrepModal,
-    setShowOpponentPrepModal,
-    showRepertoireStudioModal,
-    setShowRepertoireStudioModal,
-    showHorizonModal,
-    setShowHorizonModal,
     showHelpManualModal,
     setShowHelpManualModal,
-    showDatabaseBrowser,
-    setShowDatabaseBrowser,
     setDbBrowserScope,
     showEngineManagerModal,
     setShowEngineManagerModal,
@@ -135,6 +134,15 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     setShowBoardSetupModal,
     showCommandPalette,
     setShowCommandPalette,
+    focusActive,
+    onToggleFocus,
+    broadcastPresentationActive,
+    onExitBroadcastPresentation,
+    hasRefutationOverlay,
+    onClearRefutationOverlay,
+    onToggleRefutationShortcut,
+    onOpenPanel,
+    onSwitchPillar,
     setIsAutoPlaying,
     setIsAnalyzing,
     setFlipped,
@@ -175,9 +183,32 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           target.tagName === 'SELECT' ||
           target.isContentEditable);
 
+      const anyModalOpen = Boolean(
+        pendingModeTransition ||
+          showPlayerRatingModal ||
+          showWelcomeModal ||
+          showUpdateModal ||
+          showThemeStudioModal ||
+          showLiveBroadcastsModal ||
+          showBroadcastModal ||
+          showDownloadHubModal ||
+          showBoardSetupModal ||
+          showCommandPalette ||
+          showEngineManagerModal ||
+          showHelpManualModal
+      );
+
       if (e.key === 'F1') {
         e.preventDefault();
         setShowHelpManualModal((v) => !v);
+        return;
+      }
+
+      if (e.key === 'F11') {
+        if (!inInput && !anyModalOpen) {
+          e.preventDefault();
+          onToggleFocus?.();
+        }
         return;
       }
 
@@ -235,24 +266,8 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           }
           return;
         }
-        if (showOpponentPrepModal) {
-          setShowOpponentPrepModal(false);
-          return;
-        }
-        if (showRepertoireStudioModal) {
-          setShowRepertoireStudioModal(false);
-          return;
-        }
-        if (showHorizonModal) {
-          setShowHorizonModal(false);
-          return;
-        }
         if (showHelpManualModal) {
           setShowHelpManualModal(false);
-          return;
-        }
-        if (showDatabaseBrowser) {
-          setShowDatabaseBrowser(false);
           return;
         }
         if (showEngineManagerModal) {
@@ -267,6 +282,18 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           setShowCommandPalette(false);
           return;
         }
+        if (hasRefutationOverlay && onClearRefutationOverlay) {
+          onClearRefutationOverlay();
+          return;
+        }
+        if (broadcastPresentationActive && onExitBroadcastPresentation) {
+          onExitBroadcastPresentation();
+          return;
+        }
+        if (focusActive && onToggleFocus) {
+          onToggleFocus(false);
+          return;
+        }
       }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -278,7 +305,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         e.preventDefault();
         setDbBrowserScope('all');
-        setShowDatabaseBrowser((v) => !v);
+        onOpenPanel?.('database');
         return;
       }
 
@@ -328,12 +355,20 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
         return;
       }
 
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !inInput) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !inInput && !anyModalOpen) {
+        const pillarByKey: Record<string, WorkspacePresetId> = {
+          '1': 'analysis',
+          '2': 'prep',
+          '3': 'arena',
+          '4': 'live',
+        };
+        const targetPillar = pillarByKey[e.key];
+        if (targetPillar && onSwitchPillar) {
+          e.preventDefault();
+          onSwitchPillar(targetPillar);
+          return;
+        }
         const nagByKey: Record<string, number> = {
-          '1': 1,
-          '2': 2,
-          '3': 5,
-          '4': 6,
           '5': 3,
           '6': 4,
         };
@@ -348,21 +383,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
       }
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v' && !inInput) {
-        if (
-          showWelcomeModal ||
-          showUpdateModal ||
-          showThemeStudioModal ||
-          showLiveBroadcastsModal ||
-          showBroadcastModal ||
-          showDownloadHubModal ||
-          showOpponentPrepModal ||
-          showRepertoireStudioModal ||
-          showHorizonModal ||
-          showEngineManagerModal ||
-          showHelpManualModal ||
-          showBoardSetupModal ||
-          showDatabaseBrowser
-        ) {
+        if (anyModalOpen) {
           return;
         }
         navigator.clipboard
@@ -374,25 +395,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
         return;
       }
 
-      if (
-        inInput ||
-        pendingModeTransition ||
-        showPlayerRatingModal ||
-        showWelcomeModal ||
-        showUpdateModal ||
-        showThemeStudioModal ||
-        showLiveBroadcastsModal ||
-        showBroadcastModal ||
-        showDownloadHubModal ||
-        showOpponentPrepModal ||
-        showRepertoireStudioModal ||
-        showHorizonModal ||
-        showBoardSetupModal ||
-        showCommandPalette ||
-        showEngineManagerModal ||
-        showHelpManualModal ||
-        showDatabaseBrowser
-      ) {
+      if (inInput || anyModalOpen) {
         return;
       }
 
@@ -595,6 +598,13 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           e.preventDefault();
           setBlindCalcMode((v) => !v);
           break;
+        case 'w':
+        case 'W':
+          if (!e.ctrlKey && !e.metaKey && !e.altKey && onToggleRefutationShortcut) {
+            e.preventDefault();
+            onToggleRefutationShortcut();
+          }
+          break;
         default:
           break;
       }
@@ -624,14 +634,19 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     isReviewRunning,
     showDownloadHubModal,
     downloadHubBusy,
-    showOpponentPrepModal,
-    showRepertoireStudioModal,
-    showHorizonModal,
     showBoardSetupModal,
     showCommandPalette,
     showEngineManagerModal,
     showHelpManualModal,
-    showDatabaseBrowser,
+    focusActive,
+    onToggleFocus,
+    broadcastPresentationActive,
+    onExitBroadcastPresentation,
+    hasRefutationOverlay,
+    onClearRefutationOverlay,
+    onToggleRefutationShortcut,
+    onOpenPanel,
+    onSwitchPillar,
     soundEnabled,
     lang,
     setTree,
@@ -645,11 +660,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowDownloadHubModal,
-    setShowOpponentPrepModal,
-    setShowRepertoireStudioModal,
-    setShowHorizonModal,
     setShowHelpManualModal,
-    setShowDatabaseBrowser,
     setDbBrowserScope,
     setShowEngineManagerModal,
     setShowBoardSetupModal,

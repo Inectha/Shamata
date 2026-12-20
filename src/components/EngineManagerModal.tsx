@@ -58,6 +58,31 @@ const CORE_OPTION_NAMES = new Set([
   'uci_showwdl',
 ]);
 
+const DEFAULT_SHAMATA_NET_PILL = 'gen11_c768.nnue';
+
+function isBundledShamataEngine(eng: EngineConfig): boolean {
+  if (!isShamataEngineConfig(eng)) return false;
+  return (
+    eng.id === 'eng_shamata_native' ||
+    /[\\/](?:resources[\\/])?engines[\\/]shamata(?:\.exe)?$/i.test(eng.path) ||
+    /[\\/]Shamata-[^\\/]+[\\/]/i.test(eng.path)
+  );
+}
+
+function getShamataNetPillLabel(eng: EngineConfig): string {
+  const customEvalFile =
+    typeof eng.customOptions?.EvalFile === 'string' ? eng.customOptions.EvalFile.trim() : '';
+  const probedEvalOpt = eng.probedOptions?.find(
+    (o) => o.name.toLowerCase() === 'evalfile'
+  )?.defaultValue;
+  const raw = customEvalFile || (typeof probedEvalOpt === 'string' ? probedEvalOpt.trim() : '');
+  const base = raw.split(/[\\/]/).pop()?.trim() ?? '';
+  if (base && /\.nnue$/i.test(base) && !/bootstrap/i.test(base)) {
+    return base;
+  }
+  return DEFAULT_SHAMATA_NET_PILL;
+}
+
 export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
   lang,
   engines,
@@ -487,6 +512,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                   {engines.map((eng) => {
                     const isSel = selected?.id === eng.id;
                     const modCount = Object.keys(eng.customOptions ?? {}).length;
+                    const isShamata = isShamataEngineConfig(eng);
+                    const isBundled = isBundledShamataEngine(eng);
+                    const netPill = isShamata ? getShamataNetPillLabel(eng) : '';
                     return (
                       <div
                         key={eng.id}
@@ -497,7 +525,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             : 'border-[#272420] bg-[#1D1C1A] hover:border-[#3A352F]'
                         }`}
                       >
-                        <div className="flex min-w-0 items-center gap-2">
+                        <div className="flex min-w-0 flex-1 items-center gap-2">
                           <input
                             type="checkbox"
                             checked={eng.enabled}
@@ -515,13 +543,44 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             className="h-2.5 w-2.5 shrink-0 rounded-full"
                             style={{ backgroundColor: eng.color }}
                           />
-                          <div className="min-w-0">
-                            <div className="truncate text-xs font-medium text-[#F2ECE1]">
-                              {eng.name}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="truncate text-xs font-medium text-[#F2ECE1]">
+                                {eng.name}
+                              </span>
+                              {isShamata && (
+                                <span
+                                  data-testid={isBundled ? 'bundled-shamata-badge' : 'shamata-nnue-badge'}
+                                  className="inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[9.5px] font-semibold tracking-wide whitespace-nowrap"
+                                  style={{
+                                    color: 'var(--shamata-accent, #C99A5B)',
+                                    backgroundColor:
+                                      'color-mix(in srgb, var(--shamata-accent, #C99A5B) 14%, transparent)',
+                                    borderColor:
+                                      'color-mix(in srgb, var(--shamata-accent, #C99A5B) 42%, transparent)',
+                                  }}
+                                >
+                                  {isBundled
+                                    ? lang === 'nl'
+                                      ? 'Shamata-NNUE · Ingebouwd'
+                                      : 'Shamata-NNUE · Bundled'
+                                    : 'Shamata-NNUE'}
+                                </span>
+                              )}
                             </div>
-                            <div className="truncate font-mono text-[10px] text-[#857E75]">
-                              {eng.threads}T · {eng.hash}MB · PV{eng.multiPv}
-                              {modCount > 0 ? ` · +${modCount}` : ''}
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-[#857E75]">
+                              <span className="truncate">
+                                {eng.threads}T · {eng.hash}MB · PV{eng.multiPv}
+                                {modCount > 0 ? ` · +${modCount}` : ''}
+                              </span>
+                              {isShamata && (
+                                <span
+                                  data-testid="shamata-nnue-net-pill"
+                                  className="inline-flex shrink-0 items-center rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.2 text-[9.5px] font-medium whitespace-nowrap text-[var(--sh-text-secondary)]"
+                                >
+                                  {netPill}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -587,21 +646,35 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         {selected.detectedAuthor ? ` · ${selected.detectedAuthor}` : ''}
                       </div>
                       {isShamataEngineConfig(selected) && (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10.5px] font-medium text-[#9A938A]">
-                            {lang === 'nl' ? 'Shamata Profiel:' : 'Shamata Profile:'}
-                          </span>
-                          {SHAMATA_PROFILES.map((prof) => (
-                            <button
-                              key={prof.id}
-                              type="button"
-                              onClick={() => updateSelected(applyShamataProfile(selected, prof.id))}
-                              title={lang === 'nl' ? prof.descriptionNl : prof.descriptionEn}
-                              className="rounded border border-[#C99A5B]/50 bg-[#262018] px-2 py-0.5 text-[10.5px] font-medium text-[#EBC288] transition hover:border-[#C99A5B] hover:bg-[#31281D]"
-                            >
-                              {lang === 'nl' ? prof.labelNl : prof.labelEn}
-                            </button>
-                          ))}
+                        <div className="mt-2 space-y-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap text-[var(--sh-accent-text,#9A6C2B)]">
+                              {isBundledShamataEngine(selected)
+                                ? lang === 'nl'
+                                  ? 'Shamata-NNUE · Ingebouwde Engine'
+                                  : 'Shamata-NNUE · Bundled Engine'
+                                : 'Shamata-NNUE'}
+                            </span>
+                            <span className="inline-flex items-center rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-0.5 font-mono text-[10px] font-medium whitespace-nowrap text-[var(--sh-text-secondary)]">
+                              {getShamataNetPillLabel(selected)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10.5px] font-medium text-[#9A938A]">
+                              {lang === 'nl' ? 'Shamata Profiel:' : 'Shamata Profile:'}
+                            </span>
+                            {SHAMATA_PROFILES.map((prof) => (
+                              <button
+                                key={prof.id}
+                                type="button"
+                                onClick={() => updateSelected(applyShamataProfile(selected, prof.id))}
+                                title={lang === 'nl' ? prof.descriptionNl : prof.descriptionEn}
+                                className="rounded border border-[#C99A5B]/50 bg-[#262018] px-2 py-0.5 text-[10.5px] font-medium text-[#EBC288] transition hover:border-[#C99A5B] hover:bg-[#31281D]"
+                              >
+                                {lang === 'nl' ? prof.labelNl : prof.labelEn}
+                              </button>
+                            ))}
+                          </div>
                         </div>
                       )}
                     </div>
@@ -641,7 +714,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
                       <button
                         onClick={handleRemoveSelected}
-                        className="flex items-center gap-1 rounded border border-[#542E2B] bg-[#2A1918] px-2.5 py-1.5 text-[11.5px] text-[#F2A19B] hover:bg-[#3A201E]"
+                        className="flex items-center gap-1 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11.5px] text-[var(--sh-text-secondary)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/10 hover:text-[#9E4640]"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         <span>{t(lang, 'removeEngineBtn')}</span>

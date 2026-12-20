@@ -6,12 +6,14 @@ import {
   Compass,
   Database,
   ExternalLink,
+  Microscope,
   Pause,
   Play,
   Radio,
   X,
 } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { t } from '../core/i18n';
 import {
   extractBroadcastGameSnapshot,
   type BroadcastAlert,
@@ -21,6 +23,8 @@ import type { UseLiveBroadcastResult } from '../hooks/useLiveBroadcast';
 import type { BoardThemeId, LanguageId, PieceSetId } from '../types/chess';
 import { MiniPreviewBoard } from './MiniPreviewBoard';
 
+export type LiveBroadcastGame = BroadcastBoardGame;
+
 export interface LiveBroadcastStripProps {
   lang: LanguageId;
   liveBroadcast: UseLiveBroadcastResult;
@@ -29,6 +33,8 @@ export interface LiveBroadcastStripProps {
   isCollapsed: boolean;
   onToggleCollapsed: () => void;
   onOpenModal: () => void;
+  onAnalyzeInStudio?: (game: LiveBroadcastGame) => void;
+  onAddToRepertoire?: (game: LiveBroadcastGame) => void;
 }
 
 function getSourceBadgeText(
@@ -49,6 +55,8 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
   isCollapsed,
   onToggleCollapsed,
   onOpenModal,
+  onAnalyzeInStudio,
+  onAddToRepertoire,
 }) => {
   const isNl = lang === 'nl';
   const [alertsOnly, setAlertsOnly] = useState(false);
@@ -111,6 +119,9 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
           (isNl ? 'Live Broadcast' : 'Live Broadcast');
 
   const hasCriticalAlert = alerts.some((a) => a.severity === 'critical');
+  const primaryAnalyzeGameId = displayedGames.some((g) => g.id === activeGameId)
+    ? activeGameId
+    : displayedGames[0]?.id ?? null;
 
   if (isCollapsed) {
     return (
@@ -441,47 +452,68 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
                   </div>
                 </button>
 
-                {/* Sibling 1-click cross-pillar icon buttons */}
-                <div className="flex h-full shrink-0 flex-col justify-between border-l border-[#2E2B28] pl-1">
+                {/* Sibling 1-click cross-pillar CTA & icon buttons */}
+                <div className="flex h-full shrink-0 flex-col justify-between border-l border-[#2E2B28] pl-1.5">
                   <button
                     type="button"
-                    onClick={() => sendGameToRepertoire(game)}
-                    aria-label={
-                      isNl
-                        ? `Opslaan in Repertoire: ${game.white} – ${game.black}`
-                        : `Save to Repertoire: ${game.white} – ${game.black}`
+                    data-testid={
+                      game.id === primaryAnalyzeGameId
+                        ? 'broadcast-next-step-analyze'
+                        : `broadcast-next-step-analyze-${game.id}`
                     }
-                    title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
-                    className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#7BD39A]"
-                  >
-                    <BookOpen className="h-3 w-3" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => sendGameToHorizon(game, true)}
-                    aria-label={
-                      isNl
-                        ? `Open in Horizon Minimax: ${game.white} – ${game.black}`
-                        : `Open in Horizon Minimax: ${game.white} – ${game.black}`
+                    onClick={() =>
+                      onAnalyzeInStudio ? onAnalyzeInStudio(game) : selectBroadcastGame(game)
                     }
-                    title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
-                    className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#C99A5B]"
+                    aria-label={`${t(lang, 'nextStepAnalyzeStory')}: ${game.white} – ${game.black}`}
+                    title={t(lang, 'nextStepAnalyzeStory')}
+                    className="inline-flex h-[24px] items-center justify-center gap-1 rounded-[3px] border border-[#8A6A3E] bg-[#262018] px-1.5 text-[9.5px] font-semibold whitespace-nowrap text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281D] hover:text-[#F6D7A4]"
                   >
-                    <Compass className="h-3 w-3" />
+                    <Microscope className="h-2.5 w-2.5 shrink-0" />
+                    <span>{t(lang, 'nextStepAnalyzeStory')}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => void saveGameToDatabase(game)}
-                    aria-label={
-                      isNl
-                        ? `Opslaan in Database: ${game.white} – ${game.black}`
-                        : `Save to Database: ${game.white} – ${game.black}`
-                    }
-                    title={isNl ? 'Opslaan in Database' : 'Save to Database'}
-                    className="flex h-[20px] w-[20px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#ECE7DF]"
-                  >
-                    <Database className="h-3 w-3" />
-                  </button>
+                  <div className="flex items-center justify-between gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAddToRepertoire ? onAddToRepertoire(game) : sendGameToRepertoire(game)
+                      }
+                      aria-label={
+                        isNl
+                          ? `Opslaan in Repertoire: ${game.white} – ${game.black}`
+                          : `Save to Repertoire: ${game.white} – ${game.black}`
+                      }
+                      title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
+                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#7BD39A]"
+                    >
+                      <BookOpen className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => sendGameToHorizon(game, true)}
+                      aria-label={
+                        isNl
+                          ? `Open in Horizon Minimax: ${game.white} – ${game.black}`
+                          : `Open in Horizon Minimax: ${game.white} – ${game.black}`
+                      }
+                      title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
+                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#C99A5B]"
+                    >
+                      <Compass className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void saveGameToDatabase(game)}
+                      aria-label={
+                        isNl
+                          ? `Opslaan in Database: ${game.white} – ${game.black}`
+                          : `Save to Database: ${game.white} – ${game.black}`
+                      }
+                      title={isNl ? 'Opslaan in Database' : 'Save to Database'}
+                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#ECE7DF]"
+                    >
+                      <Database className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

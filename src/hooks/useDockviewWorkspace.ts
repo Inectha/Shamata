@@ -3,11 +3,24 @@ import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PanelId } from '../components/StudioTopBar';
 import { t } from '../core/i18n';
+import {
+  CUSTOM_LAYOUT_SCHEMA_VERSION,
+  createNamedCustomPreset,
+  deleteNamedCustomPreset,
+  isValidDockviewLayout,
+  migrateLayoutV3ToV4,
+  normalizeLegacyPresetId,
+  renameNamedCustomPreset,
+  upsertNamedCustomPreset,
+  type CustomLayoutStoreV4,
+  type NamedCustomPresetV4,
+} from '../core/layoutMigration';
 import { applyShamataProfile, isShamataEngineConfig } from '../core/shamataProfiles';
 import { STORAGE_KEYS } from '../core/storageKeys';
 import type { EngineConfig, LanguageId, WorkspacePresetId } from '../types/chess';
 
-export const CUSTOM_LAYOUT_SCHEMA_VERSION = 3;
+export { CUSTOM_LAYOUT_SCHEMA_VERSION };
+export type { CustomLayoutStoreV4, NamedCustomPresetV4 };
 
 export function getPanelTitle(lang: LanguageId, id: PanelId): string {
   switch (id) {
@@ -38,7 +51,7 @@ export function getPanelTitle(lang: LanguageId, id: PanelId): string {
     case 'repertoire':
       return 'Repertoire';
     case 'lichessBot':
-      return 'Bot Cockpit';
+      return 'Bot';
   }
 }
 
@@ -66,7 +79,112 @@ function syncDockPanelTitles(api: DockviewApi, lang: LanguageId): void {
   api
     .getPanel('lichessBotSettings')
     ?.api.setTitle(lang === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
-  api.getPanel('lichessBotLogs')?.api.setTitle(lang === 'nl' ? 'Logboek' : 'Logs');
+  api.getPanel('lichessBotLogs')?.api.setTitle('Logs');
+}
+
+function persistLayoutStore(store: CustomLayoutStoreV4): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.CUSTOM_LAYOUT, JSON.stringify(store));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function resolveRestorablePillarLayout(
+  store: CustomLayoutStoreV4,
+  currentPillar: WorkspacePresetId,
+  allowInitialPillarFallback: boolean
+): { pillar: WorkspacePresetId; layout: unknown } | null {
+  const exact = store.layouts[currentPillar];
+  if (isValidDockviewLayout(exact)) {
+    return { pillar: currentPillar, layout: exact };
+  }
+  if (allowInitialPillarFallback) {
+    const storeFallback = store.layouts[store.activePillar];
+    if (isValidDockviewLayout(storeFallback)) {
+      return { pillar: store.activePillar, layout: storeFallback };
+    }
+  }
+  return null;
+}
+
+export function openPanelOnDockviewApi(params: {
+  api: DockviewApi;
+  panelId: PanelId;
+  lang: LanguageId;
+  activePreset: WorkspacePresetId;
+  focusActive: boolean;
+  broadcastPresentationActive: boolean;
+  applyWorkspacePreset: (preset: WorkspacePresetId) => void;
+  exitFocusMode: () => void;
+}): void {
+  const {
+    api,
+    panelId,
+    lang,
+    activePreset,
+    focusActive,
+    broadcastPresentationActive,
+    applyWorkspacePreset,
+    exitFocusMode,
+  } = params;
+
+  // Auto-switch pillar when an exclusive pillar tool is requested
+  let targetPillar: WorkspacePresetId | null = null;
+  if (panelId === 'engineMatch' && activePreset !== 'arena') {
+    targetPillar = 'arena';
+  } else if (panelId === 'horizon' && activePreset !== 'analysis') {
+    targetPillar = 'analysis';
+  } else if (
+    panelId === 'database' &&
+    activePreset !== 'analysis' &&
+    activePreset !== 'prep'
+  ) {
+    targetPillar = 'analysis';
+  } else if (
+    (panelId === 'repertoire' || panelId === 'opponentPrep') &&
+    activePreset !== 'prep'
+  ) {
+    targetPillar = 'prep';
+  }
+
+  if (targetPillar) {
+    applyWorkspacePreset(targetPillar);
+  } else if (focusActive || broadcastPresentationActive) {
+    exitFocusMode();
+  }
+
+  const existing = api.getPanel(panelId);
+  if (existing) {
+    existing.api.setActive();
+    return;
+  }
+
+  const treePanel = api.getPanel('tree');
+  const centerCandidates = [
+    api.getPanel('preparation'),
+    api.getPanel('studio'),
+    api.getPanel('engines'),
+    api.getPanel('play'),
+    api.getPanel('lichessBot'),
+  ];
+  const anchor =
+    centerCandidates.find((p) => p && (!treePanel || p.group !== treePanel.group)) ??
+    api.getPanel('preparation') ??
+    api.getPanel('studio') ??
+    api.getPanel('engines') ??
+    api.getPanel('play') ??
+    api.getPanel('lichessBot') ??
+    treePanel ??
+    api.panels[0];
+
+  // Manually added panels are ALWAYS closable (omit coreTab)
+  api.addPanel({
+    id: panelId,
+    component: panelId,
+    title: getPanelTitle(lang, panelId),
+    position: anchor ? { referencePanel: anchor, direction: 'within' } : undefined,
+  });
 }
 
 export interface UseDockviewWorkspaceDeps {
@@ -79,14 +197,24 @@ export interface UseDockviewWorkspaceDeps {
 export interface UseDockviewWorkspaceResult {
   dockReady: boolean;
   activePreset: WorkspacePresetId;
+  focusActive: boolean;
+  broadcastPresentationActive: boolean;
   hasCustomSavedLayout: boolean;
+  customPresets: NamedCustomPresetV4[];
   handleOpenPanel: (panelId: PanelId) => void;
   openPanelIfDockReady: (panelId: PanelId) => boolean;
   applyWorkspacePreset: (preset: WorkspacePresetId) => void;
+  toggleFocusMode: (force?: boolean) => void;
+  toggleBroadcastPresentation: (force?: boolean) => void;
   restoreCustomLayoutOnApi: (api: DockviewApi, silent?: boolean) => boolean;
   handleDockReady: (event: DockviewReadyEvent) => void;
   handleSaveCustomLayout: () => void;
   handleRestoreCustomLayout: () => void;
+  saveNamedCustomPreset: (name: string) => NamedCustomPresetV4 | null;
+  applyNamedCustomPreset: (id: string) => boolean;
+  renameNamedCustomPreset: (id: string, newName: string) => void;
+  overwriteNamedCustomPreset: (id: string) => void;
+  deleteNamedCustomPreset: (id: string) => void;
 }
 
 export function useDockviewWorkspace(
@@ -97,22 +225,74 @@ export function useDockviewWorkspace(
   const dockApiRef = useRef<DockviewApi | null>(null);
   const [dockReady, setDockReady] = useState(false);
 
-  const [activePreset, setActivePreset] = useState<WorkspacePresetId>(() => {
+  const initialMigrationRef = useRef<ReturnType<typeof migrateLayoutV3ToV4> | null>(null);
+  if (initialMigrationRef.current === null) {
+    let rawCustomLayout: string | null = null;
+    try {
+      rawCustomLayout = localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT);
+    } catch {
+      rawCustomLayout = null;
+    }
+    const migratedRes = migrateLayoutV3ToV4(rawCustomLayout);
+    if (migratedRes.migrated) {
+      persistLayoutStore(migratedRes.store);
+    }
+    initialMigrationRef.current = migratedRes;
+  }
+
+  const layoutStoreRef = useRef<CustomLayoutStoreV4>(initialMigrationRef.current.store);
+  const pendingMigrationNoticeRef = useRef<boolean>(initialMigrationRef.current.migrated);
+  const preFocusLayoutRef = useRef<unknown | null>(null);
+
+  const [initialSessionState] = useState<{
+    pillar: WorkspacePresetId;
+    focusActive: boolean;
+  }>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
       if (raw) {
-        const parsed = JSON.parse(raw) as { activePreset?: WorkspacePresetId };
-        if (parsed?.activePreset) return parsed.activePreset;
+        const parsed = JSON.parse(raw) as {
+          activePreset?: unknown;
+          focusActive?: unknown;
+        };
+        if (parsed?.activePreset !== undefined) {
+          const norm = normalizeLegacyPresetId(parsed.activePreset);
+          return {
+            pillar: norm.pillar,
+            focusActive:
+              typeof parsed.focusActive === 'boolean' ? parsed.focusActive : norm.focusActive,
+          };
+        }
       }
     } catch {
       // ignore
     }
-    return 'studio';
+    return {
+      pillar: initialMigrationRef.current?.store.activePillar ?? 'analysis',
+      focusActive: initialMigrationRef.current?.store.focusActive ?? false,
+    };
   });
 
-  const [hasCustomSavedLayout, setHasCustomSavedLayout] = useState<boolean>(() =>
-    Boolean(localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT))
+  const [activePreset, setActivePreset] = useState<WorkspacePresetId>(initialSessionState.pillar);
+  const activePresetRef = useRef<WorkspacePresetId>(initialSessionState.pillar);
+  activePresetRef.current = activePreset;
+
+  const [focusActive, setFocusActive] = useState<boolean>(initialSessionState.focusActive);
+  const focusActiveRef = useRef<boolean>(initialSessionState.focusActive);
+  focusActiveRef.current = focusActive;
+
+  const [broadcastPresentationActive, setBroadcastPresentationActive] = useState<boolean>(false);
+  const broadcastPresentationRef = useRef<boolean>(false);
+  broadcastPresentationRef.current = broadcastPresentationActive;
+
+  const [customPresets, setCustomPresets] = useState<NamedCustomPresetV4[]>(
+    () => layoutStoreRef.current.customPresets
   );
+
+  const [hasCustomSavedLayout, setHasCustomSavedLayout] = useState<boolean>(() => {
+    const st = layoutStoreRef.current;
+    return Object.keys(st.layouts).length > 0 || st.customPresets.length > 0;
+  });
 
   // Live-update Dockview panel titles when language changes
   useEffect(() => {
@@ -121,61 +301,8 @@ export function useDockviewWorkspace(
     syncDockPanelTitles(api, lang);
   }, [lang]);
 
-  const handleOpenPanel = useCallback((panelId: PanelId) => {
-    const api = dockApiRef.current;
-    if (!api) return;
-    const existing = api.getPanel(panelId);
-    if (existing) {
-      existing.api.setActive();
-      return;
-    }
-    const treePanel = api.getPanel('tree');
-    const centerCandidates = [
-      api.getPanel('preparation'),
-      api.getPanel('studio'),
-      api.getPanel('engines'),
-      api.getPanel('play'),
-      api.getPanel('lichessBot'),
-    ];
-    const anchor =
-      centerCandidates.find((p) => p && (!treePanel || p.group !== treePanel.group)) ??
-      api.getPanel('preparation') ??
-      api.getPanel('studio') ??
-      api.getPanel('engines') ??
-      api.getPanel('play') ??
-      api.getPanel('lichessBot') ??
-      treePanel ??
-      api.panels[0];
-    const isOnDemandClosable =
-      panelId === 'horizon' ||
-      panelId === 'database' ||
-      panelId === 'opponentPrep' ||
-      panelId === 'repertoire' ||
-      panelId === 'engineMatch';
-    api.addPanel({
-      id: panelId,
-      component: panelId,
-      title: getPanelTitle(langRef.current, panelId),
-      ...(isOnDemandClosable ? {} : { tabComponent: 'coreTab' }),
-      position: anchor ? { referencePanel: anchor, direction: 'within' } : undefined,
-    });
-  }, []);
-
-  const openPanelIfDockReady = useCallback(
-    (panelId: PanelId): boolean => {
-      if (!dockApiRef.current) return false;
-      handleOpenPanel(panelId);
-      return true;
-    },
-    [handleOpenPanel]
-  );
-
-  const applyWorkspacePreset = useCallback(
-    (preset: WorkspacePresetId) => {
-      const api = dockApiRef.current;
-      if (!api) return;
-      const curLang = langRef.current;
-      setActivePreset(preset);
+  const buildPillarLayoutOnApi = useCallback(
+    (api: DockviewApi, preset: WorkspacePresetId, curLang: LanguageId) => {
       api.clear();
 
       const vw = Math.max(1080, window.innerWidth - 12);
@@ -184,55 +311,6 @@ export function useDockviewWorkspace(
       const graphHeight = Math.max(138, Math.min(176, Math.round(vh * 0.21)));
 
       if (preset === 'analysis') {
-        const boardP = api.addPanel({
-          id: 'board',
-          component: 'board',
-          title: getPanelTitle(curLang, 'board'),
-          tabComponent: 'coreTab',
-        });
-        const enginesP = api.addPanel({
-          id: 'engines',
-          component: 'engines',
-          title: getPanelTitle(curLang, 'engines'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: boardP, direction: 'right' },
-        });
-        api.addPanel({
-          id: 'studio',
-          component: 'studio',
-          title: getPanelTitle(curLang, 'studio'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: enginesP, direction: 'within' },
-        });
-        enginesP.api.setActive();
-        const treeP = api.addPanel({
-          id: 'tree',
-          component: 'tree',
-          title: getPanelTitle(curLang, 'tree'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: enginesP, direction: 'right' },
-        });
-        api.addPanel({
-          id: 'preparation',
-          component: 'preparation',
-          title: getPanelTitle(curLang, 'preparation'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: treeP, direction: 'within' },
-        });
-        treeP.api.setActive();
-        const graphP = api.addPanel({
-          id: 'graph',
-          component: 'graph',
-          title: getPanelTitle(curLang, 'graph'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: enginesP, direction: 'below' },
-        });
-        const treeW = Math.max(312, Math.round(vw * 0.27));
-        const boardW = Math.min(Math.round(vw * 0.4), dockInnerW - treeW - 240);
-        boardP.group.api.setSize({ width: boardW });
-        treeP.group.api.setSize({ width: treeW });
-        graphP.group.api.setSize({ height: graphHeight });
-      } else if (preset === 'studio') {
         setEngineConfigs((prev) =>
           prev.map((c) => {
             if (!isShamataEngineConfig(c)) return c;
@@ -259,21 +337,18 @@ export function useDockviewWorkspace(
           id: 'studio',
           component: 'studio',
           title: getPanelTitle(curLang, 'studio'),
-          tabComponent: 'coreTab',
           position: { referencePanel: boardP, direction: 'right' },
         });
         api.addPanel({
           id: 'story',
           component: 'story',
           title: getPanelTitle(curLang, 'story'),
-          tabComponent: 'coreTab',
           position: { referencePanel: studioP, direction: 'within' },
         });
         api.addPanel({
           id: 'engines',
           component: 'engines',
           title: getPanelTitle(curLang, 'engines'),
-          tabComponent: 'coreTab',
           position: { referencePanel: studioP, direction: 'within' },
         });
         studioP.api.setActive();
@@ -284,19 +359,11 @@ export function useDockviewWorkspace(
           tabComponent: 'coreTab',
           position: { referencePanel: studioP, direction: 'right' },
         });
-        api.addPanel({
-          id: 'preparation',
-          component: 'preparation',
-          title: getPanelTitle(curLang, 'preparation'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: treeP, direction: 'within' },
-        });
         treeP.api.setActive();
         const graphP = api.addPanel({
           id: 'graph',
           component: 'graph',
           title: getPanelTitle(curLang, 'graph'),
-          tabComponent: 'coreTab',
           position: { referencePanel: studioP, direction: 'below' },
         });
         const treeW = Math.max(312, Math.round(vw * 0.27));
@@ -304,36 +371,7 @@ export function useDockviewWorkspace(
         boardP.group.api.setSize({ width: boardW });
         treeP.group.api.setSize({ width: treeW });
         graphP.group.api.setSize({ height: graphHeight });
-      } else if (preset === 'focus') {
-        const boardP = api.addPanel({
-          id: 'board',
-          component: 'board',
-          title: getPanelTitle(curLang, 'board'),
-          tabComponent: 'coreTab',
-        });
-        const treeP = api.addPanel({
-          id: 'tree',
-          component: 'tree',
-          title: getPanelTitle(curLang, 'tree'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: boardP, direction: 'right' },
-        });
-        api.addPanel({
-          id: 'engines',
-          component: 'engines',
-          title: getPanelTitle(curLang, 'engines'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: treeP, direction: 'within' },
-        });
-        treeP.api.setActive();
-        const treeW = Math.max(360, Math.round(vw * 0.34));
-        const boardW = Math.max(
-          480,
-          Math.min(Math.round(vw * 0.66), Math.max(1065, window.innerWidth - 15) - treeW)
-        );
-        boardP.group.api.setSize({ width: boardW });
-        treeP.group.api.setSize({ width: treeW });
-      } else if (preset === 'preparation') {
+      } else if (preset === 'prep') {
         const boardP = api.addPanel({
           id: 'board',
           component: 'board',
@@ -344,21 +382,12 @@ export function useDockviewWorkspace(
           id: 'preparation',
           component: 'preparation',
           title: getPanelTitle(curLang, 'preparation'),
-          tabComponent: 'coreTab',
           position: { referencePanel: boardP, direction: 'right' },
-        });
-        api.addPanel({
-          id: 'database',
-          component: 'database',
-          title: getPanelTitle(curLang, 'database'),
-          tabComponent: 'coreTab',
-          position: { referencePanel: prepP, direction: 'within' },
         });
         api.addPanel({
           id: 'repertoire',
           component: 'repertoire',
           title: getPanelTitle(curLang, 'repertoire'),
-          tabComponent: 'coreTab',
           position: { referencePanel: prepP, direction: 'within' },
         });
         prepP.api.setActive();
@@ -373,7 +402,6 @@ export function useDockviewWorkspace(
           id: 'engines',
           component: 'engines',
           title: getPanelTitle(curLang, 'engines'),
-          tabComponent: 'coreTab',
           position: { referencePanel: treeP, direction: 'within' },
         });
         treeP.api.setActive();
@@ -381,7 +409,7 @@ export function useDockviewWorkspace(
         const boardW = Math.min(Math.round(vw * 0.39), dockInnerW - treeW - 340);
         boardP.group.api.setSize({ width: boardW });
         treeP.group.api.setSize({ width: treeW });
-      } else if (preset === 'play') {
+      } else if (preset === 'arena') {
         const boardP = api.addPanel({
           id: 'board',
           component: 'board',
@@ -392,9 +420,15 @@ export function useDockviewWorkspace(
           id: 'play',
           component: 'play',
           title: getPanelTitle(curLang, 'play'),
-          tabComponent: 'coreTab',
           position: { referencePanel: boardP, direction: 'right' },
         });
+        api.addPanel({
+          id: 'engineMatch',
+          component: 'engineMatch',
+          title: getPanelTitle(curLang, 'engineMatch'),
+          position: { referencePanel: playP, direction: 'within' },
+        });
+        playP.api.setActive();
         const treeP = api.addPanel({
           id: 'tree',
           component: 'tree',
@@ -406,7 +440,7 @@ export function useDockviewWorkspace(
         const boardW = Math.min(Math.round(vw * 0.46), dockInnerW - treeW - 260);
         boardP.group.api.setSize({ width: boardW });
         treeP.group.api.setSize({ width: treeW });
-      } else if (preset === 'lichess-bot') {
+      } else if (preset === 'live') {
         const boardP = api.addPanel({
           id: 'board',
           component: 'board',
@@ -417,28 +451,24 @@ export function useDockviewWorkspace(
           id: 'lichessBot',
           component: 'lichessBotCockpit',
           title: getPanelTitle(curLang, 'lichessBot'),
-          tabComponent: 'coreTab',
           position: { referencePanel: boardP, direction: 'right' },
         });
         api.addPanel({
           id: 'lichessBotAccount',
           component: 'lichessBotAccount',
           title: 'Account',
-          tabComponent: 'coreTab',
           position: { referencePanel: cockpitP, direction: 'within' },
         });
         api.addPanel({
           id: 'lichessBotSettings',
           component: 'lichessBotSettings',
           title: curLang === 'nl' ? 'Bot-Instellingen' : 'Bot Settings',
-          tabComponent: 'coreTab',
           position: { referencePanel: cockpitP, direction: 'within' },
         });
         api.addPanel({
           id: 'lichessBotLogs',
           component: 'lichessBotLogs',
-          title: curLang === 'nl' ? 'Logboek' : 'Logs',
-          tabComponent: 'coreTab',
+          title: 'Logs',
           position: { referencePanel: cockpitP, direction: 'within' },
         });
         cockpitP.api.setActive();
@@ -455,30 +485,217 @@ export function useDockviewWorkspace(
         treeP.group.api.setSize({ width: treeW });
       }
     },
-    [langRef, setEngineConfigs]
+    [setEngineConfigs]
+  );
+
+  const buildFocusLayoutOnApi = useCallback(
+    (api: DockviewApi, curLang: LanguageId, isBroadcastPresentation: boolean) => {
+      api.clear();
+      const vw = Math.max(1080, window.innerWidth - 12);
+      const boardP = api.addPanel({
+        id: 'board',
+        component: 'board',
+        title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
+      });
+      if (isBroadcastPresentation) {
+        return;
+      }
+      const treeP = api.addPanel({
+        id: 'tree',
+        component: 'tree',
+        title: getPanelTitle(curLang, 'tree'),
+        tabComponent: 'coreTab',
+        position: { referencePanel: boardP, direction: 'right' },
+      });
+      api.addPanel({
+        id: 'engines',
+        component: 'engines',
+        title: getPanelTitle(curLang, 'engines'),
+        position: { referencePanel: treeP, direction: 'within' },
+      });
+      treeP.api.setActive();
+      const treeW = Math.max(360, Math.round(vw * 0.34));
+      const boardW = Math.max(
+        480,
+        Math.min(Math.round(vw * 0.66), Math.max(1065, window.innerWidth - 15) - treeW)
+      );
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
+    },
+    []
+  );
+
+  const applyWorkspacePreset = useCallback(
+    (preset: WorkspacePresetId) => {
+      const api = dockApiRef.current;
+      if (!api) return;
+      preFocusLayoutRef.current = null;
+      setActivePreset(preset);
+      activePresetRef.current = preset;
+      setFocusActive(false);
+      focusActiveRef.current = false;
+      setBroadcastPresentationActive(false);
+      broadcastPresentationRef.current = false;
+      buildPillarLayoutOnApi(api, preset, langRef.current);
+    },
+    [buildPillarLayoutOnApi, langRef]
+  );
+
+  const toggleFocusMode = useCallback(
+    (force?: boolean) => {
+      const api = dockApiRef.current;
+      const next = typeof force === 'boolean' ? force : !focusActiveRef.current;
+      if (next === focusActiveRef.current) return;
+
+      if (next) {
+        if (api && !focusActiveRef.current) {
+          try {
+            preFocusLayoutRef.current = api.toJSON();
+          } catch {
+            preFocusLayoutRef.current = null;
+          }
+        }
+        setFocusActive(true);
+        focusActiveRef.current = true;
+        if (api) {
+          buildFocusLayoutOnApi(api, langRef.current, broadcastPresentationRef.current);
+        }
+      } else {
+        setFocusActive(false);
+        focusActiveRef.current = false;
+        setBroadcastPresentationActive(false);
+        broadcastPresentationRef.current = false;
+        if (api) {
+          const savedPreFocus = preFocusLayoutRef.current;
+          preFocusLayoutRef.current = null;
+          if (isValidDockviewLayout(savedPreFocus)) {
+            try {
+              api.fromJSON(savedPreFocus as unknown as Parameters<DockviewApi['fromJSON']>[0]);
+              if (api.getPanel('board')) {
+                syncDockPanelTitles(api, langRef.current);
+                return;
+              }
+            } catch {
+              // fall back to active pillar layout
+            }
+          }
+          buildPillarLayoutOnApi(api, activePresetRef.current, langRef.current);
+        }
+      }
+    },
+    [buildFocusLayoutOnApi, buildPillarLayoutOnApi, langRef]
+  );
+
+  const toggleBroadcastPresentation = useCallback(
+    (force?: boolean) => {
+      const curPillar = activePresetRef.current;
+      if (curPillar !== 'analysis' && curPillar !== 'live') {
+        if (broadcastPresentationRef.current) {
+          setBroadcastPresentationActive(false);
+          broadcastPresentationRef.current = false;
+        }
+        return;
+      }
+      const next = typeof force === 'boolean' ? force : !broadcastPresentationRef.current;
+      const api = dockApiRef.current;
+      if (next) {
+        if (api && !focusActiveRef.current) {
+          try {
+            preFocusLayoutRef.current = api.toJSON();
+          } catch {
+            preFocusLayoutRef.current = null;
+          }
+        }
+        setBroadcastPresentationActive(true);
+        broadcastPresentationRef.current = true;
+        setFocusActive(true);
+        focusActiveRef.current = true;
+        if (api) {
+          buildFocusLayoutOnApi(api, langRef.current, true);
+        }
+      } else {
+        setBroadcastPresentationActive(false);
+        broadcastPresentationRef.current = false;
+        setFocusActive(false);
+        focusActiveRef.current = false;
+        if (api) {
+          const savedPreFocus = preFocusLayoutRef.current;
+          preFocusLayoutRef.current = null;
+          if (isValidDockviewLayout(savedPreFocus)) {
+            try {
+              api.fromJSON(savedPreFocus as unknown as Parameters<DockviewApi['fromJSON']>[0]);
+              if (api.getPanel('board')) {
+                syncDockPanelTitles(api, langRef.current);
+                return;
+              }
+            } catch {
+              // fall back to active pillar layout
+            }
+          }
+          buildPillarLayoutOnApi(api, curPillar, langRef.current);
+        }
+      }
+    },
+    [buildFocusLayoutOnApi, buildPillarLayoutOnApi, langRef]
+  );
+
+  const handleOpenPanel = useCallback(
+    (panelId: PanelId) => {
+      const api = dockApiRef.current;
+      if (!api) return;
+      openPanelOnDockviewApi({
+        api,
+        panelId,
+        lang: langRef.current,
+        activePreset: activePresetRef.current,
+        focusActive: focusActiveRef.current,
+        broadcastPresentationActive: broadcastPresentationRef.current,
+        applyWorkspacePreset,
+        exitFocusMode: () => toggleFocusMode(false),
+      });
+    },
+    [applyWorkspacePreset, langRef, toggleFocusMode]
+  );
+
+  const openPanelIfDockReady = useCallback(
+    (panelId: PanelId): boolean => {
+      if (!dockApiRef.current) return false;
+      handleOpenPanel(panelId);
+      return true;
+    },
+    [handleOpenPanel]
   );
 
   const restoreCustomLayoutOnApi = useCallback(
     (api: DockviewApi, silent = false): boolean => {
       const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT);
       if (!raw) return false;
+      const migratedRes = migrateLayoutV3ToV4(raw);
+      if (migratedRes.fallbackUsed) return false;
+      layoutStoreRef.current = migratedRes.store;
+      if (migratedRes.migrated) {
+        persistLayoutStore(migratedRes.store);
+      }
+
+      const resolved = resolveRestorablePillarLayout(
+        migratedRes.store,
+        activePresetRef.current,
+        silent
+      );
+      if (!resolved) {
+        return false;
+      }
+
       try {
-        const parsed = JSON.parse(raw) as { version?: unknown; layout?: unknown } | null;
-        if (
-          !parsed ||
-          typeof parsed !== 'object' ||
-          !('version' in parsed) ||
-          parsed.version !== CUSTOM_LAYOUT_SCHEMA_VERSION ||
-          !parsed.layout ||
-          typeof parsed.layout !== 'object' ||
-          !('grid' in parsed.layout)
-        ) {
-          return false;
-        }
-        api.fromJSON(parsed.layout as Parameters<DockviewApi['fromJSON']>[0]);
+        api.fromJSON(resolved.layout as unknown as Parameters<DockviewApi['fromJSON']>[0]);
         // Validate critical board and move tree panels survived restore
         if (!api.getPanel('board') || !api.getPanel('tree')) {
           return false;
+        }
+        if (resolved.pillar !== activePresetRef.current) {
+          activePresetRef.current = resolved.pillar;
+          setActivePreset(resolved.pillar);
         }
         syncDockPanelTitles(api, langRef.current);
         if (!silent) {
@@ -499,23 +716,41 @@ export function useDockviewWorkspace(
     (event: DockviewReadyEvent) => {
       dockApiRef.current = event.api;
       setDockReady(true);
+
+      if (pendingMigrationNoticeRef.current) {
+        pendingMigrationNoticeRef.current = false;
+        showToast(t(langRef.current, 'layoutMigratedNotice'), 'info');
+      }
+
+      if (focusActiveRef.current) {
+        buildFocusLayoutOnApi(event.api, langRef.current, broadcastPresentationRef.current);
+        return;
+      }
+
       if (localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT)) {
         const restored = restoreCustomLayoutOnApi(event.api, true);
         if (restored) return;
       }
-      applyWorkspacePreset(activePreset);
+      buildPillarLayoutOnApi(event.api, activePresetRef.current, langRef.current);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [applyWorkspacePreset, restoreCustomLayoutOnApi]
+    [buildFocusLayoutOnApi, buildPillarLayoutOnApi, langRef, restoreCustomLayoutOnApi, showToast]
   );
 
   const handleSaveCustomLayout = useCallback(() => {
     const api = dockApiRef.current;
     if (!api) return;
-    localStorage.setItem(
-      STORAGE_KEYS.CUSTOM_LAYOUT,
-      JSON.stringify({ version: CUSTOM_LAYOUT_SCHEMA_VERSION, layout: api.toJSON() })
-    );
+    const nextStore: CustomLayoutStoreV4 = {
+      ...layoutStoreRef.current,
+      schemaVersion: CUSTOM_LAYOUT_SCHEMA_VERSION,
+      activePillar: activePresetRef.current,
+      focusActive: focusActiveRef.current,
+      layouts: {
+        ...layoutStoreRef.current.layouts,
+        [activePresetRef.current]: api.toJSON(),
+      },
+    };
+    layoutStoreRef.current = nextStore;
+    persistLayoutStore(nextStore);
     setHasCustomSavedLayout(true);
     showToast(
       lang === 'nl' ? 'Werkbank-indeling bewaard.' : 'Workspace layout saved.',
@@ -527,20 +762,122 @@ export function useDockviewWorkspace(
     const api = dockApiRef.current;
     if (!api) return;
     if (!restoreCustomLayoutOnApi(api, false)) {
-      applyWorkspacePreset(activePreset);
+      applyWorkspacePreset(activePresetRef.current);
     }
-  }, [activePreset, applyWorkspacePreset, restoreCustomLayoutOnApi]);
+  }, [applyWorkspacePreset, restoreCustomLayoutOnApi]);
+
+  const saveNamedCustomPreset = useCallback(
+    (name: string): NamedCustomPresetV4 | null => {
+      const api = dockApiRef.current;
+      if (!api) return null;
+      const preset = createNamedCustomPreset({
+        name,
+        basePillar: activePresetRef.current,
+        focusActive: focusActiveRef.current,
+        layout: api.toJSON(),
+      });
+      if (!preset) return null;
+      const nextStore = upsertNamedCustomPreset(layoutStoreRef.current, preset);
+      layoutStoreRef.current = nextStore;
+      persistLayoutStore(nextStore);
+      setCustomPresets(nextStore.customPresets);
+      setHasCustomSavedLayout(true);
+      showToast(t(langRef.current, 'namedPresetSavedToast'), 'success');
+      return preset;
+    },
+    [langRef, showToast]
+  );
+
+  const applyNamedCustomPreset = useCallback(
+    (id: string): boolean => {
+      const api = dockApiRef.current;
+      const preset = layoutStoreRef.current.customPresets.find((p) => p.id === id);
+      if (!api || !preset) return false;
+
+      try {
+        if (!isValidDockviewLayout(preset.layout)) {
+          throw new Error('Invalid custom preset layout');
+        }
+        api.fromJSON(preset.layout as unknown as Parameters<DockviewApi['fromJSON']>[0]);
+        if (!api.getPanel('board') || (!preset.focusActive && !api.getPanel('tree'))) {
+          throw new Error('Missing critical board or tree panel');
+        }
+        setActivePreset(preset.basePillar);
+        activePresetRef.current = preset.basePillar;
+        setFocusActive(preset.focusActive);
+        focusActiveRef.current = preset.focusActive;
+        setBroadcastPresentationActive(false);
+        broadcastPresentationRef.current = false;
+        syncDockPanelTitles(api, langRef.current);
+        return true;
+      } catch {
+        applyWorkspacePreset(preset.basePillar);
+        showToast(t(langRef.current, 'namedPresetFallbackToast'), 'info');
+        return false;
+      }
+    },
+    [applyWorkspacePreset, langRef, showToast]
+  );
+
+  const renameNamedCustomPresetHandler = useCallback((id: string, newName: string) => {
+    const nextStore = renameNamedCustomPreset(layoutStoreRef.current, id, newName);
+    layoutStoreRef.current = nextStore;
+    persistLayoutStore(nextStore);
+    setCustomPresets(nextStore.customPresets);
+  }, []);
+
+  const overwriteNamedCustomPreset = useCallback(
+    (id: string) => {
+      const api = dockApiRef.current;
+      const existing = layoutStoreRef.current.customPresets.find((p) => p.id === id);
+      if (!api || !existing) return;
+      const updated = createNamedCustomPreset({
+        id: existing.id,
+        name: existing.name,
+        basePillar: activePresetRef.current,
+        focusActive: focusActiveRef.current,
+        layout: api.toJSON(),
+      });
+      if (!updated) return;
+      const nextStore = upsertNamedCustomPreset(layoutStoreRef.current, updated);
+      layoutStoreRef.current = nextStore;
+      persistLayoutStore(nextStore);
+      setCustomPresets(nextStore.customPresets);
+      showToast(t(langRef.current, 'namedPresetSavedToast'), 'success');
+    },
+    [langRef, showToast]
+  );
+
+  const deleteNamedCustomPresetHandler = useCallback((id: string) => {
+    const nextStore = deleteNamedCustomPreset(layoutStoreRef.current, id);
+    layoutStoreRef.current = nextStore;
+    persistLayoutStore(nextStore);
+    setCustomPresets(nextStore.customPresets);
+    setHasCustomSavedLayout(
+      Object.keys(nextStore.layouts).length > 0 || nextStore.customPresets.length > 0
+    );
+  }, []);
 
   return {
     dockReady,
     activePreset,
+    focusActive,
+    broadcastPresentationActive,
     hasCustomSavedLayout,
+    customPresets,
     handleOpenPanel,
     openPanelIfDockReady,
     applyWorkspacePreset,
+    toggleFocusMode,
+    toggleBroadcastPresentation,
     restoreCustomLayoutOnApi,
     handleDockReady,
     handleSaveCustomLayout,
     handleRestoreCustomLayout,
+    saveNamedCustomPreset,
+    applyNamedCustomPreset,
+    renameNamedCustomPreset: renameNamedCustomPresetHandler,
+    overwriteNamedCustomPreset,
+    deleteNamedCustomPreset: deleteNamedCustomPresetHandler,
   };
 }

@@ -1,4 +1,4 @@
-# Shamata — Comprehensive User Guide (v1.5.4)
+# Shamata — Comprehensive User Guide (v2.0.0)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 
@@ -11,25 +11,24 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 - **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v1.5.3**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v2.0.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
 
 ---
 
-## 2. The Modular Workbench, Presets & Navigation
-Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v1.5.3`, all **6 presets** live in one unified center topbar switcher (with responsive `< 1340px` compression), **Board** and **Workspace** dropdowns use compact 2-column grids that fit comfortably without scrolling, core preset panels use non-closable tabs, and every preset gives **Chessboard** (left) and **Move Tree & Notation** (right) full vertical height:
-- **Shamata Studio:** Full-height Chessboard (left), **Shamata Studio** (Sharpness, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, collapsible UCI Options drawer) + **Move Story** (*Verhaal achter de Zet*) + **Multi-Engine UCI** in the center above **Evaluation Graph**, and full-height **Move Tree & Notation** + **Position Reference** on the right.
-- **Deep Analysis:** Full-height Chessboard (left), **Multi-Engine UCI** + **Shamata Studio** + **Move Story** above clickable **Evaluation Graph** in the center, and full-height **Move Tree & Notation** + **Position Reference** on the right.
-- **Preparation (`Openings & DB`):** Full-height Chessboard (left), **Position Reference**, **Database Browser**, and **Repertoire Studio** tabbed in the center, and full-height **Move Tree & Notation** + **Multi-Engine UCI** on the right.
-- **Play & Coach:** Full-height Chessboard (left), **Play & Spar** (Adaptive Player Elo `shamata.ratingLedger.v1`, Blunder Coach, live increment clocks, and **Engine Match Arena** tab) in the center, and full-height **Move Tree & Notation** on the right.
-- **Lichess Bot Studio:** Full-height Chessboard (left), dedicated online Lichess BOT cockpit (**Status & Challenges**, **Account**, **Bot Settings**, **Logs**) with OS-encrypted `safeStorage` token vault and portable JSON Config Export/Import in the center, and full-height **Move Tree & Notation** on the right.
-- **Focus:** Maximized full-height Chessboard alongside full-height **Move Tree & Notation** (+ **Multi-Engine UCI** tab).
-- **Custom Layouts & Non-Blocking Panels:** Arrange panels freely and save via **`Workspace → Save Current Layout`** (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`). Opening on-demand panels (*Horizon Minimax*, *Database Browser*, *Opponent Scout*, *Repertoire Studio*, *Engine Match Arena*) anchors them to the center workbench so your Move Tree remains unobstructed.
-- **Compact Move Tree Toolbar:** Below `410px` panel width, secondary Move Tree toolbar buttons automatically collapse to crisp icon-only mode while Paste PGN/FEN and Header Editor open as bounded internal overlays with container-isolated scrolling.
-- **Command Palette (`Ctrl+K`):** Search and run any command, preset, modal, theme, or language toggle from the keyboard.
-- **Universal `Escape` Closing:** Pressing **`Escape`** cleanly closes any open modal (Welcome, Update, Theme Studio, Download Hub, Opponent Prep, Horizon Minimax, Help Manual, Database Browser, Engine Manager, Board Setup, Command Palette) and blocks background board shortcuts while a modal is active.
+## 2. The 4-Pillar Modular Workbench, Orthogonal Focus & Custom Presets
+Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v2.0.0`, the topbar is organized around **4 calm EN-first pillars** (`Alt+1`–`Alt+4`), compact 2-column **Board** and **Workspace** menus, **closable (`×`) manually added tabs**, and an orthogonal **Focus** toggle (`F11` / `Esc`) that preserves your active pillar:
+- **Analysis (`Alt+1`):** Full-height Chessboard (left), **`UnifiedInsightPanel`** in the center above the clickable **Evaluation Graph** (with **`Last Book Move`** marker and optional Sharpness/WDL band), and full-height **Move Tree & Notation** on the right. *Horizon Minimax* and *Database Browser* open cleanly inside the center workbench when summoned.
+- **Prep (`Alt+2`):** Full-height Chessboard (left), **Preparation & Database** (featuring the always-visible **Compact Opening Explorer** strip with `N`, `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, `N < 10` dimming, and active `Source | Elo >= X` filter chip) tabbed with **Repertoire Studio** in the center, and full-height **Move Tree & Notation** + **Multi-Engine PV** on the right. *Opponent Scout* and *Database Browser* open directly as scoped Dockview tabs.
+- **Arena (`Alt+3`):** Full-height Chessboard (left), **Play & Spar** (Adaptive Player Elo `shamata.ratingLedger.v1`, Blunder Coach, live increment clocks) tabbed with **Engine Match Arena** (SPRT, Gauntlet & Round-Robin) in the center, and full-height **Move Tree & Notation** on the right.
+- **Live & Bot (`Alt+4`):** Full-height Chessboard (left), dedicated online **Lichess Bot Studio** cockpit (**Bot**, **Account**, **Bot Settings**, **Logs**) + **Live Broadcasts Strip** in the center, and full-height **Move Tree & Notation** on the right.
+- **Orthogonal Focus (`F11` / `Esc`) & Broadcast Presentation Mode:** Toggle **Focus** from the topbar icon button or `F11` to study with a maximized Chessboard and Move Tree without changing your active pillar. On **Analysis** and **Live & Bot**, enable **Broadcast Presentation Mode** for an enlarged commentary board with prominent top/bottom player strips (`tabular-nums` clocks + Elos) and EvalBar while hiding sidebar clutter.
+- **Closable Added Tabs & Named Custom Workspace Presets (`CUSTOM_LAYOUT_SCHEMA_VERSION = 4`):** Core pinned panels (`Chessboard`, `Move Tree`) stay anchored, while any panel you open manually via **Workspace** or `Ctrl+K` renders a close button (`×`) so you can add and remove panels freely without resetting your preset. Inside **Workspace**, save, apply, rename, overwrite, or delete **Named Custom Workspace Presets** inline (no popup prompts); legacy v3 layouts migrate automatically with a non-blocking notice.
+- **Compact Move Tree Toolbar & Scoped `allPanels` Menu:** Below `410px` panel width, secondary Move Tree toolbar buttons collapse to crisp icons while Paste PGN/FEN and Header Editor open as bounded internal overlays with container-isolated scrolling. The **Workspace** panel picker scopes itself to tools relevant to your active pillar.
+- **Command Palette (`Ctrl+K`):** Search and run any command, pillar, custom preset, panel, theme, or language toggle from the keyboard.
+- **Universal `Escape` Priority:** Pressing **`Esc`** cleanly steps down in order: (1) closes any open modal or menu, (2) clears active ***"Why not X?"*** refutation arrows, or (3) exits **Broadcast Presentation Mode** / **Focus Mode**.
 
 ---
 
@@ -37,16 +36,19 @@ Every tool lives in an independent dockable panel that can be dragged, split hor
 - **Centered Drag & Drop / Click-to-Move:** Grabbing a piece centers it under your cursor with legal destination indicators and a clean pawn promotion dialog.
 - **Top-3 Engine Arrows:** The primary active engine draws its Top 3 candidate moves (`1`, `2`, `3`) directly on the board.
 - **Custom Shapes:** Right-click a square to toggle an amber highlight ring; right-click drag from square A to B to draw analysis arrows (saved per move node).
-- **8 Studio Environments & Dynamic Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)**.
+- **8 Studio Environments, Status Tokens, Reduced Motion & Contrast-Safe Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)** — all equipped with WCAG AA (`>= 4.5:1`) semantic `--sh-status-*` tokens, `@media (prefers-reduced-motion: reduce)` support, and automatic custom-accent contrast clamping (`validateAndClampAccent`) with a non-blocking low-contrast warning in **Theme & Style Studio**.
 - **10 Board Themes (incl. Custom Studio), 8 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures plus live color pickers.
 - **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
 
 ---
 
-## 4. Shamata-NNUE, Broadcast Studio, Move Story & Multi-Engine UCI
-Shamata bundles **`Shamata NNUE 0.2.0`** (`resources/engines/shamata.exe`), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen11_c768.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
-- **Live Status & Mate Scores:** Active engines display a crisp **`• LIVE`** badge alongside depth and NPS. Forced mate scores from `SHAMATA_JSON` (`|cp| >= 28000`) format cleanly as **`+M1` / `-M1`**.
-- **Shamata Studio & Move Story:** Enable `HumanMode` and `BroadcastJson` (on automatically in **Broadcast Studio**) to inspect **Sharpness (0–100)**, **Objective vs. Human Practical WDL**, **Engine vs. Human Move**, **Top-3 Candidate Moves** (*Risk*, *ΔDepth*, *OppGap*, *Fragility*, *Volatility*, *Computer Move* badges), **Raw engine log**, and readable commentary in **Move Story**.
+## 4. Shamata-NNUE, `UnifiedInsightPanel`, *"Why not X?"* & Time-Trouble Risk
+Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highlighted with a native **Shamata-NNUE** badge in **Engine Manager**), automatically loads the newest non-bootstrap `.nnue` network (`resources/engines/nets/gen11_c768.nnue`) via `EvalFile` across **all** modes (Analysis, Sparring, Horizon Minimax, Batch Review & Hints), and includes **`books/gm2001.bin`**.
+- **Live Status & Mate Scores:** Active engines display a crisp **`• LIVE`** badge alongside depth and NPS (`tabular-nums`). Forced mate scores from `SHAMATA_JSON` (`|cp| >= 28000`) format cleanly as **`+M1` / `-M1`**.
+- **`UnifiedInsightPanel` (2-View Consolidation):** Switches in 1 click (and remembers your preference) between **Insight / Story** (human commentary comparing **Sharpness (0–100)**, **ObjWDL vs. HumanWDL**, **Engine vs. Human Move**, **Top-3 Candidates**, discreet **Time-Trouble Risk**, 1-click **`+ Add` to Repertoire** CTA, and collapsed-by-default **Layer 3 Raw Telemetry**) and **Multi-Engine PV** (side-by-side engines with live **Engine Disagreement** reasoning).
+- ***"Why not X?"* Refutation Arrows (`W`):** Press **`W`** (or click the refutation chip in `UnifiedInsightPanel` / `BroadcastAnalysisModal`) to inspect up to 3–4 dashed, numbered (`1..4`) refutation plies on an exclusive non-destructive SVG overlay (`refutation-arrows-layer`). Standard PV arrows dim to `<= 15%` while your `[%cal]`/`[%csl]` user shapes stay untouched; press `W`, `Esc`, or step to another move to clear.
+- **Discreet 3-State Time-Trouble Risk:** Displays a subtle **`Low` / `High` / `Crit`** clock-pressure badge inside `UnifiedInsightPanel` strictly when both `[%clk]` and `[TimeControl]` are present — factoring in increment, opponent clock gap (`opp_gap`), and move singularity (preventing false alarms on forced recaptures).
+- **`Last Book Move` Marker & Sharpness Band (`EvalGraphPanel`):** Marks where contiguous opening book theory ends (even beyond `ply <= 6`) with a vertical dashed line and `"Book"` pill, plus an optional Sharpness/WDL uncertainty band toggle.
 - **UCI Options Drawer & Quick Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
 - **Engine Disagreement & Cloud Engines:** Highlights tactical/positional disagreements between engines (≥0.40 pawns) and supports **Lichess Cloud**, **ChessDB**, built-in **Syzygy 3-4-5** local tablebase downloads, and **Syzygy 7-Man Tablebases** with offline local fallback.
 - **Download Hub (`File → Download Hub...`):** 1-click installer for TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, Polyglot `.bin` books, open-source UCI engines (architecture-aware for Windows x64 / arm64), and the guided **Syzygy 3-4-5** tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ with disk-space check and 1-click `SyzygyPath` linking).
@@ -62,9 +64,9 @@ Shamata bundles **`Shamata NNUE 0.2.0`** (`resources/engines/shamata.exe`), auto
 ---
 
 ## 6. SHDB v3 Database Browser, Polyglot Books, Scouting & Repertoire
-- **SHDB v3 Disk-Backed Database (`Ctrl+D`):**
+- **SHDB v3 Disk-Backed Database (`Ctrl+D`) & Compact Opening Explorer (`Prep`):**
   - Import large PGN archives in background workers without UI freezes.
-  - Shows a clear background indexing spinner when searching by exact position or pawn structure during Stage 2 indexing.
+  - Inside **Prep**, the always-visible **Compact Opening Explorer** strip queries `dbQueryPosition` directly with selectable **Source** and **Elo (`All` / `2000+` / `2200+` / `2400+`)** filters, showing an active `Source | Elo >= X` chip, `N`, stacked `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, click-to-play SAN rows, and dimmed low-sample (`N < 10`) lines.
   - Clean, unclipped **`ECO (e.g. B90)`** filter, material/endgame pattern filters, infinite virtual scroll, live mini-board preview, and a **1-click `Show all ... games` reset button** on empty filter results.
 - **Polyglot Opening Books:** Bundled `gm2001.bin` (30,416 entries) plus support for adding custom `.bin` books.
 - **Opponent Scouting & PDF Dossiers:** Generate opening/vulnerability profiles for any player and export printable **A4 PDF Dossiers**.
@@ -75,9 +77,9 @@ Shamata bundles **`Shamata NNUE 0.2.0`** (`resources/engines/shamata.exe`), auto
 ## 7. Adaptive Sparring, Blunder Coach, Engine Matches & Lichess Bot Studio
 - **Adaptive Player Elo & Rating Dossier:** Enable **Rated Game** in *Play & Spar* to calculate your official Player Elo after completed games (≥ 8 plies, FIDE 400-pt cap, dynamic K-factor `40 / 24 / 20 / 10`). Using Hint or Takeback automatically converts the game to Unrated. Click **Dossier** to view your SVG Elo curve, W/D/L history, starting Elo calibration, and automatic PGN profile sync.
 - **Adaptive Engine Strength & Blunder Coach:** In **Adaptive** mode, the engine automatically matches your calculated Elo (`-75 Mild`, `0 Equal`, `+75 Stretch`). In Unrated training games, **Blunder Coach** intercepts mistakes (`≥ 1.2`) or blunders (`≥ 2.2`) so you can take back immediately.
-- **Engine Match Studio:** Pit any two local UCI engines or styles against each other across paired Polyglot book lines, chess clocks or fixed movetime, equalized Threads/Hash, draw/resign adjudication, **Pentanomial SPRT** early-stopping with a live LLR progress bar, **Gauntlet / Round-Robin** tournaments with Bradley-Terry MLE standings, live scoreboard (`ΔElo ± err`, `LOS %`), and multi-game `.PGN` + `.PDF` export.
+- **Cross-Pillar *"Next Step"* Workflows & Engine Matches (`Arena`):** From **Play & Spar**, click **Analyze in Studio** to jump straight into **Analysis** with your full move tree, `[%clk]`, and `[TimeControl]` intact; from **Live & Bot**, load any broadcast game into **Analysis** or send it directly to **Repertoire**. Switch to the docked **Engine Match** tab in **Arena** to pit local UCI engines or styles against each other across paired Polyglot book lines, chess clocks or fixed movetime, equalized Threads/Hash, draw/resign adjudication, **Pentanomial SPRT** early-stopping with a live LLR progress bar, **Gauntlet / Round-Robin** tournaments with Bradley-Terry MLE standings, live scoreboard (`ΔElo ± err`, `LOS %`), and multi-game `.PGN` + `.PDF` export.
 - **Variation Navigation & Vector-SVG PDF Reports:** Pressing `→` at a fork opens an inline **Variation Picker** (`↑/↓ + Enter` or `1–9`); `Backspace` returns to the variation split; right-click any move for NAGs, comments, *Make new mainline*, *Horizon*, or *Spar from here*. All PDF exports (Game Analysis, Repertoire Workbook, Opponent Scouting, Horizon Dossier, Engine Match) render pure vector-SVG chess pieces with Shamata letterhead via a temp-file Electron pipeline (no 2 MB URL limit).
-- **Lichess Bot Studio (`Workspace → Lichess Bot Studio`):** Connect a Lichess `BOT` token (encrypted via Electron `safeStorage`), configure *Safe / Club / Competitive / Bullet-Turbo* presets, Polyglot book, `Move Overhead`, and challenge filters, export/import portable community **JSON bot configurations** inside **Bot Settings** (automatically stripping local `enginePath` / `syzygyPath`), challenge players or Lichess AI, and watch live bot games on the main board.
+- **Lichess Bot Studio (`Live & Bot` Pillar):** Connect a Lichess `BOT` token (encrypted via Electron `safeStorage`), configure *Safe / Club / Competitive / Bullet-Turbo* presets, pick a per-bot custom **Polyglot Opening Book (`.bin`)** and **Syzygy Tablebase folder** right inside **Bot Settings** (with global/engine fallbacks and automatic local-path stripping on portable **JSON Config Export/Import**), set `Move Overhead` and challenge filters, challenge players or Lichess AI, and watch live bot games on the main board.
 
 ---
 
@@ -113,11 +115,14 @@ Shamata bundles **`Shamata NNUE 0.2.0`** (`resources/engines/shamata.exe`), auto
 | `Backspace` | Jump back to variation split point |
 | `Home` / `End` | Jump to start / end of active line |
 | `Space` | Start / pause engine analysis |
+| `W` | Toggle *"Why not X?"* refutation arrows overlay |
 | `T` | Toggle Null-Move Threat arrow |
 | `X` | Toggle Strategic X-Ray overlay |
 | `B` | Toggle Blindfold Calculation mode |
 | `F` | Flip chessboard |
-| `Esc` | Close active modal / menu cleanly |
+| `F11` | Toggle orthogonal Focus Mode |
+| `Alt+1`–`Alt+4` | Switch between the 4 pillars (**Analysis**, **Prep**, **Arena**, **Live & Bot**) |
+| `Esc` | Close active modal/menu, clear *"Why not X?"* arrows, or exit Presentation/Focus |
 | `Ctrl+K` / `Cmd+K` | Open Command Palette |
 | `Ctrl+D` | Open Database Browser |
 | `Ctrl+O` / `Ctrl+S` | Open / Save `.pgn` file |

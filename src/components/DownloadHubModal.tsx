@@ -707,10 +707,11 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
+                aria-pressed={tab === item.id}
+                className={`flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-medium transition ${
                   tab === item.id
-                    ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                    : 'border border-[#2E2B28] bg-[#1E1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                    ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] font-semibold text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)]'
+                    : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 {item.icon}
@@ -1030,8 +1031,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                               onClick={() => void handleDownloadPgn(tw.url, tw.title)}
                               className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
                                 installed
-                                  ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                                  : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                                  ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                                  : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                               } disabled:opacity-45`}
                             >
                               {installed ? (
@@ -1143,8 +1144,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                                 onClick={() => void handleDownloadPgn(col.url, col.title)}
                                 className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
                                   installed
-                                    ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                                    : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                                    ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                                    : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                                 } disabled:opacity-45`}
                               >
                                 {installed ? (
@@ -1249,8 +1250,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                                 onClick={() => void handleDownloadPgn(bc.url, bc.name)}
                                 className={`flex shrink-0 items-center gap-1.5 rounded px-2.5 py-1.5 text-xs font-medium transition ${
                                   installed
-                                    ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                                    : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                                    ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                                    : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                                 } disabled:opacity-45`}
                               >
                                 {installed ? (
@@ -1373,8 +1374,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         onClick={() => void handleDownloadBook(bk.url, bk.name)}
                         className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
                           installed
-                            ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                            : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                            ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                            : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                         } disabled:opacity-45`}
                       >
                         {installed ? (
@@ -1451,8 +1452,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onClick={() => void handleDownloadSyzygy('3-4')}
                     className={`mt-3 flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
                       syzygyStatus?.has34Complete
-                        ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                        : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                        ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                        : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                     } disabled:opacity-45`}
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1494,8 +1495,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onClick={() => void handleDownloadSyzygy('3-4-5')}
                     className={`mt-3 flex items-center justify-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
                       syzygyStatus?.has345Complete
-                        ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                        : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                        ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                        : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                     } disabled:opacity-45`}
                   >
                     <Download className="h-3.5 w-3.5" />
@@ -1655,7 +1656,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-xs font-semibold text-[#F2ECE1]">{eng.name}</span>
-                        <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-[#93C5FD]">
+                        <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]">
                           github.com/{eng.repo}
                         </span>
                         {eng.style && (
@@ -1677,7 +1678,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                           </span>
                         )}
                         {status.versionTag && (
-                          <span className="rounded border border-[#3E6B4C] bg-[#1D3124] px-1.5 py-0.5 font-mono text-[10px] text-[#9EE2B2]">
+                          <span className="rounded border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--shamata-accent,#C99A5B)]">
                             {status.versionTag}
                           </span>
                         )}
@@ -1705,8 +1706,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         onClick={() => void handleDownloadEngine(eng)}
                         className={`flex shrink-0 items-center gap-1.5 rounded px-3 py-1.5 text-xs font-medium transition ${
                           alreadyInstalled
-                            ? 'border border-[#3E6B4C] bg-[#1D3124] text-[#9EE2B2]'
-                            : 'bg-[#C99A5B] font-semibold text-[#161514] hover:bg-[#D7AA6B]'
+                            ? 'border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] text-[var(--shamata-accent,#C99A5B)]'
+                            : 'border border-[#8A6D46]/60 bg-[#C99A5B]/18 font-semibold text-[var(--sh-text-primary)] hover:border-[#8A6D46] hover:bg-[#C99A5B]/28'
                         } disabled:opacity-45`}
                       >
                         {alreadyInstalled ? (

@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-1.5.4-C99A5B?style=flat-square&logo=github" alt="Version 1.5.4" />
+      <img src="https://img.shields.io/badge/version-2.0.0-C99A5B?style=flat-square&logo=github" alt="Version 2.0.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -13,7 +13,7 @@
     <a href="https://github.com/Inectha/Shamata-GUI/releases">
       <img src="https://img.shields.io/github/downloads/Inectha/Shamata-GUI/total?style=flat-square&color=4E7A5B&label=downloads" alt="Total Downloads" />
     </a>
-    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.0-8B6F47?style=flat-square" alt="Shamata NNUE Engine" />
+    <img src="https://img.shields.io/badge/engine-Shamata%20NNUE%200.2.1-8B6F47?style=flat-square" alt="Shamata NNUE Engine" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/license-MIT-4E7A5B?style=flat-square" alt="MIT License" />
     </a>
@@ -23,7 +23,9 @@
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v153">What's New</a>
+    <a href="#whats-new-in-v200">What's New</a>
+    &nbsp;•&nbsp;
+    <a href="#whats-new-in-v154">v1.5.4</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -43,10 +45,18 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.5.4-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.5.4-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-2.0.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-2.0.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
+
+## What's New in v2.0.0
+
+- **4-Pillar Workbench, Orthogonal Focus (`F11` / `Esc`) & Broadcast Presentation Mode:** Replaces the 6-preset topbar with four calm EN-first pillars (**Analysis**, **Prep**, **Arena**, **Live & Bot**, `Alt+1..4`), moves **Engine Match Arena** into **Arena**, adds an orthogonal **Focus** toggle (`F11`/`Esc`) plus a **Broadcast Presentation Mode** atop **Analysis** and **Live & Bot** (enlarged board, prominent clocks + Elos, eval bar), and ships pure `migrateLayoutV3ToV4()` (`CUSTOM_LAYOUT_SCHEMA_VERSION = 4`) with automatic `LAST_SESSION` normalization.
+- **Closable Added Tabs, Named Custom Presets & Dock-Only Tool Routing:** Manually opened Dockview tabs now include close buttons (`×`) without resetting your preset, the **Workspace** menu supports full CRUD for **Named Custom Workspace Presets** (inline input, zero `window.prompt()`), and *Database Browser*, *Repertoire Studio*, *Opponent Scout*, and *Horizon Minimax* open directly as scoped Dockview panels instead of duplicate floating modals.
+- **`UnifiedInsightPanel`, *"Why not X?"* (`W`) & Time-Trouble Risk:** Consolidates *Insight/Story* and *Multi-Engine PV* into a clean 2-view shell (`tabular-nums`, Layer 3 raw telemetry collapsed by default), adds an exclusive non-destructive `<svg data-testid="refutation-arrows-layer">` overlay (`W`, dashed numbered `1..4` ply, dims PV arrows `<= 15%`), and surfaces a discreet 3-state **Time-Trouble Risk** pill (`Low` / `High` / `Crit`) strictly gated on `[%clk]` + `TimeControl` with increment, `opp_gap`, and move-singularity guards.
+- **Compact Opening Explorer (`Prep`), `Last Book Move` & Cross-Pillar CTAs:** Adds an always-visible **Opening Explorer** strip inside **Prep** (`N`, `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, `N < 10` dimming, and visible `Source | Elo >= X` filter chip), a vertical dashed **`Last Book Move`** marker + Sharpness/WDL band toggle in `EvalGraphPanel`, and 1-click **Cross-Pillar "Next Step" CTAs** (*Spar / Broadcast → Analysis → `+ Add` to Repertoire*) preserving `[%clk]` and `TimeControl`.
+- **Semantic Status Tokens, Reduced Motion, Accent Contrast Clamp & Lichess Bot Pickers:** Introduces 12 `--sh-status-{info,success,warning,danger}` tokens (`>= 4.5:1`) and `@media (prefers-reduced-motion: reduce)` across all **8 Studio Environments**, clamps low-contrast custom accents (`validateAndClampAccent`), adds per-bot **Polyglot `.bin`** and **Syzygy** pickers in **Lichess Bot Studio** (stripped on portable JSON export), and highlights **Shamata-NNUE** (`gen11_c768.nnue`) in **Engine Manager**.
 
 ## What's New in v1.5.4
 
@@ -98,7 +108,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio & Multi-Engine Analysis" />
       <br />
-      <strong>Dark Studio (Warm Default) &amp; Live Engine</strong> — Bundled Shamata NNUE 0.2.0, Top-3 board arrows, WDL bars &amp; nested <code>[A]/[A1]</code> variations.
+      <strong>Dark Studio (Warm Default) &amp; Live Engine</strong> — Bundled Shamata NNUE 0.2.1, Top-3 board arrows, WDL bars &amp; nested <code>[A]/[A1]</code> variations.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/light-studio-xray.png" alt="Light Studio (Warm Parchment) & Variation Picker" />
@@ -161,7 +171,7 @@
 ## Key Capabilities
 
 ### Multi-Engine UCI, Broadcast Studio &amp; Cloud Analysis
-- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.0**, Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
+- **Bundled Shamata-NNUE + Multi-Engine UCI:** Runs **Shamata NNUE 0.2.1**, Stockfish, Lc0, Obsidian, Berserk, RubiChess, Alexandria, Clover, Stormphrax &amp; Weiss side by side with **Top-3 board arrows**, WDL bars, **Sharpness / Only-Move** indicators, and **Engine Disagreement Reasoning**.
 - **Broadcast Studio &amp; Move Story:** Translates live `SHAMATA_JSON` telemetry into human commentary comparing Objective vs. Human Practical WDL with Top-3 Risk badges.
 - **Hardware-Aware Auto-Tune:** Automatically detects CPU cores, RAM, and engine type (`CPU/NNUE` vs. `GPU/Neural`) to configure optimal `Threads`, `Hash`, and online `Move Overhead` in one click.
 - **Cloud Engines &amp; Tablebases:** Integrated **Lichess Cloud**, **ChessDB Opening/Endgame Cloud**, built-in **Syzygy 3-4-5** local tablebase downloads (`SyzygyPath` 1-click linking), and **Syzygy 7-Man** lookup with automatic local UCI fallback when offline.
@@ -208,7 +218,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.5.4-win-x64.exe`** (recommended) or **`Shamata-1.5.4-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-2.0.0-win-x64.exe`** (recommended) or **`Shamata-2.0.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
@@ -218,7 +228,7 @@ npm install
 npm start        # Build Electron + Vite bundle and launch desktop app
 npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package Windows NSIS Setup + portable ZIP + latest.yml
-npm test         # Run the Vitest test suite (213 tests across 25 suites)
+npm test         # Run the Vitest test suite
 ```
 *(Or double-click **`Start Shamata.bat`** on Windows to install dependencies and launch automatically.)*
 
@@ -232,10 +242,13 @@ npm test         # Run the Vitest test suite (213 tests across 25 suites)
 | `1`–`9` / `↑` / `↓` | Select variation inside inline Variation Picker or switch side-lines |
 | `Backspace` | Jump back to the current variation split point |
 | `Space` | Start / pause engine analysis |
+| `W` | Toggle *"Why not X?"* refutation arrows overlay |
 | `T` | Toggle Null-Move Threat arrow |
 | `X` | Toggle Strategic X-Ray overlay |
 | `B` | Toggle Blindfold Calculation mode |
 | `F` | Flip chessboard |
+| `F11` | Toggle orthogonal Focus Mode (`Esc` exits Presentation / Refutation / Focus / Modals) |
+| `Alt+1`–`Alt+4` | Switch between the 4 workspace pillars (**Analysis**, **Prep**, **Arena**, **Live & Bot**) |
 | `Ctrl+O` / `Ctrl+S` | Open / save `.PGN` file |
 | `Ctrl+D` | Open SHDB v3 Database Browser |
 | `Ctrl+K` | Open Command Palette |

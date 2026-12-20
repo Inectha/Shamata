@@ -20,6 +20,53 @@
     --sh-text-primary: #ECE7DF;
     --sh-text-secondary: #CFC8BC;
     --sh-text-muted: #9A938A;
+    --sh-accent-text: #EBC288;
+
+    /* Semantic Status Tokens (WCAG AA >= 4.5:1) */
+    --sh-status-info: #93C5FD;
+    --sh-status-info-bg: #172230;
+    --sh-status-info-border: #3B628F;
+    --sh-status-success: #86D9A0;
+    --sh-status-success-bg: #16291E;
+    --sh-status-success-border: #326B48;
+    --sh-status-warning: #F2C172;
+    --sh-status-warning-bg: #2B2112;
+    --sh-status-warning-border: #8A6228;
+    --sh-status-danger: #F5A39E;
+    --sh-status-danger-bg: #2E1817;
+    --sh-status-danger-border: #8B3B36;
+
+    /* Executive Desktop Workbench Geometry & Tactile Depth Tokens */
+    --sh-radius-btn: 2px;
+    --sh-radius-input: 2px;
+    --sh-radius-card: 3px;
+    --sh-radius-menu: 3px;
+    --sh-radius-modal: 4px;
+
+    --sh-btn-radius: var(--sh-radius-btn);
+    --sh-btn-bevel: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(0, 0, 0, 0.08) 100%);
+    --sh-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.45);
+    --sh-btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.52);
+    --sh-btn-shadow-active: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.22);
+    --sh-btn-shadow-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+    --sh-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
+    --sh-primary-bg: rgba(201, 154, 91, 0.19);
+    --sh-primary-bg-hover: rgba(201, 154, 91, 0.28);
+    --sh-primary-border: rgba(201, 154, 91, 0.52);
+    --sh-pressed-bg: rgba(0, 0, 0, 0.24);
+  }
+
+  html[data-tone="light"] {
+    --sh-btn-bevel: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(30, 24, 18, 0.04) 100%);
+    --sh-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 1px rgba(24, 20, 16, 0.14);
+    --sh-btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 1px 2px rgba(24, 20, 16, 0.2);
+    --sh-btn-shadow-active: inset 0 1px 2px rgba(24, 20, 16, 0.18);
+    --sh-btn-shadow-pressed: inset 0 1px 2px rgba(24, 20, 16, 0.22), inset 0 0 0 1px rgba(24, 20, 16, 0.08);
+    --sh-input-shadow: inset 0 1px 2px rgba(24, 20, 16, 0.09);
+    --sh-primary-bg: rgba(154, 108, 43, 0.14);
+    --sh-primary-bg-hover: rgba(154, 108, 43, 0.22);
+    --sh-primary-border: rgba(138, 95, 36, 0.55);
+    --sh-pressed-bg: rgba(24, 20, 16, 0.07);
   }
 
   html,
@@ -29,10 +76,177 @@
     width: 100%;
     margin: 0;
     padding: 0;
-    background-color: #141312;
-    color: #ECE7DF;
+    background-color: var(--sh-bg-app);
+    color: var(--sh-text-primary);
     font-family: var(--font-sans);
   }
+}
+
+/* ============================================================================
+   Unlayered Executive Desktop Workbench Geometry & Machined Depth
+   (Intentionally outside @layer base so it cleanly overrides Tailwind v4
+    rounded-md/lg/xl & shadow-sm utilities without !important sprawl.)
+   ============================================================================ */
+
+/* Crisp button & tab corners (preserve circular status dots, switches & board squares) */
+button:not(.rounded-full):not([data-board-square]):not([role="switch"]) {
+  border-radius: var(--sh-radius-btn);
+}
+
+/* Machined tactile depth on bordered interactive buttons */
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]) {
+  border-radius: var(--sh-radius-btn);
+  box-shadow: var(--sh-btn-shadow);
+  background-image: var(--sh-btn-bevel);
+}
+
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):hover {
+  box-shadow: var(--sh-btn-shadow-hover);
+}
+
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):active {
+  box-shadow: var(--sh-btn-shadow-active);
+  transform: translateY(0.5px);
+}
+
+/* Calm, executive machined depth for all legacy solid-[#C99A5B] buttons (replaces loud flat orange) */
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]) {
+  background-color: var(--sh-primary-bg) !important;
+  background-image: var(--sh-btn-bevel) !important;
+  border: 1px solid var(--sh-primary-border) !important;
+  color: var(--sh-text-primary) !important;
+  box-shadow: var(--sh-btn-shadow) !important;
+}
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):hover {
+  background-color: var(--sh-primary-bg-hover) !important;
+  box-shadow: var(--sh-btn-shadow-hover) !important;
+}
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):active {
+  box-shadow: var(--sh-btn-shadow-pressed) !important;
+  transform: translateY(0.5px);
+}
+
+/* True inverted/recessed pressed depth for selected tabs & active toggle buttons */
+header button[aria-pressed="true"]:not(.rounded-full),
+button[aria-pressed="true"]:not(.rounded-full):not([role="switch"]),
+button[role="tab"][aria-selected="true"]:not(.rounded-full) {
+  background-color: var(--sh-pressed-bg);
+  background-image: none;
+  box-shadow: var(--sh-btn-shadow-pressed);
+}
+
+/* Crisp recessed inputs, selects & textareas */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not(.rounded-full),
+select:not(.rounded-full),
+textarea:not(.rounded-full) {
+  border-radius: var(--sh-radius-input);
+  box-shadow: var(--sh-input-shadow);
+}
+
+/* Understated, executive desktop checkboxes (zero loud OS blue/orange fill) */
+input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  min-width: 14px;
+  min-height: 14px;
+  border-radius: 2px;
+  border: 1px solid var(--sh-border-strong);
+  background-color: var(--sh-bg-input);
+  box-shadow: var(--sh-input-shadow);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+input[type="checkbox"]:hover:not(:disabled) {
+  border-color: var(--sh-text-muted);
+}
+input[type="checkbox"]::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity 100ms ease, transform 100ms ease;
+  background-color: var(--sh-text-secondary);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.2 6.4 4.8 9 9.8 3.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='2.2 6.4 4.8 9 9.8 3.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+input[type="checkbox"]:checked {
+  background-color: var(--sh-bg-elevated);
+  border-color: var(--sh-border-strong);
+}
+input[type="checkbox"]:checked::after {
+  opacity: 1;
+  transform: scale(1);
+}
+input[type="radio"] {
+  accent-color: #8A7355;
+}
+html[data-tone="light"] input[type="radio"] {
+  accent-color: #6B563C;
+}
+
+/* Precision executive desktop range sliders (replaces round browser/orange sliders) */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--sh-bg-elevated);
+  border: 1px solid var(--sh-border-subtle);
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--sh-bg-panel);
+  border: 1px solid var(--sh-border-strong);
+  box-shadow: var(--sh-btn-shadow);
+  cursor: pointer;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+input[type="range"]:hover::-webkit-slider-thumb {
+  border-color: var(--sh-accent-text, #9A6C2B);
+  background: var(--sh-bg-elevated);
+}
+
+/* Tighten bubbly card/box/dropdown/modal corners across the desktop workbench */
+header .rounded-md:not(.rounded-full),
+header .rounded-lg:not(.rounded-full),
+header .rounded-xl:not(.rounded-full),
+[role="menu"].rounded-md,
+[role="menu"].rounded-lg,
+[role="menu"].rounded-xl,
+main .rounded-md:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+main .rounded-lg:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+main .rounded-xl:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+aside .rounded-md:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+aside .rounded-lg:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+aside .rounded-xl:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+.dockview-theme-shamata .dv-groupview .rounded-md:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+.dockview-theme-shamata .dv-groupview .rounded-lg:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+.dockview-theme-shamata .dv-groupview .rounded-xl:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+[role="dialog"] .rounded-md:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+[role="dialog"] .rounded-lg:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]),
+[role="dialog"] .rounded-xl:not(.rounded-full):not([data-eval-bar="true"]):not([data-board-square]) {
+  border-radius: var(--sh-radius-card);
+}
+
+/* Crisp 4px corners on modal shells & popovers */
+[role="dialog"].rounded-lg,
+[role="dialog"].rounded-xl,
+[role="dialog"].rounded-2xl,
+div.fixed.inset-0.z-50 > .rounded-lg,
+div.fixed.inset-0.z-50 > .rounded-xl,
+div.fixed.inset-0.z-50 > .rounded-2xl {
+  border-radius: var(--sh-radius-modal);
 }
 
 .font-display {
@@ -60,57 +274,57 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #181715;
+  background: var(--sh-bg-surface);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #332F2B;
+  background: var(--sh-border-strong);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #4A443D;
+  background: var(--sh-text-muted);
 }
 
 /* Custom Dockview Warm Studio Theme */
 .dockview-theme-shamata {
-  --dv-paneview-active-outline-color: #C99A5B;
+  --dv-paneview-active-outline-color: var(--shamata-accent, #C99A5B);
   --dv-tabs-and-actions-container-font-size: 11.5px;
   --dv-tabs-and-actions-container-height: 30px;
-  --dv-drag-over-background-color: rgba(201, 154, 91, 0.16);
-  --dv-drag-over-border-color: #C99A5B;
-  --dv-tabs-container-scrollbar-color: #38332E;
-  --dv-icon-hover-background-color: rgba(236, 231, 223, 0.08);
+  --dv-drag-over-background-color: color-mix(in srgb, var(--shamata-accent, #C99A5B) 16%, transparent);
+  --dv-drag-over-border-color: var(--shamata-accent, #C99A5B);
+  --dv-tabs-container-scrollbar-color: var(--sh-border-strong);
+  --dv-icon-hover-background-color: color-mix(in srgb, var(--sh-text-primary) 8%, transparent);
   --dv-floating-box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
   --dv-overlay-z-index: 999;
 
-  --dv-background-color: #141312;
-  --dv-group-view-background-color: #1E1D1B;
-  --dv-tabs-and-actions-container-background-color: #181715;
+  --dv-background-color: var(--sh-bg-app);
+  --dv-group-view-background-color: var(--sh-bg-panel);
+  --dv-tabs-and-actions-container-background-color: var(--sh-bg-surface);
 
-  --dv-activegroup-visiblepanel-tab-background-color: #1E1D1B;
-  --dv-activegroup-hiddenpanel-tab-background-color: #181715;
-  --dv-inactivegroup-visiblepanel-tab-background-color: #1C1B19;
-  --dv-inactivegroup-hiddenpanel-tab-background-color: #181715;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--sh-bg-panel);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--sh-bg-surface);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--sh-bg-subtle);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--sh-bg-surface);
 
-  --dv-tab-divider-color: #262320;
-  --dv-activegroup-visiblepanel-tab-color: #F2ECE1;
-  --dv-activegroup-hiddenpanel-tab-color: #9A938A;
-  --dv-inactivegroup-visiblepanel-tab-color: #CFC8BC;
-  --dv-inactivegroup-hiddenpanel-tab-color: #857E75;
+  --dv-tab-divider-color: var(--sh-bg-elevated);
+  --dv-activegroup-visiblepanel-tab-color: var(--sh-text-primary);
+  --dv-activegroup-hiddenpanel-tab-color: var(--sh-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--sh-text-secondary);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--sh-text-muted);
 
-  --dv-separator-border: #2B2824;
-  --dv-paneview-header-border-color: #2B2824;
+  --dv-separator-border: var(--sh-border-subtle);
+  --dv-paneview-header-border-color: var(--sh-border-subtle);
 }
 
 .dockview-theme-shamata .dv-groupview {
-  border: 1px solid #2B2824;
+  border: 1px solid var(--sh-border-subtle);
   border-radius: 3px;
   overflow: hidden;
 }
 
 .dockview-theme-shamata .dv-tab.dv-active-tab {
-  box-shadow: inset 0 2px 0 0 #C99A5B;
+  box-shadow: inset 0 2px 0 0 var(--shamata-accent, #C99A5B);
   font-weight: 500;
 }
 
@@ -145,6 +359,22 @@ html[data-theme="light"] {
   --sh-text-primary: #241F1A;
   --sh-text-secondary: #4A423A;
   --sh-text-muted: #655D52;
+  --sh-accent-text: #7A5218;
+  --sh-status-info: #144D85;
+  --sh-status-info-bg: #E3EDF7;
+  --sh-status-info-border: #7CA3CC;
+  --sh-status-success: #165E33;
+  --sh-status-success-bg: #DCF0E3;
+  --sh-status-success-border: #5CA273;
+  --sh-status-warning: #7A460B;
+  --sh-status-warning-bg: #F5E9D3;
+  --sh-status-warning-border: #C29B63;
+  --sh-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 1px 2px rgba(36, 31, 26, 0.08);
+  --sh-btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 2px 4px rgba(36, 31, 26, 0.12);
+  --sh-btn-shadow-active: inset 0 1px 2px rgba(36, 31, 26, 0.14);
+  --sh-status-danger: #8F1B14;
+  --sh-status-danger-bg: #F7DFDD;
+  --sh-status-danger-border: #CF8E8A;
 }
 
 html[data-theme="light"] ::-webkit-scrollbar-track {
@@ -232,6 +462,19 @@ html[data-theme="dark"][data-tone="cool"] {
   --sh-text-primary: #E3ECF5;
   --sh-text-secondary: #BDCBDD;
   --sh-text-muted: #8CA0B6;
+  --sh-accent-text: #7FB6EA;
+  --sh-status-info: #93C5FD;
+  --sh-status-info-bg: #172536;
+  --sh-status-info-border: #3B6699;
+  --sh-status-success: #86D9A0;
+  --sh-status-success-bg: #142820;
+  --sh-status-success-border: #326E4D;
+  --sh-status-warning: #F2C172;
+  --sh-status-warning-bg: #292014;
+  --sh-status-warning-border: #8A6228;
+  --sh-status-danger: #F5A39E;
+  --sh-status-danger-bg: #2D191B;
+  --sh-status-danger-border: #8B3B3E;
 }
 
 html[data-theme="dark"][data-tone="cool"] .dockview-theme-shamata {
@@ -304,6 +547,19 @@ html[data-theme="light"][data-tone="cool"] {
   --sh-text-primary: #172230;
   --sh-text-secondary: #36475A;
   --sh-text-muted: #4D6075;
+  --sh-accent-text: #1D4F85;
+  --sh-status-info: #144D85;
+  --sh-status-info-bg: #DFEAF6;
+  --sh-status-info-border: #76A0CD;
+  --sh-status-success: #165E33;
+  --sh-status-success-bg: #DCEFE3;
+  --sh-status-success-border: #5BA173;
+  --sh-status-warning: #7A460B;
+  --sh-status-warning-bg: #F4E8D4;
+  --sh-status-warning-border: #BF9A65;
+  --sh-status-danger: #8F1B14;
+  --sh-status-danger-bg: #F6DFDE;
+  --sh-status-danger-border: #CC8D8C;
 }
 
 html[data-theme="light"][data-tone="cool"] .dockview-theme-shamata {
@@ -592,6 +848,19 @@ html[data-theme="dark"][data-tone="forest"] {
   --sh-text-primary: #E3EDE6;
   --sh-text-secondary: #BDD1C4;
   --sh-text-muted: #8EA898;
+  --sh-accent-text: #7DD3A8;
+  --sh-status-info: #93C5FD;
+  --sh-status-info-bg: #17242E;
+  --sh-status-info-border: #3B6488;
+  --sh-status-success: #86D9A0;
+  --sh-status-success-bg: #172D21;
+  --sh-status-success-border: #367350;
+  --sh-status-warning: #F2C172;
+  --sh-status-warning-bg: #292214;
+  --sh-status-warning-border: #8A6428;
+  --sh-status-danger: #F5A39E;
+  --sh-status-danger-bg: #2D1A19;
+  --sh-status-danger-border: #8B3B38;
 }
 html[data-theme="dark"][data-tone="forest"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #70B289);
@@ -713,6 +982,19 @@ html[data-theme="dark"][data-tone="burgundy"] {
   --sh-text-primary: #F2E8E5;
   --sh-text-secondary: #D8C5C1;
   --sh-text-muted: #B29A97;
+  --sh-accent-text: #F2A7B5;
+  --sh-status-info: #93C5FD;
+  --sh-status-info-bg: #1C212E;
+  --sh-status-info-border: #43618B;
+  --sh-status-success: #86D9A0;
+  --sh-status-success-bg: #192820;
+  --sh-status-success-border: #386B4D;
+  --sh-status-warning: #F2C172;
+  --sh-status-warning-bg: #2F2115;
+  --sh-status-warning-border: #8E642B;
+  --sh-status-danger: #F5A39E;
+  --sh-status-danger-bg: #34191B;
+  --sh-status-danger-border: #923D42;
 }
 html[data-theme="dark"][data-tone="burgundy"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #D98E79);
@@ -834,6 +1116,19 @@ html[data-theme="dark"][data-tone="oled"] {
   --sh-text-primary: #F0ECE6;
   --sh-text-secondary: #C8C4BD;
   --sh-text-muted: #94908A;
+  --sh-accent-text: #EBC288;
+  --sh-status-info: #93C5FD;
+  --sh-status-info-bg: #111A24;
+  --sh-status-info-border: #365A85;
+  --sh-status-success: #86D9A0;
+  --sh-status-success-bg: #112118;
+  --sh-status-success-border: #2F6343;
+  --sh-status-warning: #F2C172;
+  --sh-status-warning-bg: #221A0D;
+  --sh-status-warning-border: #825B24;
+  --sh-status-danger: #F5A39E;
+  --sh-status-danger-bg: #261212;
+  --sh-status-danger-border: #853633;
 }
 html[data-theme="dark"][data-tone="oled"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #D4A259);
@@ -956,6 +1251,19 @@ html[data-theme="light"][data-tone="sage"] {
   --sh-text-primary: #1E2820;
   --sh-text-secondary: #364739;
   --sh-text-muted: #4A5E4E;
+  --sh-accent-text: #1F5A38;
+  --sh-status-info: #144D85;
+  --sh-status-info-bg: #E1ECF4;
+  --sh-status-info-border: #769EC5;
+  --sh-status-success: #165E33;
+  --sh-status-success-bg: #DCEFE2;
+  --sh-status-success-border: #5BA173;
+  --sh-status-warning: #7A460B;
+  --sh-status-warning-bg: #F3E9D4;
+  --sh-status-warning-border: #BEA06A;
+  --sh-status-danger: #8F1B14;
+  --sh-status-danger-bg: #F5DFDD;
+  --sh-status-danger-border: #C98E8B;
 }
 html[data-theme="light"][data-tone="sage"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #3F7D59);
@@ -1071,6 +1379,9 @@ html[data-theme="light"][data-tone="sage"] ::-webkit-scrollbar-thumb:hover {
    Universal Custom Accent Override (Works across ALL Dark & Light Themes!)
    Specificity boosted with [data-theme][data-tone] so it always beats presets.
    ============================================================================ */
+html[data-theme][data-tone][data-custom-accent="true"] {
+  --sh-accent-text: var(--shamata-accent);
+}
 html[data-theme][data-tone][data-custom-accent="true"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent) !important;
   --dv-drag-over-border-color: var(--shamata-accent) !important;
@@ -1086,13 +1397,27 @@ html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#ECC48B\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#F0CB90\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#F2DFC2\],
 html[data-theme][data-tone][data-custom-accent="true"] .text-\[\#DFB678\] {
-  color: var(--shamata-accent) !important;
+  color: var(--sh-accent-text, var(--shamata-accent)) !important;
 }
 html[data-theme][data-tone][data-custom-accent="true"] .hover\:text-\[\#C99A5B\]:hover {
-  color: var(--shamata-accent) !important;
+  color: var(--sh-accent-text, var(--shamata-accent)) !important;
 }
-html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\] {
+html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\]:not(button) {
   background-color: var(--shamata-accent) !important;
+}
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]) {
+  background-color: color-mix(in srgb, var(--shamata-accent) 17%, transparent) !important;
+  background-image: var(--sh-btn-bevel) !important;
+  border: 1px solid color-mix(in srgb, var(--shamata-accent) 52%, transparent) !important;
+  color: var(--sh-text-primary) !important;
+  box-shadow: var(--sh-btn-shadow) !important;
+}
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):hover {
+  background-color: color-mix(in srgb, var(--shamata-accent) 26%, transparent) !important;
+  box-shadow: var(--sh-btn-shadow-hover) !important;
+}
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):active {
+  box-shadow: var(--sh-btn-shadow-pressed) !important;
 }
 html[data-theme][data-tone][data-custom-accent="true"] .accent-\[\#C99A5B\] {
   accent-color: var(--shamata-accent) !important;
@@ -1116,4 +1441,25 @@ html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\]\/10,
 html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\]\/15,
 html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\]\/20 {
   background-color: color-mix(in srgb, var(--shamata-accent) 16%, transparent) !important;
+}
+
+/* ============================================================================
+   Global Reduced Motion Accessibility Support
+   ============================================================================ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-pulse,
+  .animate-bounce {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }

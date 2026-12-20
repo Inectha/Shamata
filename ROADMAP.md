@@ -1,7 +1,7 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases (t/m **`v1.5.3`**), openstaande pre-`v2.0` architectuur-/QA-stappen, de **`v2.0` Noordster** met meetbare exit-criteria, en de `/bug-hunter` testdiepte-achterstand (bijgewerkt op `2026-12-20`; zie ook [docs/TEAM_GRILL_v1.5.1.md](docs/TEAM_GRILL_v1.5.1.md)).  
-Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en het `v1.5.3 → v2.0` migratiepad.
+Deze roadmap geeft het actuele overzicht van afgeronde releases (t/m **`v2.0.0` RC**), de hergeprioriteerde **`v1.5.x → v2.0`** architectuur- en QA-stappen (na volledige **11-koppige Design Team grill** + 3-persona sparring op `2026-12-20`), de **`v2.0` Noordster** met meetbare exit-criteria, en de `/bug-hunter` testdiepte-achterstand.  
+Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en het `v1.5.4 → v2.0` migratiepad.
 
 ---
 
@@ -11,7 +11,7 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
   - **Move Tree & Notation:** Standaard 2-koloms GM-scoresheet (met `tree`-wisselknop), on-demand toggles (`±0.0 Eval`, `Comments`, `Clocks`, `Collapse/Expand variations`), `extractPgnCommentMeta` + `formatDisplayComment` (ruwe `[%eval]`/`[%clk]`/`[%cal]`/`[%csl]` tags verborgen in UI & PDF, volledig behouden in `.PGN`-export).
   - **Download Hub:** Dynamische `pgnmentor.com/files.html`-catalogus + bron-dropdown + eigen PGN/ZIP URL-import; dynamische Polyglot-boeken + categoriefilter; Engine stijl-/CPU-filters + eigen `owner/repo`-installer (`14` PGNs, `16` boeken, `12` engines).
   - **Live Broadcasts, PDF & Bot:** Bredere toernooi-ontdekking & filters, 2-koloms `min-w-0` layoutfix, opening-`?!`-fix (`ply <= 6`), organische SVG-bordreliëfs, Theme Studio volledige `Reset`, schone `.move-note`-PDF-export, en Lichess Bot live geluiden, eval-balk & Engelse chatdefaults.
-  - **Top Team: Schaakapp Design:** 10 specialisten + `shamata-visual-designer` geïntegreerd in `AGENTS.md` en `project-manager`.
+  - **Top Team: Schaakapp Design:** 11 design-specialisten (inclusief `shamata-visual-designer`), onderdeel van het 15-koppige Shamata GUI-team, geïntegreerd in `AGENTS.md` en `project-manager`.
 - **`v1.3.2` (`ade9126`):** **Shamata NNUE 0.2.0** (`gen11_c768.nnue`) & Windows startup/updater visibility fix (`windowVisibility.ts`, `-WindowStyle Normal`).
 - **`v1.3.1` (`fdb8916`):** Aesthetics Overhaul, Native Windows 11 Chrome, Broadcast Analysis, Live Broadcasts MVP & Lichess Bot Hardening.
 
@@ -79,7 +79,13 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 ---
 
-## Afgerond — `v1.5.1`, `v1.5.2` & `v1.5.3` (Lokaal geverifieerd, `213/213` Vitest over `25` suites)
+## Afgerond — `v1.5.1` t/m `v1.5.4` (Lokaal geverifieerd, `213/213` Vitest over `25` suites)
+
+### `v1.5.4` — Shamata NNUE `0.2.1`, Wave-2 `App.tsx` Modularisatie & Design QA `L3`
+- [x] **Gebundelde `Shamata NNUE 0.2.1` (`x86-64-v2`):** `gen11_c768` empirische WDL-rekalibratie (`a=262.0, b=199.0`), `HumanGM` blitz-herstel en `datagen.rs`-hardening
+- [x] **Wave-2 `App.tsx` Extractie (`6.175 → 1.842` regels):** `useSparringAndMatch`, `useDockviewWorkspace` en `useLichessBotController` losgekoppeld onder de `2.000`-regels exit-drempel
+- [x] **Semantische `--sh-bg-*` Tokens & Design QA `01`–`08` → `L3`:** `11` neutrale `--sh-bg-*` / `--sh-border-*` / `--sh-text-*` tokens over alle `8` thema's, Sharpness-pill fix en volledige PNG-inspectie
+- [x] **Brand Alignment & Doc-Sync (`2026-12-20`):** `Shamata-NNUE` GitHub-logo (`shamata-nnue-logo.png`) en Windows-icoon (`shamata.ico`) gelijkgetrokken met `Shamata-GUI` espresso-en-goud zegel; discontinued link op `Shamata-HCE` README naar `Inectha/Shamata-NNUE`; `/design-team` telling uniform op **11 design / 15 GUI / 26 unified**; `README.md` badge (`0.2.1`) en anchor (`#whats-new-in-v154`) gesynchroniseerd
 
 ### `v1.5.3` — Workspace Tabs, Menu’s & MoveTree Ergonomie
 - [x] **Geünificeerde 6-Preset Topbar Switcher & 2-Koloms Menu’s (`StudioTopBar.tsx`):** Alle 6 werkbank-presets (`studio`, `analysis`, `preparation`, `play`, `lichess-bot`, `focus`) samengebracht in één responsieve midden-switcher met `< 1340px` compressie, en **Bord** (`w-[430px]`) + **Werkbank** (`w-[420px]`) omgezet naar compacte 2-koloms grids zonder verticaal scrollen op `1080×700` en `1280×720`
@@ -117,28 +123,59 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 ---
 
-## `v2.0` Noordster — Architectuur, Features & Meetbare Exit-Criteria (`SHAMATA_CONCEPT.md`)
+## `/schaakapp-design-team` 3-Persona Sparring & Grill-Synthese (`2026-12-20`)
 
-### A. Werkbank & Architectuur-Consolidatie
-- [ ] **4-Pijler Werkbankmodel + Orthogonale Focus-modus:** De 6 topbar-presets (`studio`, `analysis`, `preparation`, `play`, `lichess-bot`, `focus`) terugbrengen naar 4 taakgerichte pijlers (**1. Analyse Studio**, **2. Voorbereiding & Repertoire**, **3. Arena & Training**, **4. Live & Bot**) met **Focus** (`F11` / Zen-toggle) als orthogonale layout-modifier boven op elke actieve pijler
-- [ ] **Paneel- & Modalsanering:** Eliminatie van dubbele modal-/dock-state voor `DatabaseBrowser`, `RepertoireStudio`, `OpponentPrep` en `HorizonMinimax`, opheffen van overlap met `PreparationPanel`, en samenvoegen van `ShamataStudioPanel`, `ShamataStoryPanel` en `MultiEnginePanel` tot één **Geünificeerd Inzichtspaneel** (progressive disclosure: Conclusie → 1-klik toggles → Raw telemetrie)
-- [ ] **Naadloze Cross-Pijler Acties:** 1-klik overgang vanuit elke broadcast- of databasepartij naar *Horizon*, *Repertoire* (`+ Add` + SRS) of *Adaptive Sparring* met behoud van stelling, commentaar en klokdata
+Alle 11 design-specialisten hebben de `v1.5.4`-codebase gegrild met drie representatieve schaakpersona's en hun feedback direct verwerkt in `v2.0.0`:
 
-### B. Toernooistudio, Voorbereiding & Engine-Coaching
-- [ ] **Multi-board Live Strip & Swing-Alerts:** Compacte live toernooiborden-strip in Pijler 4 (*Live & Bot*) met eval-swing/tijdnood-alerts en onafhankelijk bewaarde zijlijnen per bord
-- [ ] **Time-Trouble Risk (`[%clk]` × `Sharpness`):** Praktische tijddrukindicator die resterende kloktijd combineert met `Sharpness` / `fragility` voor live commentaar en partijanalyse
-- [ ] **"Why not X?" Weerleggingspijlen:** 1-klik/hover preview van de weerleggings-PV als genummerde pijlen direct op het bord vanuit kandidaatzetten en Broadcast Analyse
-- [ ] **Broadcast Presentatiemodus:** Schone stream-/studioweergave boven op het Geünificeerd Inzichtspaneel (groot bord, prominente klokken + Elo's, eval-balk, minimale UI-ruis)
-- [ ] **Compacte Openingsexplorer naast het Bord:** Altijd-zichtbare zetstatistiek (partijen, win/remise/verlies%, gem. Elo, recent jaar) geïntegreerd in Pijler 2 (*Voorbereiding & Repertoire*)
-- [ ] **Repertoire Health / Anti-Prep Check:** Automatische scan op eigen repertoire-lekken, recente weerleggingen en ongedekte transposities tegen recente toernooi-PGN's
-- [ ] **Horizon ↔ Repertoire Koppeling & Batch Queue:** Horizon-bomen direct koppelen aan repertoire-hoofdstukken/-stellingen met geautomatiseerde batch-rekenwachtrij over meerdere varianten
-- [ ] **Remote / Cloud-UCI Offloading:** Optionele koppeling met een externe/remote UCI-engine (bijv. via beveiligde HTTP/SSH-bridge) voor zware secondanten-berekeningen
-- [ ] **Volledige Menselijke Studio (`Shamata-NNUE` `v0.3.0+`):** Verrijkte Download Hub-catalogus en diepere samenwerking met `Shamata-NNUE` voor verklaarbare schaakcoaching
+- **Persona 1 — Studio Analysts & Commentators (*Peter Svidler, Peter Leko, Maurice Ashley*):** Vroegen om minder concurrerende rechterzijbalken tijdens live-commentaar, een niet-verstorende *"Why not X?"* weerleggingslaag (zonder PV-overlast of `[%cal]`-mutatie), zichtbare klokdruk en waar de openingstheorie stopt. **Geleverd in `v2.0.0`:** `UnifiedInsightPanel` (2 views: *Insight/Story* ↔ *Multi-Engine PV*, Laag 3 standaard ingeklapt), exclusieve `<svg data-testid="refutation-arrows-layer">` (`W`, max 4-ply gestippeld + genummerd, PV gedimd `<= 15%`), 3-standen *Time-Trouble Risk* (strikt op `[%clk]` + `TimeControl` met increment/`opp_gap`/singularity-guard), `Last Book Move`-marker in `EvalGraphPanel` en **Broadcast Presentation Mode** op *Analysis*/*Live & Bot*.
+- **Persona 2 — GMs & Opening Seconds:** Botsten tegen dubbele modal- vs. dock-routing (`DatabaseBrowser`, `RepertoireStudio`, `OpponentPrep`, `HorizonMinimax`), verborgen openingsstatistieken en gebroken contextovergangen na sparren of live-partijen. **Geleverd in `v2.0.0`:** Zuivere dock-only paneelrouting + per-pijler gefilterd paneelmenu, vaste **Compact Opening Explorer** in *Prep* (`N`, `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, `N < 10`-dimming, zichtbare `Bron | Elo >= X`-chip) en 1-klik **Cross-Pillar CTAs** (*Spar / Broadcast → Analysis → `+ Add` to Repertoire*) met behoud van `[%clk]` en `TimeControl`.
+- **Persona 3 — Serieuze Clubschakers (1600–2250 Elo):** Ervoeren keuzestress bij 6 presets (`Studio` vs `Analysis`), misten verwijderbare (`×`) handmatige tabbladen en eigen opgeslagen indelingen, en wensten per-bot boek-/Syzygy-keuze voor online Lichess Bot-spel. **Geleverd in `v2.0.0`:** 4 overzichtelijke pijlers (**Analysis**, **Prep**, **Arena**, **Live & Bot**) + orthogonale **Focus** (`F11`/`Esc`), sluitbare handmatige tabbladen (`×`), **Named Custom Workspace Presets** (CRUD in *Workspace*-menu), verhuizing van `EngineMatchPanel` naar **Arena**, leesbare custom-accent contrast-clamp (`>= 4.5:1`), `Shamata-NNUE` badge in Engine Manager en per-bot **`.bin` / Syzygy** pickers in Lichess Bot Studio.
 
-### C. `v2.0` Exit-Criteria (Release Gate)
-- [ ] `src/App.tsx` opgesplitst in modulaire domeinhooks (`< 2.000` regels) met `CUSTOM_LAYOUT`-migratie zonder verlies van opgeslagen indelingen
-- [ ] Semantische CSS-tokens (`--sh-bg-*` / `--sh-border-*` / `--sh-text-*`) afgedekt in alle 8 thema's × EN/NL + Custom Accent (`0` WCAG-schendingen, `0` overflows op `1280×720` en `1400×900`)
-- [ ] 100% van de `/bug-hunter`- en `design-memory`-domeinen op `L3` inclusief `test:e2e:unpacked` + `dist:win` + `pm_status.ps1` (`0` waarschuwingen)
+---
+
+## Hergeprioriteerde Planning & Roadmap (Na Design Team Grill `2026-12-20`)
+
+### `P0` — Baseline, Tokens & Risico-Isolatie
+- [ ] **Cross-Repo Engine Anti-Downgrade Gate (`Inectha/Shamata-NNUE`) — *Uitgesteld / Geïsoleerd*:** `..\Shamata-NNUE` repo-mutaties, git push en taggen zijn uitgesteld buiten deze lokale GUI-sandbox; lokale gebundelde `resources/engines/shamata.exe` (`Shamata NNUE 0.2.1`) en `gen11_c768.nnue` zijn lokaal geverifieerd via `pm_status.ps1`.
+- [ ] **Dependabot Major Upgrades (`dockview-core 4.13.1 → 8.11.1`, `electron 36.9.5 → 45.8.0`) — *Uitgesteld / Geïsoleerd*:** Geïsoleerd tot een aparte online/unsandboxed maintenance-pass (npm `#4`–`#8` `SANDBOX-GATED`; `dockview` 4→8 en `electron` 36→45 vereisen online binaire downloads en API-migratie buiten de deterministische `v2.0.0` RC).
+- [ ] **Sluit `07-auto-updater` `L2 → L3`:** Unit/contract dry-run (`updaterRelaunch.test.ts`) is groen; `dist:win` + `win-unpacked` dry-run wordt uitgevoerd in de afsluitende Gate 1-verificatie vóór release-signoff.
+- [x] **Semantische Status-Tokens & `prefers-reduced-motion` Baseline (`src/index.css` / `src/lightTheme.css`):** 12 `--sh-status-{info,success,warning,danger}` tokens (`>= 4.5:1`) + `--sh-accent-text` toegevoegd over alle `8` thema's, plus globale `@media (prefers-reduced-motion: reduce)` guard (`themeContrastAndTokens.test.ts`).
+- [x] **Doc-Hygiene & Oude Leads:** Dubbele `Wave-2` regel in `CHANGELOG.md` en afgevinkte `nextLeads` in `design-memory.json` opgeruimd; `v2.0.0` docs gesynchroniseerd.
+
+### `P1` — `v2.0 Alpha`: 4-Pijler Werkbankmodel, Customization & Architectuur-Consolidatie
+- [x] **4-Pijler Topbar + Orthogonale Focus (`F11` / `Esc`):** Korte EN-first labels (**Analysis** / **Analyse**, **Prep** / **Prep**, **Arena** / **Arena**, **Live & Bot** / **Live & Bot**, `Alt+1..4`) met blijvende Focus-icoonknop (`aria-pressed` + `F11 / Esc`) en `Broadcast Presentation Mode` variant.
+- [x] **Sluitbare Handmatige Tabbladen (`×`) & Named Custom Workspace Presets:** `handleOpenPanel()` gebruikt nooit `coreTab`; gebruikers kunnen onbeperkt named custom presets aanmaken, toepassen, hernoemen, overschrijven en verwijderen zonder `window.prompt()` (`useDockviewWorkspace.ts`, `StudioTopBar.tsx`).
+- [x] **`CUSTOM_LAYOUT_SCHEMA_VERSION = 3 → 4` Migratie:** Pure `migrateLayoutV3ToV4()` & `normalizeLegacyPresetId()` (`src/core/layoutMigration.ts`) + Vitest-fixtures (`layoutMigration.test.ts`) + E2E-regressietest (`02-workspaces-and-drills.spec.ts`) + subtiele migratietoast.
+- [x] **Dunne `UnifiedInsightPanel` Shell (Max. 2 Primaire Views):** *Insight/Story* ↔ *Multi-Engine PV* (`STORAGE_KEYS.UNIFIED_INSIGHT_VIEW`, `<= 1` klik wissel, `font-mono tabular-nums`, gedeelde `computeEngineDisagreement`, Laag 3 raw telemetrie standaard ingeklapt).
+- [x] **Paneel- & Modalsanering:** Dubbele modal-/dock-state voor `DatabaseBrowser`, `RepertoireStudio`, `OpponentPrep` en `HorizonMinimax` atomisch verwijderd (`App.tsx`, `StudioModals.tsx`), `allPanels` gefilterd per actieve pijler en `EngineMatchPanel` verhuisd naar **Arena**.
+- [x] **Base Chrome Token-Koppeling, Contrast Clamp & Brand Polish:** Resterende hardcoded hexes in `html/body/#root`, scrollbars, `.dockview-theme-shamata`, `StudioTopBar` `MenuItem` en `App.tsx` overlays vervangen door `var(--sh-*)`, `validateAndClampAccent()` + waarschuwingsbadge in `ThemeStudioModal.tsx`, `rx="12"` fallback squircle in `pdfPrintTheme.ts`, en `Shamata-NNUE` hero-badge in `EngineManagerModal.tsx`.
+- [x] **Per-Bot Polyglot `.bin` & Syzygy Pickers (`LichessBotPanel`):** Per-bot `.bin` openingsboek- en Syzygy-mappickers toegevoegd in Bot Settings met automatische strip van lokale paden bij portable JSON Config Export/Import (`lichessBotConfig.ts`, `electron/lichessBot.ts`).
+- [x] **Design QA Gate (`v2.0 Alpha`):** `1080×700`, `1280×720` + `1400×900`, `8` thema's × EN/NL + Custom Accent (`0` WCAG-schendingen, `0` overflows; `prep`/`live` tab-breedte & `--sh-accent-text` light-theme lekken opgelost).
+
+### `P2` — `v2.0 Beta`: Signature Features (Hoogste Persona-Waarde)
+- [x] ***"Why not X?"* Weerleggingspijlen (`src/core/refutationArrows.ts`):** Exclusieve bordmodus (PV-pijlen gedimd `<= 15%`), aparte non-destructieve SVG-overlay (`<svg data-testid="refutation-arrows-layer">`, raakt `[%cal]` en `ArrowRight`-picker niet), max. `3–4` ply, gestippeld + genummerd (`1..4`) + toetsenbordtrigger **`W`** (`refutationArrows.test.ts`).
+- [x] **Discrete *Time-Trouble Risk*-Indicator (`src/core/broadcastAnalysis.ts`):** 3-standensignaal (*Low / High / Crit*) met icoon+label in `UnifiedInsightPanel` — strikt alleen getoond bij aanwezige `[%clk]` + `TimeControl`, corrigeert voor `increment`, **`opp_gap`** en **move singularity** (`unifiedInsightAndBookMarker.test.ts`).
+- [x] **Compacte Openingsexplorer (Pijler 2 — *Prep*):** Vaste compacte strook (`OpeningExplorerStrip.tsx`) met `N`, volledige `W/D/L%`, **`Perf`**, `Avg Elo`, `Last Year`, gedimde `N < 10`-indicator en zichtbare actieve bron/filter (`Bron | Elo >= X`) gekoppeld aan `dbQueryPosition(fen, { minElo, sourceId })` (`openingExplorerAndCta.test.ts`).
+- [x] **`Last Book Move`-Marker in `EvalGraphPanel`:** Pure `findLastBookMoveIndex()` + verticale stippellijn en `"Book"`/`"Boek"`-pill waar Polyglot-/database-theorie eindigt (voorbij `ply <= 6`) + optionele Sharpness-/WDL-band toggle.
+- [x] **Broadcast Presentatiemodus (als `Focus`-variant bovenop Pijler 1/4):** Groot bord, prominente White/Black klokken (`tabular-nums`) + Elo's, eval-balk en minimale ruis (`12-v2-signature-features.spec.ts`).
+- [x] **1-Klik Cross-Pijler "Next Step" CTA's:** *Spar (`Arena`) / Broadcast (`Live & Bot`) → Story (`Analysis`) → `+ Add` to Repertoire (`Prep`)* met volledig behoud van `fen`, zetboom, commentaar, `[%clk]` en `[TimeControl]`.
+
+### `P3` — `v2.1+` / Bewust Uitgesteld (Scope-Guard voor `v2.0`)
+- [ ] **Repertoire Health / Anti-Prep Check:** Integreren als filter binnen bestaande `Novelty Scanner` met verplichte bron-/datum-/filtervermelding
+- [ ] **Multi-board Live Strip & Swing-Alerts:** Max. `3–4` compacte eval/swing-tegels op `1280×720`, vaste hoogte, `aria-live="polite"` throttling, active-board-only geluid
+- [ ] **Horizon ↔ Repertoire Batch Queue:** Harde tijd-/dieptelimiet per stelling, pauze/annuleer en engine-isolatie
+- [ ] **Multi-game Foutpatronen:** ACPL/blunder-aggregatie over laatste 20–50 partijen (*fase × klok-bucket*)
+- [ ] **Remote / Cloud-UCI Offloading:** Eigen security-/auth-/IPC-ontwerp (buiten offline-first `v2.0`-scope)
+- [ ] **Volledige Menselijke Studio (`Shamata-NNUE v0.3.0+`):** Losgekoppeld van GUI `v2.0`-release
+- [ ] **Uitbreiding Stukkensets & Vormvariatie (keuze Design Team):** Extra MIT/CC0-compatibele silhouetten (naast huidige `staunty`/`standard`-varianten), thema-gebonden materiaalsets en/of optionele Download Hub-pakketten
+- [ ] **Offline-First Lokale Fonts (`DESIGN_PLAYBOOK.md` §13):** `Inter`, `Cormorant Garamond` en `JetBrains Mono` lokaal als `.woff2` bundelen zodat de zakelijke desktop-typografie ook 100% offline identiek blijft
+- [ ] **Volledige Thema-Harmonie Opruimronde (`52` resterende groene/rode blokken):** Overige vaste status-/knopkleuren (`LiveBroadcastsModal`, `LiveBroadcastStrip`, `PlaySparPanel`, `LichessBotPanel`, `BroadcastAnalysisModal`) migreren naar `--sh-bg-*` / `var(--shamata-accent)` met `--sh-btn-radius: 3px` en subtiele diepte-tokens
+
+### `v2.0` Exit-Criteria (Release Gate)
+- [x] `src/App.tsx` opgesplitst in modulaire domeinhooks (`1.930` regels `< 2.000` budget — behouden door alle `v2.0`-bedrading in domeinhooks te houden)
+- [x] Deterministische `CUSTOM_LAYOUT` `v3 → v4`-migratie + Named Custom Presets met Vitest + E2E-bewijs zonder verlies van opgeslagen indelingen
+- [x] Semantische CSS-tokens (`--sh-bg-*` / `--sh-border-*` / `--sh-text-*` / `--sh-status-*` / `--sh-accent-text`) + `prefers-reduced-motion` + custom-accent contrast-clamp afgedekt in alle `8` thema's × EN/NL + Custom Accent (`0` WCAG-schendingen, `0` overflows op `1080×700`, `1280×720` en `1400×900`)
+- [ ] 100% van de `/bug-hunter`- (incl. `07-auto-updater` `L2 → L3` via `dist:win` + `test:e2e:unpacked`) en `design-memory`-domeinen op `L3` inclusief `pm_status.ps1` (`0` waarschuwingen) in finale Gate 1-run
 
 ---
 

@@ -60,7 +60,8 @@ const api = {
   dbCancelImport: () => ipcRenderer.invoke('db:cancelImport'),
   dbRemoveSource: (sourceId: string) => ipcRenderer.invoke('db:removeSource', sourceId),
   dbQueryGames: (req: unknown) => ipcRenderer.invoke('db:queryGames', req),
-  dbQueryPosition: (fen: string) => ipcRenderer.invoke('db:queryPosition', fen),
+  dbQueryPosition: (fen: string, options?: { minElo?: number; sourceId?: string }) =>
+    ipcRenderer.invoke('db:queryPosition', fen, options),
   dbGetGamePgn: (gameId: string) => ipcRenderer.invoke('db:getGamePgn', gameId),
   dbAddGamePgn: (payload: { pgn: string; sourceName?: string }) =>
     ipcRenderer.invoke('db:addGamePgn', payload),
@@ -165,6 +166,7 @@ const api = {
   lichessBotSendChat: (payload: unknown) => ipcRenderer.invoke('lichessBot:sendChat', payload),
   lichessBotClearLogs: () => ipcRenderer.invoke('lichessBot:clearLogs'),
   lichessBotSetLanguage: (lang: string) => ipcRenderer.invoke('lichessBot:setLanguage', lang),
+  selectBotBookBinFile: () => ipcRenderer.invoke('lichessBot:selectBookBin'),
   onLichessBotUpdate: (callback: (snapshot: unknown) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, snapshot: unknown) => callback(snapshot);
     ipcRenderer.on('lichessBot:update', handler);

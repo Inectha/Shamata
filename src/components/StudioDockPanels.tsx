@@ -3,14 +3,22 @@ import {
   type DockviewTheme,
   type IDockviewPanelHeaderProps,
 } from 'dockview';
-import React, { createContext, useContext } from 'react';
-import { getTurnFromFen } from '../core/chessRules';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  computeBatchPositionSharpness,
+  type BroadcastAnalysisReport,
+  type TimeTroubleRiskInput,
+} from '../core/broadcastAnalysis';
+import { getPositionFromFen, getTurnFromFen } from '../core/chessRules';
 import type { EngineMatchConfig, EngineMatchGameRecord, EngineMatchState } from '../core/engineMatch';
-import type { GameReviewSummary } from '../core/gameTree';
+import { extractPgnCommentMeta, getPathNodes, type GameReviewSummary } from '../core/gameTree';
 import type { HorizonBranchResult } from '../core/horizonExplorer';
 import { t } from '../core/i18n';
+import { parseClockToSeconds } from '../core/liveBroadcasts';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import type { SrsProgressStore } from '../core/repertoireSrs';
+import { isShamataEngineConfig } from '../core/shamataProfiles';
 import { computeBoardInteractionState } from '../core/studioModeGuards';
 import type { LiveClocksState } from '../hooks/useLiveBroadcast';
 import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
@@ -57,11 +65,12 @@ import {
   type MultiPgnEntry,
   type VariationPickerState,
 } from './MoveTreePanel';
-import { MultiEnginePanel } from './MultiEnginePanel';
 import { PlaySparPanel } from './PlaySparPanel';
 import { PreparationPanel } from './PreparationPanel';
-import { ShamataStoryPanel } from './ShamataStoryPanel';
-import { ShamataStudioPanel } from './ShamataStudioPanel';
+import {
+  UnifiedInsightPanel,
+  type UnifiedInsightRouteAlias,
+} from './UnifiedInsightPanel';
 
 export const SHAMATA_DOCK_THEME: DockviewTheme = {
   name: 'shamata-warm',
@@ -125,8 +134,15 @@ export interface StudioContextValue {
   activeDrill: ActiveDrillState | null;
   playSession: PlaySession | null;
   liveClocks: LiveClocksState | null;
+  broadcastPresentationActive: boolean;
   refutationArrows: BoardArrow[];
+  refutationSanMoves: string[];
   onClearRefutationArrows: () => void;
+  onToggleRefutation: () => void;
+  onAddCurrentToRepertoire: () => void;
+  bookFens?: Set<string>;
+  broadcastReport: BroadcastAnalysisReport | null;
+  bestSecondBestGapCp: number | null;
   ratingLedger: PlayerRatingLedger;
   engineMatch: EngineMatchState | null;
   lichessBotSnapshot: LichessBotSnapshot;
@@ -331,6 +347,31 @@ const DockBoardPanel: React.FC = () => {
     }
   }
 
+  const activeRefutationArrows = useMemo(
+    () => (isActivelyPlaying ? [] : s.refutationArrows),
+    [isActivelyPlaying, s.refutationArrows]
+  );
+  const refutationSanMoves = useMemo(
+    () => (isActivelyPlaying ? [] : s.refutationSanMoves),
+    [isActivelyPlaying, s.refutationSanMoves]
+  );
+  const effectiveLiveClocks = useMemo<LiveClocksState | null>(() => {
+    if (isActivelyPlaying) return null;
+    if (s.liveClocks) return s.liveClocks;
+    const path = getPathNodes(s.tree, s.tree.currentNodeId);
+    let white: string | undefined;
+    let black: string | undefined;
+    for (const node of path) {
+      if (node.id === s.tree.rootId) continue;
+      const clk = extractPgnCommentMeta(node.comment).clockText;
+      if (!clk) continue;
+      if (node.turnBefore === 'w') white = clk;
+      else if (node.turnBefore === 'b') black = clk;
+    }
+    if (!white && !black) return null;
+    return { white, black, activeTurn: turn };
+  }, [isActivelyPlaying, s.liveClocks, s.tree, turn]);
+
   return (
     <ChessBoardPanel
       lang={s.lang}
@@ -372,9 +413,11 @@ const DockBoardPanel: React.FC = () => {
       userHighlights={curNode?.userHighlights ?? []}
       userHighlightColors={curNode?.userHighlightColors}
       playSession={s.playSession}
-      liveClocks={isActivelyPlaying ? null : s.liveClocks}
-      refutationArrows={isActivelyPlaying ? [] : s.refutationArrows}
+      liveClocks={effectiveLiveClocks}
+      refutationArrows={activeRefutationArrows}
+      refutationSanMoves={refutationSanMoves}
       onClearRefutationArrows={s.onClearRefutationArrows}
+      broadcastPresentationActive={s.broadcastPresentationActive}
       canInteractMove={canMove}
       boardLockReason={boardLockReason}
       onPlayMove={s.handleBoardMove}
@@ -399,42 +442,134 @@ const DockBoardPanel: React.FC = () => {
   );
 };
 
-const DockEnginesPanel: React.FC = () => {
-  const s = useStudio();
-  const isActivelyPlaying = Boolean(
-    (s.playSession?.active && s.playSession.status === 'playing') ||
-      s.engineMatch?.status === 'running'
-  );
-  return (
-    <MultiEnginePanel
-      lang={s.lang}
-      fen={s.currentFen}
-      analysisFen={s.analysisFen}
-      isThreatMode={s.isThreatMode}
-      isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
-      blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
-      showXRay={s.showXRay && !isActivelyPlaying}
-      telemetry={s.telemetry}
-      horizonRunning={s.horizonRunning}
-      horizonStatus={s.horizonStatus}
-      horizonBranches={s.horizonBranches}
-      horizonAutoInserted={s.horizonAutoInserted}
-      flipped={s.flipped}
-      pieceSet={s.pieceSet}
-      boardTheme={s.boardTheme}
-      engineConfigs={s.engineConfigs}
-      engineStates={s.engineStates}
-      cloudEngineConfigs={s.cloudEngineConfigs}
-      cloudEngineStates={s.cloudEngineStates}
-      onToggleAnalysis={s.handleToggleAnalysis}
-      onToggleBlindCalc={s.handleToggleBlindCalc}
-      onToggleEngineEnabled={s.handleToggleEngineEnabled}
-      onRunHorizonExplore={s.handleRunHorizonExplore}
-      onOpenEngineManager={s.handleOpenEngineManager}
-      onInsertPvLine={s.handleInsertPvLine}
-    />
-  );
-};
+function makeUnifiedInsightDock(initialRouteAlias: UnifiedInsightRouteAlias): React.FC {
+  const Comp: React.FC = () => {
+    const s = useStudio();
+    const isActivelyPlaying = Boolean(
+      (s.playSession?.active && s.playSession.status === 'playing') ||
+        s.engineMatch?.status === 'running'
+    );
+    const curNode = s.tree.nodes[s.tree.currentNodeId];
+    const shamataCfg = s.engineConfigs.find((c) => isShamataEngineConfig(c));
+    const shamataState = shamataCfg
+      ? s.engineStates.find((st) => st.engineId === shamataCfg.id && st.fen === s.currentFen)
+      : undefined;
+
+    const timeTroubleInput = useMemo<TimeTroubleRiskInput | null>(() => {
+      const timeControlRaw = s.tree.headers.TimeControl;
+      if (!curNode || curNode.id === s.tree.rootId || !timeControlRaw) return null;
+      const curMeta = extractPgnCommentMeta(curNode.comment);
+      const clockSeconds = parseClockToSeconds(curMeta.clockText) ?? undefined;
+      if (clockSeconds === undefined) return null;
+
+      const path = getPathNodes(s.tree, s.tree.currentNodeId);
+      const oppSide: PieceColor = curNode.turnBefore === 'w' ? 'b' : 'w';
+      let opponentClockSeconds: number | null = null;
+      for (let i = path.length - 2; i >= 1; i--) {
+        const prev = path[i];
+        if (prev.turnBefore === oppSide) {
+          const oppClk = parseClockToSeconds(extractPgnCommentMeta(prev.comment).clockText);
+          if (oppClk !== null) {
+            opponentClockSeconds = oppClk;
+            break;
+          }
+        }
+      }
+
+      const sharpnessScore =
+        shamataState?.studioReport?.sharpness ??
+        (s.primaryEvalCp !== null || s.primaryEvalMate !== null
+          ? computeBatchPositionSharpness({
+              fen: s.currentFen,
+              wdl: s.primaryWdl,
+              currCp: s.primaryEvalCp,
+              currMate: s.primaryEvalMate,
+              san: curNode.san,
+            })
+          : null);
+
+      const pos = getPositionFromFen(s.currentFen);
+      let legalMoveCount: number | null = null;
+      if (pos) {
+        let count = 0;
+        for (const dests of pos.allDests().values()) count += dests.size();
+        legalMoveCount = count;
+      }
+
+      return {
+        clockSeconds,
+        timeControlRaw,
+        opponentClockSeconds,
+        sharpnessScore,
+        bestSecondBestGapCp: s.bestSecondBestGapCp,
+        legalMoveCount,
+      };
+    }, [
+      curNode,
+      s.tree,
+      s.currentFen,
+      s.primaryEvalCp,
+      s.primaryEvalMate,
+      s.primaryWdl,
+      s.bestSecondBestGapCp,
+      shamataState?.studioReport?.sharpness,
+    ]);
+
+    const matchingTp = s.broadcastReport?.turningPoints.find(
+      (tp) => tp.nodeId === s.tree.currentNodeId || tp.beforeNodeId === s.tree.currentNodeId
+    );
+    const hasLivePv = s.engineStates.some(
+      (st) => st.fen === s.currentFen && !st.isThreatSearch && st.lines.length > 0
+    );
+    const canToggleRefutation =
+      !isActivelyPlaying &&
+      (s.refutationArrows.length > 0 || Boolean(matchingTp) || hasLivePv);
+
+    return (
+      <UnifiedInsightPanel
+        lang={s.lang}
+        fen={s.currentFen}
+        analysisFen={s.analysisFen}
+        isThreatMode={s.isThreatMode}
+        isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
+        blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
+        showXRay={s.showXRay && !isActivelyPlaying}
+        telemetry={s.telemetry}
+        horizonRunning={s.horizonRunning}
+        horizonStatus={s.horizonStatus}
+        horizonBranches={s.horizonBranches}
+        horizonAutoInserted={s.horizonAutoInserted}
+        flipped={s.flipped}
+        pieceSet={s.pieceSet}
+        boardTheme={s.boardTheme}
+        engineConfigs={s.engineConfigs}
+        engineStates={s.engineStates}
+        cloudEngineConfigs={s.cloudEngineConfigs}
+        cloudEngineStates={s.cloudEngineStates}
+        initialRouteAlias={initialRouteAlias}
+        timeTroubleInput={timeTroubleInput}
+        isRefutationActive={!isActivelyPlaying && s.refutationArrows.length > 0}
+        refutationMoveLabel={matchingTp?.san ?? (curNode?.san || null)}
+        onToggleRefutation={canToggleRefutation ? s.onToggleRefutation : undefined}
+        onAddToRepertoire={s.onAddCurrentToRepertoire}
+        onToggleAnalysis={s.handleToggleAnalysis}
+        onToggleBlindCalc={s.handleToggleBlindCalc}
+        onToggleEngineEnabled={s.handleToggleEngineEnabled}
+        onUpdateEngineConfig={s.handleUpdateEngineConfig}
+        onPlayUciMove={s.handlePlayUciMoveFromStudio}
+        onRunHorizonExplore={s.handleRunHorizonExplore}
+        onOpenEngineManager={s.handleOpenEngineManager}
+        onInsertPvLine={s.handleInsertPvLine}
+      />
+    );
+  };
+  return Comp;
+}
+
+const DockUnifiedInsightPanel = makeUnifiedInsightDock('unifiedInsight');
+const DockEnginesPanel = makeUnifiedInsightDock('engines');
+const DockStudioPanel = makeUnifiedInsightDock('studio');
+const DockStoryPanel = makeUnifiedInsightDock('story');
 
 const DockTreePanel: React.FC = () => {
   const s = useStudio();
@@ -480,6 +615,7 @@ const DockGraphPanel: React.FC = () => {
       reviewProgress={s.reviewProgress}
       reviewSummary={s.reviewSummary}
       hasActiveEngine={s.engineConfigs.length > 0}
+      bookFens={s.bookFens}
       onSelectNode={s.handleSelectNode}
       onRunBatchReview={s.handleRunBatchReview}
       onCancelBatchReview={s.handleCancelBatchReview}
@@ -560,6 +696,7 @@ const DockPlayPanel: React.FC = () => {
       onSaveGamePgn={s.handleSavePgnFile}
       onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
       onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onAnalyzeInStudio={s.handleSwitchToPostMortem}
       onStartEngineMatch={s.handleStartEngineMatch}
       onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
       onStopEngineMatch={s.handleStopEngineMatch}
@@ -598,6 +735,7 @@ const DockEngineMatchPanel: React.FC = () => {
       onSaveGamePgn={s.handleSavePgnFile}
       onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
       onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onAnalyzeInStudio={s.handleSwitchToPostMortem}
       onStartEngineMatch={s.handleStartEngineMatch}
       onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
       onStopEngineMatch={s.handleStopEngineMatch}
@@ -624,35 +762,6 @@ const DockOpponentPrepPanel: React.FC = () => {
 const DockRepertoirePanel: React.FC = () => {
   const emb = useContext(EmbeddedDockContext);
   return <>{emb?.renderRepertoire()}</>;
-};
-
-const DockStudioPanel: React.FC = () => {
-  const s = useStudio();
-  return (
-    <ShamataStudioPanel
-      lang={s.lang}
-      fen={s.currentFen}
-      engineConfigs={s.engineConfigs}
-      engineStates={s.engineStates}
-      isAnalyzing={s.isAnalyzing}
-      onToggleAnalysis={s.handleToggleAnalysis}
-      onUpdateEngineConfig={s.handleUpdateEngineConfig}
-      onPlayUciMove={s.handlePlayUciMoveFromStudio}
-    />
-  );
-};
-
-const DockStoryPanel: React.FC = () => {
-  const s = useStudio();
-  return (
-    <ShamataStoryPanel
-      lang={s.lang}
-      fen={s.currentFen}
-      engineConfigs={s.engineConfigs}
-      engineStates={s.engineStates}
-      onPlayUciMove={s.handlePlayUciMoveFromStudio}
-    />
-  );
 };
 
 function makeLichessDockComponent(section: LichessBotSectionId): React.FC {
@@ -699,12 +808,64 @@ const CoreDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => (
   <DockviewDefaultTab {...props} hideClose />
 );
 
+export const ClosableDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => {
+  const s = useContext(StudioContext);
+  const [menuPos, setMenuPos] = useState<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!menuPos) return;
+    const closeMenu = () => setMenuPos(null);
+    window.addEventListener('mousedown', closeMenu);
+    window.addEventListener('keydown', closeMenu);
+    return () => {
+      window.removeEventListener('mousedown', closeMenu);
+      window.removeEventListener('keydown', closeMenu);
+    };
+  }, [menuPos]);
+
+  return (
+    <>
+      <DockviewDefaultTab
+        {...props}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setMenuPos({ x: e.clientX, y: e.clientY });
+        }}
+      />
+      {menuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            style={{ left: menuPos.x, top: menuPos.y }}
+            className="fixed z-[999] min-w-[130px] rounded-md border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-1 shadow-xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setMenuPos(null);
+                props.api.close();
+              }}
+              className="flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
+            >
+              <span>{s?.lang === 'nl' ? 'Sluiten' : 'Close'}</span>
+            </button>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+};
+
 export const DOCK_TAB_COMPONENTS = {
   coreTab: CoreDockTab,
+  closableTab: ClosableDockTab,
 };
 
 export const DOCK_COMPONENTS = {
   board: DockBoardPanel,
+  unifiedInsight: DockUnifiedInsightPanel,
   engines: DockEnginesPanel,
   studio: DockStudioPanel,
   story: DockStoryPanel,

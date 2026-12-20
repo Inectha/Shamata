@@ -36,7 +36,7 @@ export function escHtml(text: unknown): string {
  * Renders reliably even with webPreferences: { javascript: false }.
  */
 export function getInlineFallbackLogoSvg(sizePx = 44): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="8" fill="#1E1A15" stroke="#C99A5B" stroke-width="1.8"/><path d="M11 30L8.5 16L16 21L22 12L28 21L35.5 16L33 30H11ZM11 32.5H33V35H11V32.5Z" fill="#C99A5B"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="12" fill="#1E1A15" stroke="#C99A5B" stroke-width="1.8"/><path d="M11 30L8.5 16L16 21L22 12L28 21L35.5 16L33 30H11ZM11 32.5H33V35H11V32.5Z" fill="#C99A5B"/></svg>`;
 }
 
 export function getInlineFallbackLogoDataUri(): string {
@@ -152,7 +152,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     position: relative;
     width: 44px;
     height: 44px;
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
     flex-shrink: 0;
     background: #1E1A15;

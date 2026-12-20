@@ -487,3 +487,11 @@ html[data-theme="light"] .bg-\[\#3A2C1B\] { background-color: #efe4d2 !important
 html[data-theme="light"] .text-\[\#F4D3A1\] { color: #7c4f10 !important; }
 html[data-theme="light"] .bg-\[\#5C2220\] { background-color: #f4d8d5 !important; }
 html[data-theme="light"] .hover\:bg-\[\#732B28\]:hover { background-color: #ecc6c2 !important; }
+
+/* Semantic Status Token Light-Theme Utilities */
+html[data-theme="light"] .broadcast-alert-info {
+  background-color: var(--sh-status-info-bg) !important;
+  border-color: var(--sh-status-info-border) !important;
+  color: var(--sh-status-info) !important;
+}
+

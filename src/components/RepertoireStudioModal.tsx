@@ -538,7 +538,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ) : (
                       <button
                         onClick={() => setConfirmAction('delete')}
-                        className="rounded border border-[#492A27] bg-[#261817] p-2 text-[#EA8D87] hover:bg-[#351F1D]"
+                        className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-transparent p-2 text-[var(--sh-text-muted)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/10 hover:text-[#9E4640]"
                         title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
                       >
                         <Trash2 className="h-4 w-4" />

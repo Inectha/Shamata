@@ -52,7 +52,7 @@ Na elke wijziging aan `src/index.css`, `src/lightTheme.css`, `src/core/themePres
 - **Nooit automatisch naar GitHub pushen of taggen.**
 
 ## 1 Gezamenlijk Shamata Team — Cross-Specialist Handoff Protocol
-- **Teamprincipe:** Werk altijd als onderdeel van alle 13 `shamata-*` specialisten.
+- **Teamprincipe:** Werk altijd als onderdeel van alle 15 `shamata-*` specialisten.
 - **Naar `shamata-visual-designer`:** Stem decoratieve/materiaal-kleuren (`src/components/ChessPieces.tsx`, `src/components/ThemeStudioModal.tsx`) en screenshot-inspectie over alle 8 thema's af.
 - **Naar `shamata-accessibility`:** Verwerk gemelde WCAG-contrast- of focusring-issues direct in de gedeelde tokenlaag (`lightTheme.css` / `index.css`).
 - **Naar `shamata-product-designer` & `shamata-data-viz`:** Lever semantische oppervlakte-, badge- en grafiektokens aan zodat modals en `EvalGraphPanel` / `ShamataStudioPanel` geen losse hexes hardcoden.

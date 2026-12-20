@@ -29,12 +29,13 @@ import type {
   ShamataProfileId,
 } from '../types/chess';
 
-interface ShamataStudioPanelProps {
+export interface ShamataStudioPanelProps {
   lang: LanguageId;
   fen: string;
   engineConfigs: EngineConfig[];
   engineStates: EngineLiveState[];
   isAnalyzing: boolean;
+  hideRawLog?: boolean;
   onToggleAnalysis: () => void;
   onUpdateEngineConfig: (updated: EngineConfig) => void;
   onPlayUciMove?: (uci: string) => void;
@@ -83,6 +84,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   engineConfigs,
   engineStates,
   isAnalyzing,
+  hideRawLog = false,
   onToggleAnalysis,
   onUpdateEngineConfig,
   onPlayUciMove,
@@ -184,7 +186,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             {shamataConfig.name}
           </span>
           {report && (
-            <span className="flex items-center gap-1.5 rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+            <span className="flex items-center gap-1.5 rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#CFC8BC]">
               {report.live && (
                 <span className="inline-flex items-center gap-1 rounded bg-[#6BA884]/20 px-1 py-0.2 font-sans text-[9px] font-bold tracking-wider text-[#8ED6AA] uppercase">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#6BA884]" />
@@ -406,7 +408,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         )}
 
         {!report ? (
-          <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-4 text-center text-xs text-[#9A938A]">
+          <div className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-4 text-center text-xs text-[var(--sh-text-muted)]">
             <Activity className="mx-auto mb-1.5 h-5 w-5 text-[#C99A5B]" />
             <p className="text-[#ECE7DF]">
               {isAnalyzing
@@ -422,7 +424,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
           <>
             {/* Sharpness Meter & Engine vs Human Move */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="min-w-0 overflow-hidden rounded-lg border border-[#2C2824] bg-[#181715] p-2">
+              <div className="min-w-0 overflow-hidden rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                   <span className="flex shrink-0 items-center gap-1 font-semibold text-[#9A938A] uppercase">
                     <Flame className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
@@ -430,7 +432,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   </span>
                   <span
                     title={`${report.sharpness_label} (${report.sharpness}/100)`}
-                    className={`max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${sharpnessBadgeStyle(
+                    className={`max-w-full truncate rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${sharpnessBadgeStyle(
                       report.sharpness
                     )}`}
                   >
@@ -459,7 +461,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     </span>
                   )}
                   <span>
-                    Depth: <strong className="font-mono text-[#D8D1C7]">{report.depth ?? shamataState?.depth ?? 0}</strong>
+                    Depth: <strong className="font-mono tabular-nums text-[#D8D1C7]">{report.depth ?? shamataState?.depth ?? 0}</strong>
                   </span>
                 </div>
               </div>
@@ -627,16 +629,16 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-[#F4EFE6]">
+                        <span className="font-mono text-xs font-bold tabular-nums text-[#F4EFE6]">
                           {idx + 1}. {uciToSan(cand.move)}
                         </span>
-                        <span className="font-mono text-[10.5px] text-[#9A938A]">
+                        <span className="font-mono text-[10.5px] tabular-nums text-[#9A938A]">
                           Obj {formatStudioCp(cand.obj_cp)} · Prac {formatStudioCp(cand.practical_cp)}
                         </span>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span
-                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${riskBadgeStyle(
+                          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${riskBadgeStyle(
                             cand.risk
                           )}`}
                         >
@@ -652,7 +654,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     </div>
                     <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#9A938A]">
                       <span className="leading-snug">{cand.reason || '—'}</span>
-                      <span className="shrink-0 font-mono text-[10px]">
+                      <span className="shrink-0 font-mono text-[10px] tabular-nums">
                         ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
                         {cand.depth_jump}cp · OppGap {cand.opp_gap}cp
                         {typeof cand.fragility === 'number' ? ` · Frag ${cand.fragility}` : ''}
@@ -667,8 +669,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         )}
 
         {/* Collapsible Raw info string Log (collapsed by default to keep Studio clean) */}
-        {infoStrings.length > 0 && (
-          <div className="rounded-lg border border-[#2C2824] bg-[#161514]">
+        {!hideRawLog && infoStrings.length > 0 && (
+          <div className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]">
             <button
               type="button"
               onClick={() => setShowRawLog((v) => !v)}

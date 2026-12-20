@@ -226,17 +226,8 @@ function createMainWindow(): void {
     height: 940,
     minWidth: 1080,
     minHeight: 700,
-    ...(isWin
-      ? {
-          titleBarStyle: 'hidden' as const,
-          titleBarOverlay: {
-            color: '#161514',
-            symbolColor: '#CFC8BC',
-            height: 36,
-          },
-        }
-      : { frame: false }),
-    backgroundColor: '#161514',
+    frame: false,
+    backgroundColor: '#efedeb',
     title: isE2eHarnessActive() ? '[BUG HUNTER] Shamata' : 'Shamata',
     icon: SHAMATA_APP_ICON,
     show: false,
@@ -1018,9 +1009,12 @@ function registerIpcHandlers(): void {
     return getOrCreateDbEngine().queryGames(req);
   });
 
-  ipcMain.handle('db:queryPosition', async (_evt, fen: string) => {
-    return getOrCreateDbEngine().queryPosition(fen);
-  });
+  ipcMain.handle(
+    'db:queryPosition',
+    async (_evt, fen: string, options?: { minElo?: number; sourceId?: string }) => {
+      return getOrCreateDbEngine().queryPosition(fen, options);
+    }
+  );
 
   ipcMain.handle('db:getGamePgn', (_evt, gameId: string) => {
     return getOrCreateDbEngine().getGamePgn(gameId);
@@ -1766,6 +1760,20 @@ function registerIpcHandlers(): void {
 
   ipcMain.handle('lichessBot:setLanguage', (_evt, lang: string) => {
     return getOrCreateLichessBotService().setLanguage(lang === 'nl' ? 'nl' : 'en');
+  });
+
+  ipcMain.handle('lichessBot:selectBookBin', async (): Promise<string | null> => {
+    if (!mainWindow) return null;
+    const res = await openDialogWithHarness('lichessBot:selectBookBin', mainWindow, {
+      title: 'Select Polyglot Opening Book (.bin)',
+      properties: ['openFile'],
+      filters: [
+        { name: 'Polyglot Opening Book', extensions: ['bin'] },
+        { name: 'All files', extensions: ['*'] },
+      ],
+    });
+    if (res.canceled || res.filePaths.length === 0) return null;
+    return res.filePaths[0];
   });
 }
 

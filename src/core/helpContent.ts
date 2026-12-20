@@ -33,38 +33,42 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Workspace Presets, Unified Topbar & Visual Comfort',
+          heading: '4-Pillar Workbench, Orthogonal Focus & Custom Presets (v2.0.0)',
           bullets: [
             {
-              lead: 'Unified 6-Preset Topbar Switcher & Full-Height Topology (v1.5.3)',
-              detail: 'Switch cleanly between all 6 presets (Shamata Studio, Analysis, Preparation, Play & Coach, Lichess Bot, Focus) from the unified center topbar switcher (with responsive <1340px breakpoints) or the compact 2-column Board and Workspace dropdowns. Every preset gives Chessboard (left) and Move Tree & Notation (right) full vertical height with non-closable core tabs, while on-demand panels open in the center workbench so your Move Tree stays unobstructed.',
+              lead: '4 EN-First Pillars (Alt+1..4) & Full-Height Topology',
+              detail: 'Switch cleanly between the 4 calm pillars (Analysis, Prep, Arena, Live & Bot) from the unified center topbar switcher or the compact 2-column Board and Workspace menus. Every pillar gives Chessboard (left) and Move Tree & Notation (right) full vertical height, while on-demand tools (Database Browser, Repertoire Studio, Opponent Scout, Horizon Minimax) open strictly as scoped Dockview tabs rather than duplicate floating modals.',
             },
             {
-              lead: 'Shamata Studio & Analysis',
-              detail: 'Primary analytical cockpits pairing a full-height Chessboard + evaluation bar with Shamata Studio (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options), Move Story, and Multi-Engine UCI above the clickable Evaluation Graph, alongside full-height Move Tree & Notation + Position Reference.',
+              lead: 'Analysis (Alt+1)',
+              detail: 'Primary analytical cockpit pairing a full-height Chessboard + evaluation bar with UnifiedInsightPanel (1-click toggle between Insight/Story and Multi-Engine PV, Layer 3 raw telemetry collapsed by default, discreet Time-Trouble Risk, and + Add to Repertoire CTA) above the clickable Evaluation Graph (with Last Book Move marker and Sharpness/WDL band toggle), alongside full-height Move Tree & Notation.',
             },
             {
-              lead: 'Focus',
-              detail: 'Quiet book-like study layout pairing a maximized full-height Chessboard with full-height Move Tree & Notation (+ Multi-Engine UCI tab).',
+              lead: 'Orthogonal Focus (F11 / Esc) & Broadcast Presentation Mode',
+              detail: 'Toggle Focus anytime via the topbar icon or F11 without changing your active pillar. On Analysis and Live & Bot, enable Broadcast Presentation Mode for an enlarged commentary board with prominent White/Black clocks (tabular-nums), player Elos, and EvalBar while hiding sidebar clutter.',
             },
             {
-              lead: 'Preparation (Openings & DB)',
-              detail: 'Full-height Chessboard alongside Position Reference, Local SHDB v3 Database Browser, and Repertoire Studio tabs in the center, plus full-height Move Tree & Notation + Multi-Engine UCI on the right.',
+              lead: 'Prep (Alt+2) — Compact Opening Explorer & Repertoire',
+              detail: 'Full-height Chessboard alongside Preparation & Database (featuring the always-visible Compact Opening Explorer strip with N, W/D/L%, Perf, Avg Elo, Last Year, N < 10 dimming, and active Source | Elo >= X filter chip) tabbed with Repertoire Studio, plus full-height Move Tree & Notation + Multi-Engine PV.',
             },
             {
-              lead: 'Play & Coach + Lichess Bot',
-              detail: 'Play & Coach pairs a full-height Chessboard with Adaptive Player Elo (shamata.ratingLedger.v1), Blunder Coach, live increment clocks, and the Engine Match Arena tab; Lichess Bot gives a dedicated online BOT cockpit (Status, Account, Bot Settings with JSON Export/Import, Logs) alongside full-height Chessboard and Move Tree.',
+              lead: 'Arena (Alt+3) & Live & Bot (Alt+4)',
+              detail: 'Arena combines Play & Spar (Adaptive Player Elo shamata.ratingLedger.v1, Blunder Coach, live clocks, and 1-click Analyze in Studio CTA) with the docked Engine Match Arena tab; Live & Bot gives a dedicated online Lichess BOT cockpit (Status, Account, Bot Settings with per-bot .bin & Syzygy pickers and JSON Export/Import, Logs) plus Live Broadcasts Strip with Analyze/Repertoire CTAs.',
             },
             {
-              lead: '8 Studio Environments & Universal Custom Accents',
-              detail: 'Switch between Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain, and Botanical Linen via the top bar or Theme & Style Studio. Enable a custom accent color across every light and dark theme, pick organic SVG wood/marble/slate/linen textures, choose from 8 piece sets, import local SVG/PNG piece folders or board images, and save/export/import complete JSON theme profiles. Windows 11 builds use native titleBarOverlay chrome with Snap Layouts.',
+              lead: 'Closable Added Tabs & Named Custom Workspace Presets (v4)',
+              detail: 'Core pinned panels (Chessboard, Move Tree) remain anchored while any panel manually added via Workspace or Ctrl+K displays a close button (×) without resetting your layout. Save, apply, rename, overwrite, or delete Named Custom Workspace Presets directly inside the Workspace menu (CUSTOM_LAYOUT_SCHEMA_VERSION = 4 with automatic V3-to-V4 migration).',
+            },
+            {
+              lead: '8 Studio Environments, Status Tokens & Contrast-Safe Custom Accents',
+              detail: 'Switch between Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain, and Botanical Linen via the top bar or Theme & Style Studio. All 8 environments ship semantic --sh-status-* tokens (>= 4.5:1), prefers-reduced-motion support, and automatic custom-accent contrast clamping with a low-contrast warning badge.',
             },
             {
               lead: 'Engines Start Paused by Design',
               detail: 'On startup, configured engines remain idle until you click Start (or press Space). This eliminates fan noise, thermal load, and unwanted hints before you begin calculating.',
             },
           ],
-          tip: 'Customize your layout by dragging any panel tab header, then select Workspace → Save Current Layout (CUSTOM_LAYOUT_SCHEMA_VERSION = 3) to store it permanently in your local profile.',
+          tip: 'Drag any panel tab to customize your workspace, add or close (×) extra tabs freely, and save Named Custom Workspace Presets inside Workspace (CUSTOM_LAYOUT_SCHEMA_VERSION = 4).',
         },
       ],
     },
@@ -167,12 +171,12 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Scores position volatility (0–100) and highlights narrow-path positions where the gap between #1 and #2 exceeds 1.15 pawns.',
             },
             {
-              lead: 'Bundled Shamata Engine & Polyglot Book',
-              detail: 'Shamata ships ready to use with shamata.exe and gm2001.bin bundled inside resources/engines/. It supports HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure, and Syzygy tablebases.',
+              lead: 'Bundled Shamata-NNUE Engine & Polyglot Book',
+              detail: 'Shamata ships ready to use with shamata.exe (Shamata NNUE 0.2.1), gen11_c768.nnue, and gm2001.bin bundled inside resources/engines/ — highlighted with a Shamata-NNUE hero badge in Engine Manager. Supports HumanMode, BroadcastJson, Style, SparringFocus, TimePressure, and Syzygy tablebases.',
             },
             {
-              lead: 'Top-3 Board Arrows & Move Story Commentary',
-              detail: 'The primary active engine draws its Top 3 candidate moves directly on the chessboard (1, 2, 3). In the Shamata Studio workspace, live SHAMATA_JSON metrics are automatically translated into plain human-language commentary in the Move Story panel.',
+              lead: 'UnifiedInsightPanel, "Why not X?" (W) & Time-Trouble Risk',
+              detail: 'UnifiedInsightPanel combines Move Story / SHAMATA_JSON commentary with Multi-Engine PV in one 2-view panel (Layer 3 raw telemetry collapsed by default). Press W (or click Why not X?) to render up to 3–4 dashed numbered refutation plies on an exclusive non-destructive SVG overlay while dimming standard PV arrows <= 15%. When [%clk] and [TimeControl] are both present, a discreet 3-state Time-Trouble Risk pill (Low/High/Crit) accounts for increment, opponent clock gap, and move singularity.',
             },
             {
               lead: 'Engine Disagreement Banner & Reasoning',
@@ -347,8 +351,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Click Scout in Database & Repertoire (or Analysis → Opponent Scouting Dossier) to compile any rival’s White/Black ECO winrates, target weak lines (<=42%), exact move choices in the current position, and Markdown prep export. Switch to .BIN Book to load local Polyglot books (Cerebellum, Perfect2023) with O(log N) microsecond binary search and automatic Novelty detection.',
             },
             {
-              lead: 'Syzygy 3-4-5 + 7-Man Tablebases, Full Repertoire Studio & PDF Dossiers',
-              detail: 'Download local 3-4 or full 290-file 3-4-5 WDL+DTZ tablebases directly in Download Hub → Syzygy 3-4-5 (with 1-click SyzygyPath linking), or query Syzygy 7 online with automatic local UCI fallback. Open Repertoire Studio to edit chapters, inspect sidelines, scan novelties (minElo/minYear + 1-click + Add), drill transposition-shared SRS (tx::side::epd), and export .PDF dossiers.',
+              lead: 'Compact Opening Explorer (Prep), Last Book Move & Cross-Pillar CTAs',
+              detail: 'Inside Prep, the Compact Opening Explorer strip queries dbQueryPosition with Source and Elo filters (showing N, W/D/L%, Perf, Avg Elo, Last Year, and dimmed N < 10 lines). In Analysis, EvalGraphPanel marks Last Book Move with a vertical dashed line + Book pill, and 1-click Cross-Pillar CTAs carry Sparring or Broadcast games directly into Analysis and + Add to Repertoire with [%clk] and TimeControl preserved.',
             },
             {
               lead: 'Custom Theme Studio & Open-Source Download Hub',
@@ -436,10 +440,13 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['↑ / ↓', 'Switch between sibling variations at a branch point'],
               ['Home / End', 'Jump to the start or end of the active variation'],
               ['Space', 'Start or pause Multi-Engine UCI analysis'],
+              ['W', 'Toggle "Why not X?" refutation arrows overlay'],
               ['T', 'Toggle Null-Move Threat Analysis arrow'],
               ['X', 'Toggle Position X-Ray heatmap & hanging piece alerts'],
               ['B', 'Toggle Blind Calculation Mode (hide/reveal spoilers)'],
               ['F', 'Flip chessboard orientation'],
+              ['F11', 'Toggle orthogonal Focus Mode'],
+              ['Alt + 1..4', 'Switch between the 4 pillars (Analysis, Prep, Arena, Live & Bot)'],
               ['Ctrl + K', 'Open Command Palette'],
               ['Ctrl + D', 'Open Database Browser'],
               ['Ctrl + O', 'Open .PGN study/game (up to 25 MB; larger goes to DB Browser)'],
@@ -448,7 +455,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + Z', 'Undo last GameTree edit (moves, comments, NAGs, subtree deletes)'],
               ['Ctrl + Y / Ctrl + Shift + Z', 'Redo undone GameTree edit'],
               ['Alt + 1..6', 'Toggle move annotation NAG (!, ?, !?, ?!, !!, ??) on current move'],
-              ['Esc', 'Close any open modal or menu cleanly (blocks background shortcuts)'],
+              ['Esc', 'Close modals, clear "Why not X?" arrows, or exit Presentation/Focus'],
               ['F1', 'Open this Comprehensive User Guide'],
               ['Right-Click (Square)', 'Toggle amber highlight ring on a square'],
               ['Right-Click Drag', 'Draw or toggle a custom tactical arrow'],
@@ -508,7 +515,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'First-Run Onboarding & Universal Crown Seal',
-              detail: 'Displays the universal espresso-and-gold Shamata seal, v1.5.3 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain — with all 8 studio environments in Theme Studio), and an editable player profile form.',
+              detail: 'Displays the universal espresso-and-gold Shamata seal, v2.0.0 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain — with all 8 studio environments in Theme Studio), and an editable player profile form.',
             },
             {
               lead: 'Automatic PGN Metadata',
@@ -588,11 +595,11 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Lichess Bot Studio (Workspace → Lichess Bot Studio)',
+          heading: 'Lichess Bot Studio (Live & Bot Pillar)',
           bullets: [
             {
-              lead: 'Encrypted Token, Live NDJSON Cockpit & Portable JSON Configs',
-              detail: 'Store your Lichess BOT API token encrypted via OS safeStorage. Stream live challenges and games, configure presets (Safe, Club, Competitive, Bullet-Turbo), Polyglot opening books, Move Overhead, rating/time/variant filters, whitelist/blacklist, export/import portable community JSON bot configurations in Bot Settings (automatically stripping local enginePath/syzygyPath), and watch live bot games directly on the main board.',
+              lead: 'Encrypted Token, Custom .bin / Syzygy Pickers & Portable JSON Configs',
+              detail: 'Store your Lichess BOT API token encrypted via OS safeStorage. Stream live challenges and games, configure presets (Safe, Club, Competitive, Bullet-Turbo), select per-bot custom Polyglot (.bin) books and Syzygy tablebase folders right in Bot Settings (with global/engine fallbacks), export/import portable community JSON bot configurations (automatically stripping local enginePath/bookPath/syzygyPath), and watch live bot games directly on the main board.',
             },
           ],
         },
@@ -613,38 +620,42 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Werkbank-presets, Geünificeerde Topbar & Visueel Comfort',
+          heading: '4-Pijler Werkbank, Orthogonale Focus & Eigen Presets (v2.0.0)',
           bullets: [
             {
-              lead: 'Geünificeerde 6-Preset Topbar Switcher & Full-Height Topologie (v1.5.3)',
-              detail: 'Wissel direct tussen alle 6 presets (Shamata Studio, Analyse, Voorbereiding, Spelen & Coach, Lichess Bot, Focus) via de geünificeerde midden-switcher (met responsieve <1340px compressie) of de compacte 2-koloms menu’s Bord en Werkbank. Elke preset geeft het Schaakbord (links) en Zettenboom & Notatie (rechts) volledige verticale hoogte met niet-sluitbare kerntabs, terwijl losse on-demand panelen in het midden openen zodat je Zettenboom altijd zichtbaar blijft.',
+              lead: '4 EN-First Pijlers (Alt+1..4) & Full-Height Topologie',
+              detail: 'Wissel direct tussen de 4 rustige pijlers (Analyse, Prep, Arena, Live & Bot) via de midden-switcher of de compacte 2-koloms menu’s Bord en Werkbank. Elke pijler geeft het Schaakbord (links) en Zettenboom & Notatie (rechts) volledige verticale hoogte, terwijl losse tools (Database Browser, Repertoire Studio, Opponent Scout, Horizon Minimax) direct als gefilterde Dockview-tabbladen openen in plaats van dubbele zwevende modals.',
             },
             {
-              lead: 'Shamata Studio & Analyse',
-              detail: 'Centrale analytische werkruimtes met full-height Schaakbord + evaluatiebalk links, Shamata Studio (Scherptemeter, ObjWDL vs. HumanWDL, Engine- vs. Praktische zet, Top-3 zetten, UCI-opties), Verhaal achter de Zet en Multi-Engine UCI boven de klikbare Evaluatiegrafiek in het midden, en full-height Zettenboom & Notatie + Stellingreferentie rechts.',
+              lead: 'Analyse (Alt+1)',
+              detail: 'Centrale analyse-cockpit met full-height Schaakbord + evaluatiebalk links, UnifiedInsightPanel (1-klik wissel tussen Inzicht/Verhaal en Multi-Engine PV, Laag 3 raw telemetrie standaard ingeklapt, discrete Time-Trouble Risk-indicator en + Add to Repertoire-knop) boven de Evaluatiegrafiek (met Last Book Move-marker en Scherpte/WDL-band), plus full-height Zettenboom & Notatie rechts.',
             },
             {
-              lead: 'Focus',
-              detail: 'Rustige studie-indeling met een maximaal full-height Schaakbord naast full-height Zettenboom & Notatie (+ Multi-Engine UCI tab).',
+              lead: 'Orthogonale Focus (F11 / Esc) & Broadcast Presentatiemodus',
+              detail: 'Zet Focus altijd aan of uit via het topbar-icoon of F11 zonder je actieve pijler te veranderen. Activeer op Analyse en Live & Bot de Broadcast Presentatiemodus voor een extra groot commentaarbord met prominente Wit/Zwart-klokken (tabular-nums), Elo’s en evaluatiebalk zonder zijbalkruis.',
             },
             {
-              lead: 'Voorbereiding (Openingen & DB)',
-              detail: 'Full-height Schaakbord naast getabde Stellingreferentie, SHDB v3 Database Browser en Repertoire Studio in het midden, plus full-height Zettenboom & Notatie + Multi-Engine UCI rechts.',
+              lead: 'Prep (Alt+2) — Compacte Openingsexplorer & Repertoire',
+              detail: 'Full-height Schaakbord naast Voorbereiding & Database (met de altijd zichtbare Compacte Openingsexplorer-strook: N, W/D/L%, Perf, Avg Elo, Last Year, gedimde N < 10-rijen en actieve Bron | Elo >= X filterchip) getabd met Repertoire Studio, plus full-height Zettenboom & Notatie + Multi-Engine PV rechts.',
             },
             {
-              lead: 'Spelen & Coach + Lichess Bot',
-              detail: 'Spelen & Coach combineert een full-height Schaakbord met Adaptieve Spelers-Elo (shamata.ratingLedger.v1), Blunder-Coach, schaakklokken en het tabblad Engine Match Arena; Lichess Bot biedt een eigen online BOT-cockpit (Status, Account, Bot-Instellingen met JSON Export/Import, Logboek) tussen Schaakbord en Zettenboom.',
+              lead: 'Arena (Alt+3) & Live & Bot (Alt+4)',
+              detail: 'Arena bundelt Spelen & Sparren (Adaptieve Spelers-Elo shamata.ratingLedger.v1, Blunder-Coach, live klokken en 1-klik Analyseer in Studio CTA) met Engine Match Arena; Live & Bot biedt de online Lichess BOT-cockpit (Status, Account, Bot-Instellingen met per-bot .bin- & Syzygy-pickers en JSON Export/Import, Logboek) plus de Live Broadcasts-strook met directe Analyse-/Repertoire-CTA’s.',
             },
             {
-              lead: '8 Studio-omgevingen & Universele Accentkleuren',
-              detail: 'Wissel tussen Warm Studio, Koel Middernacht, Bosstudie, Bourgogne Salon, Obsidian Puur, Warm Perkament, Koel Porselein en Botanisch Linnen via de menubalk of de Thema & Stijl Studio. Stel een eigen accentkleur in die in elk licht en donker thema werkt, kies organische SVG-texturen (houtnerf, marmer, leisteen, linnen, krantendruk), 8 stukkensets, laad eigen SVG/PNG stukkenset-mappen of bordafbeeldingen in, en bewaar/exporteer/importeer complete JSON-themaprofielen. Op Windows 11 wordt native titleBarOverlay-chrome met Snap Layouts gebruikt.',
+              lead: 'Sluitbare Handmatige Tabbladen & Named Custom Presets (v4)',
+              detail: 'Kerntabs (Schaakbord, Zettenboom) blijven vast verankerd, terwijl elk paneel dat je handmatig toevoegt via Werkbank of Ctrl+K een sluitkruisje (×) krijgt zonder je preset te resetten. Bewaar, laad, hernoem, overschrijf of verwijder eigen Named Custom Workspace Presets rechtstreeks in het Werkbank-menu (CUSTOM_LAYOUT_SCHEMA_VERSION = 4 met automatische V3→V4 migratie).',
+            },
+            {
+              lead: '8 Studio-omgevingen, Status-Tokens & Leesbare Accent-Clamp',
+              detail: 'Wissel tussen Warm Studio, Koel Middernacht, Bosstudie, Bourgogne Salon, Obsidian Puur, Warm Perkament, Koel Porselein en Botanisch Linnen. Alle 8 omgevingen bieden semantische --sh-status-* tokens (>= 4.5:1), prefers-reduced-motion ondersteuning en automatische contrast-clamping op eigen accentkleuren met waarschuwing in Thema Studio.',
             },
             {
               lead: 'Engines Starten Gepauzeerd',
               detail: 'Bij het opstarten van Shamata blijven geconfigureerde engines bewust in ruststand totdat je zelf op Start klikt (of op Spatie drukt). Geen onnodige ventilatorruis of spoilers vooraf.',
             },
           ],
-          tip: 'Versleep elk paneel aan de tabtitel en kies Werkbank → Huidige indeling bewaren (CUSTOM_LAYOUT_SCHEMA_VERSION = 3) om jouw eigen opstelling blijvend op te slaan.',
+          tip: 'Versleep elk paneel, voeg vrij tabbladen toe of sluit ze met (×) en bewaar je eigen opstellingen als Named Custom Preset via Werkbank (CUSTOM_LAYOUT_SCHEMA_VERSION = 4).',
         },
       ],
     },
@@ -747,12 +758,12 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Berekent een Scherpte-score (0–100) en waarschuwt wanneer het verschil tussen zet #1 en #2 groter is dan 1.15 pion ("Smal pad").',
             },
             {
-              lead: 'Standaard meegeleverde Shamata Engine & Openingsboek',
-              detail: 'Shamata wordt kant-en-klaar geleverd met shamata.exe en gm2001.bin in resources/engines/, inclusief HumanMode, BroadcastJson, Style (Balanced/Attack/Defense/Practical), SparringFocus, TimePressure en Syzygy-ondersteuning.',
+              lead: 'Standaard meegeleverde Shamata-NNUE Engine & Openingsboek',
+              detail: 'Shamata wordt kant-en-klaar geleverd met shamata.exe (Shamata NNUE 0.2.1), gen11_c768.nnue en gm2001.bin in resources/engines/ — herkenbaar aan de Shamata-NNUE badge in Engine Beheer. Ondersteunt HumanMode, BroadcastJson, Style, SparringFocus, TimePressure en Syzygy-ondersteuning.',
             },
             {
-              lead: 'Top-3 Pijlen op het Bord & Verhaal achter de Zet',
-              detail: 'De primaire engine tekent de Top 3 kandidaat-zetten (1, 2, 3) direct op het schaakbord. In de werkruimte Shamata Studio worden live SHAMATA_JSON-gegevens automatisch vertaald naar een helder, menselijk verhaal in het paneel Verhaal achter de Zet.',
+              lead: 'UnifiedInsightPanel, "Why not X?" (W) & Time-Trouble Risk',
+              detail: 'UnifiedInsightPanel bundelt Verhaal achter de Zet en Multi-Engine PV in één paneel met 2 weergaven (Laag 3 raw telemetrie standaard ingeklapt). Druk op W (of klik op Waarom niet X?) voor maximaal 3–4 gestippelde en genummerde weerleggingszetten op een aparte SVG-laag terwijl standaard PV-pijlen <= 15% dimmen. Wanneer zowel [%clk] als [TimeControl] aanwezig zijn toont een subtiele 3-standen Time-Trouble Risk-badge (Laag/Hoog/Kritiek) de klokdruk met correctie voor increment, tegenstander-klokverschil en gedwongen zetten.',
             },
             {
               lead: 'Meningsverschil-banner met Redenatie',
@@ -927,8 +938,8 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Klik op Scout in Database & Repertoire (of Analyse → Tegenstander Scouting Dossier) om van elke tegenstander de ECO-openingen, zwakke lijnen (<=42%), keuzes in de huidige stelling en een exporteerbaar voorbereidingsdossier te maken. Via .BIN Book laad je lokale Polyglot openingsboeken (Cerebellum/Perfect2023) met O(log N) binaire zoektijd en automatische Nieuwtjesdetectie.',
             },
             {
-              lead: 'Syzygy 3-4-5 + 7-Man Fallback, Repertoire Studio & PDF Dossiers',
-              detail: 'Download lokale 3-4 of volledige 290-delige 3-4-5 WDL+DTZ tablebases via Download Hub → Syzygy 3-4-5 (met 1-klik SyzygyPath-koppeling), of gebruik Syzygy 7 met automatische lokale UCI-fallback. Open Repertoire Studio voor hoofdstukbeheer, nieuwtjesscan (minElo/minYear + 1-klik + Add), transpositie-gedeelde SRS (tx::side::epd), Takken-drill en printbare .PDF-dossiers.',
+              lead: 'Compacte Openingsexplorer (Prep), Last Book Move & Cross-Pijler CTA’s',
+              detail: 'In Prep raadpleegt de vaste Openingsexplorer-strook dbQueryPosition met Bron- en Elo-filters (N, W/D/L%, Perf, Avg Elo, Last Year en gedimde N < 10 rijen). In Analyse markeert EvalGraphPanel de Last Book Move met een verticale stippellijn + Boek-badge, en sturen 1-klik Cross-Pijler CTA’s partijen vanuit Sparren of Live Broadcast direct door naar Analyse en + Add to Repertoire met behoud van [%clk] en TimeControl.',
             },
             {
               lead: 'Thema & Kleuren Studio + Open-Source Download Hub',
@@ -1016,10 +1027,13 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['↑ / ↓', 'Wisselen tussen zijlijnen bij een vertakking'],
               ['Home / End', 'Direct naar het begin of einde van de variant'],
               ['Spatie', 'Multi-Engine UCI analyse starten of pauzeren'],
+              ['W', '"Waarom niet X?" weerleggingspijlen aan/uit'],
               ['T', 'Dreigingsanalyse (Null-Move rode pijl) aan/uit'],
               ['X', 'Stelling-Röntgen (heatmap & ongedekte stukken) aan/uit'],
               ['B', 'Rekenmodus (verberg / onthul engine-spoilers) aan/uit'],
               ['F', 'Schaakbord draaien'],
+              ['F11', 'Orthogonale Focus-modus aan/uit'],
+              ['Alt + 1..4', 'Wissel tussen de 4 pijlers (Analyse, Prep, Arena, Live & Bot)'],
               ['Ctrl + K', 'Command Palette openen'],
               ['Ctrl + D', 'Database Browser openen'],
               ['Ctrl + O', 'Open .PGN partij/studie (tot 25 MB; groter gaat naar DB Browser)'],
@@ -1028,7 +1042,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               ['Ctrl + Z', 'Laatste GameTree-bewerking ongedaan maken (zetten, commentaar, NAG’s, wissen)'],
               ['Ctrl + Y / Ctrl + Shift + Z', 'Ongedaan gemaakte bewerking opnieuw uitvoeren'],
               ['Alt + 1..6', 'NAG-annotatie (!, ?, !?, ?!, !!, ??) op huidige zet zetten/wissen'],
-              ['Esc', 'Openstaand venster of menu sluiten (blokkeert achtergrond-sneltoetsen)'],
+              ['Esc', 'Sluit modal/menu, wis weerleggingspijlen of verlaat Presentatie/Focus'],
               ['F1', 'Deze Uitgebreide Handleiding openen'],
               ['Rechtermuis klik', 'Gouden markeringsring op een veld zetten/wissen'],
               ['Rechtermuis sleep', 'Eigen tactische pijl trekken of wissen'],
@@ -1088,7 +1102,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Eerste-start overzicht & Universeel Kroon-zegel',
-              detail: 'Toont het universele espresso-met-goud Shamata-zegel, nieuwigheden van v1.5.3, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain — alle 8 thema’s in Thema Studio) en het spelersprofiel.',
+              detail: 'Toont het universele espresso-met-goud Shamata-zegel, nieuwigheden van v2.0.0, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain — alle 8 thema’s in Thema Studio) en het spelersprofiel.',
             },
             {
               lead: 'Automatische PGN-gegevens',
@@ -1168,11 +1182,11 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Lichess Bot Studio (Werkbank → Lichess Bot Studio)',
+          heading: 'Lichess Bot Studio (Live & Bot Pijler)',
           bullets: [
             {
-              lead: 'Versleuteld API-token, Live NDJSON Cockpit & Draagbare JSON-Config',
-              detail: 'Bewaar je Lichess BOT-token versleuteld via Windows safeStorage. Stream live uitdagingen en partijen, kies presets (Veilig, Club, Competitie, Bullet-Turbo), Polyglot-openingsboeken, Move Overhead, rating-/tijd-/variantfilters, whitelist/blacklist, exporteer/importeer draagbare community JSON-botconfiguraties in Bot Settings (zonder lokale enginePath/syzygyPath te overschrijven) en volg live bot-partijen direct op het hoofdbord.',
+              lead: 'Versleuteld API-token, Eigen .bin / Syzygy Pickers & Draagbare JSON-Config',
+              detail: 'Bewaar je Lichess BOT-token versleuteld via Windows safeStorage. Stream live uitdagingen en partijen, kies presets (Veilig, Club, Competitie, Bullet-Turbo), stel per-bot een eigen Polyglot (.bin) openingsboek en Syzygy tablebase-map in via Bot-Instellingen (met globale/engine-fallback), exporteer/importeer draagbare community JSON-botconfiguraties (zonder lokale enginePath/bookPath/syzygyPath te lekken) en volg live bot-partijen direct op het hoofdbord.',
             },
           ],
         },
