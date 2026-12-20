@@ -73,7 +73,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
   const [brush, setBrush] = useState<BrushTool>({ kind: 'piece', color: 'w', role: 'queen' });
   const [fenDraft, setFenDraft] = useState<string | null>(null);
 
-  const theme = BOARD_THEMES[boardTheme];
+  const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
 
   const computedFen = useMemo(
     () => buildFenFromBoardMap(pieceMap, turn, castling),
@@ -129,23 +129,23 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-2xl"
+        className="flex max-h-[92vh] w-full max-w-[820px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-label="Board Setup"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-3">
           <div>
-            <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+            <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
               {t(lang, 'boardSetupTitle')}
             </h2>
-            <p className="text-[11px] text-[#8E877E]">{t(lang, 'boardSetupSubtitle')}</p>
+            <p className="text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'boardSetupSubtitle')}</p>
           </div>
           <button
             onClick={onClose}
-            className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+            className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -220,7 +220,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   setTurn('w');
                   setCastling({ K: true, Q: true, k: true, q: true });
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[#35302B] bg-[#24221F] py-1.5 text-xs text-[#D8D1C7] hover:border-[#C99A5B]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
               >
                 <RotateCcw className="h-3.5 w-3.5 text-[#C99A5B]" />
                 <span>{t(lang, 'startPosBtn')}</span>
@@ -234,9 +234,9 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   });
                   setCastling({ K: false, Q: false, k: false, q: false });
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[#35302B] bg-[#24221F] py-1.5 text-xs text-[#D8D1C7] hover:border-[#C99A5B]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
               >
-                <Trash2 className="h-3.5 w-3.5 text-[#9A938A]" />
+                <Trash2 className="h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
                 <span>{t(lang, 'kingsOnlyBtn')}</span>
               </button>
             </div>
@@ -261,8 +261,8 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                           onClick={() => setBrush({ kind: 'piece', color, role })}
                           className={`flex h-11 items-center justify-center rounded-md border transition ${
                             active
-                              ? 'border-[#C99A5B] bg-[#30281E] ring-1 ring-[#C99A5B]/50'
-                              : 'border-[#2E2B28] bg-[#23211E] hover:border-[#4A433B]'
+                              ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] ring-1 ring-[#C99A5B]/50'
+                              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] hover:border-[var(--sh-border-strong)]'
                           }`}
                         >
                           <ChessPieceSvg
@@ -281,8 +281,8 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   onClick={() => setBrush({ kind: 'erase' })}
                   className={`mt-1 flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs transition ${
                     brush.kind === 'erase'
-                      ? 'border-[#C99A5B] bg-[#30281E] text-[#F2ECE1]'
-                      : 'border-[#2E2B28] bg-[#23211E] text-[#B5AEA4] hover:border-[#4A433B]'
+                      ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                      : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
                   }`}
                 >
                   <Eraser className="h-3.5 w-3.5" />
@@ -291,9 +291,9 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
               </div>
 
               {/* Side to Move & Castling */}
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-[#2C2925] bg-[#161514] p-2.5">
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2.5">
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                  <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
                     {t(lang, 'sideToMove')}
                   </div>
                   <div className="flex gap-1.5">
@@ -305,7 +305,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                       className={`flex-1 rounded py-1 text-xs font-medium ${
                         turn === 'w'
                           ? 'bg-[#E6DDD0] text-[#161514]'
-                          : 'bg-[#24221F] text-[#9A938A]'
+                          : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                       }`}
                     >
                       {t(lang, 'white')}
@@ -318,7 +318,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                       className={`flex-1 rounded py-1 text-xs font-medium ${
                         turn === 'b'
                           ? 'bg-[#C99A5B] text-[#161514]'
-                          : 'bg-[#24221F] text-[#9A938A]'
+                          : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                       }`}
                     >
                       {t(lang, 'black')}
@@ -327,7 +327,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                 </div>
 
                 <div>
-                  <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
+                  <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
                     {t(lang, 'castlingRights')}
                   </div>
                   <div className="grid grid-cols-2 gap-1 text-[11px]">
@@ -349,7 +349,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                           }}
                           className="accent-[#C99A5B]"
                         />
-                        <span className="text-[#CFC8BC]">{lbl}</span>
+                        <span className="text-[var(--sh-text-secondary)]">{lbl}</span>
                       </label>
                     ))}
                   </div>
@@ -358,14 +358,14 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
 
               {/* Editable FEN Field */}
               <div>
-                <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                <label className="mb-1 block text-[11px] font-medium text-[var(--sh-text-muted)]">
                   {t(lang, 'editableFenLabel')}
                 </label>
                 <input
                   type="text"
                   value={activeFen}
                   onChange={(e) => handleLoadFenString(e.target.value)}
-                  className="w-full rounded border border-[#35302B] bg-[#141312] px-2.5 py-1.5 font-mono text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                 />
                 {validation.valid ? (
                   <div className="mt-1 flex items-center gap-1 text-[11px] text-[#84BE92]">
@@ -379,7 +379,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
             </div>
 
             {/* Footer Action Buttons */}
-            <div className="flex flex-col gap-2 border-t border-[#2E2B28] pt-3 sm:flex-row">
+            <div className="flex flex-col gap-2 border-t border-[var(--sh-border-subtle)] pt-3 sm:flex-row">
               <button
                 disabled={!validation.valid}
                 onClick={() => {

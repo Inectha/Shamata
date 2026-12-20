@@ -7,6 +7,19 @@
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
     --font-display: 'Cormorant Garamond', Georgia, serif;
+
+    /* Semantic Neutral Surface / Border / Text Tokens (Warm Dark Default) */
+    --sh-bg-app: #141312;
+    --sh-bg-panel: #1E1D1B;
+    --sh-bg-surface: #181715;
+    --sh-bg-elevated: #262320;
+    --sh-bg-subtle: #161514;
+    --sh-bg-input: #141312;
+    --sh-border-subtle: #2E2B28;
+    --sh-border-strong: #3B352F;
+    --sh-text-primary: #ECE7DF;
+    --sh-text-secondary: #CFC8BC;
+    --sh-text-muted: #9A938A;
   }
 
   html,
@@ -120,6 +133,20 @@ html[data-theme="light"] #root {
   color: #241F1A;
 }
 
+html[data-theme="light"] {
+  --sh-bg-app: #EDE6DA;
+  --sh-bg-panel: #FAF7F1;
+  --sh-bg-surface: #EFE9DE;
+  --sh-bg-elevated: #E6DFD2;
+  --sh-bg-subtle: #F4EFE6;
+  --sh-bg-input: #FAF7F1;
+  --sh-border-subtle: #D7CEC0;
+  --sh-border-strong: #C2B7A6;
+  --sh-text-primary: #241F1A;
+  --sh-text-secondary: #4A423A;
+  --sh-text-muted: #655D52;
+}
+
 html[data-theme="light"] ::-webkit-scrollbar-track {
   background: #ECE5D9;
 }
@@ -193,6 +220,20 @@ html[data-theme="dark"][data-tone="cool"] #root {
   color: #E3ECF5;
 }
 
+html[data-theme="dark"][data-tone="cool"] {
+  --sh-bg-app: #0E131A;
+  --sh-bg-panel: #151C26;
+  --sh-bg-surface: #111720;
+  --sh-bg-elevated: #1D2634;
+  --sh-bg-subtle: #10161E;
+  --sh-bg-input: #0E131A;
+  --sh-border-subtle: #222D3D;
+  --sh-border-strong: #2E3D52;
+  --sh-text-primary: #E3ECF5;
+  --sh-text-secondary: #BDCBDD;
+  --sh-text-muted: #8CA0B6;
+}
+
 html[data-theme="dark"][data-tone="cool"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #5E9ED6);
   --dv-drag-over-background-color: rgba(94, 158, 214, 0.16);
@@ -249,6 +290,20 @@ html[data-theme="light"][data-tone="cool"] body,
 html[data-theme="light"][data-tone="cool"] #root {
   background-color: #E6ECF4;
   color: #18222E;
+}
+
+html[data-theme="light"][data-tone="cool"] {
+  --sh-bg-app: #E6ECF4;
+  --sh-bg-panel: #F4F7FB;
+  --sh-bg-surface: #EBF0F7;
+  --sh-bg-elevated: #DCE5F0;
+  --sh-bg-subtle: #EFF4FA;
+  --sh-bg-input: #F4F7FB;
+  --sh-border-subtle: #CBD6E4;
+  --sh-border-strong: #B2C2D6;
+  --sh-text-primary: #172230;
+  --sh-text-secondary: #36475A;
+  --sh-text-muted: #4D6075;
 }
 
 html[data-theme="light"][data-tone="cool"] .dockview-theme-shamata {
@@ -525,6 +580,19 @@ html[data-theme="dark"][data-tone="forest"] #root {
   background-color: #101613;
   color: #E3EDE6;
 }
+html[data-theme="dark"][data-tone="forest"] {
+  --sh-bg-app: #101613;
+  --sh-bg-panel: #161F1B;
+  --sh-bg-surface: #121A16;
+  --sh-bg-elevated: #1E2B25;
+  --sh-bg-subtle: #101714;
+  --sh-bg-input: #101613;
+  --sh-border-subtle: #23332B;
+  --sh-border-strong: #2F4339;
+  --sh-text-primary: #E3EDE6;
+  --sh-text-secondary: #BDD1C4;
+  --sh-text-muted: #8EA898;
+}
 html[data-theme="dark"][data-tone="forest"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #70B289);
   --dv-drag-over-background-color: rgba(112, 178, 137, 0.16);
@@ -632,6 +700,19 @@ html[data-theme="dark"][data-tone="burgundy"] body,
 html[data-theme="dark"][data-tone="burgundy"] #root {
   background-color: #181213;
   color: #F2E8E5;
+}
+html[data-theme="dark"][data-tone="burgundy"] {
+  --sh-bg-app: #181213;
+  --sh-bg-panel: #22191B;
+  --sh-bg-surface: #1C1416;
+  --sh-bg-elevated: #2E2225;
+  --sh-bg-subtle: #191214;
+  --sh-bg-input: #181213;
+  --sh-border-subtle: #36282B;
+  --sh-border-strong: #473439;
+  --sh-text-primary: #F2E8E5;
+  --sh-text-secondary: #D8C5C1;
+  --sh-text-muted: #B29A97;
 }
 html[data-theme="dark"][data-tone="burgundy"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #D98E79);
@@ -741,6 +822,19 @@ html[data-theme="dark"][data-tone="oled"] #root {
   background-color: #070707;
   color: #F0ECE6;
 }
+html[data-theme="dark"][data-tone="oled"] {
+  --sh-bg-app: #070707;
+  --sh-bg-panel: #101010;
+  --sh-bg-surface: #0A0A0A;
+  --sh-bg-elevated: #181818;
+  --sh-bg-subtle: #080808;
+  --sh-bg-input: #070707;
+  --sh-border-subtle: #222222;
+  --sh-border-strong: #303030;
+  --sh-text-primary: #F0ECE6;
+  --sh-text-secondary: #C8C4BD;
+  --sh-text-muted: #94908A;
+}
 html[data-theme="dark"][data-tone="oled"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #D4A259);
   --dv-drag-over-background-color: rgba(212, 162, 89, 0.16);
@@ -849,6 +943,19 @@ html[data-theme="light"][data-tone="sage"] body,
 html[data-theme="light"][data-tone="sage"] #root {
   background-color: #E6ECE5;
   color: #1E2820;
+}
+html[data-theme="light"][data-tone="sage"] {
+  --sh-bg-app: #E6ECE5;
+  --sh-bg-panel: #F4F7F3;
+  --sh-bg-surface: #EBF0EA;
+  --sh-bg-elevated: #DCE5DC;
+  --sh-bg-subtle: #EFF4EE;
+  --sh-bg-input: #F4F7F3;
+  --sh-border-subtle: #C7D4C8;
+  --sh-border-strong: #AEBFB0;
+  --sh-text-primary: #1E2820;
+  --sh-text-secondary: #364739;
+  --sh-text-muted: #4A5E4E;
 }
 html[data-theme="light"][data-tone="sage"] .dockview-theme-shamata {
   --dv-paneview-active-outline-color: var(--shamata-accent, #3F7D59);

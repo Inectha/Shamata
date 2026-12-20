@@ -1,0 +1,560 @@
+import type React from 'react';
+import { useMemo } from 'react';
+import type { StudioCommand } from '../components/CommandPaletteModal';
+import { t } from '../core/i18n';
+import type { TransitionStudioModeFn } from '../core/storageKeys';
+import type {
+  BoardThemeId,
+  LanguageId,
+  PieceSetId,
+  UiThemeId,
+  WorkspacePresetId,
+} from '../types/chess';
+
+export interface UseStudioCommandsDeps {
+  lang: LanguageId;
+  showXRay: boolean;
+  blindCalcMode: boolean;
+  soundEnabled: boolean;
+  transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  applyWorkspacePreset: (preset: WorkspacePresetId) => void;
+  handleChangeLanguage: (nextLang: LanguageId) => void;
+  handleRunHorizonExplore: () => void;
+  handleRunBatchReview: (movetimeMs: number) => void;
+  handleSavePgnFile: () => void;
+  handleOpenPgnFile: () => void;
+  handleSaveCurrentToLibrary: (silent?: boolean) => void;
+  handleNewGame: () => void;
+  handleToggleSound: () => void;
+  handleChangeUiTheme: (theme: UiThemeId) => void;
+  handleChangeBoardTheme: (theme: BoardThemeId) => void;
+  handleChangePieceSet: (set: PieceSetId) => void;
+  handleExportGamePdf: () => void | Promise<void>;
+  setShowOpponentPrepModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setDbBrowserScope: React.Dispatch<React.SetStateAction<'all' | 'position' | 'pawns'>>;
+  setShowDatabaseBrowser: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowEngineManagerModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowHelpManualModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowPlayerRatingModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowXRay: React.Dispatch<React.SetStateAction<boolean>>;
+  setBlindCalcMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsThreatMode: React.Dispatch<React.SetStateAction<boolean>>;
+  setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowRepertoireStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowHorizonModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setShowThemeStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
+}
+
+export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] {
+  const {
+    lang,
+    showXRay,
+    blindCalcMode,
+    soundEnabled,
+    transitionStudioModeRef,
+    applyWorkspacePreset,
+    handleChangeLanguage,
+    handleRunHorizonExplore,
+    handleRunBatchReview,
+    handleSavePgnFile,
+    handleOpenPgnFile,
+    handleSaveCurrentToLibrary,
+    handleNewGame,
+    handleToggleSound,
+    handleChangeUiTheme,
+    handleChangeBoardTheme,
+    handleChangePieceSet,
+    handleExportGamePdf,
+    setShowOpponentPrepModal,
+    setDbBrowserScope,
+    setShowDatabaseBrowser,
+    setShowEngineManagerModal,
+    setShowHelpManualModal,
+    setShowPlayerRatingModal,
+    setShowXRay,
+    setBlindCalcMode,
+    setIsThreatMode,
+    setIsAnalyzing,
+    setShowBoardSetupModal,
+    setFlipped,
+    setShowRepertoireStudioModal,
+    setShowDownloadHubModal,
+    setShowLiveBroadcastsModal,
+    setShowHorizonModal,
+    setShowBroadcastModal,
+    setShowThemeStudioModal,
+  } = deps;
+
+  return useMemo(() => {
+    const isNl = lang === 'nl';
+    const catWorkspace = isNl ? 'Werkbank' : 'Workspace';
+    const catAnalysis = isNl ? 'Analyse' : 'Analysis';
+    const catBoard = isNl ? 'Bord' : 'Board';
+    const catFile = isNl ? 'Bestand' : 'File';
+    const catStyle = isNl ? 'Stijl' : 'Appearance';
+    const catHelp = isNl ? 'Help & Taal' : 'Help & Language';
+
+    return [
+      {
+        id: 'opponent_prep',
+        label: isNl
+          ? 'Tegenstander Scouting Dossier openen...'
+          : 'Open Opponent Scouting Dossier...',
+        category: catAnalysis,
+        keywords: 'opponent scouting prep profile tegenstander toernooi',
+        action: () => setShowOpponentPrepModal(true),
+      },
+      {
+        id: 'open_db_browser',
+        label: isNl
+          ? 'Database Browser openen (Filter, Sorteer & Preview)'
+          : 'Open Database Browser (Filter, Sort & Preview)',
+        category: catFile,
+        shortcut: 'Ctrl+D',
+        keywords: 'database db browser search filter games pgn',
+        action: () => {
+          setDbBrowserScope('all');
+          setShowDatabaseBrowser(true);
+        },
+      },
+      {
+        id: 'manage_engines',
+        label: t(lang, 'manageEnginesMenu'),
+        category: catAnalysis,
+        keywords: 'engine uci stockfish leela lc0 rybka options threads hash syzygy add remove',
+        action: () => setShowEngineManagerModal(true),
+      },
+      {
+        id: 'help_manual',
+        label: t(lang, 'openUserGuide'),
+        category: catHelp,
+        shortcut: 'F1',
+        keywords: 'help manual guide docs handleiding uitleg shortcuts',
+        action: () => setShowHelpManualModal(true),
+      },
+      {
+        id: 'lang_en',
+        label: 'Language: English (International)',
+        category: catHelp,
+        keywords: 'english taal language international',
+        action: () => handleChangeLanguage('en'),
+      },
+      {
+        id: 'lang_nl',
+        label: 'Taal: Nederlands (Dutch)',
+        category: catHelp,
+        keywords: 'dutch nederlands taal language',
+        action: () => handleChangeLanguage('nl'),
+      },
+      {
+        id: 'preset_analysis',
+        label: isNl ? 'Werkbank: Diepe Analyse' : 'Workspace: Deep Analysis',
+        category: catWorkspace,
+        keywords: 'analyse analysis multi engine stockfish leela',
+        action: () =>
+          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('analysis')),
+      },
+      {
+        id: 'preset_studio',
+        label: t(lang, 'presetStudio'),
+        category: catWorkspace,
+        keywords: 'shamata studio broadcast commentaar story sharpness',
+        action: () =>
+          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('studio')),
+      },
+      {
+        id: 'preset_focus',
+        label: isNl
+          ? 'Werkbank: Focus Studio (Groot Bord)'
+          : 'Workspace: Focus Studio (Large Board)',
+        category: catWorkspace,
+        keywords: 'focus minimal board bord',
+        action: () =>
+          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('focus')),
+      },
+      {
+        id: 'preset_prep',
+        label: isNl
+          ? 'Werkbank: Openingen, Database & Repertoire'
+          : 'Workspace: Openings, Database & Repertoire',
+        category: catWorkspace,
+        keywords: 'openingen openings db masters repertoire',
+        action: () =>
+          transitionStudioModeRef.current('analysis', () => applyWorkspacePreset('preparation')),
+      },
+      {
+        id: 'preset_play',
+        label: isNl
+          ? 'Werkbank: Spelen, Adaptief Sparren & Engine Match'
+          : 'Workspace: Play, Adaptive Sparring & Engine Match',
+        category: catWorkspace,
+        keywords: 'spelen sparren play spar clock klok game engine match',
+        action: () =>
+          transitionStudioModeRef.current('sparring', () => applyWorkspacePreset('play')),
+      },
+      {
+        id: 'preset_lichess_bot',
+        label: isNl
+          ? 'Werkbank: Lichess Bot Studio (Online Bot Cockpit)'
+          : 'Workspace: Lichess Bot Studio (Online Bot Cockpit)',
+        category: catWorkspace,
+        keywords: 'lichess bot online challenge stream api cockpit',
+        action: () =>
+          transitionStudioModeRef.current('lichess_bot', () =>
+            applyWorkspacePreset('lichess-bot')
+          ),
+      },
+      {
+        id: 'player_rating_dossier',
+        label: isNl
+          ? 'Spelers-Elo & Ratingdossier openen...'
+          : 'Open Player Elo & Rating Dossier...',
+        category: catAnalysis,
+        keywords: 'elo rating adaptive fide graph dossier history',
+        action: () => setShowPlayerRatingModal(true),
+      },
+      {
+        id: 'horizon',
+        label: isNl
+          ? 'Horizon Minimax (Boomverkenner)'
+          : 'Horizon Minimax (Auto-Tree Explorer)',
+        category: catAnalysis,
+        keywords: 'horizon tree boom explore minimax candidate moves',
+        action: handleRunHorizonExplore,
+      },
+      {
+        id: 'xray',
+        label: isNl
+          ? showXRay
+            ? 'Stelling-Röntgen uitschakelen'
+            : 'Stelling-Röntgen inschakelen (Veldcontrole & Hangend)'
+          : showXRay
+            ? 'Disable Position X-Ray'
+            : 'Enable Position X-Ray (Control & Hanging Pieces)',
+        category: catBoard,
+        shortcut: 'X',
+        keywords: 'xray rontgen heatmap weaknesses hanging',
+        action: () => setShowXRay((v) => !v),
+      },
+      {
+        id: 'blind',
+        label: isNl
+          ? blindCalcMode
+            ? 'Rekenmodus uitschakelen (Onthul evaluaties)'
+            : 'Rekenmodus inschakelen (Geen spoilers)'
+          : blindCalcMode
+            ? 'Disable Blind Calculation (Reveal Evaluations)'
+            : 'Enable Blind Calculation Mode (No Spoilers)',
+        category: catAnalysis,
+        shortcut: 'B',
+        keywords: 'blind calculate rekenen hide evaluation spoiler',
+        action: () => setBlindCalcMode((v) => !v),
+      },
+      {
+        id: 'threat',
+        label: isNl
+          ? 'Dreigingsanalyse (Null-move) aan/uit'
+          : 'Toggle Threat Analysis (Null-Move)',
+        category: catAnalysis,
+        shortcut: 'T',
+        keywords: 'threat dreiging null move',
+        action: () => {
+          setIsThreatMode((v) => !v);
+          setIsAnalyzing(true);
+        },
+      },
+      {
+        id: 'review_fast',
+        label: isNl
+          ? 'Start Snelle Partij-Review (Nauwkeurigheid & Blunders)'
+          : 'Run Quick Game Review (Accuracy & Blunders)',
+        category: catAnalysis,
+        keywords: 'review blunder accuracy nauwkeurigheid graph',
+        action: () => handleRunBatchReview(160),
+      },
+      {
+        id: 'setup',
+        label: t(lang, 'boardSetupMenu'),
+        category: catBoard,
+        keywords: 'fen setup editor endgame study stelling',
+        action: () => setShowBoardSetupModal(true),
+      },
+      {
+        id: 'save_pgn',
+        label: t(lang, 'saveAsPgn'),
+        category: catFile,
+        shortcut: 'Ctrl+S',
+        keywords: 'save export pgn opslaan',
+        action: handleSavePgnFile,
+      },
+      {
+        id: 'open_pgn',
+        label: t(lang, 'openPgnFile'),
+        category: catFile,
+        shortcut: 'Ctrl+O',
+        keywords: 'open load pgn laden',
+        action: handleOpenPgnFile,
+      },
+      {
+        id: 'save_lib',
+        label: t(lang, 'saveToMyGames'),
+        category: catFile,
+        keywords: 'library archive bibliotheek bewaren',
+        action: () => handleSaveCurrentToLibrary(false),
+      },
+      {
+        id: 'new_game',
+        label: t(lang, 'newGameEmpty'),
+        category: catFile,
+        keywords: 'new reset empty nieuw leeg',
+        action: handleNewGame,
+      },
+      {
+        id: 'flip',
+        label: t(lang, 'flipBoard'),
+        category: catBoard,
+        shortcut: 'F',
+        action: () => setFlipped((v) => !v),
+      },
+      {
+        id: 'sound',
+        label: isNl
+          ? soundEnabled
+            ? 'Studio-geluid uitschakelen'
+            : 'Studio-geluid inschakelen'
+          : soundEnabled
+            ? 'Mute Studio Sound'
+            : 'Enable Studio Sound',
+        category: catBoard,
+        action: handleToggleSound,
+      },
+      {
+        id: 'ui_theme_light',
+        label: isNl
+          ? 'Interface-thema: Lichte Studio (Perkament)'
+          : 'Interface Theme: Light Studio (Warm Parchment)',
+        category: catStyle,
+        keywords: 'light licht theme thema wit helder parchment',
+        action: () => handleChangeUiTheme('light'),
+      },
+      {
+        id: 'ui_theme_light_cool',
+        label: isNl ? 'Interface-thema: Koel Daglicht' : 'Interface Theme: Cool Daylight',
+        category: catStyle,
+        keywords: 'light cool theme thema daglicht',
+        action: () => handleChangeUiTheme('light_cool'),
+      },
+      {
+        id: 'ui_theme_light_sage',
+        label: isNl ? 'Interface-thema: Saliegroen Licht' : 'Interface Theme: Sage Light',
+        category: catStyle,
+        keywords: 'light sage salie theme thema groen',
+        action: () => handleChangeUiTheme('light_sage'),
+      },
+      {
+        id: 'ui_theme_dark',
+        label: isNl
+          ? 'Interface-thema: Donkere Studio (Leisteen)'
+          : 'Interface Theme: Dark Studio (Warm Slate)',
+        category: catStyle,
+        keywords: 'dark donker theme thema slate',
+        action: () => handleChangeUiTheme('dark'),
+      },
+      {
+        id: 'ui_theme_dark_cool',
+        label: isNl ? 'Interface-thema: Nachtblauw Studio' : 'Interface Theme: Cool Midnight',
+        category: catStyle,
+        keywords: 'dark cool midnight nachtblauw theme thema',
+        action: () => handleChangeUiTheme('dark_cool'),
+      },
+      {
+        id: 'ui_theme_dark_forest',
+        label: isNl ? 'Interface-thema: Donker Bos' : 'Interface Theme: Forest Night',
+        category: catStyle,
+        keywords: 'dark forest bos groen theme thema',
+        action: () => handleChangeUiTheme('dark_forest'),
+      },
+      {
+        id: 'ui_theme_dark_burgundy',
+        label: isNl ? 'Interface-thema: Bordeaux Studio' : 'Interface Theme: Burgundy Velvet',
+        category: catStyle,
+        keywords: 'dark burgundy bordeaux rood theme thema',
+        action: () => handleChangeUiTheme('dark_burgundy'),
+      },
+      {
+        id: 'ui_theme_dark_oled',
+        label: isNl ? 'Interface-thema: Puur Zwart (OLED)' : 'Interface Theme: Pure Black (OLED)',
+        category: catStyle,
+        keywords: 'dark oled zwart black theme thema',
+        action: () => handleChangeUiTheme('dark_oled'),
+      },
+      {
+        id: 'open_repertoire_studio',
+        label: isNl ? 'Open Openingsrepertoire Studio' : 'Open Repertoire Studio',
+        category: catAnalysis,
+        keywords: 'repertoire opening srs drill',
+        action: () => setShowRepertoireStudioModal(true),
+      },
+      {
+        id: 'open_database_browser',
+        label: isNl ? 'Open Database Browser' : 'Open Database Browser',
+        category: catAnalysis,
+        shortcut: 'Ctrl+D',
+        keywords: 'database pgn games search',
+        action: () => setShowDatabaseBrowser(true),
+      },
+      {
+        id: 'open_download_hub',
+        label: isNl
+          ? 'Open Download Hub (PGN, Boeken, Engines)'
+          : 'Open Download Hub (PGN, Books, Engines)',
+        category: catFile,
+        keywords: 'download hub polyglot engine pgn twic',
+        action: () => setShowDownloadHubModal(true),
+      },
+      {
+        id: 'open_live_broadcasts',
+        label: isNl ? 'Open Live Toernooien (Broadcasts)' : 'Open Live Broadcasts',
+        category: catAnalysis,
+        keywords: 'live broadcast tournament toernooi lichess',
+        action: () => setShowLiveBroadcastsModal(true),
+      },
+      {
+        id: 'open_opponent_prep',
+        label: isNl ? 'Open Tegenstander-voorbereiding' : 'Open Opponent Prep',
+        category: catAnalysis,
+        keywords: 'opponent prep tegenstander',
+        action: () => setShowOpponentPrepModal(true),
+      },
+      {
+        id: 'open_horizon_modal',
+        label: isNl ? 'Open Horizon Minimax Verkenner' : 'Open Horizon Minimax Explorer',
+        category: catAnalysis,
+        keywords: 'horizon minimax tree search',
+        action: () => setShowHorizonModal(true),
+      },
+      {
+        id: 'open_broadcast_analysis',
+        label: isNl ? 'Open Shamata Broadcast Analyse' : 'Open Shamata Broadcast Analysis',
+        category: catAnalysis,
+        keywords: 'broadcast analysis review acpl blunder',
+        action: () => setShowBroadcastModal(true),
+      },
+      {
+        id: 'open_engine_manager',
+        label: isNl ? 'Open Engine Manager' : 'Open Engine Manager',
+        category: catAnalysis,
+        keywords: 'engine uci shamata stockfish syzygy',
+        action: () => setShowEngineManagerModal(true),
+      },
+      {
+        id: 'open_theme_studio',
+        label: isNl ? 'Open Thema Studio' : 'Open Theme Studio',
+        category: catStyle,
+        keywords: 'theme studio custom accent colors bord',
+        action: () => setShowThemeStudioModal(true),
+      },
+      {
+        id: 'export_game_pdf',
+        label: isNl ? 'Exporteer Partij naar PDF' : 'Export Game to PDF',
+        category: catFile,
+        keywords: 'pdf export print diagram',
+        action: () => void handleExportGamePdf(),
+      },
+      {
+        id: 'open_help_manual',
+        label: isNl ? 'Open Handleiding (Help)' : 'Open Help Manual',
+        category: catFile,
+        shortcut: 'F1',
+        keywords: 'help manual handleiding shortcuts',
+        action: () => setShowHelpManualModal(true),
+      },
+      {
+        id: 'theme_walnut',
+        label: isNl ? 'Bordthema: Warm Walnoot' : 'Board Theme: Warm Walnut',
+        category: catStyle,
+        action: () => handleChangeBoardTheme('walnut'),
+      },
+      {
+        id: 'theme_slate',
+        label: isNl ? 'Bordthema: Warm Leisteen' : 'Board Theme: Warm Slate',
+        category: catStyle,
+        action: () => handleChangeBoardTheme('slate'),
+      },
+      {
+        id: 'theme_olive',
+        label: isNl ? 'Bordthema: Klassiek Olijf' : 'Board Theme: Classic Olive',
+        category: catStyle,
+        action: () => handleChangeBoardTheme('olive'),
+      },
+      {
+        id: 'theme_obsidian',
+        label: isNl ? 'Bordthema: Obsidian Nacht' : 'Board Theme: Obsidian Night',
+        category: catStyle,
+        action: () => handleChangeBoardTheme('obsidian'),
+      },
+      {
+        id: 'pieces_atelier',
+        label: isNl
+          ? 'Stukkenstijl: Staunty Atelier (Ivoor & Ebbenhout)'
+          : 'Piece Set: Staunty Atelier (Ivory & Ebony)',
+        category: catStyle,
+        action: () => handleChangePieceSet('atelier'),
+      },
+      {
+        id: 'pieces_staunty',
+        label: isNl ? 'Stukkenstijl: Staunty Studio' : 'Piece Set: Staunty Studio',
+        category: catStyle,
+        action: () => handleChangePieceSet('staunty'),
+      },
+      {
+        id: 'pieces_tournament',
+        label: isNl ? 'Stukkenstijl: Klassiek Perkament' : 'Piece Set: Classic Parchment',
+        category: catStyle,
+        action: () => handleChangePieceSet('tournament'),
+      },
+    ];
+  }, [
+    lang,
+    transitionStudioModeRef,
+    handleChangeLanguage,
+    applyWorkspacePreset,
+    handleRunHorizonExplore,
+    showXRay,
+    blindCalcMode,
+    handleRunBatchReview,
+    handleSavePgnFile,
+    handleOpenPgnFile,
+    handleSaveCurrentToLibrary,
+    handleNewGame,
+    soundEnabled,
+    handleToggleSound,
+    handleChangeBoardTheme,
+    handleChangeUiTheme,
+    handleChangePieceSet,
+    handleExportGamePdf,
+    setShowOpponentPrepModal,
+    setDbBrowserScope,
+    setShowDatabaseBrowser,
+    setShowEngineManagerModal,
+    setShowHelpManualModal,
+    setShowPlayerRatingModal,
+    setShowXRay,
+    setBlindCalcMode,
+    setIsThreatMode,
+    setIsAnalyzing,
+    setShowBoardSetupModal,
+    setFlipped,
+    setShowRepertoireStudioModal,
+    setShowDownloadHubModal,
+    setShowLiveBroadcastsModal,
+    setShowHorizonModal,
+    setShowBroadcastModal,
+    setShowThemeStudioModal,
+  ]);
+}

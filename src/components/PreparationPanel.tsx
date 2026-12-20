@@ -442,16 +442,16 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
   const renderMoveStatsTable = (stats: PositionMoveStat[], emptyText: string) => {
     if (stats.length === 0) {
       return (
-        <div className="rounded border border-[#2A2724] bg-[#181715] px-3 py-2.5 text-xs text-[#7E776E]">
+        <div className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2.5 text-xs text-[var(--sh-text-muted)]">
           {emptyText}
         </div>
       );
     }
 
     return (
-      <div className="overflow-hidden rounded border border-[#2C2926] bg-[#181715]">
+      <div className="overflow-hidden rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-[#262320] bg-[#201E1C] text-[10.5px] text-[#9A938A]">
+          <thead className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[10.5px] text-[var(--sh-text-muted)]">
             <tr>
               <th className="px-2.5 py-1.5">{t(lang, 'colMove')}</th>
               <th className="px-2 py-1.5 text-right">{t(lang, 'colGames')}</th>
@@ -459,7 +459,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               <th className="px-2 py-1.5 text-right">{t(lang, 'colElo')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#23201D]">
+          <tbody className="divide-y divide-[var(--sh-border-subtle)]">
             {stats.map((st) => {
               const total = Math.max(1, st.games);
               const wPct = Math.round((st.whiteWins / total) * 100);
@@ -470,16 +470,16 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 <tr
                   key={st.san}
                   onClick={() => onPlaySanMoveFromBook(st.san)}
-                  className="cursor-pointer transition hover:bg-[#24211E]"
+                  className="cursor-pointer transition hover:bg-[var(--sh-bg-elevated)]"
                 >
-                  <td className="px-2.5 py-1.5 font-mono font-semibold text-[#F2ECE1]">
+                  <td className="px-2.5 py-1.5 font-mono font-semibold text-[var(--sh-text-primary)]">
                     {st.san}
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono text-[#B5AEA4]">
+                  <td className="px-2 py-1.5 text-right font-mono text-[var(--sh-text-secondary)]">
                     {st.games.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-US')}
                   </td>
                   <td className="px-2.5 py-1.5">
-                    <div className="flex h-2.5 w-full overflow-hidden rounded-sm bg-[#2A2724]">
+                    <div className="flex h-2.5 w-full overflow-hidden rounded-sm bg-[var(--sh-bg-elevated)]">
                       {wPct > 0 && (
                         <div
                           style={{ width: `${wPct}%` }}
@@ -503,7 +503,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       )}
                     </div>
                   </td>
-                  <td className="px-2 py-1.5 text-right font-mono text-[11px] text-[#9A938A]">
+                  <td className="px-2 py-1.5 text-right font-mono text-[11px] text-[var(--sh-text-muted)]">
                     {st.avgElo ?? '—'}
                   </td>
                 </tr>
@@ -516,16 +516,16 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
+    <div className="flex h-full w-full flex-col bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]">
       {/* Sub-navigation Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setActiveTab('database')}
             className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
               activeTab === 'database'
-                ? 'bg-[#2C261F] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
-                : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
+                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
             <Database className="h-3.5 w-3.5" />
@@ -537,8 +537,8 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             onClick={() => setActiveTab('library')}
             className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
               activeTab === 'library'
-                ? 'bg-[#2C261F] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
-                : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
+                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
             <Bookmark className="h-3.5 w-3.5" />
@@ -550,8 +550,8 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             onClick={() => setActiveTab('repertoire')}
             className={`flex items-center gap-1 rounded px-2 py-1 text-[11.5px] font-medium transition ${
               activeTab === 'repertoire'
-                ? 'bg-[#2C261F] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
-                : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82] ring-1 ring-[#C99A5B]/45'
+                : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" />
@@ -564,7 +564,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             <button
               onClick={onOpenOpponentPrep}
               title={lang === 'nl' ? 'Tegenstander Scouting Dossier' : 'Opponent Scouting Dossier'}
-              className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24221F] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:border-[#C99A5B]"
             >
               <Target className="h-3 w-3 text-[#C99A5B]" />
               <span>Scout</span>
@@ -573,7 +573,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               onClick={() =>
                 onOpenDatabaseBrowser(searchMode === 'pawns' ? 'pawns' : searchMode === 'position' ? 'position' : 'all')
               }
-              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[var(--sh-bg-elevated)]"
             >
               <Maximize2 className="h-3 w-3" />
               <span>{t(lang, 'openDbBrowserBtn')}</span>
@@ -581,7 +581,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             <button
               onClick={onImportDatabasePgnFile}
               disabled={Boolean(dbImportProgress)}
-              className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24221F] px-2 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B] disabled:opacity-65"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B] disabled:opacity-65"
             >
               {dbImportProgress ? (
                 <Loader2 className="h-3 w-3 animate-spin text-[#C99A5B]" />
@@ -595,7 +595,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
         {activeTab === 'library' && (
           <button
             onClick={onSaveCurrentToLibrary}
-            className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24221F] px-2 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B]"
+            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
           >
             <Plus className="h-3 w-3 text-[#C99A5B]" />
             <span>{t(lang, 'saveCurrentBtn')}</span>
@@ -605,21 +605,21 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
           <div className="flex flex-wrap items-center gap-1">
             <button
               onClick={onOpenRepertoireStudio}
-              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+              className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[var(--sh-bg-elevated)]"
             >
               <Maximize2 className="h-3 w-3" />
               <span>Studio</span>
             </button>
             <button
               onClick={onImportPgnToRepertoire}
-              className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24221F] px-2 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B]"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
             >
               <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
               <span>.PGN</span>
             </button>
             <button
               onClick={() => setShowNewChapterForm((v) => !v)}
-              className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24221F] px-2 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B]"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
             >
               <Plus className="h-3 w-3 text-[#C99A5B]" />
               <span>{t(lang, 'saveTreeBtn')}</span>
@@ -630,15 +630,15 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
 
       {activeTab === 'database' && (
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex flex-col gap-1.5 border-b border-[#292623] bg-[#181715] px-2.5 py-2 text-[11px]">
+          <div className="flex flex-col gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2 text-[11px]">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <div className="flex flex-wrap rounded border border-[#2F2C28] bg-[#1F1E1C] p-0.5">
+              <div className="flex flex-wrap rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-0.5">
                 <button
                   onClick={() => setSearchMode('position')}
                   className={`rounded px-2 py-0.5 transition ${
                     searchMode === 'position'
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                      : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   {t(lang, 'localMode')}
@@ -648,7 +648,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
                     searchMode === 'all'
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                      : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   <ListFilter className="h-3 w-3" />
@@ -659,7 +659,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
                     searchMode === 'pawns'
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                      : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   <Layers className="h-3 w-3" />
@@ -670,7 +670,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
                     searchMode === 'book'
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                      : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   <BookOpen className="h-3 w-3" />
@@ -683,7 +683,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
                       : tbEligible
                         ? 'text-[#86C397] hover:text-[#B4E8C1]'
-                        : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                        : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   <Crown className="h-3 w-3" />
@@ -697,7 +697,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className={`flex items-center gap-1 rounded px-2 py-0.5 transition ${
                     searchMode === 'masters'
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                      : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   <Globe2 className="h-3 w-3" />
@@ -709,19 +709,19 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             {searchMode !== 'masters' && searchMode !== 'book' && searchMode !== 'tablebase' && (
               <div className="flex flex-wrap items-center gap-1.5">
                 <div className="relative min-w-[120px] flex-1">
-                  <Search className="pointer-events-none absolute top-1.5 left-2 h-3 w-3 text-[#7E776E]" />
+                  <Search className="pointer-events-none absolute top-1.5 left-2 h-3 w-3 text-[var(--sh-text-muted)]" />
                   <input
                     type="text"
                     value={dbFilterQuery}
                     onChange={(e) => setDbFilterQuery(e.target.value)}
                     placeholder={t(lang, 'searchPlayerEco')}
-                    className="w-full rounded border border-[#2F2C28] bg-[#141312] py-1 pr-2 pl-6 text-[11px] text-[#ECE7DF] placeholder-[#6E6860] focus:border-[#C99A5B] focus:outline-none"
+                    className="w-full rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] py-1 pr-2 pl-6 text-[11px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
                   />
                 </div>
                 <select
                   value={dbResultFilter}
                   onChange={(e) => setDbResultFilter(e.target.value)}
-                  className="rounded border border-[#2F2C28] bg-[#141312] px-1.5 py-1 text-[10.5px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                 >
                   <option value="all">{t(lang, 'colResultShort')}: All</option>
                   <option value="1-0">1-0</option>
@@ -731,7 +731,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 <select
                   value={dbMinElo}
                   onChange={(e) => setDbMinElo(Number(e.target.value))}
-                  className="rounded border border-[#2F2C28] bg-[#141312] px-1.5 py-1 text-[10.5px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                 >
                   <option value={0}>Elo: All</option>
                   <option value={2200}>2200+</option>
@@ -744,7 +744,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <select
                       value={dbSourceFilter}
                       onChange={(e) => setDbSourceFilter(e.target.value)}
-                      className="max-w-[140px] rounded border border-[#2F2C28] bg-[#141312] px-1.5 py-1 text-[10.5px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      className="max-w-[140px] rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                     >
                       <option value="all">{t(lang, 'filterSourceAll')}</option>
                       {sourceNames.map((src) => (
@@ -772,7 +772,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             )}
 
             {dbImportProgress && (
-              <div className="mt-1 rounded border border-[#C99A5B]/45 bg-[#201C16] px-2 py-1.5 text-[10.5px]">
+              <div className="mt-1 rounded border border-[#C99A5B]/45 bg-[var(--sh-bg-elevated)] px-2 py-1.5 text-[10.5px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex min-w-0 items-center gap-1.5 truncate font-medium text-[#E8BF84]">
                     <Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#C99A5B]" />
@@ -792,7 +792,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     {t(lang, 'cancel')}
                   </button>
                 </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#2C2721]">
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
                   <div
                     className="h-full bg-[#C99A5B] transition-all duration-150"
                     style={{ width: `${Math.min(100, Math.max(4, dbImportProgress.percent))}%` }}
@@ -806,39 +806,39 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             {searchMode === 'tablebase' ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  <span className="flex items-center gap-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                     <Crown className="h-3.5 w-3.5 text-[#C99A5B]" />
                     <span>7-Man Syzygy Endgame Tablebase</span>
                   </span>
-                  <span className="rounded bg-[#252320] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+                  <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-secondary)]">
                     {pieceCount} {lang === 'nl' ? 'stukken' : 'pieces'}
                   </span>
                 </div>
 
                 {!tbEligible ? (
-                  <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-3 text-[11.5px] text-[#9A938A]">
+                  <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 text-[11.5px] text-[var(--sh-text-muted)]">
                     {lang === 'nl'
                       ? `Syzygy 7-mans eindspeltablebases activeren automatisch zodra er 7 of minder stukken op het bord staan (nu: ${pieceCount}).`
                       : `Syzygy 7-man endgame tablebases activate automatically when 7 or fewer pieces remain on the board (currently: ${pieceCount}).`}
                   </div>
                 ) : tbLoading ? (
-                  <div className="flex items-center gap-2 rounded-lg border border-[#2C2925] bg-[#181715] p-3 text-xs text-[#E8BF84]">
+                  <div className="flex items-center gap-2 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 text-xs text-[#E8BF84]">
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
                     <span>
                       {lang === 'nl' ? 'Syzygy 7-mans WDL/DTZ opvragen...' : 'Querying Syzygy 7-man WDL/DTZ...'}
                     </span>
                   </div>
                 ) : !tbData ? (
-                  <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-3 text-xs text-[#9A938A]">
+                  <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 text-xs text-[var(--sh-text-muted)]">
                     {lang === 'nl'
                       ? 'Geen Syzygy-verbinding beschikbaar (controleer internetverbinding).'
                       : 'Syzygy tablebase unavailable (check internet connection).'}
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex items-center justify-between rounded-lg border border-[#342F29] bg-[#181715] px-3 py-2 text-xs">
+                    <div className="flex items-center justify-between rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-[#F2ECE1]">
+                        <span className="font-semibold text-[var(--sh-text-primary)]">
                           {tbData.category === 'win' || tbData.category === 'maybe-win'
                             ? lang === 'nl'
                               ? 'Gewonnen stelling'
@@ -854,7 +854,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                                 : tbData.category}
                         </span>
                         {tbData.source === 'local-engine' && (
-                          <span className="rounded bg-[#26231F] px-1.5 py-0.5 text-[9.5px] text-[#C99A5B]">
+                          <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] text-[#C99A5B]">
                             Offline UCI
                           </span>
                         )}
@@ -868,30 +868,30 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       </span>
                     </div>
 
-                    <div className="overflow-hidden rounded-lg border border-[#2C2925] bg-[#181715]">
+                    <div className="overflow-hidden rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
                       {tbData.moves.map((mv) => {
                         const isWin = mv.category === 'win' || mv.category === 'maybe-win' || mv.category === 'cursed-win';
                         const isDraw = mv.category === 'draw';
                         const badgeCls = isWin
                           ? 'bg-[#1D3124] text-[#86C397] border-[#3E6B4C]'
                           : isDraw
-                            ? 'bg-[#292622] text-[#D8D1C7] border-[#433E37]'
+                            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] border-[var(--sh-border-strong)]'
                             : 'bg-[#2F1B1A] text-[#F09A94] border-[#5E302C]';
                         return (
                           <button
                             key={mv.uci}
                             onClick={() => onPlaySanMoveFromBook(mv.san)}
-                            className="flex w-full items-center justify-between border-b border-[#25221E] px-2.5 py-1.5 text-left text-xs transition last:border-b-0 hover:bg-[#24211D]"
+                            className="flex w-full items-center justify-between border-b border-[var(--sh-border-subtle)] px-2.5 py-1.5 text-left text-xs transition last:border-b-0 hover:bg-[var(--sh-bg-elevated)]"
                           >
-                            <span className="font-mono font-semibold text-[#F2ECE1]">{mv.san}</span>
+                            <span className="font-mono font-semibold text-[var(--sh-text-primary)]">{mv.san}</span>
                             <div className="flex items-center gap-2">
                               {mv.dtm !== null && (
-                                <span className="font-mono text-[10.5px] text-[#9A938A]">
+                                <span className="font-mono text-[10.5px] text-[var(--sh-text-muted)]">
                                   DTM {mv.dtm}
                                 </span>
                               )}
                               {mv.dtz !== null && (
-                                <span className="font-mono text-[10.5px] text-[#B5AEA4]">
+                                <span className="font-mono text-[10.5px] text-[var(--sh-text-secondary)]">
                                   DTZ {mv.dtz}
                                 </span>
                               )}
@@ -921,12 +921,12 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
             ) : searchMode === 'book' ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  <span className="text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                     Polyglot Opening Books (.bin)
                   </span>
                   <button
                     onClick={onAddPolyglotBook}
-                    className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                    className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[#E8BF84] hover:bg-[var(--sh-bg-elevated)]"
                   >
                     <Plus className="h-3 w-3" />
                     <span>+ .BIN Book</span>
@@ -938,15 +938,15 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     {polyglotBooks.map((bk) => (
                       <div
                         key={bk.id}
-                        className="flex items-center gap-1.5 rounded border border-[#322E29] bg-[#181715] px-2 py-1 text-[10.5px] text-[#DCD5CA]"
+                        className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[10.5px] text-[var(--sh-text-secondary)]"
                       >
                         <span>{bk.name}</span>
-                        <span className="font-mono text-[10px] text-[#8E877E]">
+                        <span className="font-mono text-[10px] text-[var(--sh-text-muted)]">
                           ({bk.entryCount.toLocaleString()})
                         </span>
                         <button
                           onClick={() => onRemovePolyglotBook(bk.id)}
-                          className="text-[#8E877E] hover:text-[#E59790]"
+                          className="text-[var(--sh-text-muted)] hover:text-[#E59790]"
                         >
                           <Trash2 className="h-3 w-3" />
                         </button>
@@ -956,21 +956,21 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 )}
 
                 {polyglotBooks.length === 0 ? (
-                  <div className="rounded border border-dashed border-[#342F29] bg-[#181715] p-4 text-center text-xs text-[#8E877E]">
+                  <div className="rounded border border-dashed border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-4 text-center text-xs text-[var(--sh-text-muted)]">
                     {lang === 'nl'
                       ? 'Laad een lokaal Polyglot .bin openingsboek (zoals Cerebellum of Perfect2023) voor directe boekgewichten en nieuwtjesdetectie.'
                       : 'Load any local Polyglot .bin opening book (such as Cerebellum or Perfect2023) for instant weighted book moves.'}
                   </div>
                 ) : bookMoves.length === 0 ? (
-                  <div className="rounded border border-[#C99A5B]/40 bg-[#231D16] px-3 py-2.5 text-xs text-[#E8BF84]">
+                  <div className="rounded border border-[#C99A5B]/40 bg-[var(--sh-bg-elevated)] px-3 py-2.5 text-xs text-[#E8BF84]">
                     {lang === 'nl'
                       ? 'Nieuwtje / Buiten boek: geen zetten gevonden voor deze stelling in de geladen .bin boeken.'
                       : 'Novelty / Out of Book: no moves found for this position in your loaded .bin books.'}
                   </div>
                 ) : (
-                  <div className="overflow-hidden rounded border border-[#2C2926] bg-[#181715]">
+                  <div className="overflow-hidden rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
                     <table className="w-full text-left text-xs">
-                      <thead className="border-b border-[#262320] bg-[#201E1C] text-[10.5px] text-[#9A938A]">
+                      <thead className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[10.5px] text-[var(--sh-text-muted)]">
                         <tr>
                           <th className="px-2.5 py-1.5">{t(lang, 'colMove')}</th>
                           <th className="px-2 py-1.5 text-right">%</th>
@@ -978,28 +978,28 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                           <th className="px-2 py-1.5 text-right">{lang === 'nl' ? 'Boek' : 'Book'}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#23201D]">
+                      <tbody className="divide-y divide-[var(--sh-border-subtle)]">
                         {bookMoves.map((bm) => (
                           <tr
                             key={bm.uci}
                             onClick={() => onPlaySanMoveFromBook(bm.san)}
-                            className="cursor-pointer transition hover:bg-[#24211E]"
+                            className="cursor-pointer transition hover:bg-[var(--sh-bg-elevated)]"
                           >
-                            <td className="px-2.5 py-1.5 font-mono font-semibold text-[#F2ECE1]">
+                            <td className="px-2.5 py-1.5 font-mono font-semibold text-[var(--sh-text-primary)]">
                               {bm.san}
                             </td>
                             <td className="px-2 py-1.5 text-right font-mono text-[#E8BF84]">
                               {bm.percent}%
                             </td>
                             <td className="px-2.5 py-1.5">
-                              <div className="h-2 w-24 overflow-hidden rounded-full bg-[#2A2724]">
+                              <div className="h-2 w-24 overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
                                 <div
                                   className="h-full bg-[#C99A5B]"
                                   style={{ width: `${Math.min(100, Math.max(4, bm.percent))}%` }}
                                 />
                               </div>
                             </td>
-                            <td className="truncate px-2 py-1.5 text-right text-[10.5px] text-[#8E877E]">
+                            <td className="truncate px-2 py-1.5 text-right text-[10.5px] text-[var(--sh-text-muted)]">
                               {bm.bookName}
                             </td>
                           </tr>
@@ -1011,7 +1011,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               </div>
             ) : searchMode === 'masters' ? (
               <>
-                <div className="flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                   <span>{t(lang, 'moveStatsMasters')}</span>
                   {mastersLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />}
                 </div>
@@ -1028,16 +1028,16 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
 
                     {mastersData?.topGames && mastersData.topGames.length > 0 && (
                       <div>
-                        <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                        <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                           {t(lang, 'topGamesFide')}
                         </div>
                         <div className="space-y-1">
                           {mastersData.topGames.slice(0, 6).map((tg) => (
                             <div
                               key={tg.id}
-                              className="flex items-center justify-between rounded border border-[#2A2723] bg-[#181715] px-2.5 py-1.5 text-xs"
+                              className="flex items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-xs"
                             >
-                              <span className="truncate text-[#DDD6CA]">
+                              <span className="truncate text-[var(--sh-text-secondary)]">
                                 {tg.white.name} ({tg.white.rating}) – {tg.black.name} (
                                 {tg.black.rating}) · {tg.year}
                               </span>
@@ -1060,7 +1060,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               <>
                 {searchMode === 'position' && (
                   <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                       {t(lang, 'moveStatsLocal')}
                     </div>
                     {renderMoveStatsTable(moveStats, t(lang, 'noMovesLocal'))}
@@ -1068,7 +1068,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 )}
 
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  <div className="mb-1.5 flex items-center justify-between text-[10.5px] font-semibold tracking-wider text-[var(--sh-text-muted)] uppercase">
                     <span>
                       {searchMode === 'all'
                         ? `${t(lang, 'allGamesMode')} (${totalMatchingCount.toLocaleString(lang === 'nl' ? 'nl-NL' : 'en-US')})`
@@ -1089,7 +1089,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   </div>
 
                   {displayedGames.length === 0 ? (
-                    <div className="rounded border border-[#2A2724] bg-[#181715] px-3 py-3 text-xs text-[#7E776E]">
+                    <div className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-3 text-xs text-[var(--sh-text-muted)]">
                       {t(lang, 'noMatchingGames')}
                     </div>
                   ) : (
@@ -1098,20 +1098,20 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         <button
                           key={g.id}
                           onClick={() => onLoadDatabaseGameById(g.id)}
-                          className="flex w-full items-center justify-between rounded border border-[#2B2824] bg-[#181715] px-2.5 py-2 text-left transition hover:border-[#C99A5B]/55 hover:bg-[#221F1C]"
+                          className="flex w-full items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2 text-left transition hover:border-[#C99A5B]/55 hover:bg-[var(--sh-bg-elevated)]"
                         >
                           <div className="min-w-0 pr-2">
-                            <div className="truncate text-xs font-medium text-[#ECE7DF]">
+                            <div className="truncate text-xs font-medium text-[var(--sh-text-primary)]">
                               {g.white} {g.whiteElo ? `(${g.whiteElo})` : ''} – {g.black}{' '}
                               {g.blackElo ? `(${g.blackElo})` : ''}
                             </div>
-                            <div className="mt-0.5 truncate text-[10.5px] text-[#8E877E]">
+                            <div className="mt-0.5 truncate text-[10.5px] text-[var(--sh-text-muted)]">
                               {g.eco ? `${g.eco} · ` : ''}
                               {g.event || 'Game'} {g.date ? `(${g.date.slice(0, 4)})` : ''}
                               {g.movesPreview ? ` · ${g.movesPreview.slice(0, 32)}…` : ''}
                             </div>
                           </div>
-                          <span className="shrink-0 rounded bg-[#25221F] px-1.5 py-0.5 font-mono text-[11px] text-[#C99A5B]">
+                          <span className="shrink-0 rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[#C99A5B]">
                             {g.result}
                           </span>
                         </button>
@@ -1129,44 +1129,44 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
       {activeTab === 'library' && (
         <div className="flex-1 space-y-2 overflow-y-auto p-2.5">
           {savedGames.length === 0 ? (
-            <div className="flex h-44 flex-col items-center justify-center rounded-lg border border-dashed border-[#332E29] p-5 text-center text-xs text-[#8E877E]">
-              <Bookmark className="mb-2 h-6 w-6 text-[#7A736A]" />
-              <p className="font-medium text-[#D8D1C7]">{t(lang, 'noSavedGamesTitle')}</p>
+            <div className="flex h-44 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sh-border-subtle)] p-5 text-center text-xs text-[var(--sh-text-muted)]">
+              <Bookmark className="mb-2 h-6 w-6 text-[var(--sh-text-muted)]" />
+              <p className="font-medium text-[var(--sh-text-secondary)]">{t(lang, 'noSavedGamesTitle')}</p>
               <p className="mt-1 max-w-xs text-[11px]">{t(lang, 'noSavedGamesDesc')}</p>
             </div>
           ) : (
             savedGames.map((sg) => (
               <div
                 key={sg.id}
-                className="flex items-center justify-between gap-2 rounded-lg border border-[#2C2925] bg-[#181715] px-3 py-2 transition hover:border-[#423B33]"
+                className="flex items-center justify-between gap-2 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-2 transition hover:border-[var(--sh-border-strong)]"
               >
                 <button
                   onClick={() => onLoadDatabaseGame(sg.pgn)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="truncate text-xs font-medium text-[#F2ECE1]">
+                  <div className="truncate text-xs font-medium text-[var(--sh-text-primary)]">
                     {sg.white} – {sg.black}
                   </div>
-                  <div className="mt-0.5 truncate text-[10.5px] text-[#8E877E]">
+                  <div className="mt-0.5 truncate text-[10.5px] text-[var(--sh-text-muted)]">
                     {sg.eco ? `${sg.eco} · ` : ''}
                     {sg.opening || sg.title} · {sg.moveCount} {t(lang, 'movesWord')} · {sg.date}
                   </div>
                 </button>
                 <div className="flex shrink-0 items-center gap-1">
-                  <span className="rounded bg-[#25221F] px-1.5 py-0.5 font-mono text-[11px] text-[#C99A5B]">
+                  <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] text-[#C99A5B]">
                     {sg.result}
                   </span>
                   <button
                     onClick={() => onExportLibraryGamePgn(sg)}
                     title="Exporteer als .PGN bestand"
-                    className="rounded p-1.5 text-[#9A938A] hover:bg-[#292622] hover:text-[#ECE7DF]"
+                    className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
                   >
                     <Save className="h-3.5 w-3.5" />
                   </button>
                   <button
                     onClick={() => onDeleteLibraryGame(sg.id)}
                     title="Verwijder uit Mijn Partijen"
-                    className="rounded p-1.5 text-[#857E75] hover:bg-[#2F1E1D] hover:text-[#EA8D87]"
+                    className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[#2F1E1D] hover:text-[#EA8D87]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1181,7 +1181,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
       {activeTab === 'repertoire' && (
         <div className="flex-1 space-y-2.5 overflow-y-auto p-2.5">
           {showNewChapterForm && (
-            <div className="rounded-lg border border-[#C99A5B]/45 bg-[#171615] p-3 text-xs">
+            <div className="rounded-lg border border-[#C99A5B]/45 bg-[var(--sh-bg-surface)] p-3 text-xs">
               <div className="mb-2 font-semibold text-[#E5B879]">
                 {t(lang, 'saveChapterTitle')}
               </div>
@@ -1190,16 +1190,16 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 value={chapterTitle}
                 onChange={(e) => setChapterTitle(e.target.value)}
                 placeholder={t(lang, 'chapterTitlePlaceholder')}
-                className="mb-2 w-full rounded border border-[#34302B] bg-[#1E1D1B] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                className="mb-2 w-full rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
               />
               <div className="mb-2 flex items-center gap-2">
-                <span className="text-[#9A938A]">{t(lang, 'repertoireFor')}</span>
+                <span className="text-[var(--sh-text-muted)]">{t(lang, 'repertoireFor')}</span>
                 <button
                   onClick={() => setChapterSide('w')}
                   className={`rounded px-2.5 py-1 text-xs ${
                     chapterSide === 'w'
                       ? 'bg-[#E5DDD0] font-semibold text-[#181614]'
-                      : 'bg-[#252320] text-[#9A938A]'
+                      : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                   }`}
                 >
                   {t(lang, 'white')}
@@ -1209,7 +1209,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   className={`rounded px-2.5 py-1 text-xs ${
                     chapterSide === 'b'
                       ? 'bg-[#C99A5B] font-semibold text-[#181614]'
-                      : 'bg-[#252320] text-[#9A938A]'
+                      : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)]'
                   }`}
                 >
                   {t(lang, 'black')}
@@ -1220,12 +1220,12 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 value={chapterNotes}
                 onChange={(e) => setChapterNotes(e.target.value)}
                 placeholder={t(lang, 'chapterNotesPlaceholder')}
-                className="mb-2 w-full rounded border border-[#34302B] bg-[#1E1D1B] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                className="mb-2 w-full rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   onClick={() => setShowNewChapterForm(false)}
-                  className="px-2 py-1 text-[#9A938A] hover:text-[#ECE7DF]"
+                  className="px-2 py-1 text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]"
                 >
                   {t(lang, 'cancel')}
                 </button>
@@ -1250,7 +1250,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
           )}
 
           {activeDrill && (
-            <div className="rounded-lg border border-[#C99A5B]/60 bg-[#252019] p-3">
+            <div className="rounded-lg border border-[#C99A5B]/60 bg-[var(--sh-bg-elevated)] p-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-[#E8C088]">
                   <GraduationCap className="h-4 w-4" />
@@ -1261,14 +1261,14 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     setShowHint(false);
                     onStopRepertoireDrill();
                   }}
-                  className="flex items-center gap-1 rounded bg-[#332C24] px-2 py-0.5 text-[11px] text-[#D8D1C7] hover:text-white"
+                  className="flex items-center gap-1 rounded bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] hover:text-white"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>{t(lang, 'stopDrill')}</span>
                 </button>
               </div>
 
-              <p className="mt-1.5 text-xs text-[#DDD5C8]">
+              <p className="mt-1.5 text-xs text-[var(--sh-text-secondary)]">
                 {activeDrill.feedback === 'completed' ? (
                   <span className="flex items-center gap-1.5 font-medium text-[#86C397]">
                     <CheckCircle2 className="h-4 w-4" />
@@ -1288,7 +1288,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               </p>
 
               {activeDrill.currentPathSan && (
-                <div className="mt-1 break-words font-mono text-[10.5px] leading-snug text-[#9A938A]">
+                <div className="mt-1 break-words font-mono text-[10.5px] leading-snug text-[var(--sh-text-muted)]">
                   {activeDrill.currentPathSan}
                 </div>
               )}
@@ -1303,7 +1303,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <span>{showHint ? t(lang, 'hideHint') : t(lang, 'showHint')}</span>
                   </button>
                   {showHint && (
-                    <span className="rounded bg-[#181715] px-2 py-0.5 font-mono text-xs text-[#F2ECE1]">
+                    <span className="rounded bg-[var(--sh-bg-surface)] px-2 py-0.5 font-mono text-xs text-[var(--sh-text-primary)]">
                       {activeDrill.expectedHintSan}
                     </span>
                   )}
@@ -1313,7 +1313,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
           )}
 
           {noveltyScanResult && (
-            <div className="rounded-lg border border-[#3E352B] bg-[#181715] p-3 text-xs">
+            <div className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 font-semibold text-[#E8BF84]">
                   <Sparkles className="h-3.5 w-3.5 text-[#C99A5B]" />
@@ -1324,12 +1324,12 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 </div>
                 <button
                   onClick={() => setNoveltyScanResult(null)}
-                  className="text-[11px] text-[#8E877E] hover:text-[#ECE7DF]"
+                  className="text-[11px] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]"
                 >
                   ✕
                 </button>
               </div>
-              <div className="mt-1 text-[10.5px] text-[#9A938A]">
+              <div className="mt-1 text-[10.5px] text-[var(--sh-text-muted)]">
                 {noveltyScanResult.data.scannedPositions}{' '}
                 {lang === 'nl' ? 'stellingen gescand tegen' : 'positions scanned against'}{' '}
                 {noveltyScanResult.data.totalDbGames.toLocaleString()}{' '}
@@ -1349,7 +1349,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       <span className="font-mono font-semibold text-[#86C397]">
                         {nov.repertoireMoveSan}
                       </span>{' '}
-                      <span className="text-[#9A938A]">
+                      <span className="text-[var(--sh-text-muted)]">
                         ({nov.pathSan || 'start'} · {nov.parentDbGames} DB)
                       </span>
                     </div>
@@ -1368,13 +1368,13 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <button
                       key={`${dev.nodeId}_${dev.dbMoveSan}_${i}`}
                       onClick={() => onLoadDatabaseGameById(dev.sampleGameId)}
-                      className="flex w-full items-center justify-between rounded border border-[#2E2A25] bg-[#1F1D1B] px-2 py-1 text-left text-[11px] transition hover:border-[#C99A5B]"
+                      className="flex w-full items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2 py-1 text-left text-[11px] transition hover:border-[#C99A5B]"
                     >
                       <span className="truncate">
                         <strong className="font-mono text-[#E8BF84]">{dev.dbMoveSan}</strong>{' '}
-                        <span className="text-[#9A938A]">{dev.samplePlayers}</span>
+                        <span className="text-[var(--sh-text-muted)]">{dev.samplePlayers}</span>
                       </span>
-                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[#CFC8BC]">
+                      <span className="ml-2 shrink-0 font-mono text-[10px] text-[var(--sh-text-secondary)]">
                         {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
                       </span>
                     </button>
@@ -1396,7 +1396,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
               return (
               <div
                 key={chap.id}
-                className="rounded-lg border border-[#2C2925] bg-[#181715] p-3 transition hover:border-[#3D3731]"
+                className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3 transition hover:border-[var(--sh-border-strong)]"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -1405,14 +1405,14 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         className={`inline-block h-2.5 w-2.5 shrink-0 rounded-full ${
                           chap.side === 'w'
                             ? 'bg-[#F2ECE1]'
-                            : 'border border-[#8C847A] bg-[#26221F]'
+                            : 'border border-[#8C847A] bg-[var(--sh-bg-elevated)]'
                         }`}
                       />
-                      <span className="truncate text-[12.5px] font-semibold text-[#ECE7DF]">
+                      <span className="truncate text-[12.5px] font-semibold text-[var(--sh-text-primary)]">
                         {chap.title}
                       </span>
                       {chap.eco && (
-                        <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[10px] text-[#C99A5B]">
+                        <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[#C99A5B]">
                           {chap.eco}
                         </span>
                       )}
@@ -1428,10 +1428,10 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                       )}
                     </div>
                     {chap.notes && (
-                      <p className="mt-1 text-[11.5px] text-[#9A938A]">{chap.notes}</p>
+                      <p className="mt-1 text-[11.5px] text-[var(--sh-text-muted)]">{chap.notes}</p>
                     )}
                     {srsInfo && srsInfo.totalCards > 0 && (
-                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[#2A2622]">
+                      <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
                         <div
                           className="h-full bg-[#6FA87C] transition-all"
                           style={{
@@ -1443,7 +1443,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                   </div>
                   <button
                     onClick={() => onDeleteRepertoireChapter(chap.id)}
-                    className="rounded p-1 text-[#787168] hover:bg-[#2D1D1C] hover:text-[#EA8D87]"
+                    className="rounded p-1 text-[var(--sh-text-muted)] hover:bg-[#2D1D1C] hover:text-[#EA8D87]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -1452,14 +1452,14 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                 <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                   <button
                     onClick={() => onLoadRepertoireChapter(chap)}
-                    className="rounded border border-[#38332E] bg-[#23211E] px-2 py-1 text-[11px] font-medium text-[#D8D1C7] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
                   >
                     {t(lang, 'openInTree')}
                   </button>
                   <button
                     onClick={() => onUpdateChapterFromCurrentTree(chap.id)}
                     title={lang === 'nl' ? 'Overschrijf dit hoofdstuk met de huidige analyseboom' : 'Update this chapter from current analysis tree'}
-                    className="rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1 text-[11px] text-[#E8BF84] transition hover:border-[#C99A5B]"
+                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[#E8BF84] transition hover:border-[#C99A5B]"
                   >
                     {lang === 'nl' ? 'Bijwerken' : 'Update'}
                   </button>
@@ -1488,7 +1488,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         ? 'Train vanuit beginpositie door een willekeurige tak van het repertoire'
                         : 'Play from the start through randomized repertoire branches'
                     }
-                    className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
                   >
                     <Shuffle className="h-3 w-3 text-[#C99A5B]" />
                     <span>{lang === 'nl' ? 'Zijlijnen' : 'Branches'}</span>
@@ -1511,7 +1511,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                         ? 'Scan nieuwtjes & nieuwe database-afwijkingen tegen je hele database'
                         : 'Scan novelties & uncovered database deviations against your library'
                     }
-                    className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6] disabled:opacity-50"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)] disabled:opacity-50"
                   >
                     {noveltyScanningId === chap.id ? (
                       <Loader2 className="h-3 w-3 animate-spin text-[#C99A5B]" />
@@ -1524,7 +1524,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <button
                       onClick={() => onExportRepertoireChapterPgn(chap)}
                       title={lang === 'nl' ? 'Exporteer repertoire-hoofdstuk als .PGN' : 'Export repertoire chapter as .PGN'}
-                      className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1 text-[11px] text-[#B5AEA4] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
                     >
                       <Save className="h-3 w-3 text-[#C99A5B]" />
                       <span>.PGN</span>
@@ -1532,7 +1532,7 @@ export const PreparationPanel: React.FC<PreparationPanelProps> = ({
                     <button
                       onClick={() => onExportRepertoireChapterPdf(chap)}
                       title={lang === 'nl' ? 'Exporteer repertoirekaart als .PDF' : 'Export repertoire sheet as .PDF'}
-                      className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1 text-[11px] text-[#B5AEA4] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
                     >
                       <span>.PDF</span>
                     </button>

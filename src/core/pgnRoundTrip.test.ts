@@ -98,4 +98,15 @@ describe('PGN Round-Trip & Openings Integrity', () => {
       expect(summary.tree.nodes[lastId].classification).toBe('book');
     }
   });
+
+  it('rejects corrupt/garbage PGN text while still allowing valid header-only studies', () => {
+    expect(importPgnToTree('')).toBeNull();
+    expect(importPgnToTree('   \n  ')).toBeNull();
+    expect(importPgnToTree('not valid pgn @@@ ### 12345')).toBeNull();
+    expect(importPgnToTree('[Event "Broken"]\n\n1. Zzz9 Qqx8 *')).toBeNull();
+
+    const headerOnly = importPgnToTree('[Event "Empty Study"]\n[White "White"]\n\n*');
+    expect(headerOnly).not.toBeNull();
+    expect(headerOnly?.headers.Event).toBe('Empty Study');
+  });
 });

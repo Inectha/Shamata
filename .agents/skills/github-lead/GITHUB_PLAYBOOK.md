@@ -1,6 +1,6 @@
 # Shamata GitHub Lead — Playbook
 
-Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata`.
+Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-GUI` (alias `Inectha/Shamata`).
 
 ## Regels & Geleerde Lessen
 
@@ -32,4 +32,10 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata`
    - *Les:* De GUI-repo heet op GitHub nu `Inectha/Shamata-GUI`. Hoewel `GET`-links via `Inectha/Shamata` redirecten, moet `Shamata-NNUE/.github/workflows/notify-shamata-app.yml` (`repository_dispatch`) en de GitHub `homepage` canoniek naar `Inectha/Shamata-GUI` wijzen (met geldige `SHAMATA_APP_DISPATCH_TOKEN`).
 
 10. **Cross-repo Trademark & Doc-Hygiene**
-    - *Les:* De Trademark Compliance Guard en netwerk/versie-audits gelden voor **beide** repo's (`Inectha/Shamata-GUI` én `Inectha/Shamata-NNUE` — o.a. verwijder verouderde `gen9_p26.nnue` / derde-partij merknamen uit `../Shamata-NNUE/README.md`).
+    - *Les:* De Trademark Compliance Guard en netwerk/versie-audits gelden voor **beide** repo's (`Inectha/Shamata-GUI` én `Inectha/Shamata-NNUE` — o.a. verwijder verouderde `gen9_p26.nnue` / derde-partij merknamen uit `../Shamata-NNUE/README.md` en `Docs/NNUE_SPEC.md`).
+
+11. **`release/*.blockmap` Hygiëne & `README.md` Link-Drift (`v1.5.3`)**
+    - *Les:* Na lokale `dist:win`-builds blijven verouderde `.blockmap`-bestanden in `release/` achter als oudere releases worden vervangen, en kunnen downloadlinks/testtellingen in `README.md` achterblijven op een vorige tag (`1.5.0` / `205 tests`). Verwijder oude `.blockmap`-resten bij elke bump, houd `README.md` links + exacte Vitest-telling (`213 tests across 25 suites`) gelijk met `package.json`, en bouw na post-build codewijzigingen (M2/M3) altijd een verse `dist:win` vóór publicatie (huidige `03:36` `release/`-bestanden dateren van vóór M2/M3).
+
+12. **Dependabot & Actions Triage (`v1.5.3` M4)**
+    - *Les:* Veilige workflow-bumps (`actions/setup-node@v7`, `actions/upload-artifact@v7`, `softprops/action-gh-release@v3`, `sync-engine.yml:9` `v0.2.0`) zijn lokaal toepasbaar; GUI npm-major bumps (`#4`–`#8`, incl. `electron 36 → 45.8.0` en `dockview` + `dockview-core 4 → 8.11.1`) vereisen unsandboxed `npm install` + `dist:win` + `test:e2e:unpacked`. In `Shamata-NNUE`: `#2` (`toml 1.2`) lokaal geaccepteerd, `#4` (`ureq 3.6.0`, 15 compilefouten) en `#6` (`native-tls`, moet `=0.2.14` gepind blijven voor `windows-gnu`) afgewezen.

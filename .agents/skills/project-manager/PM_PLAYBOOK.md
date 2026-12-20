@@ -32,3 +32,9 @@ Dit playbook legt elke ontdekte release-, updater-, engine-sync- en CI-les blijv
 
 9. **CI Trademark Guard Glob-Dekking (v1.5.1 Grill)**
    - *Regel:* `Select-String -Path "src\**\*.ts"` in PowerShell slaat diepere submappen (`src\core\__tests__\*.ts`) over. Gebruik voor nieuwe CI-guards altijd recursieve `Get-ChildItem -Recurse` en houd alle bestanden (incl. tests en sibling `..\Shamata-NNUE\README.md`) vrij van beschermde merknamen.
+
+10. **Portable Engine ISA, Layout-Schema & `release/` Hygiëne (`v1.5.2` / `v1.5.3`)**
+    - *Regel:* Bundel `shamata.exe` altijd met `RUSTFLAGS="-C target-cpu=x86-64-v2"` (voorkomt `0xC000001D`), verhoog `CUSTOM_LAYOUT_SCHEMA_VERSION` (`3`) bij Dockview-topologiewijzigingen (incl. `board`+`tree` restore-guard en `CoreDockTab`), en ruim verouderde `.blockmap`/artifactbestanden in `release/` op zodat alleen de actuele release-artefacten blijven staan.
+
+11. **Wave-2 Modularisatie, Semantische Tokens & Sandbox-Gate Tracking (`v1.5.3` QA)**
+    - *Regel:* Houd `src/App.tsx` onder `2.500` regels (`1.842` regels na Wave-2 extractie van `useDockviewWorkspace`, `useSparringAndMatch`, `useLichessBotController`), scheid neutrale `--sh-bg-*`/`--sh-border-*`/`--sh-text-*` tokens strikt van `--shamata-accent`, en markeer `release/`-installers als opnieuw te verpakken (`dist:win` + `test:e2e:unpacked`) zodra post-build codewijzigingen (zoals M2/M3) landen in een gesandboxte sessie. (`213/213` Vitest over `25` suites; `bug-hunter` `01`–`06`,`08`–`09` op `L3` en `07` op `L2`; `design-qa` `01`–`08` op `L3`.)

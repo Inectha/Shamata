@@ -151,18 +151,18 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[#38322B] bg-[#181715] text-[#F4EFE6] shadow-2xl">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#141312] px-5 py-3.5">
+        <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4A3B28] bg-[#241E17]">
               <Trophy className="h-4 w-4 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-[#F4EFE6]">
+              <h2 className="text-sm font-bold text-[var(--sh-text-primary)]">
                 {isNl ? 'Spelers-Elo & Ratingdossier' : 'Player Elo & Rating Dossier'}
               </h2>
-              <p className="text-[11px] text-[#9A938A]">
+              <p className="text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Officiële FIDE-verwachtingsscore (400-pt cap) met dynamische K-factor'
                   : 'Official FIDE expected score (400-pt cap) with dynamic K-factor'}
@@ -171,7 +171,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg border border-[#2E2B28] bg-[#1E1D1B] p-1.5 text-[#9A938A] transition hover:border-[#C99A5B] hover:text-[#F4EFE6]"
+            className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-1.5 text-[var(--sh-text-muted)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
             title={isNl ? 'Sluiten (Esc)' : 'Close (Esc)'}
           >
             <X className="h-4 w-4" />
@@ -182,8 +182,8 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           {/* Summary KPI Grid */}
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div className="rounded-lg border border-[#38322B] bg-[#141312] p-3">
-              <div className="flex items-center justify-between text-[10.5px] text-[#9A938A]">
+            <div className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] p-3">
+              <div className="flex items-center justify-between text-[10.5px] text-[var(--sh-text-muted)]">
                 <span>{isNl ? 'Huidige Elo' : 'Current Elo'}</span>
                 <span
                   className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
@@ -204,20 +204,20 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
               <div className="mt-1 font-mono text-xl font-bold text-[#C99A5B]">
                 {ledger.currentElo}
               </div>
-              <div className="mt-0.5 text-[10px] text-[#8E877E]">
+              <div className="mt-0.5 text-[10px] text-[var(--sh-text-muted)]">
                 K = {currentK} · {ledger.ratedGamesCount}/10 {isNl ? 'ijkpartijen' : 'calibration'}
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2E2B28] bg-[#141312] p-3">
-              <div className="flex items-center gap-1 text-[10.5px] text-[#9A938A]">
+            <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
+              <div className="flex items-center gap-1 text-[10.5px] text-[var(--sh-text-muted)]">
                 <Award className="h-3 w-3 text-[#C99A5B]" />
                 <span>{isNl ? 'Piek-Elo' : 'Peak Elo'}</span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-[#F4EFE6]">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--sh-text-primary)]">
                 {ledger.peakElo}
               </div>
-              <div className="mt-0.5 text-[10px] text-[#8E877E]">
+              <div className="mt-0.5 text-[10px] text-[var(--sh-text-muted)]">
                 {ledger.streak > 0
                   ? `${isNl ? 'Reeks' : 'Streak'}: +${ledger.streak}W`
                   : ledger.streak < 0
@@ -228,27 +228,27 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2E2B28] bg-[#141312] p-3">
-              <div className="text-[10.5px] text-[#9A938A]">
+            <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
+              <div className="text-[10.5px] text-[var(--sh-text-muted)]">
                 {isNl ? 'Rated Partijen' : 'Rated Games'}
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-[#F4EFE6]">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--sh-text-primary)]">
                 {ledger.ratedGamesCount}
               </div>
-              <div className="mt-0.5 text-[10px] text-[#8E877E]">
+              <div className="mt-0.5 text-[10px] text-[var(--sh-text-muted)]">
                 +{ledger.wins} ={ledger.draws} −{ledger.losses}
               </div>
             </div>
 
-            <div className="rounded-lg border border-[#2E2B28] bg-[#141312] p-3">
-              <div className="flex items-center gap-1 text-[10.5px] text-[#9A938A]">
+            <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
+              <div className="flex items-center gap-1 text-[10.5px] text-[var(--sh-text-muted)]">
                 <TrendingUp className="h-3 w-3 text-[#C99A5B]" />
                 <span>{isNl ? 'Scorepercentage' : 'Score Percentage'}</span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-[#F4EFE6]">
+              <div className="mt-1 font-mono text-xl font-bold text-[var(--sh-text-primary)]">
                 {winRatePct.toFixed(1)}%
               </div>
-              <div className="mt-0.5 text-[10px] text-[#8E877E]">
+              <div className="mt-0.5 text-[10px] text-[var(--sh-text-muted)]">
                 {isNl ? 'Wit' : 'W'}: +{ledger.whiteWins}/={ledger.whiteDraws}/−{ledger.whiteLosses} ·{' '}
                 {isNl ? 'Zwart' : 'B'}: +{ledger.blackWins}/={ledger.blackDraws}/−{ledger.blackLosses}
               </div>
@@ -256,12 +256,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
           </div>
 
           {/* Elo Progression SVG Chart */}
-          <div className="rounded-lg border border-[#2E2B28] bg-[#141312] p-3.5">
+          <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3.5">
             <div className="mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-[#ECE7DF]">
+              <span className="text-[11px] font-semibold text-[var(--sh-text-primary)]">
                 {isNl ? 'Elo-verloop over Rated Sparringpartijen' : 'Elo Progression Across Rated Sparring Games'}
               </span>
-              <span className="text-[10.5px] text-[#8E877E]">
+              <span className="text-[10.5px] text-[var(--sh-text-muted)]">
                 {ledger.history.length === 0
                   ? isNl
                     ? 'Speel een Rated partij (≥ 8 plies, zonder Hint/Terugname) om je curve te starten'
@@ -339,9 +339,9 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
 
           {/* Profile Sync & Calibration Controls */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[#2E2B28] bg-[#141312] p-3">
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
               <div>
-                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#ECE7DF]">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--sh-text-primary)]">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#C99A5B]" />
                   <span>
                     {isNl
@@ -349,7 +349,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       : 'Sync with Player Profile (PGN)'}
                   </span>
                 </div>
-                <p className="mt-0.5 text-[10.5px] text-[#8E877E]">
+                <p className="mt-0.5 text-[10.5px] text-[var(--sh-text-muted)]">
                   {isNl
                     ? 'Werkt automatisch jouw WhiteElo/BlackElo bij in nieuwe PGN-partijen.'
                     : 'Automatically updates your WhiteElo/BlackElo in newly saved PGN games.'}
@@ -363,9 +363,9 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
               />
             </label>
 
-            <div className="rounded-lg border border-[#2E2B28] bg-[#141312] p-3">
+            <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[11.5px] font-semibold text-[#ECE7DF]">
+                <span className="text-[11.5px] font-semibold text-[var(--sh-text-primary)]">
                   {ledger.ratedGamesCount === 0
                     ? isNl
                       ? 'Start-Elo kalibreren'
@@ -374,7 +374,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       ? 'Ratinggeschiedenis herstarten'
                       : 'Reset Rating History'}
                 </span>
-                <span className="text-[10px] text-[#8E877E]">400 – 3500</span>
+                <span className="text-[10px] text-[var(--sh-text-muted)]">400 – 3500</span>
               </div>
               <div className="flex items-center gap-2">
                 <input
@@ -384,12 +384,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                   step={25}
                   value={calibrateInput}
                   onChange={(e) => setCalibrateInput(e.target.value)}
-                  className="w-24 rounded border border-[#35302B] bg-[#181715] px-2.5 py-1 font-mono text-xs text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-24 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                 />
                 {!confirmReset ? (
                   <button
                     onClick={handleApplyCalibration}
-                    className="flex items-center gap-1 rounded border border-[#3A332B] bg-[#24211E] px-2.5 py-1 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
                   >
                     <RotateCcw className="h-3 w-3 text-[#C99A5B]" />
                     <span>
@@ -416,7 +416,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                     </button>
                     <button
                       onClick={() => setConfirmReset(false)}
-                      className="rounded border border-[#35302B] bg-[#1E1D1B] px-2 py-1 text-[11px] text-[#CFC8BC]"
+                      className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)]"
                     >
                       {isNl ? 'Annuleer' : 'Cancel'}
                     </button>
@@ -427,12 +427,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
           </div>
 
           {/* Recent Rated Games Table */}
-          <div className="rounded-lg border border-[#2E2B28] bg-[#141312]">
-            <div className="border-b border-[#2E2B28] px-3.5 py-2 text-[11px] font-semibold text-[#ECE7DF]">
+          <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]">
+            <div className="border-b border-[var(--sh-border-subtle)] px-3.5 py-2 text-[11px] font-semibold text-[var(--sh-text-primary)]">
               {isNl ? 'Recente Rated Partijen' : 'Recent Rated Games'}
             </div>
             {recentGames.length === 0 ? (
-              <div className="px-3.5 py-6 text-center text-[11px] text-[#8E877E]">
+              <div className="px-3.5 py-6 text-center text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Nog geen voltooide Rated partijen. Zet in "Speel & Spar" de optie "Rated Partij" aan.'
                   : 'No completed Rated games yet. Enable "Rated Game" in the "Play & Spar" panel.'}
@@ -440,7 +440,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
             ) : (
               <div className="max-h-52 overflow-y-auto">
                 <table className="w-full text-left text-[11px]">
-                  <thead className="sticky top-0 bg-[#1A1917] text-[10px] uppercase text-[#8E877E]">
+                  <thead className="sticky top-0 bg-[var(--sh-bg-surface)] text-[10px] uppercase text-[var(--sh-text-muted)]">
                     <tr>
                       <th className="px-3 py-1.5">{isNl ? 'Datum' : 'Date'}</th>
                       <th className="px-3 py-1.5">{isNl ? 'Tegenstander' : 'Opponent'}</th>
@@ -450,7 +450,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       <th className="px-3 py-1.5 text-right">Δ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#24211E]">
+                  <tbody className="divide-y divide-[var(--sh-border-subtle)]">
                     {recentGames.map((g) => {
                       const dateStr = new Date(g.timestamp).toLocaleDateString(
                         isNl ? 'nl-NL' : 'en-GB',
@@ -469,18 +469,18 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                               }
                             : {
                                 label: isNl ? 'Remise' : 'Draw',
-                                cls: 'border-[#474139] bg-[#24211E] text-[#D8D1C7]',
+                                cls: 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]',
                               };
                       return (
-                        <tr key={g.id} className="hover:bg-[#1B1A18]">
-                          <td className="px-3 py-1.5 text-[#8E877E]">{dateStr}</td>
-                          <td className="px-3 py-1.5 font-medium text-[#ECE7DF]">
+                        <tr key={g.id} className="hover:bg-[var(--sh-bg-elevated)]">
+                          <td className="px-3 py-1.5 text-[var(--sh-text-muted)]">{dateStr}</td>
+                          <td className="px-3 py-1.5 font-medium text-[var(--sh-text-primary)]">
                             {g.opponentName}{' '}
-                            <span className="font-mono text-[10px] text-[#9A938A]">
+                            <span className="font-mono text-[10px] text-[var(--sh-text-muted)]">
                               ({g.opponentElo})
                             </span>
                           </td>
-                          <td className="px-3 py-1.5 text-[#CFC8BC]">
+                          <td className="px-3 py-1.5 text-[var(--sh-text-secondary)]">
                             {g.playerColor === 'w'
                               ? isNl
                                 ? 'Wit'
@@ -496,7 +496,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                               {resBadge.label}
                             </span>
                           </td>
-                          <td className="px-3 py-1.5 text-right font-mono text-[#ECE7DF]">
+                          <td className="px-3 py-1.5 text-right font-mono text-[var(--sh-text-primary)]">
                             {g.eloAfter}
                           </td>
                           <td
@@ -505,7 +505,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                                 ? 'text-[#9AD0A7]'
                                 : g.delta < 0
                                   ? 'text-[#F2A49E]'
-                                  : 'text-[#9A938A]'
+                                  : 'text-[var(--sh-text-muted)]'
                             }`}
                           >
                             {g.delta > 0 ? `+${g.delta}` : g.delta}
@@ -521,7 +521,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between border-t border-[#2E2B28] bg-[#141312] px-5 py-3 text-[11px] text-[#8E877E]">
+        <div className="flex items-center justify-between border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3 text-[11px] text-[var(--sh-text-muted)]">
           <span>
             {isNl
               ? 'Integriteitsregel: Hint of Terugname zet een partij automatisch om naar Unrated.'

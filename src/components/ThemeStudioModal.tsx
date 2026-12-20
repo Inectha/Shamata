@@ -102,7 +102,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeBoardMeta = BOARD_THEMES[boardTheme];
+  const activeBoardMeta = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const texture: BoardTextureId = customTheme.texture ?? 'none';
   const textureIntensity = customTheme.textureIntensity ?? 65;
   const frameStyle: BoardFrameStyleId = customTheme.frameStyle ?? 'classic';
@@ -124,7 +124,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
 
   const handleSelectBoardTheme = (id: BoardThemeId) => {
     onChangeBoardTheme(id);
-    const meta = BOARD_THEMES[id];
+    const meta = BOARD_THEMES[id] ?? BOARD_THEMES.walnut;
     if (meta.defaultTexture) {
       updateField('texture', meta.defaultTexture);
     }
@@ -229,19 +229,19 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
       <div
         role="dialog"
         aria-label={isNl ? 'Thema & Kleuren Studio' : 'Theme & Style Studio'}
-        className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_18px_50px_rgba(0,0,0,0.68)]"
+        className="pointer-events-auto flex h-full w-full flex-col overflow-hidden rounded-[6px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_18px_50px_rgba(0,0,0,0.68)]"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-4 py-2.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
               <Palette className="h-4 w-4 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {isNl ? 'Thema & Stijl Studio' : 'Theme & Style Studio'}
               </h2>
-              <p className="text-[10.5px] text-[#8E877E]">
+              <p className="text-[10.5px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Live aanpassen — bord, stukken & app-kleuren'
                   : 'Live customization — board, pieces & app colors'}
@@ -252,14 +252,14 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           <button
             onClick={onClose}
             aria-label={isNl ? 'Sluiten' : 'Close'}
-            className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+            className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         {/* Sticky Live Preview Card (always visible while editing!) */}
-        <div className="shrink-0 border-b border-[#2C2824] bg-[#161514] px-4 py-3">
+        <div className="shrink-0 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-3">
           <div className="flex items-center gap-3.5">
             {/* Mini 4x4 preview board */}
             <div className="relative shrink-0">

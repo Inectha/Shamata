@@ -219,22 +219,22 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
       <div
         className={
           embedded
-            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
-            : 'flex h-[86vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
+            : 'flex h-[86vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
               <Network className="h-4.5 w-4.5 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 Horizon Minimax Studio
               </h2>
-              <p className="text-[11px] text-[#8E877E]">
+              <p className="text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Recursieve N-ply minimax boomverkenning met warme NNUE-workers, consensus & valkuildetectie.'
                   : 'Recursive N-ply minimax tree explorer with warm NNUE workers, consensus & trap detection.'}

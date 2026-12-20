@@ -340,63 +340,104 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
     expect(partial.goodbyeChat).toBe('Bedankt voor de partij! GG');
   });
 
-  it('ensures Light Studio CSS token parity for refactored UI controls (no unmapped low-contrast bg/text classes)', () => {
+  it('ensures semantic --sh-* CSS tokens across all 8 environments, accent isolation, and panel token migration', () => {
     const rootDir = path.resolve(__dirname, '..', '..');
+    const indexCss = fs.readFileSync(path.join(rootDir, 'index.css'), 'utf8');
     const lightCss = fs.readFileSync(path.join(rootDir, 'lightTheme.css'), 'utf8');
-    const mappedClasses = new Set<string>();
-    const selectorRe = /\.((?:\\.|[a-zA-Z0-9_-])+)/g;
-    let m: RegExpExecArray | null;
-    while ((m = selectorRe.exec(lightCss)) !== null) {
-      mappedClasses.add(m[1].replace(/\\/g, ''));
-    }
 
-    // MoveTreePanel.tsx newly added / refactored surfaces and text must all be mapped in lightTheme.css
+    // All 8 theme environments define the complete neutral token set while keeping --shamata-accent separate
+    const semanticTokens = [
+      '--sh-bg-app',
+      '--sh-bg-panel',
+      '--sh-bg-surface',
+      '--sh-bg-elevated',
+      '--sh-bg-subtle',
+      '--sh-bg-input',
+      '--sh-border-subtle',
+      '--sh-border-strong',
+      '--sh-text-primary',
+      '--sh-text-secondary',
+      '--sh-text-muted',
+    ];
+    for (const selector of [
+      ':root {',
+      'html[data-theme="light"] {',
+      'html[data-theme="dark"][data-tone="cool"] {',
+      'html[data-theme="light"][data-tone="cool"] {',
+      'html[data-theme="dark"][data-tone="forest"] {',
+      'html[data-theme="dark"][data-tone="burgundy"] {',
+      'html[data-theme="dark"][data-tone="oled"] {',
+      'html[data-theme="light"][data-tone="sage"] {',
+    ]) {
+      const start = indexCss.indexOf(selector);
+      expect(start, `Missing block ${selector}`).toBeGreaterThan(-1);
+      const end = indexCss.indexOf('}', start);
+      const block = indexCss.slice(start, end + 1);
+      for (const tok of semanticTokens) {
+        expect(block).toContain(`${tok}:`);
+      }
+      expect(block).not.toContain('--shamata-accent');
+    }
+    expect(indexCss).toContain('html[data-theme][data-tone][data-custom-accent="true"]');
+    expect(indexCss).toContain('--shamata-accent:');
+
+    // MoveTreePanel.tsx uses semantic tokens for surfaces/borders/neutral text while preserving accent & NAG rules
     const moveTreeSrc = fs.readFileSync(path.join(rootDir, 'components', 'MoveTreePanel.tsx'), 'utf8');
     for (const cls of [
-      'bg-[#191816]',
-      'bg-[#161514]',
-      'bg-[#171614]',
-      'bg-[#151413]',
-      'bg-[#2A2319]',
-      'bg-[#26211B]',
-      'bg-[#252019]',
-      'border-[#272421]',
-      'border-[#2E2B27]',
+      'bg-[var(--sh-bg-panel)]',
+      'bg-[var(--sh-bg-surface)]',
+      'bg-[var(--sh-bg-subtle)]',
+      'bg-[var(--sh-bg-elevated)]',
+      'border-[var(--sh-border-subtle)]',
+      'border-[var(--sh-border-strong)]',
+      'text-[var(--sh-text-primary)]',
+      'text-[var(--sh-text-secondary)]',
+      'text-[var(--sh-text-muted)]',
       'border-[#8A6A3E]',
-      'text-[#D2C7B8]',
-      'text-[#C5B398]',
       'text-[#ECC48B]',
-      'text-[#8E877E]',
-      'text-[#7D766D]',
     ]) {
       expect(moveTreeSrc).toContain(cls);
-      expect(mappedClasses.has(cls)).toBe(true);
+    }
+    expect(indexCss).toContain('html[data-theme="light"] [data-eval-bar="true"]');
+    expect(lightCss).toContain('html[data-theme="light"] .nag-glyph[data-nag-code="1"]');
+
+    // Migrated panels retain zero raw legacy neutral surface/text hex classes
+    for (const panelFile of [
+      'PlaySparPanel.tsx',
+      'LichessBotPanel.tsx',
+      'PreparationPanel.tsx',
+      'MoveTreePanel.tsx',
+      'PlayerRatingModal.tsx',
+    ]) {
+      const src = fs.readFileSync(path.join(rootDir, 'components', panelFile), 'utf8');
+      expect(src).toContain('var(--sh-bg-');
+      expect(src).not.toMatch(
+        /\bbg-\[#(?:131211|141312|151413|161514|171614|171615|181715|191816|1A1917|1B1A18|1C1B19|1D1C1A|1E1D1B|1F1D1B|1F1E1C|24211E|24221F)\]/
+      );
+      expect(src).not.toMatch(/\btext-\[#(?:ECE7DF|F4EFE6|CFC8BC|9A938A|8E877E)\]/);
     }
 
-    // LichessBotPanel.tsx Reset-to-English button must use a Light-mapped text token (not unmapped text-[#C8C0B4])
+    // LichessBotPanel.tsx Reset-to-English button uses semantic neutral text tokens
     const lichessBotSrc = fs.readFileSync(
       path.join(rootDir, 'components', 'LichessBotPanel.tsx'),
       'utf8'
     );
     const resetBtnBlock = lichessBotSrc.match(
-      /data-testid="lichess-chat-reset-english"[\s\S]{0,450}/
+      /data-testid="lichess-chat-reset-english"[\s\S]{0,600}/
     )?.[0];
     expect(resetBtnBlock).toBeDefined();
-    for (const textCls of resetBtnBlock!.match(/(?<![:\w-])text-\[#[0-9a-fA-F]{6}\]/g) ?? []) {
-      expect(mappedClasses.has(textCls)).toBe(true);
-    }
+    expect(resetBtnBlock).toContain('text-[var(--sh-text-secondary)]');
+    expect(resetBtnBlock).toContain('hover:text-[var(--sh-text-primary)]');
 
-    // LiveBroadcastsModal.tsx tournament list button hover bg must be mapped when hover:text-[#ECE7DF] is mapped
+    // LiveBroadcastsModal.tsx tournament list button uses semantic hover tokens across Light & Dark themes
     const broadcastsSrc = fs.readFileSync(
       path.join(rootDir, 'components', 'LiveBroadcastsModal.tsx'),
       'utf8'
     );
     const tourBtnLine = broadcastsSrc
       .split('\n')
-      .find((line) => line.includes("hover:text-[#ECE7DF]") && line.includes('border-transparent'));
+      .find((line) => line.includes('hover:text-[var(--sh-text-primary)]') && line.includes('border-transparent'));
     expect(tourBtnLine).toBeDefined();
-    for (const hoverBg of tourBtnLine!.match(/(?<![:\w-])hover:bg-\[#[0-9a-fA-F]{6}\]/g) ?? []) {
-      expect(mappedClasses.has(hoverBg)).toBe(true);
-    }
+    expect(tourBtnLine).toContain('hover:bg-[var(--sh-bg-elevated)]');
   });
 });

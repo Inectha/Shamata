@@ -229,7 +229,7 @@ export class PolyglotBookManager {
   }
 
   private saveBooks(): void {
-    const tmp = `${this.configPath}.tmp`;
+    const tmp = `${this.configPath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.books, null, 2), 'utf-8');
     fs.renameSync(tmp, this.configPath);
   }

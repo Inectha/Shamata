@@ -110,19 +110,19 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
         aria-modal="true"
         aria-label={isNl ? 'Shamata Broadcast Analyse' : 'Shamata Broadcast Analysis'}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-[540px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+        className="flex w-full max-w-[540px] flex-col overflow-hidden rounded-[6px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-4 py-3">
+        <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-[4px] border border-[#C99A5B]/50 bg-[#262018]">
               <Sparkles className="h-4 w-4 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold text-[var(--sh-text-primary)]">
                 {isNl ? 'Shamata Broadcast Analyse' : 'Shamata Broadcast Analysis'}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">
+              <p className="text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Rijke partij-annotatie met nauwkeurigheid, keerpunten en commentaar'
                   : 'Rich game annotation with accuracy, turning points & commentary'}
@@ -132,7 +132,7 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
           <button
             onClick={onClose}
             aria-label={isNl ? 'Sluiten' : 'Close'}
-            className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+            className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -604,7 +604,7 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
                     {(
                       enabledEngines.find((e) => e.id === config.engineId) ?? enabledEngines[0]
                     ).name}{' '}
-                    ({config.movetimeMs} ms/zet)
+                    ({config.movetimeMs} {isNl ? 'ms/zet' : 'ms/move'})
                   </div>
                 )}
               </div>
@@ -612,8 +612,8 @@ export const BroadcastAnalysisModal: React.FC<BroadcastAnalysisModalProps> = ({
               <div className="flex items-center justify-between pt-1">
                 <span className="text-[11px] text-[#8E877E]">
                   {isNl
-                    ? `${totalMoves} zetten · Ctrl+Z om alles terug te draaien`
-                    : `${totalMoves} plies · Ctrl+Z to undo anytime`}
+                    ? `${totalMoves} ${totalMoves === 1 ? 'zet' : 'zetten'} · Ctrl+Z om alles terug te draaien`
+                    : `${totalMoves} ${totalMoves === 1 ? 'ply' : 'plies'} · Ctrl+Z to undo anytime`}
                 </span>
                 <button
                   disabled={enabledEngines.length === 0 || totalMoves <= 1}

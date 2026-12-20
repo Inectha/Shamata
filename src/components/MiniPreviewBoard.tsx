@@ -20,7 +20,7 @@ export const MiniPreviewBoard: React.FC<MiniPreviewBoardProps> = ({
   caption,
   size = 176,
 }) => {
-  const theme = BOARD_THEMES[boardTheme];
+  const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const pieces = getBoardPieces(fen);
   const pieceMap = new Map(pieces.map((p) => [`${p.file},${p.rank}`, p]));
 

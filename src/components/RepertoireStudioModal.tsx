@@ -221,8 +221,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         ref={panelRef}
         className={
           embedded
-            ? 'flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
-            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+            ? 'flex h-full w-full min-w-0 flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
+            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
         role={embedded ? undefined : 'dialog'}
         aria-modal={embedded ? undefined : true}
@@ -231,7 +231,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
       >
         {/* Top Modal Header */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2E2B28] bg-[#161514] ${
+          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] ${
             embedded ? 'px-3.5 py-2.5' : 'px-5 py-3'
           }`}
         >
@@ -240,10 +240,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
               <BookOpen className="h-4.5 w-4.5 text-[#C99A5B]" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="truncate text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {isNl ? 'Grandmaster Repertoire Studio' : 'Grandmaster Repertoire Studio'}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">
+              <p className="text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Beheer openingsbomen, inspecteer alle zijvarianten, train met SRS en scan nieuwtjes.'
                   : 'Organize opening trees, inspect every sideline, drill with SRS, and scan novelties.'}
@@ -254,7 +254,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onImportPgnChapter}
-              className="flex items-center gap-1.5 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+              className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[#C99A5B]"
             >
               <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
               <span>{isNl ? 'Importeer .PGN' : 'Import .PGN'}</span>
@@ -269,7 +269,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             {!embedded && (
               <button
                 onClick={onClose}
-                className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+                className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>

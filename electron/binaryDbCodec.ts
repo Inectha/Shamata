@@ -340,7 +340,7 @@ export function writeShdbV3File(filePath: string, games: IndexedCompactGame[]): 
   header.writeDouble(blobStartOffset);
   header.writeUInt32(stringPool.length);
 
-  const tmpPath = `${filePath}.v3.tmp`;
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.v3.tmp`;
   const fd = fs.openSync(tmpPath, 'w');
   try {
     fs.writeSync(fd, header.toBuffer());
@@ -350,7 +350,16 @@ export function writeShdbV3File(filePath: string, games: IndexedCompactGame[]): 
   } finally {
     fs.closeSync(fd);
   }
-  fs.renameSync(tmpPath, filePath);
+  try {
+    fs.renameSync(tmpPath, filePath);
+  } catch (err) {
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {
+      // ignore cleanup
+    }
+    throw err;
+  }
 }
 
 function parseShdbV3MetaFromBuffer(

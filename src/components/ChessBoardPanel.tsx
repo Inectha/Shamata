@@ -248,7 +248,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   } | null>(null);
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
 
-  const theme = BOARD_THEMES[boardTheme];
+  const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const turn = getTurnFromFen(fen);
   const pieces = useMemo(() => getBoardPieces(fen), [fen]);
   const pieceBySquare = useMemo(() => new Map(pieces.map((p) => [p.square, p])), [pieces]);
@@ -1057,29 +1057,41 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           {pendingPromotion && (
             <div
               className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px]"
+              role="dialog"
+              aria-modal="true"
+              aria-label={lang === 'nl' ? 'Kies promotiestuk' : 'Choose promotion piece'}
               onClick={() => setPendingPromotion(null)}
             >
               <div
-                className="flex items-center gap-2 rounded-lg border border-[#C99A5B]/60 bg-[#1E1D1B] p-2.5 shadow-2xl"
+                className="flex items-center gap-2 rounded-lg border border-[#C99A5B]/60 bg-[var(--sh-bg-surface)] p-2.5 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                {(['queen', 'rook', 'knight', 'bishop'] as PieceRole[]).map((role) => (
-                  <button
-                    key={role}
-                    onClick={() => {
-                      onPlayMove(pendingPromotion.from, pendingPromotion.to, role);
-                      setPendingPromotion(null);
-                    }}
-                    className="flex h-14 w-14 items-center justify-center rounded-md border border-[#2E2B28] bg-[#262421] transition hover:border-[#C99A5B] hover:bg-[#312D28]"
-                  >
-                    <ChessPieceSvg
-                      color={pendingPromotion.color}
-                      role={role}
-                      set={pieceSet}
-                      className="h-11 w-11"
-                    />
-                  </button>
-                ))}
+                {(['queen', 'rook', 'knight', 'bishop'] as PieceRole[]).map((role) => {
+                  const roleLabel =
+                    lang === 'nl'
+                      ? { queen: 'Dame', rook: 'Toren', knight: 'Paard', bishop: 'Loper', king: 'Koning', pawn: 'Pion' }[role]
+                      : { queen: 'Queen', rook: 'Rook', knight: 'Knight', bishop: 'Bishop', king: 'King', pawn: 'Pawn' }[role];
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      aria-label={roleLabel}
+                      title={roleLabel}
+                      onClick={() => {
+                        onPlayMove(pendingPromotion.from, pendingPromotion.to, role);
+                        setPendingPromotion(null);
+                      }}
+                      className="flex h-14 w-14 items-center justify-center rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] transition hover:border-[#C99A5B] hover:bg-[var(--sh-bg-panel)]"
+                    >
+                      <ChessPieceSvg
+                        color={pendingPromotion.color}
+                        role={role}
+                        set={pieceSet}
+                        className="h-11 w-11"
+                      />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

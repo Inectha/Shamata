@@ -548,29 +548,29 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
         ref={panelRef}
         className={
           embedded
-            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
-            : 'flex h-[88vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
+            : 'flex h-[88vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2E2B28] bg-[#161514] ${
+          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] ${
             panelWidth < 760 ? 'px-3.5 py-2' : 'px-5 py-3'
           }`}
         >
           <div className="flex items-center gap-2.5">
             <Database className="h-5 w-5 text-[#C99A5B]" />
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {t(lang, 'dbBrowserTitle')}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">{t(lang, 'dbBrowserSubtitle')}</p>
+              <p className="text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'dbBrowserSubtitle')}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded border border-[#2F2B27] bg-[#1E1D1B] px-2.5 py-1 font-mono text-[11px] text-[#C99A5B]">
+            <span className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1 font-mono text-[11px] text-[#C99A5B]">
               {queryLoading && <Loader2 className="h-3 w-3 animate-spin" />}
               <span>
                 {totalMatching.toLocaleString()} / {totalAll.toLocaleString()}{' '}
@@ -598,7 +598,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             {!embedded && (
               <button
                 onClick={onClose}
-                className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+                className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>

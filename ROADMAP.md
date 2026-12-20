@@ -1,7 +1,7 @@
 # Shamata Chess App — Roadmap
 
-Deze roadmap geeft het actuele overzicht van afgeronde releases, lokale **`v1.5.1`**-opleveringen, de **post-grill backlog (`v1.5.2` / `v2.0`)**, en de `/bug-hunter` testdiepte-achterstand (bijgewerkt na **`v1.5.1` Team Grill**, `2026-12-20`; zie ook [docs/TEAM_GRILL_v1.5.1.md](docs/TEAM_GRILL_v1.5.1.md)).  
-Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en de `v1.5.0 → v2.0` Noordster.
+Deze roadmap geeft het actuele overzicht van afgeronde releases (t/m **`v1.5.3`**), openstaande pre-`v2.0` architectuur-/QA-stappen, de **`v2.0` Noordster** met meetbare exit-criteria, en de `/bug-hunter` testdiepte-achterstand (bijgewerkt op `2026-12-20`; zie ook [docs/TEAM_GRILL_v1.5.1.md](docs/TEAM_GRILL_v1.5.1.md)).  
+Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, het 4-pijler werkbankmodel en het `v1.5.3 → v2.0` migratiepad.
 
 ---
 
@@ -79,7 +79,19 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 ---
 
-## Afgerond (Lokaal RC) — `v1.5.1` (Stabiliteit, Polish & Architectuur)
+## Afgerond — `v1.5.1`, `v1.5.2` & `v1.5.3` (Lokaal geverifieerd, `213/213` Vitest over `25` suites)
+
+### `v1.5.3` — Workspace Tabs, Menu’s & MoveTree Ergonomie
+- [x] **Geünificeerde 6-Preset Topbar Switcher & 2-Koloms Menu’s (`StudioTopBar.tsx`):** Alle 6 werkbank-presets (`studio`, `analysis`, `preparation`, `play`, `lichess-bot`, `focus`) samengebracht in één responsieve midden-switcher met `< 1340px` compressie, en **Bord** (`w-[430px]`) + **Werkbank** (`w-[420px]`) omgezet naar compacte 2-koloms grids zonder verticaal scrollen op `1080×700` en `1280×720`
+- [x] **Full-Height Schaakbord & MoveTree Topologie (`App.tsx`, `index.css`):** De 50/50 verticale splitsing vervangen door volledige hoogte voor `Chessboard` en `Move Tree & Notation` in alle 6 presets (`Evaluation Graph` verplaatst onder middenpaneel in `studio`/`analysis`), niet-sluitbare `CoreDockTab` (`coreTab`) voor kernpanelen, center-anchored on-demand panelen die `MoveTree` nooit bedekken, en schema-bump `CUSTOM_LAYOUT_SCHEMA_VERSION = 3`
+- [x] **Compacte MoveTree Toolbar & Scroll-Isolatie (`MoveTreePanel.tsx`):** Secundaire toolbar-knoppen klappen automatisch in onder `410px` (`ResizeObserver`), Paste/Header Editor omgezet naar begrensde interne overlays, voorouder-bubbelende `scrollIntoView` vervangen door synchrone container `scrollTop`-sync, `contextMenu` geportald naar `document.body`, capture-phase `Escape`-isolatie toegevoegd en zijpaneel-dichtheid aangescherpt (`RepertoireStudioModal`, `PlaySparPanel`, `LichessBotPanel`, `ShamataStudioPanel`)
+- [x] **Contract- & E2E-verificatie:** `src/core/__tests__/workspaceErgonomicsContract.test.ts` + uitgebreide Playwright viewport-audits (`1080×700` t/m `1920×1080`, EN/NL) — **`213/213` Vitest tests over `25` suites** groen
+
+### `v1.5.2` — Engine Compatibiliteit & Thema-Harmonisatie
+- [x] **Draagbare `x86-64-v2` Gebundelde Engine (`resources/engines/shamata.exe`):** Herbouwd met `RUSTFLAGS="-C target-cpu=x86-64-v2"` zodat oudere x86-64 CPU’s en GitHub Actions `windows-latest` runners vrij blijven van `0xC000001D` (`STATUS_ILLEGAL_INSTRUCTION`) en de `SHAMATA_JSON 2.0`-rooktest overal slaagt
+- [x] **Viewport-Begrensde Topbar Dropdowns & Thema-Accenten (`StudioTopBar.tsx`, `index.css`, `EvalGraphPanel.tsx`):** `max-h-[calc(100vh-3.25rem)] overflow-y-auto overscroll-contain` op dropdowns, `--shamata-accent` per thema zonder custom accent, `.accent-[#C99A5B]` overrides en `var(--shamata-accent)` in `EvalGraphPanel`
+
+### `v1.5.1` — Stabiliteit, Polish & Architectuur
 
 - [x] **NSIS Installer/Updater Taal:** `package.json` (`multiLanguageInstaller: false`, `installerLanguages: ["en_US"]`, `language: "1033"`), `electron/updater.ts` en `index.html` (`lang="en"`) standaard op Engels (`en`) gezet + getest in `updaterRelaunch.test.ts`
 - [x] **Icoon-variant (Warm Parchment):** Warm Parchment kroon-icoon geëvalueerd over 5 contexten (`DESIGN_PLAYBOOK.md` §10) — aparte raster-PNG afgewezen (`REJECT`); universeel donker espresso+goud zegel behouden + adaptieve vector `<Crown>` in `StudioTopBar`
@@ -91,34 +103,42 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 ---
 
-## Openstaand — Post-Grill Acties & `v1.5.2` (Uit [Team Grill v1.5.1](docs/TEAM_GRILL_v1.5.1.md))
+## Openstaand — Pre-`v2.0` Architectuur, QA & Hygiene (Uit [Team Grill v1.5.1](docs/TEAM_GRILL_v1.5.1.md))
 
-- [ ] **Cross-Repo Engine Anti-Downgrade Gate (`Inectha/Shamata-NNUE`):** In `..\Shamata-NNUE` `README.md` (regel 46 trademark-woord verwijderen + `gen11_c768.nnue`/`0.2.0` bijwerken), `CHANGELOG.md` en `notify-shamata-app.yml` (`Inectha/Shamata-GUI`) syncen, pushen en `v0.2.0` taggen vóór enige `sync-engine.yml`-run
-- [x] **Local Repo-Slug Alignment & Automated Release Notes (`Inectha/Shamata-GUI`):** `electron/updater.ts` (`GITHUB_REPO = 'Shamata-GUI'`), strikte regex-allowlist in `electron/main.ts`, `updaterRelaunch.test.ts` (`25/25`) en `.github/workflows/release.yml` (`fetch-depth: 0` + `CHANGELOG.md`-extractie naar `release/RELEASE_NOTES.md`) lokaal geland *(remote `gh repo edit` / `gh release edit v1.4.0`/`v1.5.0` en `v1.5.1` tag/dist blijven in wacht op expliciete gebruikersgoedkeuring)*
-- [x] **CI Trademark Guard Glob Fix:** `.github/workflows/ci.yml`, `release.yml`, `engine-push-build.yml` en `pm_status.ps1` omgezet naar recursieve `Get-ChildItem -Recurse` scan en testtitel in `src/core/__tests__/shamata.test.ts:1779` opgeschoond
-- [x] **`1280×720` Bord-Footer & Docked DB Header Overflow Fix:** Responsieve 2-rijige smalle bord-footer + `ResizeObserver`-hoogteguard in `ChessBoardPanel.tsx`, responsieve `ResizeObserver`-kolommen & compacte preview in `DatabaseBrowserModal.tsx` en Light-thema contrasttokens voor `DownloadHubModal` & `RepertoireStudioModal` geverifieerd in `09-visual-themes-and-contrast.spec.ts` (`3/3`)
-- [x] **Sandbox-veilige Externe Engine Tests:** Externe `C:\Aquarium2021\Data\Engines`-tests in `shamata.test.ts` slaan nu schoon over bij geblokkeerde proces-spawn terwijl gebundelde `shamata.exe` strikt blijft (`205/205` Vitest groen)
-- [ ] **`App.tsx` Wave-2 Extractie (`< 2.500` regels):** `useSparringAndMatch`, `useDockviewWorkspace` en `useLichessBotController` loskoppelen vóór de `v2.0` 4-pijler consolidatie
-- [ ] **Semantische CSS-Variabelen & Resterende Modal/Panel Contrast QA:** Resterende harde hex-classes migreren naar `--sh-bg-*` variabelen en `PlaySparPanel` & `EngineMatchPanel` opnemen in de visuele audit (`07` naar `L2/L3`; `DownloadHubModal` & `RepertoireStudioModal` reeds geverifieerd in `light_sage`/`dark_burgundy`)
-- [ ] **Dependabot Triage (`#1`–`#8`):** Veilige patch-bumps en major `electron` (`36 → 45`) / `dockview-core` (`4 → 8`) testen tegen `dist:win` + `test:e2e:unpacked`
-- [ ] **Remaining `/bug-hunter` `L2 → L3` Leads:** `02-workspaces-and-drills`, `05-db-and-books`, `06-windows-pgn-and-pdf`, `07-auto-updater` en `09-download-hub` afronden naar `L3` (`01-board-and-sparring` inmiddels op `L3`)
+- [ ] **Cross-Repo Engine Anti-Downgrade Gate (`Inectha/Shamata-NNUE`):** In `..\Shamata-NNUE` `0.2.0`/`gen11_c768.nnue` hygiene afronden, `SHA256SUMS.txt` & `notify-shamata-app.yml` (`Inectha/Shamata-GUI`) syncen, pushen en `v0.2.0` taggen vóór enige `sync-engine.yml`-run
+- [x] **Local Repo-Slug Alignment & Automated Release Notes (`Inectha/Shamata-GUI`):** `electron/updater.ts` (`GITHUB_REPO = 'Shamata-GUI'`), strikte regex-allowlist in `electron/main.ts`, `updaterRelaunch.test.ts` (`25/25`) en `.github/workflows/release.yml` (`fetch-depth: 0` + `CHANGELOG.md`-extractie naar `release/RELEASE_NOTES.md`) lokaal geland *(remote `gh repo edit` / `gh release edit v1.4.0`/`v1.5.0` en push/tag-acties wachten op groen op alle lokale poorten)*
+- [x] **CI Trademark Guard Glob Fix:** `.github/workflows/ci.yml`, `release.yml`, `engine-push-build.yml` en `pm_status.ps1` omgezet naar recursieve `Get-ChildItem -Recurse` scan en testtitel in `src/core/__tests__/shamata.test.ts` opgeschoond
+- [x] **`1280×720` Bord-Footer & Docked DB Header Overflow Fix:** Responsieve 2-rijige smalle bord-footer + `ResizeObserver`-hoogteguard in `ChessBoardPanel.tsx`, responsieve `ResizeObserver`-kolommen & compacte preview in `DatabaseBrowserModal.tsx` en Light-thema contrasttokens voor `DownloadHubModal` & `RepertoireStudioModal` geverifieerd in `09-visual-themes-and-contrast.spec.ts`
+- [x] **Sandbox-veilige Externe Engine Tests:** Externe `C:\Aquarium2021\Data\Engines`-tests in `shamata.test.ts` slaan schoon over bij geblokkeerde proces-spawn terwijl gebundelde `shamata.exe` strikt blijft
+- [x] **`App.tsx` Wave-2 Extractie (`6.175 → 1.842` regels):** `useSparringAndMatch`, `useDockviewWorkspace` en `useLichessBotController` losgekoppeld met behoud van alle contracttests (`appHooksContract.test.ts`, `workspaceErgonomicsContract.test.ts`, `broadcastOverhaulIntegration.test.ts`) vóór de `v2.0` 4-pijler consolidatie
+- [x] **Semantische `--sh-bg-*` CSS-Tokens & Design QA (`01`–`08` → `L3`):** `11` neutrale `--sh-bg-*` / `--sh-border-*` / `--sh-text-*` tokens in `src/index.css` & `src/lightTheme.css` over alle `8` thema's (los van `--shamata-accent`), migratie van `PlaySparPanel`, `LichessBotPanel`, `PreparationPanel`, `MoveTreePanel`, `PlayerRatingModal` en primaire modals, plus visuele PNG-inspectie (Dark + Light + Custom Accent) voor `01`–`08` (`L3`)
+- [ ] **Dependabot Triage (`#1`–`#8`):** Workflow action-bumps (`actions/setup-node@v7`, `actions/upload-artifact@v7`, `softprops/action-gh-release@v3`, `sync-engine.yml:9` `v0.2.0`) toegepast; npm `#4`–`#8` (incl. `electron` `36 → 45.8.0` & `dockview-core` `4 → 8.11.1`) en remote GitHub-mutaties wachten op unsandboxed `npm install` + `dist:win` + `test:e2e:unpacked`
+- [x] **Resterende `/bug-hunter` `L2 → L3` Leads (`02`, `03`, `05`, `06`, `09` → `L3`):** `01`, `02`, `03`, `04`, `05`, `06`, `08`, `09` op `L3` afgerond; `07-auto-updater` blijft op `L2` (`updaterRelaunch.test.ts` `27/27` dry-run/log-permissies geverifieerd) in afwachting van unsandboxed `dist:win` `win-unpacked` dry-run verification
 
 ---
 
-## Openstaand — `v2.0` Noordster (`SHAMATA_CONCEPT.md`)
+## `v2.0` Noordster — Architectuur, Features & Meetbare Exit-Criteria (`SHAMATA_CONCEPT.md`)
 
-- [ ] **4-Pijler Werkbankmodel:** De 6 workspace-presets terugbrengen naar 4 heldere taakgerichte werkruimtes + orthogonale Focus-modus (`F11` / Zen-toggle)
-- [ ] **Modal- & Paneelsanering:** Eliminatie van `PreparationPanel`/modal-duplicatie en samenvoegen van `ShamataStudioPanel`, `ShamataStoryPanel` en `MultiEnginePanel` tot één Geünificeerd Inzichtspaneel
-- [ ] **Naadloze Cross-Pijler Acties:** 1-klik overgang van broadcast- of databasepartij naar Horizon, Repertoire of Sparring
-- [ ] **Multi-board Live Strip & Swing-Alerts:** Compacte live toernooiborden-strip in Pijler 4 (*Live & Bot*) met eval-swing/tijdnood-alerts en behoud van eigen verkende zijlijnen per bord
-- [ ] **Time-Trouble Risk (`[%clk]` × `Sharpness`):** Praktische drukindicator die resterende kloktijd kruist met stellingsscherpte/`fragility` voor live commentaar en partijanalyse
+### A. Werkbank & Architectuur-Consolidatie
+- [ ] **4-Pijler Werkbankmodel + Orthogonale Focus-modus:** De 6 topbar-presets (`studio`, `analysis`, `preparation`, `play`, `lichess-bot`, `focus`) terugbrengen naar 4 taakgerichte pijlers (**1. Analyse Studio**, **2. Voorbereiding & Repertoire**, **3. Arena & Training**, **4. Live & Bot**) met **Focus** (`F11` / Zen-toggle) als orthogonale layout-modifier boven op elke actieve pijler
+- [ ] **Paneel- & Modalsanering:** Eliminatie van dubbele modal-/dock-state voor `DatabaseBrowser`, `RepertoireStudio`, `OpponentPrep` en `HorizonMinimax`, opheffen van overlap met `PreparationPanel`, en samenvoegen van `ShamataStudioPanel`, `ShamataStoryPanel` en `MultiEnginePanel` tot één **Geünificeerd Inzichtspaneel** (progressive disclosure: Conclusie → 1-klik toggles → Raw telemetrie)
+- [ ] **Naadloze Cross-Pijler Acties:** 1-klik overgang vanuit elke broadcast- of databasepartij naar *Horizon*, *Repertoire* (`+ Add` + SRS) of *Adaptive Sparring* met behoud van stelling, commentaar en klokdata
+
+### B. Toernooistudio, Voorbereiding & Engine-Coaching
+- [ ] **Multi-board Live Strip & Swing-Alerts:** Compacte live toernooiborden-strip in Pijler 4 (*Live & Bot*) met eval-swing/tijdnood-alerts en onafhankelijk bewaarde zijlijnen per bord
+- [ ] **Time-Trouble Risk (`[%clk]` × `Sharpness`):** Praktische tijddrukindicator die resterende kloktijd combineert met `Sharpness` / `fragility` voor live commentaar en partijanalyse
 - [ ] **"Why not X?" Weerleggingspijlen:** 1-klik/hover preview van de weerleggings-PV als genummerde pijlen direct op het bord vanuit kandidaatzetten en Broadcast Analyse
 - [ ] **Broadcast Presentatiemodus:** Schone stream-/studioweergave boven op het Geünificeerd Inzichtspaneel (groot bord, prominente klokken + Elo's, eval-balk, minimale UI-ruis)
 - [ ] **Compacte Openingsexplorer naast het Bord:** Altijd-zichtbare zetstatistiek (partijen, win/remise/verlies%, gem. Elo, recent jaar) geïntegreerd in Pijler 2 (*Voorbereiding & Repertoire*)
 - [ ] **Repertoire Health / Anti-Prep Check:** Automatische scan op eigen repertoire-lekken, recente weerleggingen en ongedekte transposities tegen recente toernooi-PGN's
 - [ ] **Horizon ↔ Repertoire Koppeling & Batch Queue:** Horizon-bomen direct koppelen aan repertoire-hoofdstukken/-stellingen met geautomatiseerde batch-rekenwachtrij over meerdere varianten
-- [ ] **Remote / Cloud-UCI Offloading:** Optionele koppeling met een externe/remote UCI-engine (bijv. via SSH of netwerk-bridge) voor zware secondanten-berekeningen
-- [ ] **Volledige Menselijke Studio:** Verrijkte Download Hub-catalogus en diepere samenwerking met `Shamata-NNUE` voor verklaarbare schaakcoaching
+- [ ] **Remote / Cloud-UCI Offloading:** Optionele koppeling met een externe/remote UCI-engine (bijv. via beveiligde HTTP/SSH-bridge) voor zware secondanten-berekeningen
+- [ ] **Volledige Menselijke Studio (`Shamata-NNUE` `v0.3.0+`):** Verrijkte Download Hub-catalogus en diepere samenwerking met `Shamata-NNUE` voor verklaarbare schaakcoaching
+
+### C. `v2.0` Exit-Criteria (Release Gate)
+- [ ] `src/App.tsx` opgesplitst in modulaire domeinhooks (`< 2.000` regels) met `CUSTOM_LAYOUT`-migratie zonder verlies van opgeslagen indelingen
+- [ ] Semantische CSS-tokens (`--sh-bg-*` / `--sh-border-*` / `--sh-text-*`) afgedekt in alle 8 thema's × EN/NL + Custom Accent (`0` WCAG-schendingen, `0` overflows op `1280×720` en `1400×900`)
+- [ ] 100% van de `/bug-hunter`- en `design-memory`-domeinen op `L3` inclusief `test:e2e:unpacked` + `dist:win` + `pm_status.ps1` (`0` waarschuwingen)
 
 ---
 
@@ -126,12 +146,12 @@ Zie [SHAMATA_CONCEPT.md](SHAMATA_CONCEPT.md) voor het canonieke conceptcharter, 
 
 | Domein | Huidige diepte | Belangrijkste open leads |
 | :--- | :---: | :--- |
-| **`03-horizon-and-match`** | **`L2`** | Multi-game Engine Match (2 games, `swapColors`) + Horizon Dual-Engine Consensus PDF export (`L2 → L3`) |
-| **`04-lichess-bot`** | **`L3`** | Volledig gedekt incl. JSON config Export/Import UI (`LichessBotPanel` + `04-lichess-bot.spec.ts`) |
 | **`01-board-and-sparring`** | **`L3`** | Volledig gedekt incl. promotie-dialoog tijdens actieve sparring + directe abort en `ArrowRight` 4-varianten picker (`01-board-and-sparring.spec.ts` `5/5`) |
-| `02-workspaces-and-drills` | `L2` | Command Palette switch `Drill → Studio → Sparring → Analysis` zonder reload |
-| `05-db-and-books` | `L2` | 50k+ PGN Stage 2 worker cancel; Polyglot `.bin` met en-passant & rokade |
-| `06-windows-pgn-and-pdf` | `L2` | `second-instance` PGN openen met open modal; drag-and-drop corrupte/lege `.pgn` |
-| `07-auto-updater` | `L2` | Packaged updater dry-run + `%TEMP%\shamata-update-last.log` zonder schrijfrechten |
-| `09-download-hub` | `L2` | TWIC 4-weken batch met cancel op item 2; `removeHubItem` bestand + manifest-sync |
-| `08-ux-and-workflows` | `L3` | Live `NL ↔ EN` wissel op alle Dockview sub-tabs na custom layout restore |
+| **`02-workspaces-and-drills`** | **`L3`** | Command Palette switch `Drill → Studio → Sparring → Analysis` zonder reload + `1280×720` preset click-count/overflow (`02-workspaces-and-drills.spec.ts` `2/2`) |
+| **`03-horizon-and-match`** | **`L3`** | Multi-game Engine Match (2 games, `swapColors`) met live SPRT/LLR/ΔElo/LOS + PGN-export & Horizon Dual-Engine Consensus PDF export (`03-horizon-and-match.spec.ts` `6/6`) |
+| **`04-lichess-bot`** | **`L3`** | Volledig gedekt incl. JSON config Export/Import UI (`LichessBotPanel` + `04-lichess-bot.spec.ts`) |
+| **`05-db-and-books`** | **`L3`** | `50.100`-game PGN Stage 2 worker annulering met intact manifest; Polyglot `.bin` met en-passant & rokade (`05-db-and-books.spec.ts` `3/3`) |
+| **`06-windows-pgn-and-pdf`** | **`L3`** | `second-instance` PGN openen met open modal (`BoardSetup`/`ThemeStudio`); drag-and-drop corrupte/lege `.pgn` geweigerd zonder bordverlies (`06-windows-pgn-and-pdf.spec.ts` `3/3`) |
+| **`08-ux-and-workflows`** | **`L3`** | Volledig gedekt incl. `v1.5.3` unified 6-preset topbar, 2-koloms menu's, full-height bord/MoveTree (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`) en live `NL ↔ EN` |
+| **`09-download-hub`** | **`L3`** | TWIC 4-weken batch geannuleerd op item 2; `removeHubItem` verwijdert fysieke bestanden + schoont `hub-manifest.json` op (`07-download-hub.spec.ts` `2/2`) |
+| `07-auto-updater` | `L2` | Unit/contract dry-run (`ShowWindow=0`, SHA-512, niet-schrijfbaar `%TEMP%\shamata-update-last.log`) groen (`updaterRelaunch.test.ts` `27/27`); packaged `win-unpacked` dry-run wacht op unsandboxed `dist:win` |

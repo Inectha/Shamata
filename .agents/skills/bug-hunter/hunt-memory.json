@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-20T01:00:00+01:00",
+  "lastUpdated": "2026-12-20T04:55:00+01:00",
   "depthScale": {
     "L0": "Niet exploratief getest",
     "L1": "Basisflow / happy path",
@@ -16,30 +16,26 @@
       "lastSummary": "L3 behaald (5/5 groen in 01-board-and-sparring.spec.ts): promotie-dialoog tijdens actieve sparring + directe abort met schone bord-unlock, plus ArrowRight Variation Picker met 4 sibling-varianten (e5/c5/e6/c6) en navigeren geverifieerd; 205/205 Vitest groen met sandbox-veilige externe engine guards."
     },
     "02-workspaces-and-drills": {
-      "depth": "L2",
-      "lastHuntedAt": "2026-12-19T09:35:00+01:00",
-      "selectors": ["input[placeholder*=\"commando\" i]", "[data-square=\"e4\"] svg"],
-      "nextLeads": [
-        "Test Command Palette switch van Drill -> Studio -> Sparring -> Analysis zonder reload",
-        "Meet click-count en layout overflow op 1280x720 voor alle 6 workspace presets"
-      ],
-      "lastSummary": "Command Palette switch + 1280x720 overflow geverifieerd"
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
+      "selectors": ["input[placeholder*=\"commando\" i]", "header button[aria-pressed]", "[data-square=\"e4\"] svg"],
+      "nextLeads": [],
+      "lastSummary": "L3 behaald (02-workspaces-and-drills.spec.ts 2/2 groen): Command Palette (Ctrl+K) multi-modus wissel Drill -> Studio -> Sparring -> Analysis zonder page reload (incl. bord-unlock + 1. d4), plus 1280x720 overflow-, doc-overflow-, tab-clipping- en 1-click switch-audit over alle 6 workspace presets."
     },
     "03-horizon-and-match": {
-      "depth": "L2",
-      "lastHuntedAt": "2026-12-20T00:15:00+01:00",
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
       "selectors": [
         "shamata.discoverEngines",
         "shamata.horizonSaveProject",
         "shamata.cancelHorizonEvaluation",
+        "[data-testid=\"match-sprt-toggle\"]",
+        "[data-testid=\"engine-match-sprt\"]",
         "h2:has-text(\"Horizon Minimax Studio\")",
         "h3:has-text(\"Leave active Sparring game?\")"
       ],
-      "nextLeads": [
-        "Test complete multi-game Engine Match (2 games, swapColors) met live SPRT update en PGN export",
-        "Test Horizon Dual-Engine Consensus ('conservative' vs 'average') met 2 lokale engines en PDF dossier export"
-      ],
-      "lastSummary": "L2 behaald: mid-search cancelHorizonEvaluation + Engine Match tab geverifieerd; .shamata-horizon.json laden tijdens actieve sparring triggert mode-transitie bevestiging en ontgrendelt bordzetten direct"
+      "nextLeads": [],
+      "lastSummary": "L3 behaald (03-horizon-and-match.spec.ts 6/6 groen): 2-game swapColors Engine Match voltooid met live SPRT/LLR/delta-Elo/LOS updates (dode SPRT UI in PlaySparPanel hersteld) + PGN-export, en Horizon Dual-Engine Consensus (average vs conservative) met 2 engines + PDF-dossier export."
     },
     "04-lichess-bot": {
       "depth": "L3",
@@ -52,34 +48,27 @@
       "lastSummary": "Volledig gehard: getLichessBase(), cancelPlayMove() voor dispose, autoMatchBootTimer fix, regex isBotLiveOnBoard, NL/EN tabtitels, 429 cooldown/backoff + JSON config export/import UI & unit/E2E tests"
     },
     "05-db-and-books": {
-      "depth": "L2",
-      "lastHuntedAt": "2026-12-19T10:35:00+01:00",
-      "selectors": ["shamata.dbImportPgnDialog", "shamata.bookAddBinDialog"],
-      "nextLeads": [
-        "Test 50k+ game PGN Stage 2 worker cancel halverwege position indexing",
-        "Test Polyglot .bin query met en-passant & rokade posities uit echte GM-boeken"
-      ],
-      "lastSummary": "Unit-hunt uitgevoerd: corrupte .bin geweigerd, removeBook geeft [] terug, DB cancelImport laat manifest intact"
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
+      "selectors": ["shamata.dbImportPgnDialog", "shamata.dbCancelImport", "shamata.bookAddBinDialog", "shamata.bookQueryPosition"],
+      "nextLeads": [],
+      "lastSummary": "L3 behaald (05-db-and-books.spec.ts 3/3 groen + 05-db-book-windows-ux.spec.ts): 50.100-game PGN Stage 2 worker annulering halverwege position-indexing met intact manifest, Polyglot .bin queries voor en-passant (capture/non-capture) + rokade (O-O/O-O-O) + gm2001.bin, en geïsoleerde E2E DB/Book opslag + unieke .v3.tmp bestandsnamen."
     },
     "06-windows-pgn-and-pdf": {
-      "depth": "L2",
-      "lastHuntedAt": "2026-12-19T09:38:00+01:00",
-      "selectors": ["shamata.exportPdf", "shamata.readPgnByPath"],
-      "nextLeads": [
-        "Test second-instance PGN open terwijl een modal (BoardSetup / ThemeStudio) openstaat",
-        "Test drag-and-drop van corrupte/lege .pgn op het hoofdvenster"
-      ],
-      "lastSummary": "Bug gevangen en gefixt: app.getPath('documents') crashte zonder fallback in files:savePgn/exportPdf"
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
+      "selectors": ["shamata.exportPdf", "shamata.readPgnByPath", "shamata.e2eTriggerSecondInstance"],
+      "nextLeads": [],
+      "lastSummary": "L3 behaald (06-windows-pgn-and-pdf.spec.ts 3/3 groen): second-instance PGN-open sluit BoardSetup/ThemeStudio modals netjes via resetAllAnalysisOverlays, en corrupte/lege drag-and-drop .pgn bestanden worden geweigerd (importPgnToTree header/move fix) zonder bordverlies of crash."
     },
     "07-auto-updater": {
       "depth": "L2",
-      "lastHuntedAt": "2026-12-19T09:38:00+01:00",
-      "selectors": ["shamata.updaterCheck", "electron/updater.ts"],
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
+      "selectors": ["shamata.updaterCheck", "electron/updater.ts", "src/core/__tests__/updaterRelaunch.test.ts"],
       "nextLeads": [
-        "Verifieer packaged win-unpacked updater dry-run inclusief Win32_ProcessStartup + ShowWindow=0",
-        "Test foutmelding en %TEMP%\\shamata-update-last.log bij ontbrekende schrijfrechten"
+        "Verifieer packaged win-unpacked updater dry-run na dist:win in Wave 4 M4"
       ],
-      "lastSummary": "Windows 11 zwart Terminal-scherm gefixt (ShowWindow=0, progress UI, exit 0) + E2E contractcheck toegevoegd"
+      "lastSummary": "L2 (unit/contract dry-run afgedekt in updaterRelaunch.test.ts 27/27): Win32_ProcessStartup ShowWindow=0, SHA-512 controle, -WindowStyle Hidden, en niet-schrijfbare %TEMP%\\shamata-update-last.log foutpad geverifieerd; echte packaged win-unpacked run gepland na dist:win."
     },
     "08-ux-and-workflows": {
       "depth": "L3",
@@ -92,14 +81,11 @@
       "lastSummary": "Volledige workspace-overlap (80%/75%/71.4%), 14-modal audit en concept-audit uitgevoerd + 3 P2 UI-bugs gevonden"
     },
     "09-download-hub": {
-      "depth": "L2",
-      "lastHuntedAt": "2026-12-19T10:25:00+01:00",
-      "selectors": ["role=dialog[name*='Download Hub']", "hub:fetchCatalog", "hub:cancel"],
-      "nextLeads": [
-        "Test TWIC 4-weken batch met annulering halverwege item 2",
-        "Test removeHubItem met verwijdering van fysieke bestanden en manifest-sync"
-      ],
-      "lastSummary": "v1.2.5 Download Hub E2E spec (07-download-hub.spec.ts) en security/streaming/matching unit tests groen"
+      "depth": "L3",
+      "lastHuntedAt": "2026-12-20T04:55:00+01:00",
+      "selectors": ["role=dialog[name*='Download Hub']", "hub:fetchCatalog", "hub:cancel", "hub:removeItem"],
+      "nextLeads": [],
+      "lastSummary": "L3 behaald (07-download-hub.spec.ts 2/2 groen): TWIC 4-weken batch geannuleerd tijdens item 2 zonder vervolgrequests (#3/#4), en removeHubItem verwijdert fysieke PGN-bestanden én schoont hub-manifest.json op."
     }
   }
 }

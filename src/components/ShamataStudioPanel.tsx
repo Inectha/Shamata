@@ -423,13 +423,13 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             {/* Sharpness Meter & Engine vs Human Move */}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-2">
-                <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
                   <span className="flex items-center gap-1 font-semibold text-[#9A938A] uppercase">
-                    <Flame className="h-3.5 w-3.5 text-[#C99A5B]" />
+                    <Flame className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
                     <span>Sharpness</span>
                   </span>
                   <span
-                    className={`rounded border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold ${sharpnessBadgeStyle(
+                    className={`whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${sharpnessBadgeStyle(
                       report.sharpness
                     )}`}
                   >
@@ -478,23 +478,23 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
-                        className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2 text-left transition hover:border-[#C99A5B]/60"
+                        className="flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-[#2C2824] bg-[#181715] p-2 text-left transition hover:border-[#C99A5B]/60"
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="flex items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
-                            <Cpu className="h-3 w-3 text-[#C99A5B]" />
-                            <span>{isNl ? 'Objectief' : 'Engine Move'}</span>
+                        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
+                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
+                            <Cpu className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                            <span className="truncate">{isNl ? 'Objectief' : 'Engine Move'}</span>
                           </span>
                           {engineCand?.computer_move && (
-                            <span className="rounded border border-[#C99A5B]/50 bg-[#262018] px-1 py-0.5 text-[9px] font-semibold text-[#EBC288]">
+                            <span className="shrink-0 whitespace-nowrap rounded border border-[#C99A5B]/50 bg-[#262018] px-1 py-0.5 text-[9px] font-semibold text-[#EBC288]">
                               Computer
                             </span>
                           )}
                         </div>
-                        <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[#F4EFE6]">
                           {uciToSan(report.engine_move)}
                         </span>
-                        <span className="font-mono text-[10px] text-[#8E877E]">
+                        <span className="max-w-full truncate font-mono text-[10px] text-[#8E877E]">
                           {report.engine_move}
                         </span>
                       </button>
@@ -502,27 +502,27 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
-                        className={`flex flex-col justify-between rounded-lg border p-2 text-left transition hover:border-[#C99A5B] ${
+                        className={`flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border p-2 text-left transition hover:border-[#C99A5B] ${
                           movesDiverge
                             ? 'border-[#C99A5B] bg-[#282016] shadow-[0_0_0_1px_rgba(201,154,91,0.25)]'
                             : 'border-[#2C2824] bg-[#181715]'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="flex items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
-                            <User className="h-3 w-3" />
-                            <span>{isNl ? 'Praktisch' : 'Human Move'}</span>
+                        <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
+                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
+                            <User className="h-3 w-3 shrink-0" />
+                            <span className="truncate">{isNl ? 'Praktisch' : 'Human Move'}</span>
                           </span>
                           {movesDiverge && (
-                            <span className="rounded bg-[#C99A5B] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#161514] uppercase">
+                            <span className="shrink-0 whitespace-nowrap rounded bg-[#C99A5B] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#161514] uppercase">
                               {isNl ? 'Afwijkend' : 'Diverges'}
                             </span>
                           )}
                         </div>
-                        <span className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[#F4EFE6]">
                           {uciToSan(report.human_move)}
                         </span>
-                        <span className="font-mono text-[10px] text-[#8E877E]">
+                        <span className="max-w-full truncate font-mono text-[10px] text-[#8E877E]">
                           {report.human_move}
                         </span>
                       </button>

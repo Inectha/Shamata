@@ -52,3 +52,13 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
 - **Bronbug:** Bij smalle bordkolommen op `1280×720` wikkelt `"Starting Position / Study"` onder het bord tot 3 regels tegen de `<` navigatieknop, en `shamata.test.ts` spawnt externe engines in `C:\Aquarium2021\Data\Engines` als de map bestaat — wat in geïsoleerde/sandbox-omgevingen fout gaat.
 - **Jachtregel:** Controleer bij `1280×720` screenshot-audits expliciet op tekst-overlap rond smalle flex-rijen (niet alleen `scrollWidth > clientWidth`), en vang externe OS-paden in unit tests af met schone skip/fallback-guards.
 
+## 11. `chessops` Default-Headers Val & Niet-gekoppelde State (`v1.5.3` L3-jacht)
+- **Bronbugs:**
+  - `chessops/pgn` `parsePgn()` retourneert nooit `[]` en vult altijd 7 standaardheaders (`size === 7`) bij corrupte tekst of onparseerbare zetten (`1. Zzz9 Qqx8`), waardoor `importPgnToTree` een leeg spel teruggaf en het bord leegveegde.
+  - `PlaySparPanel` had complete SPRT-state (`matchSprtEnabled`, `matchSprt`), maar zonder zichtbare checkboxes of badge-JSX (`dead state`), en `BOARD_THEMES[id]` crashte React volledig bij een ongeldige `localStorage`-sleutel (`Cannot read properties of undefined (reading 'border')`).
+  - `databaseEngine`/`polyglotBook`/`downloadHub` schreven tijdens E2E naar `os.homedir()` (`~/.shamata-*`), wat echte gebruikersdata bevuilde en in geïsoleerde runs `EPERM` op `.v3.tmp` gaf.
+- **Jachtregels:**
+  1. Verifieer bij elke PGN-import dat expliciete `[Key "Val"]` headers én resterende non-comment move tokens op geldige SAN-nodes gecontroleerd worden (`pgnRoundTrip.test.ts` + `06-windows-pgn-and-pdf.spec.ts`).
+  2. Verifieer bij elke feature-flag/state in panels dat zowel de input-controls als de live output-badges (`data-testid="match-sprt-toggle"`, `engine-match-sprt`) end-to-end gerenderd worden.
+  3. Valideer elke `localStorage` lookup-key (`VALID_BOARD_THEMES`, `VALID_PIECE_SETS`, `VALID_UI_THEMES`) met fallback `?? default`, en isoleer E2E-opslag via `app.getPath('userData')` + PID-unieke `.tmp`-bestandsnamen.
+

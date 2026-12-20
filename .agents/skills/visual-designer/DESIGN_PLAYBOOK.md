@@ -62,3 +62,10 @@ Dit playbook legt bewezen visuele valkuilen, materiaaleisen en CSS-contracten in
   4. **A4 PDF Briefhoofd (`pdfExport.ts`):** Op `#FFFDF9` printpapier behoudt donker espresso + goud `~16.2:1` contrast (ook in zwart-witprint), terwijl een `#FAF7F1` variant op wit papier zou zakken naar `1.04:1`.
   5. **GitHub `README.md`:** Eén asset werkt zonder dual-raster onderhoudsschuld op zowel GitHub Light als GitHub Dark.
 - **Besluit (`REJECT` aparte raster Warm Parchment PNG):** Behoud `public/shamata-logo.png` / `resources/icon.png` / `resources/icon.ico` als het universele donkere merkzegel en gebruik de vector `<Crown>` in `StudioTopBar` voor automatische 8-thema- en custom-accent-adaptatie.
+
+## 11. Smalle Kaart-Badges, Promotion Overlay Tokens & EN/NL Pariteit (`v1.5.3` L3-audit)
+- **Defectklassen uit echte PNG-inspecties (`read_file`):**
+  1. **Badge-collisie in smalle Dockview-kaarten (`ShamataStudioPanel.tsx`):** Een `flex justify-between` rij zonder `flex-wrap gap-1.5` en `whitespace-nowrap` op de status-pill drukte `"Balanced (25/100)"` direct tegen `"SHARPNESS"` op `1280×720`.
+  2. **Hardcoded overlays (`ChessBoardPanel.tsx`):** De promotiekiezer gebruikte `bg-[#1E1D1B]` / `bg-[#262421]` zonder `role="dialog"` of piece `aria-label`s.
+  3. **Bilingual string leakage in EN-modus:** PNG-inspectie van `LichessBotPanel` (`D0 · wacht`, `Polyglot Boek`) en `BroadcastAnalysisModal` (`ms/zet`, `1 plies`) onthulde vergeten NL-literals die enkel in echte screenshots zichtbaar werden.
+- **Ontwerpregel:** Voorzie elke kaart-header met badge van `flex-wrap gap-1.5` (`whitespace-nowrap` op badges), migreer elke board-overlay naar `--sh-bg-*` + ARIA dialog/labels, en verifieer Engelse schermafdrukken actief op Nederlandse restlabels en enkelvoud/meervoud (`1 ply` vs `plies`).

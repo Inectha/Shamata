@@ -1,0 +1,725 @@
+import {
+  DockviewDefaultTab,
+  type DockviewTheme,
+  type IDockviewPanelHeaderProps,
+} from 'dockview';
+import React, { createContext, useContext } from 'react';
+import { getTurnFromFen } from '../core/chessRules';
+import type { EngineMatchConfig, EngineMatchGameRecord, EngineMatchState } from '../core/engineMatch';
+import type { GameReviewSummary } from '../core/gameTree';
+import type { HorizonBranchResult } from '../core/horizonExplorer';
+import { t } from '../core/i18n';
+import type { StrategicTelemetry } from '../core/positionTelemetry';
+import type { SrsProgressStore } from '../core/repertoireSrs';
+import { computeBoardInteractionState } from '../core/studioModeGuards';
+import type { LiveClocksState } from '../hooks/useLiveBroadcast';
+import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
+import type {
+  BoardArrow,
+  BoardFrameStyleId,
+  BoardTextureId,
+  BoardThemeId,
+  CloudEngineConfig,
+  CoordsPlacementId,
+  DatabaseGameRecord,
+  DatabaseImportProgress,
+  DatabaseSourceInfo,
+  EngineConfig,
+  EngineLiveState,
+  GameHeaders,
+  GameTree,
+  LanguageId,
+  LegalMoveStyleId,
+  LichessBotConfig,
+  LichessBotSnapshot,
+  LichessCompletedGameRecord,
+  LichessLiveGameState,
+  OpeningInfo,
+  PieceColor,
+  PieceRole,
+  PieceSetId,
+  PieceShadowId,
+  PlayConfig,
+  PlaySession,
+  PlayerRatingLedger,
+  PolyglotBookInfo,
+  RepertoireChapter,
+  RepertoireNoveltyScanResponse,
+  SavedLibraryGame,
+  UiThemeId,
+} from '../types/chess';
+import { ChessBoardPanel } from './ChessBoardPanel';
+import { EngineMatchPanel } from './EngineMatchPanel';
+import { EvalGraphPanel } from './EvalGraphPanel';
+import { LichessBotPanel, type LichessBotSectionId } from './LichessBotPanel';
+import {
+  MoveTreePanel,
+  type MultiPgnEntry,
+  type VariationPickerState,
+} from './MoveTreePanel';
+import { MultiEnginePanel } from './MultiEnginePanel';
+import { PlaySparPanel } from './PlaySparPanel';
+import { PreparationPanel } from './PreparationPanel';
+import { ShamataStoryPanel } from './ShamataStoryPanel';
+import { ShamataStudioPanel } from './ShamataStudioPanel';
+
+export const SHAMATA_DOCK_THEME: DockviewTheme = {
+  name: 'shamata-warm',
+  className: 'dockview-theme-shamata',
+  gap: 3,
+};
+
+export interface StudioContextValue {
+  lang: LanguageId;
+  tree: GameTree;
+  currentFen: string;
+  analysisFen: string;
+  flipped: boolean;
+  pieceSet: PieceSetId;
+  boardTheme: BoardThemeId;
+  boardTexture: BoardTextureId;
+  boardTextureIntensity: number;
+  boardFrameStyle: BoardFrameStyleId;
+  coordsPlacement: CoordsPlacementId;
+  pieceScale: number;
+  pieceShadow: PieceShadowId;
+  legalMoveStyle: LegalMoveStyleId;
+  selectedColor: string;
+  checkColor: string;
+  uiTheme: UiThemeId;
+  showEngineArrows: boolean;
+  showXRay: boolean;
+  blindCalcMode: boolean;
+  telemetry: StrategicTelemetry | null;
+  horizonRunning: boolean;
+  horizonStatus: string | null;
+  horizonBranches: HorizonBranchResult[];
+  horizonAutoInserted: boolean;
+  variationPicker: VariationPickerState | null;
+  multiPgnList: MultiPgnEntry[];
+  activeMultiPgnIndex: number;
+  isAnalyzing: boolean;
+  isThreatMode: boolean;
+  isAutoPlaying: boolean;
+  engineConfigs: EngineConfig[];
+  engineStates: EngineLiveState[];
+  cloudEngineConfigs: CloudEngineConfig[];
+  cloudEngineStates: EngineLiveState[];
+  polyglotBooks: PolyglotBookInfo[];
+  engineArrows: BoardArrow[];
+  threatArrow: BoardArrow | null;
+  hintArrow: BoardArrow | null;
+  hintLoading: boolean;
+  primaryEvalCp: number | null;
+  primaryEvalMate: number | null;
+  primaryWdl?: [number, number, number];
+  opening: OpeningInfo | null;
+  databaseGames: DatabaseGameRecord[];
+  dbSources: DatabaseSourceInfo[];
+  dbTotalGames: number;
+  dbImportProgress: DatabaseImportProgress | null;
+  lastImportedDb: { sourceName: string; seq: number } | null;
+  savedGames: SavedLibraryGame[];
+  repertoire: RepertoireChapter[];
+  srsStore: SrsProgressStore;
+  activeDrill: ActiveDrillState | null;
+  playSession: PlaySession | null;
+  liveClocks: LiveClocksState | null;
+  refutationArrows: BoardArrow[];
+  onClearRefutationArrows: () => void;
+  ratingLedger: PlayerRatingLedger;
+  engineMatch: EngineMatchState | null;
+  lichessBotSnapshot: LichessBotSnapshot;
+  selectedLichessLiveGameId: string | null;
+  isReviewRunning: boolean;
+  reviewProgress: { completed: number; total: number } | null;
+  reviewSummary: Omit<GameReviewSummary, 'tree'> | null;
+  handleBoardMove: (from: string, to: string, promotion?: PieceRole) => void;
+  handleUpdateUserShapes: (arrows: BoardArrow[], highlights: string[]) => void;
+  handleSelectNode: (nodeId: string) => void;
+  handleSelectMultiPgnIndex: (index: number) => void;
+  handleStepStart: () => void;
+  handleStepBack: () => void;
+  handleStepForward: () => void;
+  handleStepEnd: () => void;
+  handleToggleAutoPlay: () => void;
+  handleToggleXRay: () => void;
+  handleToggleBlindCalc: () => void;
+  handleFlipBoard: () => void;
+  handleToggleThreat: () => void;
+  handleToggleAnalysis: () => void;
+  handleToggleEngineEnabled: (engineId: string, isCloud: boolean) => void;
+  handleUpdateEngineConfig: (updated: EngineConfig) => void;
+  handlePlayUciMoveFromStudio: (uci: string) => void;
+  handleSparFromCurrentPosition: () => void;
+  handleRunHorizonExplore: () => void;
+  handleChangePieceSet: (set: PieceSetId) => void;
+  handleChangeBoardTheme: (theme: BoardThemeId) => void;
+  handleChangeUiTheme: (theme: UiThemeId) => void;
+  handleToggleEngineArrows: () => void;
+  handleOpenThemeStudio: () => void;
+  handleOpenEngineManager: () => void;
+  handleInsertPvLine: (uciMoves: string[], engineName: string, evalStr: string) => void;
+  handleVariationPickerSelect: (childNodeId: string) => void;
+  handleVariationPickerHover: (index: number) => void;
+  handleVariationPickerClose: () => void;
+  handlePromoteVariation: (nodeId: string) => void;
+  handlePromoteToMainline: (nodeId: string) => void;
+  handleExploreHorizonFromNode: (nodeId: string) => void;
+  handleSparFromNode: (nodeId: string) => void;
+  handleDeleteSubtree: (nodeId: string) => void;
+  handleToggleNag: (nodeId: string, nag: number) => void;
+  handleUpdateComment: (nodeId: string, comment: string) => void;
+  handleUpdateHeaders: (patch: Partial<GameHeaders>) => void;
+  handleNewGame: () => void;
+  handleOpenPgnFile: () => void;
+  handleSavePgnFile: () => void;
+  handleExportGamePdf: () => void;
+  handleSaveCurrentToLibrary: (silent?: boolean, overrideTree?: GameTree) => void;
+  handleDeleteLibraryGame: (id: string) => void;
+  handleExportLibraryGamePgn: (game: SavedLibraryGame) => void;
+  handleImportPgnOrFenText: (text: string) => boolean;
+  handleCopyPgn: () => void;
+  handleCopyFen: () => void;
+  handleRunBatchReview: (movetimeMs: number) => void;
+  handleCancelBatchReview: () => void;
+  handlePlaySanMoveFromBook: (san: string) => void;
+  handleLoadDatabaseGame: (pgn: string) => void;
+  handleLoadDatabaseGameById: (gameId: string) => void;
+  handleOpenDatabaseBrowser: (initialScope?: 'all' | 'position' | 'pawns') => void;
+  handleOpenOpponentPrep: () => void;
+  handleImportDatabasePgnFile: () => void;
+  handleCancelDatabaseImport: () => void;
+  handleRemoveDatabaseSource: (sourceId: string) => void;
+  handleAddPolyglotBook: () => void;
+  handleRemovePolyglotBook: (bookId: string) => void;
+  handleLoadRepertoireChapter: (chapter: RepertoireChapter) => void;
+  handleSaveCurrentTreeToRepertoire: (title: string, side: PieceColor, notes: string) => void;
+  handleDeleteRepertoireChapter: (id: string) => void;
+  handleExportRepertoireChapterPgn: (chapter: RepertoireChapter) => void;
+  handleExportRepertoireChapterPdf: (chapter: RepertoireChapter) => void;
+  handleUpdateChapterFromCurrentTree: (chapterId: string) => void;
+  handleImportPgnToRepertoire: () => void;
+  handleOpenRepertoireStudio: () => void;
+  handleStartRepertoireDrill: (chapter: RepertoireChapter, mode?: 'line' | 'srs' | 'random') => void;
+  handleScanRepertoireNovelties: (
+    chapter: RepertoireChapter,
+    opts?: { minGames?: number; minElo?: number; minYear?: number }
+  ) => Promise<RepertoireNoveltyScanResponse | null>;
+  handleAddDeviationToRepertoireChapter: (
+    chapterId: string,
+    nodeId: string,
+    dbMoveSan: string,
+    samplePlayers: string,
+    latestDate: string
+  ) => boolean;
+  handleStopRepertoireDrill: () => void;
+  handleStartPlaySession: (config: PlayConfig) => void;
+  handleRematch: (swapColors: boolean) => void;
+  handleExitPlayToSetup: () => void;
+  handleResignPlaySession: () => void;
+  handleOfferDraw: () => void;
+  handleTakebackPlayMove: () => void;
+  handleForceEngineMoveNow: () => void;
+  handleRequestHint: () => void;
+  handleCoachTakeback: () => void;
+  handleCoachPlayAnyway: () => void;
+  handleOpenRatingModal: () => void;
+  handleSwitchToPostMortem: () => void;
+  handleStartEngineMatch: (config: EngineMatchConfig) => void;
+  handleTogglePauseMatchAfterGame: () => void;
+  handleStopEngineMatch: () => void;
+  handleExitEngineMatchToSetup: () => void;
+  handleSelectMatchGame: (game: EngineMatchGameRecord) => void;
+  handleExportMatchPgn: () => void;
+  handleExportMatchPdf: () => void;
+  handleSelectLichessLiveGame: (game: LichessLiveGameState) => void;
+  handleOpenLichessCompletedInAnalysis: (game: LichessCompletedGameRecord) => void;
+  handleExportLichessCompletedPgn: (game: LichessCompletedGameRecord) => void;
+  handleLichessSaveToken: (token: string) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessClearToken: () => Promise<void>;
+  handleLichessRefreshAccount: () => Promise<void>;
+  handleLichessUpgradeAccount: () => Promise<{ ok: boolean; error?: string }>;
+  handleLichessUpdateConfig: (patch: Partial<LichessBotConfig>) => Promise<void>;
+  handleLichessConnect: () => Promise<{ ok: boolean; error?: string }>;
+  handleLichessDisconnect: () => Promise<void>;
+  handleLichessTogglePauseChallenges: (paused: boolean) => Promise<void>;
+  handleLichessRespondChallenge: (challengeId: string, accept: boolean) => Promise<void>;
+  handleLichessCreateChallenge: (payload: {
+    username: string;
+    rated: boolean;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessChallengeAi: (payload: {
+    level: number;
+    clockLimitSec: number;
+    clockIncrementSec: number;
+    color: 'random' | 'white' | 'black';
+  }) => Promise<{ ok: boolean; error?: string }>;
+  handleLichessAbortOrResign: (gameId: string) => Promise<void>;
+  handleLichessSendChat: (gameId: string, text: string) => Promise<void>;
+  handleLichessClearLogs: () => Promise<void>;
+}
+
+export const StudioContext = createContext<StudioContextValue | null>(null);
+
+export interface EmbeddedDockRenderers {
+  renderHorizon: () => React.ReactNode;
+  renderDatabase: () => React.ReactNode;
+  renderOpponentPrep: () => React.ReactNode;
+  renderRepertoire: () => React.ReactNode;
+}
+
+export const EmbeddedDockContext = createContext<EmbeddedDockRenderers | null>(null);
+
+function useStudio(): StudioContextValue {
+  const ctx = useContext(StudioContext);
+  if (!ctx) throw new Error('StudioContext missing');
+  return ctx;
+}
+
+const DockBoardPanel: React.FC = () => {
+  const s = useStudio();
+  const curNode = s.tree.nodes[s.tree.currentNodeId];
+  const turn = getTurnFromFen(s.currentFen);
+  const isMatchRunning = s.engineMatch?.status === 'running';
+  const activeBotGame =
+    s.lichessBotSnapshot.activeGames.find(
+      (g) =>
+        g.gameId === (s.selectedLichessLiveGameId ?? s.lichessBotSnapshot.activeGames[0]?.gameId)
+    ) ?? null;
+  const isAtLatestPlayNode =
+    !s.playSession?.active ||
+    s.playSession.status !== 'playing' ||
+    (curNode?.children.length ?? 0) === 0;
+  const { isBotLiveOnBoard, isActivelyPlaying, canMove } = computeBoardInteractionState({
+    isMatchRunning,
+    activeBotGameId: activeBotGame?.gameId ?? null,
+    siteHeader: s.tree.headers.Site,
+    isReviewRunning: s.isReviewRunning,
+    playSessionActive: Boolean(s.playSession?.active),
+    playSessionStatus: s.playSession?.status,
+    playSessionEngineThinking: s.playSession?.engineThinking,
+    playSessionPendingCoachAlert: Boolean(s.playSession?.pendingCoachAlert),
+    playSessionPlayerColor: s.playSession?.playerColor,
+    isAtLatestPlayNode,
+    turn,
+  });
+
+  let boardLockReason: string | null = null;
+  if (!canMove) {
+    if (isMatchRunning) {
+      boardLockReason = s.lang === 'nl' ? 'Engine Match actief' : 'Engine Match running';
+    } else if (isBotLiveOnBoard) {
+      boardLockReason = s.lang === 'nl' ? 'Lichess Bot live' : 'Lichess Bot live';
+    } else if (s.isReviewRunning) {
+      boardLockReason = s.lang === 'nl' ? 'Partij-analyse bezig...' : 'Game review running...';
+    } else if (s.playSession?.active && s.playSession.status === 'playing') {
+      if (!isAtLatestPlayNode) {
+        boardLockReason =
+          s.lang === 'nl' ? 'Historie — klik ›| om te spelen' : 'History — click ›| to play';
+      } else if (s.playSession.engineThinking) {
+        boardLockReason = s.lang === 'nl' ? 'Engine denkt...' : 'Engine thinking...';
+      } else if (s.playSession.pendingCoachAlert) {
+        boardLockReason = s.lang === 'nl' ? 'Coach-melding open' : 'Coach alert open';
+      } else {
+        boardLockReason =
+          s.lang === 'nl' ? 'Wachten op tegenstander...' : 'Waiting for opponent...';
+      }
+    }
+  }
+
+  return (
+    <ChessBoardPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      flipped={s.flipped}
+      pieceSet={s.pieceSet}
+      boardTheme={s.boardTheme}
+      boardTexture={s.boardTexture}
+      boardTextureIntensity={s.boardTextureIntensity}
+      boardFrameStyle={s.boardFrameStyle}
+      coordsPlacement={s.coordsPlacement}
+      pieceScale={s.pieceScale}
+      pieceShadow={s.pieceShadow}
+      legalMoveStyle={s.legalMoveStyle}
+      selectedColor={s.selectedColor}
+      checkColor={s.checkColor}
+      uiTheme={s.uiTheme}
+      showEngineArrows={s.showEngineArrows}
+      showXRay={s.showXRay && !isActivelyPlaying}
+      blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
+      telemetry={s.telemetry}
+      showEvalBar={!isActivelyPlaying}
+      lastMove={{ from: curNode?.from, to: curNode?.to }}
+      engineArrows={isActivelyPlaying ? [] : s.engineArrows}
+      threatArrow={isActivelyPlaying ? null : s.threatArrow}
+      hintArrow={s.hintArrow}
+      isThreatMode={s.isThreatMode}
+      isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
+      isAutoPlaying={s.isAutoPlaying}
+      evalCp={s.primaryEvalCp}
+      evalMate={s.primaryEvalMate}
+      wdl={s.primaryWdl}
+      whiteName={s.tree.headers.White || t(s.lang, 'white')}
+      blackName={s.tree.headers.Black || t(s.lang, 'black')}
+      whiteElo={s.tree.headers.WhiteElo}
+      blackElo={s.tree.headers.BlackElo}
+      opening={s.opening}
+      userArrows={curNode?.userArrows ?? []}
+      userHighlights={curNode?.userHighlights ?? []}
+      userHighlightColors={curNode?.userHighlightColors}
+      playSession={s.playSession}
+      liveClocks={isActivelyPlaying ? null : s.liveClocks}
+      refutationArrows={isActivelyPlaying ? [] : s.refutationArrows}
+      onClearRefutationArrows={s.onClearRefutationArrows}
+      canInteractMove={canMove}
+      boardLockReason={boardLockReason}
+      onPlayMove={s.handleBoardMove}
+      onUpdateUserShapes={s.handleUpdateUserShapes}
+      onStepStart={s.handleStepStart}
+      onStepBack={s.handleStepBack}
+      onStepForward={s.handleStepForward}
+      onStepEnd={s.handleStepEnd}
+      onToggleAutoPlay={s.handleToggleAutoPlay}
+      onToggleXRay={s.handleToggleXRay}
+      onToggleBlindCalc={s.handleToggleBlindCalc}
+      onFlipBoard={s.handleFlipBoard}
+      onToggleThreat={s.handleToggleThreat}
+      onToggleAnalysis={s.handleToggleAnalysis}
+      onChangePieceSet={s.handleChangePieceSet}
+      onChangeBoardTheme={s.handleChangeBoardTheme}
+      onChangeUiTheme={s.handleChangeUiTheme}
+      onToggleEngineArrows={s.handleToggleEngineArrows}
+      onSparFromCurrentPosition={s.handleSparFromCurrentPosition}
+      onOpenThemeStudio={s.handleOpenThemeStudio}
+    />
+  );
+};
+
+const DockEnginesPanel: React.FC = () => {
+  const s = useStudio();
+  const isActivelyPlaying = Boolean(
+    (s.playSession?.active && s.playSession.status === 'playing') ||
+      s.engineMatch?.status === 'running'
+  );
+  return (
+    <MultiEnginePanel
+      lang={s.lang}
+      fen={s.currentFen}
+      analysisFen={s.analysisFen}
+      isThreatMode={s.isThreatMode}
+      isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
+      blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
+      showXRay={s.showXRay && !isActivelyPlaying}
+      telemetry={s.telemetry}
+      horizonRunning={s.horizonRunning}
+      horizonStatus={s.horizonStatus}
+      horizonBranches={s.horizonBranches}
+      horizonAutoInserted={s.horizonAutoInserted}
+      flipped={s.flipped}
+      pieceSet={s.pieceSet}
+      boardTheme={s.boardTheme}
+      engineConfigs={s.engineConfigs}
+      engineStates={s.engineStates}
+      cloudEngineConfigs={s.cloudEngineConfigs}
+      cloudEngineStates={s.cloudEngineStates}
+      onToggleAnalysis={s.handleToggleAnalysis}
+      onToggleBlindCalc={s.handleToggleBlindCalc}
+      onToggleEngineEnabled={s.handleToggleEngineEnabled}
+      onRunHorizonExplore={s.handleRunHorizonExplore}
+      onOpenEngineManager={s.handleOpenEngineManager}
+      onInsertPvLine={s.handleInsertPvLine}
+    />
+  );
+};
+
+const DockTreePanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <MoveTreePanel
+      lang={s.lang}
+      tree={s.tree}
+      multiPgnList={s.multiPgnList}
+      activeMultiPgnIndex={s.activeMultiPgnIndex}
+      variationPicker={s.variationPicker}
+      onVariationPickerSelect={s.handleVariationPickerSelect}
+      onVariationPickerHover={s.handleVariationPickerHover}
+      onVariationPickerClose={s.handleVariationPickerClose}
+      onSelectMultiPgnIndex={s.handleSelectMultiPgnIndex}
+      onSelectNode={s.handleSelectNode}
+      onPromoteVariation={s.handlePromoteVariation}
+      onPromoteToMainline={s.handlePromoteToMainline}
+      onExploreHorizonFromNode={s.handleExploreHorizonFromNode}
+      onSparFromNode={s.handleSparFromNode}
+      onDeleteSubtree={s.handleDeleteSubtree}
+      onToggleNag={s.handleToggleNag}
+      onUpdateComment={s.handleUpdateComment}
+      onUpdateHeaders={s.handleUpdateHeaders}
+      onNewGame={s.handleNewGame}
+      onOpenPgnFile={s.handleOpenPgnFile}
+      onSavePgnFile={s.handleSavePgnFile}
+      onExportPdf={s.handleExportGamePdf}
+      onSaveToLibrary={() => s.handleSaveCurrentToLibrary(false)}
+      onImportPgnOrFenText={s.handleImportPgnOrFenText}
+      onCopyPgn={s.handleCopyPgn}
+      onCopyFen={s.handleCopyFen}
+    />
+  );
+};
+
+const DockGraphPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <EvalGraphPanel
+      lang={s.lang}
+      tree={s.tree}
+      isReviewRunning={s.isReviewRunning}
+      reviewProgress={s.reviewProgress}
+      reviewSummary={s.reviewSummary}
+      hasActiveEngine={s.engineConfigs.length > 0}
+      onSelectNode={s.handleSelectNode}
+      onRunBatchReview={s.handleRunBatchReview}
+      onCancelBatchReview={s.handleCancelBatchReview}
+    />
+  );
+};
+
+const DockPreparationPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <PreparationPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      databaseGames={s.databaseGames}
+      dbSources={s.dbSources}
+      dbTotalGames={s.dbTotalGames}
+      dbImportProgress={s.dbImportProgress}
+      lastImportedDb={s.lastImportedDb}
+      polyglotBooks={s.polyglotBooks}
+      savedGames={s.savedGames}
+      repertoire={s.repertoire}
+      srsStore={s.srsStore}
+      engines={s.engineConfigs}
+      activeDrill={s.activeDrill}
+      onPlaySanMoveFromBook={s.handlePlaySanMoveFromBook}
+      onLoadDatabaseGame={s.handleLoadDatabaseGame}
+      onLoadDatabaseGameById={s.handleLoadDatabaseGameById}
+      onOpenDatabaseBrowser={s.handleOpenDatabaseBrowser}
+      onOpenOpponentPrep={s.handleOpenOpponentPrep}
+      onImportDatabasePgnFile={s.handleImportDatabasePgnFile}
+      onCancelDatabaseImport={s.handleCancelDatabaseImport}
+      onRemoveDatabaseSource={s.handleRemoveDatabaseSource}
+      onAddPolyglotBook={s.handleAddPolyglotBook}
+      onRemovePolyglotBook={s.handleRemovePolyglotBook}
+      onSaveCurrentToLibrary={() => s.handleSaveCurrentToLibrary(false)}
+      onDeleteLibraryGame={s.handleDeleteLibraryGame}
+      onExportLibraryGamePgn={s.handleExportLibraryGamePgn}
+      onLoadRepertoireChapter={s.handleLoadRepertoireChapter}
+      onSaveCurrentTreeToRepertoire={s.handleSaveCurrentTreeToRepertoire}
+      onDeleteRepertoireChapter={s.handleDeleteRepertoireChapter}
+      onExportRepertoireChapterPgn={s.handleExportRepertoireChapterPgn}
+      onExportRepertoireChapterPdf={s.handleExportRepertoireChapterPdf}
+      onUpdateChapterFromCurrentTree={s.handleUpdateChapterFromCurrentTree}
+      onImportPgnToRepertoire={s.handleImportPgnToRepertoire}
+      onOpenRepertoireStudio={s.handleOpenRepertoireStudio}
+      onStartRepertoireDrill={s.handleStartRepertoireDrill}
+      onScanRepertoireNovelties={s.handleScanRepertoireNovelties}
+      onStopRepertoireDrill={s.handleStopRepertoireDrill}
+    />
+  );
+};
+
+const DockPlayPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <PlaySparPanel
+      mode="sparring"
+      lang={s.lang}
+      currentFen={s.currentFen}
+      engines={s.engineConfigs}
+      cloudEngines={s.cloudEngineConfigs}
+      playSession={s.playSession}
+      hintLoading={s.hintLoading}
+      ratingLedger={s.ratingLedger}
+      engineMatch={s.engineMatch}
+      hasOpeningBooks={s.polyglotBooks.length > 0}
+      onOpenRatingModal={s.handleOpenRatingModal}
+      onStartPlaySession={s.handleStartPlaySession}
+      onRematch={s.handleRematch}
+      onExitToSetup={s.handleExitPlayToSetup}
+      onResignPlaySession={s.handleResignPlaySession}
+      onOfferDraw={s.handleOfferDraw}
+      onTakebackPlayMove={s.handleTakebackPlayMove}
+      onForceEngineMoveNow={s.handleForceEngineMoveNow}
+      onRequestHint={s.handleRequestHint}
+      onCoachTakeback={s.handleCoachTakeback}
+      onCoachPlayAnyway={s.handleCoachPlayAnyway}
+      onSaveGamePgn={s.handleSavePgnFile}
+      onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
+      onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onStartEngineMatch={s.handleStartEngineMatch}
+      onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
+      onStopEngineMatch={s.handleStopEngineMatch}
+      onExitEngineMatchToSetup={s.handleExitEngineMatchToSetup}
+      onSelectMatchGame={s.handleSelectMatchGame}
+      onExportMatchPgn={s.handleExportMatchPgn}
+      onExportMatchPdf={s.handleExportMatchPdf}
+    />
+  );
+};
+
+const DockEngineMatchPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <EngineMatchPanel
+      lang={s.lang}
+      currentFen={s.currentFen}
+      engines={s.engineConfigs}
+      cloudEngines={s.cloudEngineConfigs}
+      playSession={s.playSession}
+      hintLoading={s.hintLoading}
+      ratingLedger={s.ratingLedger}
+      engineMatch={s.engineMatch}
+      hasOpeningBooks={s.polyglotBooks.length > 0}
+      onOpenRatingModal={s.handleOpenRatingModal}
+      onStartPlaySession={s.handleStartPlaySession}
+      onRematch={s.handleRematch}
+      onExitToSetup={s.handleExitPlayToSetup}
+      onResignPlaySession={s.handleResignPlaySession}
+      onOfferDraw={s.handleOfferDraw}
+      onTakebackPlayMove={s.handleTakebackPlayMove}
+      onForceEngineMoveNow={s.handleForceEngineMoveNow}
+      onRequestHint={s.handleRequestHint}
+      onCoachTakeback={s.handleCoachTakeback}
+      onCoachPlayAnyway={s.handleCoachPlayAnyway}
+      onSaveGamePgn={s.handleSavePgnFile}
+      onSaveGameToLibrary={() => s.handleSaveCurrentToLibrary(false)}
+      onSwitchToPostMortem={s.handleSwitchToPostMortem}
+      onStartEngineMatch={s.handleStartEngineMatch}
+      onTogglePauseMatchAfterGame={s.handleTogglePauseMatchAfterGame}
+      onStopEngineMatch={s.handleStopEngineMatch}
+      onExitEngineMatchToSetup={s.handleExitEngineMatchToSetup}
+      onSelectMatchGame={s.handleSelectMatchGame}
+      onExportMatchPgn={s.handleExportMatchPgn}
+      onExportMatchPdf={s.handleExportMatchPdf}
+    />
+  );
+};
+
+const DockHorizonPanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderHorizon()}</>;
+};
+const DockDatabasePanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderDatabase()}</>;
+};
+const DockOpponentPrepPanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderOpponentPrep()}</>;
+};
+const DockRepertoirePanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  return <>{emb?.renderRepertoire()}</>;
+};
+
+const DockStudioPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <ShamataStudioPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      engineConfigs={s.engineConfigs}
+      engineStates={s.engineStates}
+      isAnalyzing={s.isAnalyzing}
+      onToggleAnalysis={s.handleToggleAnalysis}
+      onUpdateEngineConfig={s.handleUpdateEngineConfig}
+      onPlayUciMove={s.handlePlayUciMoveFromStudio}
+    />
+  );
+};
+
+const DockStoryPanel: React.FC = () => {
+  const s = useStudio();
+  return (
+    <ShamataStoryPanel
+      lang={s.lang}
+      fen={s.currentFen}
+      engineConfigs={s.engineConfigs}
+      engineStates={s.engineStates}
+      onPlayUciMove={s.handlePlayUciMoveFromStudio}
+    />
+  );
+};
+
+function makeLichessDockComponent(section: LichessBotSectionId): React.FC {
+  const Comp: React.FC = () => {
+    const s = useStudio();
+    return (
+      <LichessBotPanel
+        lang={s.lang}
+        section={section}
+        snapshot={s.lichessBotSnapshot}
+        engines={s.engineConfigs}
+        hasOpeningBooks={s.polyglotBooks.length > 0}
+        selectedLiveGameId={s.selectedLichessLiveGameId}
+        onSelectLiveGame={s.handleSelectLichessLiveGame}
+        onOpenCompletedInAnalysis={s.handleOpenLichessCompletedInAnalysis}
+        onExportCompletedPgn={s.handleExportLichessCompletedPgn}
+        onSaveToken={s.handleLichessSaveToken}
+        onClearToken={s.handleLichessClearToken}
+        onRefreshAccount={s.handleLichessRefreshAccount}
+        onUpgradeAccount={s.handleLichessUpgradeAccount}
+        onUpdateConfig={s.handleLichessUpdateConfig}
+        onConnect={s.handleLichessConnect}
+        onDisconnect={s.handleLichessDisconnect}
+        onTogglePauseChallenges={s.handleLichessTogglePauseChallenges}
+        onRespondChallenge={s.handleLichessRespondChallenge}
+        onCreateChallenge={s.handleLichessCreateChallenge}
+        onChallengeAi={s.handleLichessChallengeAi}
+        onAbortOrResignGame={s.handleLichessAbortOrResign}
+        onSendGameChat={s.handleLichessSendChat}
+        onClearLogs={s.handleLichessClearLogs}
+      />
+    );
+  };
+  return Comp;
+}
+
+const DockLichessBotAll = makeLichessDockComponent('all');
+const DockLichessBotCockpit = makeLichessDockComponent('cockpit');
+const DockLichessBotAccount = makeLichessDockComponent('account');
+const DockLichessBotSettings = makeLichessDockComponent('settings');
+const DockLichessBotLogs = makeLichessDockComponent('logs');
+
+const CoreDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => (
+  <DockviewDefaultTab {...props} hideClose />
+);
+
+export const DOCK_TAB_COMPONENTS = {
+  coreTab: CoreDockTab,
+};
+
+export const DOCK_COMPONENTS = {
+  board: DockBoardPanel,
+  engines: DockEnginesPanel,
+  studio: DockStudioPanel,
+  story: DockStoryPanel,
+  tree: DockTreePanel,
+  graph: DockGraphPanel,
+  preparation: DockPreparationPanel,
+  play: DockPlayPanel,
+  engineMatch: DockEngineMatchPanel,
+  horizon: DockHorizonPanel,
+  database: DockDatabasePanel,
+  opponentPrep: DockOpponentPrepPanel,
+  repertoire: DockRepertoirePanel,
+  lichessBot: DockLichessBotAll,
+  lichessBotCockpit: DockLichessBotCockpit,
+  lichessBotAccount: DockLichessBotAccount,
+  lichessBotSettings: DockLichessBotSettings,
+  lichessBotLogs: DockLichessBotLogs,
+};

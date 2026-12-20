@@ -1,4 +1,4 @@
-# Shamata — Comprehensive User Guide (v1.5.0 / v1.5.1 RC)
+# Shamata — Comprehensive User Guide (v1.5.3)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 
@@ -11,7 +11,7 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 - **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v1.5.0 / v1.5.1**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v1.5.3**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
@@ -19,14 +19,15 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 ---
 
 ## 2. The Modular Workbench, Presets & Navigation
-Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely.
-- **Deep Analysis:** Central chessboard + evaluation bar, clickable evaluation graph below, Multi-Engine UCI studio top-right, Variation Tree & Database bottom-right.
-- **Broadcast Studio:** Chessboard & Evaluation Graph on the left, **Shamata Studio** (Sharpness, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, collapsible UCI Options drawer) + **Multi-Engine UCI** top-right, and **Move Story** (*Verhaal achter de Zet*) alongside Move Tree & Database bottom-right.
-- **Focus:** Maximized chessboard alongside Move Tree & Notation.
-- **Openings & DB:** Local SHDB v3 Database, Pawn Structure Explorer, Live FIDE Masters Book, My Games Library, and Repertoire Drills.
-- **Play & Spar + Engine Match:** Adaptive Player Elo (`shamata.ratingLedger.v1`), Blunder Coach, live increment clocks, and **Engine vs. Engine Match Studio** with paired Polyglot openings, ΔElo ± error & LOS %.
-- **Lichess Bot Studio:** Dedicated online Lichess BOT cockpit with OS-encrypted `safeStorage` token vault, live NDJSON event/game streams, challenge filters, presets, and real-time board sync.
-- **Custom Layouts:** Arrange panels freely and save via **`Workspace → Save Current Layout`**.
+Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v1.5.3`, all **6 presets** live in one unified center topbar switcher (with responsive `< 1340px` compression), **Board** and **Workspace** dropdowns use compact 2-column grids that fit comfortably without scrolling, core preset panels use non-closable tabs, and every preset gives **Chessboard** (left) and **Move Tree & Notation** (right) full vertical height:
+- **Shamata Studio:** Full-height Chessboard (left), **Shamata Studio** (Sharpness, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, collapsible UCI Options drawer) + **Move Story** (*Verhaal achter de Zet*) + **Multi-Engine UCI** in the center above **Evaluation Graph**, and full-height **Move Tree & Notation** + **Position Reference** on the right.
+- **Deep Analysis:** Full-height Chessboard (left), **Multi-Engine UCI** + **Shamata Studio** + **Move Story** above clickable **Evaluation Graph** in the center, and full-height **Move Tree & Notation** + **Position Reference** on the right.
+- **Preparation (`Openings & DB`):** Full-height Chessboard (left), **Position Reference**, **Database Browser**, and **Repertoire Studio** tabbed in the center, and full-height **Move Tree & Notation** + **Multi-Engine UCI** on the right.
+- **Play & Coach:** Full-height Chessboard (left), **Play & Spar** (Adaptive Player Elo `shamata.ratingLedger.v1`, Blunder Coach, live increment clocks, and **Engine Match Arena** tab) in the center, and full-height **Move Tree & Notation** on the right.
+- **Lichess Bot Studio:** Full-height Chessboard (left), dedicated online Lichess BOT cockpit (**Status & Challenges**, **Account**, **Bot Settings**, **Logs**) with OS-encrypted `safeStorage` token vault and portable JSON Config Export/Import in the center, and full-height **Move Tree & Notation** on the right.
+- **Focus:** Maximized full-height Chessboard alongside full-height **Move Tree & Notation** (+ **Multi-Engine UCI** tab).
+- **Custom Layouts & Non-Blocking Panels:** Arrange panels freely and save via **`Workspace → Save Current Layout`** (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`). Opening on-demand panels (*Horizon Minimax*, *Database Browser*, *Opponent Scout*, *Repertoire Studio*, *Engine Match Arena*) anchors them to the center workbench so your Move Tree remains unobstructed.
+- **Compact Move Tree Toolbar:** Below `410px` panel width, secondary Move Tree toolbar buttons automatically collapse to crisp icon-only mode while Paste PGN/FEN and Header Editor open as bounded internal overlays with container-isolated scrolling.
 - **Command Palette (`Ctrl+K`):** Search and run any command, preset, modal, theme, or language toggle from the keyboard.
 - **Universal `Escape` Closing:** Pressing **`Escape`** cleanly closes any open modal (Welcome, Update, Theme Studio, Download Hub, Opponent Prep, Horizon Minimax, Help Manual, Database Browser, Engine Manager, Board Setup, Command Palette) and blocks background board shortcuts while a modal is active.
 

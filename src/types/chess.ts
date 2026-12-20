@@ -956,6 +956,7 @@ export interface ShamataElectronAPI {
     defaultName: string;
     markdownContent: string;
   }) => Promise<boolean>;
+  copyText?: (text: string) => Promise<boolean>;
   e2eSkipWelcomeModal?: boolean;
   hubFetchCatalog: () => Promise<{
     twicIssues: Array<{

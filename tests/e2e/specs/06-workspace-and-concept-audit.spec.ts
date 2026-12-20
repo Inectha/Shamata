@@ -365,6 +365,14 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
         '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 *',
       ].join('\n');
 
+      await page.route('https://lichess.org/api/stream/broadcast/**', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/x-chess-pgn',
+          body: roundPgn,
+        });
+      });
+
       await page.route('https://lichess.org/api/broadcast**', async (route) => {
         const url = route.request().url();
         if (url.includes('/api/broadcast/top')) {

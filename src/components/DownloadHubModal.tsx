@@ -610,22 +610,22 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label={isNl ? 'Download Hub' : 'Download Hub'}
-        className="flex h-[86vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
+        className="flex h-[86vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_75px_rgba(0,0,0,0.78)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
               <Download className="h-4.5 w-4.5 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {isNl
                   ? 'Open-Source & Gratis Schaakbibliotheek (Download Hub)'
                   : 'Open-Source & Free Chess Resource Hub'}
               </h2>
-              <p className="flex items-center gap-1.5 text-[11px] text-[#8E877E]">
+              <p className="flex items-center gap-1.5 text-[11px] text-[var(--sh-text-muted)]">
                 <Heart className="h-3 w-3 text-[#C99A5B]" />
                 <span>
                   {isNl
@@ -641,17 +641,17 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               <button
                 onClick={() => void handleOpenFolder()}
                 title={hubStatus.rootDir}
-                className="flex items-center gap-1.5 rounded border border-[#35302B] bg-[#211E1B] px-2.5 py-1 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
               >
                 <HardDrive className="h-3.5 w-3.5 text-[#C99A5B]" />
                 <span className="font-mono">{formatMb(hubStatus.totalBytes)}</span>
-                <FolderOpen className="h-3.5 w-3.5 text-[#9A938A]" />
+                <FolderOpen className="h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
               </button>
             )}
             <button
               onClick={() => void loadCatalog()}
               disabled={loadingCatalog || Boolean(busyId)}
-              className="flex items-center gap-1 rounded border border-[#35302B] bg-[#211E1B] px-2.5 py-1 text-xs text-[#CFC8BC] hover:border-[#C99A5B] disabled:opacity-45"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B] disabled:opacity-45"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingCatalog ? 'animate-spin' : ''}`} />
               <span>{isNl ? 'Vernieuw' : 'Refresh'}</span>
@@ -670,7 +670,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     ? 'Sluiten'
                     : 'Close'
               }
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6] disabled:opacity-35"
+              className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] disabled:opacity-35"
             >
               <X className="h-4 w-4" />
             </button>
@@ -678,7 +678,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         </div>
 
         {/* Navigation Tabs + Search/Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2C2824] bg-[#181715] px-5 py-2 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-5 py-2 text-xs">
           <div className="flex flex-wrap items-center gap-2">
             {(
               [

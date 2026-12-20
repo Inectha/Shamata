@@ -198,11 +198,11 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex h-[84vh] w-full max-w-[980px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+        className="flex h-[84vh] w-full max-w-[980px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             {activeTab === 'cloud' ? (
               <Cloud className="h-5 w-5 text-[#93C5FD]" />
@@ -210,21 +210,21 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
               <Cpu className="h-5 w-5 text-[#C99A5B]" />
             )}
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {t(lang, 'engineMgrTitle')}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">{t(lang, 'engineMgrSubtitle')}</p>
+              <p className="text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'engineMgrSubtitle')}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="flex rounded-md border border-[#2F2B27] bg-[#1E1D1B] p-0.5 text-[11px]">
+            <div className="flex rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5 text-[11px]">
               <button
                 onClick={() => setActiveTab('local')}
                 className={`flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
                   activeTab === 'local'
                     ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                    : 'text-[#A39C92] hover:text-[#ECE7DF]'
+                    : 'text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 <Cpu className="h-3.5 w-3.5" />
@@ -235,7 +235,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                 className={`flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
                   activeTab === 'cloud'
                     ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                    : 'text-[#A39C92] hover:text-[#ECE7DF]'
+                    : 'text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 <Cloud className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
             <button
               onClick={onClose}
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>

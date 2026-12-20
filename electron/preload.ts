@@ -53,6 +53,7 @@ const api = {
     ipcRenderer.invoke('files:exportPdf', payload),
   saveMarkdownFile: (payload: { defaultName: string; markdownContent: string }) =>
     ipcRenderer.invoke('files:saveMarkdown', payload),
+  copyText: (text: string) => ipcRenderer.invoke('files:copyText', text),
   dbInit: (builtInPgnText?: string) => ipcRenderer.invoke('db:init', builtInPgnText),
   dbListSources: () => ipcRenderer.invoke('db:listSources'),
   dbImportPgnDialog: () => ipcRenderer.invoke('db:importPgnDialog'),

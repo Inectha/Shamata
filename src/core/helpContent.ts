@@ -33,27 +33,27 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Workspace Presets & Visual Comfort',
+          heading: 'Workspace Presets, Unified Topbar & Visual Comfort',
           bullets: [
             {
-              lead: 'Deep Analysis',
-              detail: 'Primary analytical cockpit: large board + vertical evaluation bar on the left, clickable Game Flow & Review graph below, Multi-Engine UCI studio top-right, and Variation Tree + Database bottom-right.',
+              lead: 'Unified 6-Preset Topbar Switcher & Full-Height Topology (v1.5.3)',
+              detail: 'Switch cleanly between all 6 presets (Shamata Studio, Analysis, Preparation, Play & Coach, Lichess Bot, Focus) from the unified center topbar switcher (with responsive <1340px breakpoints) or the compact 2-column Board and Workspace dropdowns. Every preset gives Chessboard (left) and Move Tree & Notation (right) full vertical height with non-closable core tabs, while on-demand panels open in the center workbench so your Move Tree stays unobstructed.',
             },
             {
-              lead: 'Broadcast Studio',
-              detail: 'Dedicated analyst & tournament commentary layout pairing the chessboard and Evaluation Graph with Shamata Studio (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options) and the readable Move Story panel alongside Move Tree & Database.',
+              lead: 'Shamata Studio & Analysis',
+              detail: 'Primary analytical cockpits pairing a full-height Chessboard + evaluation bar with Shamata Studio (Sharpness meter, ObjWDL vs. HumanWDL, Engine vs. Human move, Top-3 candidates, UCI Options), Move Story, and Multi-Engine UCI above the clickable Evaluation Graph, alongside full-height Move Tree & Notation + Position Reference.',
             },
             {
               lead: 'Focus',
-              detail: 'Quiet book-like study layout dedicating ~70% width to the chessboard alongside the Move Tree & Notation panel.',
+              detail: 'Quiet book-like study layout pairing a maximized full-height Chessboard with full-height Move Tree & Notation (+ Multi-Engine UCI tab).',
             },
             {
-              lead: 'Openings & DB',
-              detail: 'Elevates your Persistent PGN Library, Position & Pawn Structure Explorer, Live FIDE Masters Book, My Games, and interactive Repertoire Drills.',
+              lead: 'Preparation (Openings & DB)',
+              detail: 'Full-height Chessboard alongside Position Reference, Local SHDB v3 Database Browser, and Repertoire Studio tabs in the center, plus full-height Move Tree & Notation + Multi-Engine UCI on the right.',
             },
             {
-              lead: 'Play & Spar',
-              detail: 'Dedicated playing layout with live increment clocks, UCI Elo calibration, Hint, Takeback, Move Now, and 1-click Post-Mortem analysis.',
+              lead: 'Play & Coach + Lichess Bot',
+              detail: 'Play & Coach pairs a full-height Chessboard with Adaptive Player Elo (shamata.ratingLedger.v1), Blunder Coach, live increment clocks, and the Engine Match Arena tab; Lichess Bot gives a dedicated online BOT cockpit (Status, Account, Bot Settings with JSON Export/Import, Logs) alongside full-height Chessboard and Move Tree.',
             },
             {
               lead: '8 Studio Environments & Universal Custom Accents',
@@ -64,7 +64,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'On startup, configured engines remain idle until you click Start (or press Space). This eliminates fan noise, thermal load, and unwanted hints before you begin calculating.',
             },
           ],
-          tip: 'Customize your layout by dragging any panel tab header, then select Workspace → Save Current Layout to store it permanently in your local profile.',
+          tip: 'Customize your layout by dragging any panel tab header, then select Workspace → Save Current Layout (CUSTOM_LAYOUT_SCHEMA_VERSION = 3) to store it permanently in your local profile.',
         },
       ],
     },
@@ -276,6 +276,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             {
               lead: 'Tree View vs. 2-Column GM Scoresheet',
               detail: 'Switch cleanly between the nested Variation Tree view (including prose annotations) and a classic 2-Column Scoresheet showing recorded evaluations.',
+            },
+            {
+              lead: 'Compact Adaptive Toolbar & Isolated Scroll (v1.5.3)',
+              detail: 'Below 410px panel width, secondary Move Tree toolbar buttons collapse cleanly to icons while Paste PGN/FEN and Header Editor open as bounded internal overlays. Stepping through moves keeps scrolling strictly isolated inside the Move Tree without jumping the outer window, and right-click context menus portal cleanly above all panels.',
             },
             {
               lead: 'Promote, Delete & Annotate',
@@ -504,7 +508,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'First-Run Onboarding & Universal Crown Seal',
-              detail: 'Displays the universal espresso-and-gold Shamata seal, v1.5.0 / v1.5.1 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain — with all 8 studio environments in Theme Studio), and an editable player profile form.',
+              detail: 'Displays the universal espresso-and-gold Shamata seal, v1.5.3 release highlights, EN/NL language switch, quick theme selector (Dark, Midnight, Light, Porcelain — with all 8 studio environments in Theme Studio), and an editable player profile form.',
             },
             {
               lead: 'Automatic PGN Metadata',
@@ -609,27 +613,27 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           ],
         },
         {
-          heading: 'Werkbank-presets & Visueel Comfort',
+          heading: 'Werkbank-presets, Geünificeerde Topbar & Visueel Comfort',
           bullets: [
             {
-              lead: 'Diepe Analyse',
-              detail: 'De centrale grootmeester-werkbank: schaakbord + evaluatiebalk links, klikbare Partijverloop-grafiek onderaan, Multi-Engine UCI studio rechtsboven, en Zettenboom + Database rechtsonder.',
+              lead: 'Geünificeerde 6-Preset Topbar Switcher & Full-Height Topologie (v1.5.3)',
+              detail: 'Wissel direct tussen alle 6 presets (Shamata Studio, Analyse, Voorbereiding, Spelen & Coach, Lichess Bot, Focus) via de geünificeerde midden-switcher (met responsieve <1340px compressie) of de compacte 2-koloms menu’s Bord en Werkbank. Elke preset geeft het Schaakbord (links) en Zettenboom & Notatie (rechts) volledige verticale hoogte met niet-sluitbare kerntabs, terwijl losse on-demand panelen in het midden openen zodat je Zettenboom altijd zichtbaar blijft.',
             },
             {
-              lead: 'Broadcast Studio (Analisten & Toernooicommentaar)',
-              detail: 'Speciale commentaar- en analistenwerkruimte met het Schaakbord en de Evaluatiegrafiek links, Shamata Studio (Scherptemeter, ObjWDL vs. HumanWDL, Engine- vs. Praktische zet, Top-3 zetten en UCI-opties) rechtsboven, en het leesbare paneel Verhaal achter de Zet naast Zettenboom & Database rechtsonder.',
+              lead: 'Shamata Studio & Analyse',
+              detail: 'Centrale analytische werkruimtes met full-height Schaakbord + evaluatiebalk links, Shamata Studio (Scherptemeter, ObjWDL vs. HumanWDL, Engine- vs. Praktische zet, Top-3 zetten, UCI-opties), Verhaal achter de Zet en Multi-Engine UCI boven de klikbare Evaluatiegrafiek in het midden, en full-height Zettenboom & Notatie + Stellingreferentie rechts.',
             },
             {
               lead: 'Focus',
-              detail: 'Rustige studie-indeling met ~70% schermbreedte voor het schaakbord en alleen de Zettenboom ernaast.',
+              detail: 'Rustige studie-indeling met een maximaal full-height Schaakbord naast full-height Zettenboom & Notatie (+ Multi-Engine UCI tab).',
             },
             {
-              lead: 'Openingen & DB',
-              detail: 'Zet je Persistente PGN-bibliotheek, Stelling- & Pionnenstructuur-zoekmachine, het FIDE Masters Boek, Mijn Partijen en de Repertoire Drill voorop.',
+              lead: 'Voorbereiding (Openingen & DB)',
+              detail: 'Full-height Schaakbord naast getabde Stellingreferentie, SHDB v3 Database Browser en Repertoire Studio in het midden, plus full-height Zettenboom & Notatie + Multi-Engine UCI rechts.',
             },
             {
-              lead: 'Spelen & Sparren',
-              detail: 'Speelindeling met schaakklokken, UCI Elo-kalibratie, Hint, Zet terug, Zet nu! en 1-klik Post-Mortem.',
+              lead: 'Spelen & Coach + Lichess Bot',
+              detail: 'Spelen & Coach combineert een full-height Schaakbord met Adaptieve Spelers-Elo (shamata.ratingLedger.v1), Blunder-Coach, schaakklokken en het tabblad Engine Match Arena; Lichess Bot biedt een eigen online BOT-cockpit (Status, Account, Bot-Instellingen met JSON Export/Import, Logboek) tussen Schaakbord en Zettenboom.',
             },
             {
               lead: '8 Studio-omgevingen & Universele Accentkleuren',
@@ -640,7 +644,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
               detail: 'Bij het opstarten van Shamata blijven geconfigureerde engines bewust in ruststand totdat je zelf op Start klikt (of op Spatie drukt). Geen onnodige ventilatorruis of spoilers vooraf.',
             },
           ],
-          tip: 'Versleep elk paneel aan de tabtitel en kies Werkbank → Huidige indeling bewaren om jouw eigen opstelling blijvend op te slaan.',
+          tip: 'Versleep elk paneel aan de tabtitel en kies Werkbank → Huidige indeling bewaren (CUSTOM_LAYOUT_SCHEMA_VERSION = 3) om jouw eigen opstelling blijvend op te slaan.',
         },
       ],
     },
@@ -852,6 +856,10 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
             {
               lead: 'Boomweergave vs. 2-Koloms GM-Notatie',
               detail: 'Wissel met één klik tussen de geneste Boomweergave (met commentaarblokken) en klassieke 2-koloms toernooi-notatie inclusief evaluaties.',
+            },
+            {
+              lead: 'Compacte Adaptieve Toolbar & Geïsoleerde Scroll (v1.5.3)',
+              detail: 'Onder 410px paneelbreedte klappen secundaire knoppen in de Zettenboom-toolbar automatisch in tot strakke iconen, terwijl PGN/FEN-plakken en Kopgegevens bewerken openen als begrensde interne overlays. Het doorlopen van zetten scrollt uitsluitend binnen de Zettenboom zonder het hoofdvenster te verschuiven, en rechtermuis-contextmenu’s openen altijd vrij boven alle panelen.',
             },
             {
               lead: 'Promoten, Snoeien & NAG-symbolen',
@@ -1080,7 +1088,7 @@ export const HELP_MANUAL_CHAPTERS: Record<LanguageId, HelpChapter[]> = {
           bullets: [
             {
               lead: 'Eerste-start overzicht & Universeel Kroon-zegel',
-              detail: 'Toont het universele espresso-met-goud Shamata-zegel, nieuwigheden van v1.5.0 / v1.5.1, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain — alle 8 thema’s in Thema Studio) en het spelersprofiel.',
+              detail: 'Toont het universele espresso-met-goud Shamata-zegel, nieuwigheden van v1.5.3, EN/NL-taalkeuze, snelle themaknoppen (Donker, Midnight, Licht, Porcelain — alle 8 thema’s in Thema Studio) en het spelersprofiel.',
             },
             {
               lead: 'Automatische PGN-gegevens',

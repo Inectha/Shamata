@@ -539,6 +539,22 @@ export function usePgnFileLifecycle(
     });
   }, [lang, onResetAnalysisOverlaysForLoad, setTree, showToast, transitionStudioModeRef, userProfile]);
 
+  const writeClipboardWithFallback = useCallback(async (text: string): Promise<boolean> => {
+    if (window.shamata?.copyText) {
+      const ok = await window.shamata.copyText(text);
+      if (ok) return true;
+    }
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch {
+      // Unfocused renderer or sandboxed clipboard
+    }
+    return false;
+  }, []);
+
   const handleCopyPgn = useCallback(() => {
     const mergedHeaders = { ...tree.headers };
     if (userProfile.autoApplyToPgn) {
@@ -549,38 +565,38 @@ export function usePgnFileLifecycle(
         mergedHeaders.Date = formatTodayPgnDate();
       }
     }
-    navigator.clipboard
-      .writeText(exportTreeToPgn({ ...tree, headers: mergedHeaders }))
-      .then(() => {
-        showToast(
-          lang === 'nl' ? 'PGN gekopieerd naar klembord.' : 'PGN copied to clipboard.',
-          'success'
-        );
-      })
-      .catch(() => {
-        showToast(
-          lang === 'nl' ? 'Kon PGN niet kopiëren.' : 'Could not copy PGN to clipboard.',
-          'error'
-        );
-      });
-  }, [tree, userProfile, lang, showToast]);
+    void writeClipboardWithFallback(exportTreeToPgn({ ...tree, headers: mergedHeaders })).then(
+      (ok) => {
+        if (ok) {
+          showToast(
+            lang === 'nl' ? 'PGN gekopieerd naar klembord.' : 'PGN copied to clipboard.',
+            'success'
+          );
+        } else {
+          showToast(
+            lang === 'nl' ? 'Kon PGN niet kopiëren.' : 'Could not copy PGN to clipboard.',
+            'error'
+          );
+        }
+      }
+    );
+  }, [tree, userProfile, lang, showToast, writeClipboardWithFallback]);
 
   const handleCopyFen = useCallback(() => {
-    navigator.clipboard
-      .writeText(currentFen)
-      .then(() => {
+    void writeClipboardWithFallback(currentFen).then((ok) => {
+      if (ok) {
         showToast(
           lang === 'nl' ? 'FEN gekopieerd naar klembord.' : 'FEN copied to clipboard.',
           'success'
         );
-      })
-      .catch(() => {
+      } else {
         showToast(
           lang === 'nl' ? 'Kon FEN niet kopiëren.' : 'Could not copy FEN to clipboard.',
           'error'
         );
-      });
-  }, [currentFen, lang, showToast]);
+      }
+    });
+  }, [currentFen, lang, showToast, writeClipboardWithFallback]);
 
   const handleLoadDbGameAtPly = useCallback(
     (pgnText: string, plyIndex: number) => {

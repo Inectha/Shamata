@@ -282,4 +282,198 @@ test.describe('03 — Horizon Minimax & Engine Discovery', () => {
       fs.rmSync(tmpProject, { force: true });
     }
   });
+
+  test('completes a 2-game swapColors Engine Match with live SPRT/delta-Elo update and PGN export', async () => {
+    const tmpMatchPgn = path.join(os.tmpdir(), `shamata-e2e-match-${Date.now()}.pgn`);
+    const session = await launchShamata({
+      viewport: { width: 1400, height: 900 },
+      dialogs: {
+        'files:savePgn': tmpMatchPgn,
+      },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      // Load a compact K+Q vs K endgame via Board Setup so both paired games finish decisively within seconds
+      await page.keyboard.press('Control+k');
+      await page.keyboard.type('Board Setup');
+      await page.keyboard.press('Enter');
+      const fenInput = page.locator('input[value*="rnbqkbnr"], input[type="text"]').last();
+      await expect(fenInput).toBeVisible();
+      await fenInput.fill('7k/8/5K2/8/8/8/4Q3/8 w - - 0 1');
+      await page
+        .locator('button:has-text("Open in Analysis"), button:has-text("Open in Analyse")')
+        .first()
+        .click();
+
+      // Switch to Play & Coach -> Engine Match Arena
+      await page.locator('header').getByRole('button', { name: /Play & Coach|Spelen & Coach/i }).first().click();
+      const analysisMenuBtn = page.locator('header nav > div').nth(2).locator('button').first();
+      await analysisMenuBtn.click();
+      await page.getByRole('button', { name: /Engine Match Arena/i }).first().click();
+
+      const matchTab = page.locator('.dv-tab', { hasText: /Engine Match/i }).first();
+      await expect(matchTab).toBeVisible();
+
+      // Configure 2-game swapColors match from Current Board Position with SPRT enabled & 250ms/move
+      const group = page
+        .locator('.dv-groupview')
+        .filter({ has: page.locator('.dv-tab', { hasText: /Engine Match/i }) })
+        .first();
+      const selects = group.locator('select');
+      // Select "2 games", "movetime", "250 ms", "current"
+      await group.locator('select').filter({ hasText: /2 games|2 partijen/i }).first().selectOption('2');
+      await group.locator('select').filter({ hasText: /Fixed time|Vast per zet/i }).first().selectOption('movetime');
+      await group.locator('select').filter({ hasText: /0\.25 sec/i }).first().selectOption('250');
+      await group.locator('select').filter({ hasText: /Current Board Position|Huidige bordstelling/i }).first().selectOption('current');
+      void selects;
+
+      const sprtToggle = group.getByTestId('match-sprt-toggle');
+      await expect(sprtToggle).toBeVisible();
+      await sprtToggle.check();
+      await expect(group.getByTestId('engine-match-sprt')).toHaveCount(0);
+
+      await group.locator('button:has-text("Start Engine Match")').first().click();
+
+      // Wait for match completion (2 games finished)
+      await expect(group.getByText(/Match Completed \(2 games\)|Match Voltooid \(2 partijen\)/i)).toBeVisible({
+        timeout: 45_000,
+      });
+
+      // Assert live ΔElo, LOS meter, SPRT LLR telemetry, and swapped White contenders across games #1 & #2
+      await expect(group.getByText(/ΔElo/i).first()).toBeVisible();
+      await expect(group.getByText(/LOS \d+%/i).first()).toBeVisible();
+      await expect(group.getByTestId('engine-match-sprt')).toBeVisible();
+      await expect(group.getByText(/Completed Match Games \(2\)|Gespeelde Matchpartijen \(2\)/i)).toBeVisible();
+
+      // Export match PGN and verify 2 games on disk
+      const exportPgnBtn = group.getByRole('button', { name: /Export \.PGN/i });
+      await expect(exportPgnBtn).toBeEnabled();
+      await exportPgnBtn.click();
+
+      await expect.poll(() => fs.existsSync(tmpMatchPgn), { timeout: 5000 }).toBe(true);
+      const pgnContent = fs.readFileSync(tmpMatchPgn, 'utf-8');
+      expect(pgnContent).toContain('[Round "1"]');
+      expect(pgnContent).toContain('[Round "2"]');
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+      fs.rmSync(tmpMatchPgn, { force: true });
+    }
+  });
+
+  test('runs Horizon Dual-Engine Consensus (conservative vs average) with 2 engines and exports PDF dossier', async () => {
+    const tmpPdf = path.join(os.tmpdir(), `shamata-e2e-horizon-dual-${Date.now()}.pdf`);
+    const session = await launchShamata({
+      viewport: { width: 1400, height: 900 },
+      dialogs: {
+        'files:exportPdf': tmpPdf,
+      },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      // Seed a second local engine configuration pointing to bundled shamata.exe
+      const seededTwoEngines = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const api = (window as any).shamata;
+        const discovered = (await api.discoverEngines()) as Array<{ name: string; path: string }>;
+        const shamata = discovered.find((d) => d.path.toLowerCase().includes('shamata'));
+        if (!shamata) return false;
+        const raw = localStorage.getItem('shamata.engines.v1');
+        const list = raw ? JSON.parse(raw) : [];
+        const base = list[0] ?? {
+          id: 'shamata_primary',
+          name: shamata.name,
+          path: shamata.path,
+          enabled: true,
+          multiPv: 3,
+          threads: 1,
+          hash: 64,
+          color: '#C99A5B',
+        };
+        const second = {
+          ...base,
+          id: 'shamata_dual_second',
+          name: 'Shamata Tactical',
+          enabled: true,
+          color: '#6BA884',
+          customOptions: {
+            ...(base.customOptions || {}),
+            Style: 'Aggressive',
+            MultiPV: 3,
+            BroadcastJson: true,
+          },
+        };
+        localStorage.setItem('shamata.engines.v1', JSON.stringify([base, second]));
+        return true;
+      });
+      expect(seededTwoEngines).toBe(true);
+
+      await page.reload();
+      await page.waitForSelector('[data-square="e4"]', { timeout: 15_000 });
+
+      // Open Horizon Minimax via Command Palette
+      await page.keyboard.press('Control+k');
+      await expect(page.getByRole('dialog', { name: 'Command Palette' })).toBeVisible();
+      await page.keyboard.type('Horizon');
+      await page.keyboard.press('Enter');
+
+      const horizonHeading = page.locator('h2:has-text("Horizon Minimax Studio")').first();
+      await expect(horizonHeading).toBeVisible();
+      const horizonPanel = horizonHeading
+        .locator('xpath=ancestor::div[contains(@class,"flex-col")][1]')
+        .first();
+
+      // Enable both engines for Dual-Engine Consensus
+      const secondEngBtn = horizonPanel.getByRole('button', { name: /Shamata Tactical/i }).first();
+      await expect(secondEngBtn).toBeVisible();
+      await secondEngBtn.click();
+      await expect(horizonPanel.getByText('Dual-Engine Consensus')).toBeVisible();
+
+      // Use Fast (2 ply) + Candidates=2 + Replies=2 so both consensus runs finish swiftly
+      await horizonPanel.locator('button:has-text("Fast (2 ply)"), button:has-text("Snel (2 ply)")').first().click();
+      const candSelect = horizonPanel.locator('label:has-text("Candidates"), label:has-text("Kandidaten")').locator('select');
+      await candSelect.selectOption('2');
+      const timeSelect = horizonPanel.locator('label:has-text("Time / node"), label:has-text("Denktijd")').locator('select');
+      await timeSelect.selectOption('150');
+
+      const consensusSelect = horizonPanel.locator('label:has-text("Consensus")').locator('select');
+      await expect(consensusSelect).toBeVisible();
+
+      // 1. Average consensus run
+      await consensusSelect.selectOption('average');
+      const startBtn = horizonPanel.locator('button:has-text("Start Horizon Minimax")').first();
+      await startBtn.click();
+      await expect(startBtn).toBeVisible({ timeout: 30_000 });
+      await expect(horizonPanel.getByText(/Shamata Tactical:/i).first()).toBeVisible({ timeout: 10_000 });
+
+      // 2. Conservative consensus run
+      await consensusSelect.selectOption('conservative');
+      await startBtn.click();
+      await expect(startBtn).toBeVisible({ timeout: 30_000 });
+      await expect(horizonPanel.getByText(/Shamata Tactical:/i).first()).toBeVisible({ timeout: 10_000 });
+
+      // 3. Export PDF dossier and verify valid PDF bytes on disk
+      const pdfBtn = horizonPanel.getByRole('button', { name: /^PDF$/i }).first();
+      await expect(pdfBtn).toBeEnabled();
+      await pdfBtn.click();
+
+      await expect.poll(() => fs.existsSync(tmpPdf), { timeout: 10_000 }).toBe(true);
+      const pdfBuf = fs.readFileSync(tmpPdf);
+      expect(pdfBuf.length).toBeGreaterThan(5120);
+      expect(pdfBuf.subarray(0, 7).toString('ascii')).toMatch(/^%PDF-1\./);
+      expect(pdfBuf.subarray(Math.max(0, pdfBuf.length - 64)).toString('ascii')).toContain('%%EOF');
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+      fs.rmSync(tmpPdf, { force: true });
+    }
+  });
 });

@@ -1,9 +1,35 @@
 import { EventEmitter } from 'events';
-import { describe, expect, it, vi } from 'vitest';
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import { PassThrough } from 'stream';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const { mockHttpsGet } = vi.hoisted(() => ({
+const { mockHttpsGet, mockExecFile, mockOsTmpDir, mockElectronState } = vi.hoisted(() => ({
   mockHttpsGet: vi.fn(),
+  mockExecFile: vi.fn(),
+  mockOsTmpDir: vi.fn(),
+  mockElectronState: {
+    isPackaged: false,
+    quit: vi.fn(),
+  },
 }));
+
+vi.mock('os', async () => {
+  const actual = await vi.importActual<typeof import('os')>('os');
+  const wrappedTmpdir = (...args: Parameters<typeof actual.tmpdir>) => {
+    if (mockOsTmpDir.getMockImplementation()) {
+      return mockOsTmpDir(...args);
+    }
+    return actual.tmpdir(...args);
+  };
+  return {
+    ...actual,
+    default: { ...actual, tmpdir: wrappedTmpdir },
+    tmpdir: wrappedTmpdir,
+  };
+});
 
 vi.mock('https', async () => {
   const actual = await vi.importActual<typeof import('https')>('https');
@@ -20,10 +46,28 @@ vi.mock('https', async () => {
   };
 });
 
+vi.mock('child_process', async () => {
+  const actual = await vi.importActual<typeof import('child_process')>('child_process');
+  const wrappedExecFile = (...args: Parameters<typeof actual.execFile>) => {
+    if (mockExecFile.getMockImplementation()) {
+      return mockExecFile(...args);
+    }
+    return actual.execFile(...args);
+  };
+  return {
+    ...actual,
+    default: { ...actual, execFile: wrappedExecFile },
+    execFile: wrappedExecFile,
+  };
+});
+
 vi.mock('electron', () => ({
   app: {
-    isPackaged: false,
+    get isPackaged() {
+      return mockElectronState.isPackaged;
+    },
     getVersion: () => '1.3.1',
+    quit: () => mockElectronState.quit(),
   },
 }));
 
@@ -35,6 +79,7 @@ import {
   buildWin32DetachedLaunchCommand,
   buildWin32RelaunchCommand,
   checkForUpdates,
+  downloadAndInstallUpdate,
 } from '../../../electron/updater';
 import {
   createWindowRevealCoordinator,
@@ -548,6 +593,181 @@ describe('Win32 updater relaunch & window visibility recovery', () => {
       coordNull.onDidFinishLoad();
       fakeNull.advanceBy(3000);
       expect(fakeNull.activeCount()).toBe(0);
+    });
+  });
+
+  describe('downloadAndInstallUpdate dry-run & non-writable log resilience', () => {
+    afterEach(() => {
+      mockElectronState.isPackaged = false;
+      mockElectronState.quit.mockReset();
+      mockHttpsGet.mockReset();
+      mockExecFile.mockReset();
+      mockOsTmpDir.mockReset();
+      vi.restoreAllMocks();
+    });
+
+    it('runs packaged NSIS updater dry-run with Win32_ProcessStartup ShowWindow=0 and SHA-512 verification', async () => {
+      const isolatedTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-upd-dryrun-'));
+      mockOsTmpDir.mockReturnValue(isolatedTmp);
+      mockElectronState.isPackaged = true;
+
+      const fakeInstallerBytes = Buffer.from('MZ-fake-shamata-nsis-installer-payload');
+      const expectedSha512 = crypto.createHash('sha512').update(fakeInstallerBytes).digest('base64');
+      const latestYml = [
+        'version: 9.9.9',
+        'files:',
+        '  - url: Shamata-Setup-9.9.9-win-x64.exe',
+        `    sha512: ${expectedSha512}`,
+      ].join('\n');
+
+      mockHttpsGet.mockImplementation(
+        (
+          url: string | URL,
+          _opts: unknown,
+          cb?: (res: PassThrough & { statusCode: number; headers: Record<string, string> }) => void
+        ) => {
+          const urlStr = String(url);
+          const req = new EventEmitter() as EventEmitter & {
+            destroy: () => void;
+            setTimeout: () => void;
+          };
+          req.destroy = () => {};
+          req.setTimeout = () => {};
+
+          const res = new PassThrough() as PassThrough & {
+            statusCode: number;
+            headers: Record<string, string>;
+          };
+          res.statusCode = 200;
+
+          if (urlStr.endsWith('/latest.yml')) {
+            res.headers = { 'content-length': String(Buffer.byteLength(latestYml)) };
+            queueMicrotask(() => {
+              cb?.(res);
+              res.end(latestYml);
+            });
+          } else {
+            res.headers = { 'content-length': String(fakeInstallerBytes.length) };
+            queueMicrotask(() => {
+              cb?.(res);
+              res.end(fakeInstallerBytes);
+            });
+          }
+          return req;
+        }
+      );
+
+      const capturedCommands: string[] = [];
+      mockExecFile.mockImplementation(
+        (
+          _file: string,
+          args: string[],
+          _opts: unknown,
+          cb: (err: Error | null, stdout: string, stderr: string) => void
+        ) => {
+          const cmd = args.join(' ');
+          capturedCommands.push(cmd);
+          fs.mkdirSync(path.join(isolatedTmp, 'shamata-update'), { recursive: true });
+          fs.writeFileSync(path.join(isolatedTmp, 'shamata-update', 'updater-started.flag'), 'started');
+          cb(null, '0\r\n', '');
+        }
+      );
+
+      const progressEvents: Array<{ status: string; percent: number; message: string }> = [];
+      try {
+        const res = await downloadAndInstallUpdate(
+          'https://github.com/Inectha/Shamata-GUI/releases/download/v9.9.9/Shamata-Setup-9.9.9-win-x64.exe',
+          'Shamata-Setup-9.9.9-win-x64.exe',
+          (prog) => progressEvents.push(prog)
+        );
+
+        expect(res).toEqual({ ok: true });
+        expect(capturedCommands.length).toBe(1);
+        expect(capturedCommands[0]).toContain('Win32_ProcessStartup');
+        expect(capturedCommands[0]).toContain('ShowWindow = [uint16]0');
+        expect(capturedCommands[0]).toContain('-WindowStyle Hidden');
+        expect(progressEvents.some((p) => p.status === 'downloading')).toBe(true);
+        expect(progressEvents.some((p) => p.status === 'installing')).toBe(true);
+
+        const generatedScript = fs.readFileSync(
+          path.join(isolatedTmp, 'shamata-update', 'apply-nsis-update.ps1'),
+          'utf8'
+        );
+        expect(generatedScript).toContain('-ErrorAction SilentlyContinue');
+        expect(generatedScript).toContain('shamata-update-last.log');
+
+        await new Promise((r) => setTimeout(r, 200));
+        expect(mockElectronState.quit).toHaveBeenCalledTimes(1);
+      } finally {
+        fs.rmSync(isolatedTmp, { recursive: true, force: true });
+      }
+    });
+
+    it('handles non-writable %TEMP%\\shamata-update-last.log gracefully when an update error occurs', async () => {
+      const isolatedTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'shamata-upd-nolog-'));
+      // Create a directory at shamata-update-last.log so fs.appendFileSync throws EISDIR/EPERM
+      fs.mkdirSync(path.join(isolatedTmp, 'shamata-update-last.log'));
+      mockOsTmpDir.mockReturnValue(isolatedTmp);
+      mockElectronState.isPackaged = true;
+
+      mockHttpsGet.mockImplementation(
+        (
+          _url: string | URL,
+          _opts: unknown,
+          cb?: (res: PassThrough & { statusCode: number; headers: Record<string, string> }) => void
+        ) => {
+          const req = new EventEmitter() as EventEmitter & {
+            destroy: () => void;
+            setTimeout: () => void;
+          };
+          req.destroy = () => {};
+          req.setTimeout = () => {};
+
+          const res = new PassThrough() as PassThrough & {
+            statusCode: number;
+            headers: Record<string, string>;
+          };
+          res.statusCode = 503;
+          res.headers = {};
+          queueMicrotask(() => {
+            cb?.(res);
+            res.end();
+          });
+          return req;
+        }
+      );
+
+      const progressEvents: Array<{ status: string; percent: number; message: string }> = [];
+      try {
+        const res = await downloadAndInstallUpdate(
+          'https://github.com/Inectha/Shamata-GUI/releases/download/v9.9.9/Shamata-Setup-9.9.9-win-x64.exe',
+          'Shamata-Setup-9.9.9-win-x64.exe',
+          (prog) => progressEvents.push(prog)
+        );
+
+        expect(res.ok).toBe(false);
+        expect(res.error).toContain('HTTP 503');
+        expect(progressEvents.at(-1)).toMatchObject({
+          status: 'error',
+          percent: 0,
+        });
+        expect(mockElectronState.quit).not.toHaveBeenCalled();
+
+        // PowerShell updater scripts also guard log writes with -ErrorAction SilentlyContinue
+        const nsisPs1 = buildNsisUpdateScript({
+          logPath: path.join(isolatedTmp, 'shamata-update-last.log'),
+          startedMarker: path.join(isolatedTmp, 'started.flag'),
+          parentPid: 99999,
+          installerPath: 'C:\\setup.exe',
+          installDir: 'C:\\Shamata',
+          targetExe: 'C:\\Shamata\\Shamata.exe',
+          stagingRoot: isolatedTmp,
+        });
+        expect(nsisPs1).toContain("Set-Content -LiteralPath $log");
+        expect(nsisPs1).toContain('-ErrorAction SilentlyContinue');
+      } finally {
+        fs.rmSync(isolatedTmp, { recursive: true, force: true });
+      }
     });
   });
 });

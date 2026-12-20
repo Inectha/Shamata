@@ -219,22 +219,22 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
       <div
         className={
           embedded
-            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
-            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
+            ? 'flex h-full w-full flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
+            : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
               <Target className="h-4.5 w-4.5 text-[#C99A5B]" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {isNl ? 'Tegenstander-Scouting & Toernooivoorbereiding' : 'Opponent Profiler & Tournament Prep'}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">
+              <p className="text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Analyseer het repertoire, zwakke plekken en exacte stellingkeuzes van elke tegenstander in je database.'
                   : 'Analyze opening tendencies, weak scores, and exact position choices of any player in your database library.'}
@@ -247,7 +247,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
               <>
                 <button
                   onClick={() => void handleExportDossier()}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[#C99A5B]"
                 >
                   <Copy className="h-3.5 w-3.5 text-[#C99A5B]" />
                   <span>
@@ -263,7 +263,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
                 <button
                   onClick={() => void handleSaveMarkdownDossier()}
                   disabled={savingMd}
-                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                  className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[#C99A5B] disabled:opacity-50"
                 >
                   {savingMd ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
@@ -276,7 +276,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
                   <button
                     onClick={() => void handleExportPdfDossier()}
                     disabled={exportingPdf}
-                    className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                    className="flex items-center gap-1.5 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[#C99A5B] disabled:opacity-50"
                   >
                     {exportingPdf ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
@@ -301,7 +301,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
             {!embedded && (
               <button
                 onClick={onClose}
-                className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+                className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -310,7 +310,7 @@ export const OpponentPrepModal: React.FC<OpponentPrepModalProps> = ({
         </div>
 
         {/* Search & Color Controls */}
-        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#2C2824] bg-[#181715] px-5 py-2.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-5 py-2.5 text-xs">
           <div className="relative min-w-[240px] flex-1">
             <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-[#C99A5B]" />
             <input

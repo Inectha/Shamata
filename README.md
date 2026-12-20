@@ -23,7 +23,7 @@
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v150">What's New</a>
+    <a href="#whats-new-in-v153">What's New</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -43,22 +43,18 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-1.5.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-1.5.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-1.5.3-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-1.5.3-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
 
-## What's New in v1.5.0
+## What's New in v1.5.3
 
-- **100% PGN Round-Trip Fidelity:** Preserves pre-move `startingComments`, bidirectional `[%cal]`/`[%csl]` colored arrows & square highlights (`G`/`R`/`Y`/`B`), and deep opening-book classification.
-- **Built-in Syzygy 3-4-5 Tablebases:** Guided Download Hub tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ) with disk-space check, streaming downloads, and 1-click `SyzygyPath` engine linking.
-- **Repertoire Studio & Transposition SRS:** Backend-filtered `minElo`/`minYear` Novelty Scanner, 1-click **`+ Add`** deviation insertion synced to the board, and side-aware transposition SRS (`tx::side::epd`).
-- **Engine Match SPRT & UX Polish:** Pentanomial SPRT early-stopping + live LLR bar, Gauntlet/Round-Robin tournaments, `CUSTOM_LAYOUT` auto-restore, non-blocking board lock pill, complete `Ctrl+K` Command Palette, and the minimalist GUI crown desktop icon.
-
-### Upcoming in v1.5.1 (Local RC)
-- **English-First Installer & Updater:** NSIS installer (`language: "1033"`) and `electron/updater.ts` progress/error dialogs now default consistently to English (`en`).
-- **Lichess Bot Community Configs:** Export and import portable JSON bot configurations right inside **Bot Settings**, stripping machine-local engine paths automatically.
-- **8-Theme WCAG Contrast & Architecture Hardening:** Automated Playwright contrast verification across all **8 themes × EN/NL + custom accents** (`0` violations), universal espresso-and-gold crown seal retention (`Warm Parchment` evaluation), and `App.tsx` domain hook extraction (`8,179` → `5,968` lines).
+- **Unified 6-Preset Topbar Switcher & Scroll-Free Menus (`v1.5.3`):** All 6 studio presets (**Shamata Studio**, **Analysis**, **Preparation**, **Play & Coach**, **Lichess Bot**, **Focus**) live in one responsive center switcher (`< 1340px` compact breakpoints), paired with compact 2-column **Board** and **Workspace** dropdowns that fit without vertical scrolling on `1080×700` and `1280×720`.
+- **Full-Height Chessboard & MoveTree Dockview Topology (`v1.5.3`):** Dedicated full-height **Chessboard** and **Move Tree & Notation** columns across all 6 presets (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`, non-closable `coreTab` core panels, and center-anchored on-demand panels so `MoveTree` stays unobstructed), plus a `ResizeObserver`-adaptive compact MoveTree toolbar (`< 410px`), scroll-isolated navigation, bounded Paste/Header overlays, and portaled context menus.
+- **Portable `x86-64-v2` Engine & Theme Harmonization (`v1.5.2`):** Rebuilt bundled `shamata.exe` (`Shamata NNUE 0.2.0` + `gen11_c768.nnue`) for broad `x86-64-v2` compatibility and unified `--shamata-accent` across all 8 studio environments.
+- **English-First Installer, Lichess Bot JSON Configs & 8-Theme WCAG Contrast (`v1.5.1`):** Locked NSIS (`language: "1033"`) and `electron/updater.ts` dialogs to English (`en`), added portable **JSON Config Export/Import** in Bot Settings, and verified `0` WCAG contrast violations across all **8 themes × EN/NL + custom accents**.
+- **100% PGN Round-Trip, Syzygy 3-4-5, Repertoire SRS & Engine Match SPRT (`v1.5.0`):** Preserves `startingComments` and bidirectional `[%cal]`/`[%csl]` (`G`/`R`/`Y`/`B`) board shapes, adds guided Download Hub **Syzygy 3-4-5** installation, `minElo`/`minYear` Novelty Scanner with 1-click **`+ Add`**, side-aware transposition SRS (`tx::side::epd`), Pentanomial SPRT early-stopping, and Gauntlet/Round-Robin tournaments.
 
 ---
 
@@ -137,7 +133,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.5.0 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.5.3 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>
@@ -206,7 +202,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-1.5.0-win-x64.exe`** (recommended) or **`Shamata-1.5.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-1.5.3-win-x64.exe`** (recommended) or **`Shamata-1.5.3-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
@@ -216,7 +212,7 @@ npm install
 npm start        # Build Electron + Vite bundle and launch desktop app
 npm run dev      # Launch Vite HMR dev server + Electron
 npm run dist:win # Package Windows NSIS Setup + portable ZIP + latest.yml
-npm test         # Run the Vitest test suite (205 tests across 23 suites)
+npm test         # Run the Vitest test suite (213 tests across 25 suites)
 ```
 *(Or double-click **`Start Shamata.bat`** on Windows to install dependencies and launch automatically.)*
 

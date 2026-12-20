@@ -270,7 +270,7 @@ export class PersistentDatabaseEngine {
 
   private saveManifest(): void {
     const manifest: ManifestFile = { version: 1, sources: this.sources };
-    const tmpPath = `${this.manifestPath}.tmp`;
+    const tmpPath = `${this.manifestPath}.${process.pid}.${Date.now()}.tmp`;
     fs.writeFileSync(tmpPath, JSON.stringify(manifest, null, 2), 'utf-8');
     fs.renameSync(tmpPath, this.manifestPath);
   }
@@ -520,7 +520,7 @@ export class PersistentDatabaseEngine {
       // Immediately persist Stage 1 cache on disk so closing Shamata right after import NEVER loses the database!
       try {
         const stage1Compressed = encodeShdbCompressed(quick.games);
-        const stage1Tmp = `${outputCachePath}.stage1.tmp`;
+        const stage1Tmp = `${outputCachePath}.${process.pid}.${Date.now()}.stage1.tmp`;
         fs.writeFileSync(stage1Tmp, stage1Compressed);
         fs.renameSync(stage1Tmp, outputCachePath);
       } catch (err) {

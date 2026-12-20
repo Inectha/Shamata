@@ -125,10 +125,10 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Welcome to Shamata"
-        className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[#3A342E] bg-[#181715] text-[#ECE7DF] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]"
+        className="grid max-h-[92vh] w-full max-w-4xl grid-cols-1 overflow-hidden rounded-2xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-[0_24px_64px_rgba(0,0,0,0.65)] md:grid-cols-[1.05fr_1fr]"
       >
         {/* Left Hero Column: Logo + Latest Release Info */}
-        <div className="relative flex flex-col justify-between border-b border-[#2C2824] bg-[#1C1915] p-6 md:border-r md:border-b-0">
+        <div className="relative flex flex-col justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-6 md:border-r md:border-b-0">
           <div>
             <div className="flex items-center gap-3.5">
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-[18px] border border-[#C99A5B]/55 shadow-[0_8px_24px_rgba(201,154,91,0.2)]">
@@ -140,14 +140,14 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="font-display text-2xl font-bold tracking-wide text-[#F5EFE6]">
+                  <h2 className="font-display text-2xl font-bold tracking-wide text-[var(--sh-text-primary)]">
                     SHAMATA
                   </h2>
-                  <span className="rounded-full border border-[#C99A5B]/45 bg-[#2A2218] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#EBC288]">
+                  <span className="rounded-full border border-[#C99A5B]/45 bg-[var(--sh-bg-elevated)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#EBC288]">
                     v{appVersion}
                   </span>
                 </div>
-                <p className="mt-0.5 text-xs text-[#A8A095]">
+                <p className="mt-0.5 text-xs text-[var(--sh-text-muted)]">
                   {isNl
                     ? 'Grandmaster Schaakanalyse & Voorbereidingsstudio'
                     : 'Grandmaster Chess Analysis & Preparation Studio'}
@@ -165,12 +165,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   return (
                     <div
                       key={item.title}
-                      className="flex items-start gap-2.5 rounded-xl border border-[#2C2824] bg-[#161514] px-3 py-2.5"
+                      className="flex items-start gap-2.5 rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2.5"
                     >
                       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#C99A5B]" />
                       <div>
-                        <div className="text-xs font-semibold text-[#F2ECE1]">{item.title}</div>
-                        <div className="mt-0.5 text-[11px] leading-snug text-[#9A938A]">
+                        <div className="text-xs font-semibold text-[var(--sh-text-primary)]">{item.title}</div>
+                        <div className="mt-0.5 text-[11px] leading-snug text-[var(--sh-text-muted)]">
                           {item.desc}
                         </div>
                       </div>
@@ -181,7 +181,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[#282420] pt-3 text-[11px] text-[#8E877E]">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sh-border-subtle)] pt-3 text-[11px] text-[var(--sh-text-muted)]">
             <div className="flex items-center gap-1.5">
               <Globe className="h-3.5 w-3.5 text-[#C99A5B]" />
               <button
@@ -190,7 +190,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                 className={`rounded px-2 py-0.5 font-medium transition ${
                   lang === 'en'
                     ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'bg-[#22201D] text-[#CFC8BC] hover:text-[#F4EFE6]'
+                    : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 EN
@@ -201,7 +201,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                 className={`rounded px-2 py-0.5 font-medium transition ${
                   lang === 'nl'
                     ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'bg-[#22201D] text-[#CFC8BC] hover:text-[#F4EFE6]'
+                    : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 NL
@@ -223,8 +223,8 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   onClick={() => onChangeUiTheme(th.id)}
                   className={`rounded px-1.5 py-0.5 text-[10.5px] transition ${
                     uiTheme === th.id
-                      ? 'border border-[#C99A5B] bg-[#292219] font-semibold text-[#EBC288]'
-                      : 'border border-transparent bg-[#22201D] text-[#9A938A] hover:text-[#ECE7DF]'
+                      ? 'border border-[#C99A5B] bg-[var(--sh-bg-elevated)] font-semibold text-[#EBC288]'
+                      : 'border border-transparent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
                   {th.label}
@@ -241,10 +241,10 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               <div className="flex items-center gap-2">
                 <UserCheck className="h-5 w-5 text-[#C99A5B]" />
                 <div>
-                  <h3 className="text-sm font-semibold text-[#F4EFE6]">
+                  <h3 className="text-sm font-semibold text-[var(--sh-text-primary)]">
                     {isNl ? 'Spelersprofiel & PGN-gegevens' : 'Player Profile & PGN Defaults'}
                   </h3>
-                  <p className="text-[11px] text-[#9A938A]">
+                  <p className="text-[11px] text-[var(--sh-text-muted)]">
                     {isNl
                       ? 'Wordt automatisch gebruikt bij het opslaan van partijen en sparren.'
                       : 'Automatically fills your player metadata when saving games & sparring.'}
@@ -255,7 +255,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label={isNl ? 'Sluiten' : 'Close'}
-                className="rounded p-1 text-[#8E877E] transition hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+                className="rounded p-1 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -263,7 +263,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
 
             <div className="mt-5 space-y-3 text-xs">
               <label className="block space-y-1">
-                <span className="font-medium text-[#D8D1C7]">
+                <span className="font-medium text-[var(--sh-text-secondary)]">
                   {isNl ? 'Naam speler (Achternaam, Voornaam)' : 'Player Name (Last, First)'}
                 </span>
                 <input
@@ -271,13 +271,13 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   value={draft.playerName}
                   onChange={(e) => setDraft({ ...draft, playerName: e.target.value })}
                   placeholder={isNl ? 'bijv. Jansen, Jan' : 'e.g. Smith, Alex'}
-                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
                 />
               </label>
 
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">
-                  <span className="font-medium text-[#D8D1C7]">Elo Rating</span>
+                  <span className="font-medium text-[var(--sh-text-secondary)]">Elo Rating</span>
                   <input
                     type="text"
                     inputMode="numeric"
@@ -286,18 +286,18 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                       setDraft({ ...draft, elo: e.target.value.replace(/[^\d]/g, '').slice(0, 4) })
                     }
                     placeholder={isNl ? 'bijv. 1950' : 'e.g. 1950'}
-                    className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 font-mono text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                    className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 font-mono text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="font-medium text-[#D8D1C7]">
+                  <span className="font-medium text-[var(--sh-text-secondary)]">
                     {isNl ? 'FIDE-titel (optioneel)' : 'FIDE Title (optional)'}
                   </span>
                   <select
                     value={draft.title}
                     onChange={(e) => setDraft({ ...draft, title: e.target.value as FideTitleId })}
-                    className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                    className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
                   >
                     {FIDE_TITLES.map((title) => (
                       <option key={title || 'none'} value={title}>
@@ -309,7 +309,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
               </div>
 
               <label className="block space-y-1">
-                <span className="font-medium text-[#D8D1C7]">
+                <span className="font-medium text-[var(--sh-text-secondary)]">
                   {isNl ? 'Standaard plaats / Site' : 'Default Site / City'}
                 </span>
                 <input
@@ -317,12 +317,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   value={draft.defaultSite}
                   onChange={(e) => setDraft({ ...draft, defaultSite: e.target.value })}
                   placeholder={isNl ? 'bijv. Amsterdam, NL' : 'e.g. Amsterdam, NL'}
-                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
                 />
               </label>
 
               <label className="block space-y-1">
-                <span className="font-medium text-[#D8D1C7]">
+                <span className="font-medium text-[var(--sh-text-secondary)]">
                   {isNl ? 'Schaakclub / Federatie (optioneel)' : 'Club / Federation (optional)'}
                 </span>
                 <input
@@ -330,11 +330,11 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                   value={draft.club}
                   onChange={(e) => setDraft({ ...draft, club: e.target.value })}
                   placeholder={isNl ? 'bijv. SV Amsterdam / KNSB' : 'e.g. Local Chess Club'}
-                  className="w-full rounded-lg border border-[#34302B] bg-[#141312] px-3 py-2 text-xs text-[#F4EFE6] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-3 py-2 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
                 />
               </label>
 
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#2C2824] bg-[#141312] px-3 py-2.5 text-[11px] text-[#CFC8BC]">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2.5 text-[11px] text-[var(--sh-text-secondary)]">
                 <input
                   type="checkbox"
                   checked={draft.autoApplyToPgn}
@@ -350,12 +350,12 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
             </div>
           </div>
 
-          <div className="mt-6 space-y-2.5 border-t border-[#282420] pt-4">
+          <div className="mt-6 space-y-2.5 border-t border-[var(--sh-border-subtle)] pt-4">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleSkip}
-                className="rounded-lg border border-[#34302B] bg-[#201E1C] px-3.5 py-2 text-xs font-medium text-[#B8B0A4] transition hover:border-[#4A443C] hover:text-[#ECE7DF]"
+                className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3.5 py-2 text-xs font-medium text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
               >
                 {profile.completedOnboarding
                   ? isNl
@@ -373,7 +373,7 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
                 <span>{isNl ? 'Opslaan & Starten' : 'Save & Start Studio'}</span>
               </button>
             </div>
-            <p className="text-center text-[10.5px] text-[#7D766D]">
+            <p className="text-center text-[10.5px] text-[var(--sh-text-muted)]">
               {isNl
                 ? 'Altijd later te wijzigen via Bestand → Spelersprofiel & Welkomstscherm.'
                 : 'Always editable later via File → Player Profile & Welcome...'}

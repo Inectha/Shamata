@@ -58,31 +58,31 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="flex h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_72px_rgba(0,0,0,0.78)]"
+        className="flex h-[86vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-[6px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_72px_rgba(0,0,0,0.78)]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             <BookOpen className="h-5 w-5 text-[#C99A5B]" />
             <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+              <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {t(lang, 'helpTitle')}
               </h2>
-              <p className="text-[11px] text-[#8E877E]">{t(lang, 'helpSubtitle')}</p>
+              <p className="text-[11px] text-[var(--sh-text-muted)]">{t(lang, 'helpSubtitle')}</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {/* Inline Language Switcher */}
-            <div className="flex items-center gap-1 rounded border border-[#322E2A] bg-[#1E1D1B] p-0.5 text-[11px]">
+            <div className="flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-0.5 text-[11px]">
               <Globe className="ml-1.5 h-3.5 w-3.5 text-[#C99A5B]" />
               <button
                 onClick={() => onChangeLanguage('en')}
                 className={`rounded px-2 py-0.5 font-medium transition ${
                   lang === 'en'
                     ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                    : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 English
@@ -92,7 +92,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                 className={`rounded px-2 py-0.5 font-medium transition ${
                   lang === 'nl'
                     ? 'bg-[#C99A5B] text-[#161514]'
-                    : 'text-[#9A938A] hover:text-[#ECE7DF]'
+                    : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
                 Nederlands
@@ -101,7 +101,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
 
             <button
               onClick={onClose}
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -109,7 +109,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
         </div>
 
         {/* Search Bar */}
-        <div className="border-b border-[#292622] bg-[#181715] px-5 py-2.5">
+        <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-5 py-2.5">
           <div className="relative">
             <Search className="pointer-events-none absolute top-2 left-3 h-4 w-4 text-[#C99A5B]" />
             <input
@@ -117,7 +117,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t(lang, 'searchHelpPlaceholder')}
-              className="w-full rounded-md border border-[#322E2A] bg-[#131211] py-1.5 pr-3 pl-9 text-xs text-[#F4EFE6] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+              className="w-full rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-input)] py-1.5 pr-3 pl-9 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
             />
           </div>
         </div>
@@ -125,7 +125,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
         {/* 2-Column Manual Body */}
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[270px_1fr]">
           {/* Chapter Sidebar */}
-          <aside className="overflow-y-auto border-b border-[#2C2824] bg-[#171615] p-2.5 md:border-r md:border-b-0">
+          <aside className="overflow-y-auto border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5 md:border-r md:border-b-0">
             <div className="space-y-1">
               {filteredChapters.map((ch) => {
                 const active = activeChapter?.id === ch.id;
@@ -135,8 +135,8 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                     onClick={() => setSelectedId(ch.id)}
                     className={`w-full rounded-md px-3 py-2 text-left text-xs transition ${
                       active
-                        ? 'bg-[#2A241C] font-semibold text-[#ECC48B] ring-1 ring-[#C99A5B]/45'
-                        : 'text-[#B5AEA4] hover:bg-[#22201D] hover:text-[#F2ECE1]'
+                        ? 'bg-[var(--sh-bg-elevated)] font-semibold text-[#ECC48B] ring-1 ring-[#C99A5B]/45'
+                        : 'text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
                     }`}
                   >
                     {ch.title}
@@ -147,18 +147,18 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
           </aside>
 
           {/* Active Chapter Reader */}
-          <article ref={articleRef} className="overflow-y-auto bg-[#1E1D1B] p-6">
+          <article ref={articleRef} className="overflow-y-auto bg-[var(--sh-bg-panel)] p-6">
             {!activeChapter ? (
-              <div className="py-12 text-center text-xs text-[#8E877E]">
+              <div className="py-12 text-center text-xs text-[var(--sh-text-muted)]">
                 {t(lang, 'noCommandsFound')}
               </div>
             ) : (
               <div className="mx-auto max-w-2xl space-y-6">
-                <div className="border-b border-[#2F2B27] pb-3">
-                  <h3 className="font-display text-2xl font-semibold tracking-wide text-[#F5EFE6]">
+                <div className="border-b border-[var(--sh-border-subtle)] pb-3">
+                  <h3 className="font-display text-2xl font-semibold tracking-wide text-[var(--sh-text-primary)]">
                     {activeChapter.title}
                   </h3>
-                  <p className="mt-1 text-xs text-[#9A938A]">{activeChapter.subtitle}</p>
+                  <p className="mt-1 text-xs text-[var(--sh-text-muted)]">{activeChapter.subtitle}</p>
                 </div>
 
                 {activeChapter.blocks.map((block, idx) => (
@@ -168,7 +168,7 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                     </h4>
 
                     {block.paragraphs?.map((para, pIdx) => (
-                      <p key={pIdx} className="text-[13px] leading-relaxed text-[#DDD6CA]">
+                      <p key={pIdx} className="text-[13px] leading-relaxed text-[var(--sh-text-secondary)]">
                         {para}
                       </p>
                     ))}
@@ -178,9 +178,9 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                         {block.bullets.map((b, bIdx) => (
                           <li
                             key={bIdx}
-                            className="rounded-md border border-[#2A2723] bg-[#181715] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[#CFC8BC]"
+                            className="rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3.5 py-2.5 text-[12.5px] leading-relaxed text-[var(--sh-text-secondary)]"
                           >
-                            <strong className="font-semibold text-[#F4EFE6]">{b.lead}: </strong>
+                            <strong className="font-semibold text-[var(--sh-text-primary)]">{b.lead}: </strong>
                             <span>{b.detail}</span>
                           </li>
                         ))}
@@ -188,9 +188,9 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                     )}
 
                     {block.table && (
-                      <div className="overflow-hidden rounded-lg border border-[#2E2B27] bg-[#171615]">
+                      <div className="overflow-hidden rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
                         <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#2B2824] bg-[#211F1D] text-[11px] text-[#C99A5B]">
+                          <thead className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[11px] text-[#C99A5B]">
                             <tr>
                               {block.table.headers.map((h, hIdx) => (
                                 <th key={hIdx} className="px-3.5 py-2 font-semibold">
@@ -199,16 +199,16 @@ export const HelpManualModal: React.FC<HelpManualModalProps> = ({
                               ))}
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-[#25221E]">
+                          <tbody className="divide-y divide-[var(--sh-border-subtle)]">
                             {block.table.rows.map((row, rIdx) => (
-                              <tr key={rIdx} className="hover:bg-[#201E1C]">
+                              <tr key={rIdx} className="hover:bg-[var(--sh-bg-elevated)]">
                                 {row.map((cell, cIdx) => (
                                   <td
                                     key={cIdx}
                                     className={`px-3.5 py-2 ${
                                       cIdx === 0
-                                        ? 'w-44 font-mono font-semibold text-[#F2ECE1]'
-                                        : 'text-[#CFC8BC]'
+                                        ? 'w-44 font-mono font-semibold text-[var(--sh-text-primary)]'
+                                        : 'text-[var(--sh-text-secondary)]'
                                     }`}
                                   >
                                     {cell}

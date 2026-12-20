@@ -11,7 +11,7 @@ function readSrc(relPath: string): string {
 }
 
 /**
- * Mirrors the structural validation gate in App.tsx `restoreCustomLayoutOnApi`.
+ * Mirrors the structural validation gate in useDockviewWorkspace.ts `restoreCustomLayoutOnApi`.
  */
 function validateCustomLayoutEnvelope(
   raw: string | null,
@@ -40,8 +40,10 @@ function validateCustomLayoutEnvelope(
 describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
   it('enforces CUSTOM_LAYOUT_SCHEMA_VERSION = 3 and rejects v1, v2, corrupt, and grid-less payloads', () => {
     const appSrc = readSrc('App.tsx');
-    expect(appSrc).toContain('const CUSTOM_LAYOUT_SCHEMA_VERSION = 3;');
-    expect(appSrc).toContain("if (!api.getPanel('board') || !api.getPanel('tree'))");
+    const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
+    expect(appSrc).toContain('useDockviewWorkspace(');
+    expect(dockWorkspaceSrc).toContain('export const CUSTOM_LAYOUT_SCHEMA_VERSION = 3;');
+    expect(dockWorkspaceSrc).toContain("if (!api.getPanel('board') || !api.getPanel('tree'))");
     expect(appSrc).toContain('role="dialog"');
     expect(STORAGE_KEYS.CUSTOM_LAYOUT).toBe('shamata.customLayout.v1');
 
@@ -55,23 +57,26 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(validateCustomLayoutEnvelope(JSON.stringify({ version: 3, layout: { grid: {}, panels: {} } })).ok).toBe(true);
   });
 
-  it('registers coreTab with hideClose, concise panel titles, and non-MoveTree-blocking handleOpenPanel anchors in App.tsx', () => {
+  it('registers coreTab with hideClose, concise panel titles, and non-MoveTree-blocking handleOpenPanel anchors', () => {
     const appSrc = readSrc('App.tsx');
+    const dockPanelsSrc = readSrc('components/StudioDockPanels.tsx');
+    const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
 
     // coreTab hides close button on permanent preset panels
-    expect(appSrc).toContain('<DockviewDefaultTab {...props} hideClose />');
+    expect(dockPanelsSrc).toContain('<DockviewDefaultTab {...props} hideClose />');
+    expect(appSrc).toContain('components={DOCK_COMPONENTS}');
     expect(appSrc).toContain('tabComponents={DOCK_TAB_COMPONENTS}');
 
     // On-demand panels stay closable (no coreTab) while core panels use coreTab
-    expect(appSrc).toContain("panelId === 'horizon'");
-    expect(appSrc).toContain("panelId === 'database'");
-    expect(appSrc).toContain("panelId === 'opponentPrep'");
-    expect(appSrc).toContain("panelId === 'repertoire'");
-    expect(appSrc).toContain("panelId === 'engineMatch'");
-    expect(appSrc).toContain("...(isOnDemandClosable ? {} : { tabComponent: 'coreTab' })");
+    expect(dockWorkspaceSrc).toContain("panelId === 'horizon'");
+    expect(dockWorkspaceSrc).toContain("panelId === 'database'");
+    expect(dockWorkspaceSrc).toContain("panelId === 'opponentPrep'");
+    expect(dockWorkspaceSrc).toContain("panelId === 'repertoire'");
+    expect(dockWorkspaceSrc).toContain("panelId === 'engineMatch'");
+    expect(dockWorkspaceSrc).toContain("...(isOnDemandClosable ? {} : { tabComponent: 'coreTab' })");
 
     // handleOpenPanel prefers center workbench candidates over MoveTree
-    const openPanelBlock = appSrc.match(/const handleOpenPanel = useCallback\([\s\S]*?\}, \[\]\);/)?.[0];
+    const openPanelBlock = dockWorkspaceSrc.match(/const handleOpenPanel = useCallback\([\s\S]*?\}, \[\]\);/)?.[0];
     expect(openPanelBlock).toBeDefined();
     expect(openPanelBlock).toContain("api.getPanel('preparation')");
     expect(openPanelBlock).toContain("api.getPanel('studio')");
@@ -79,7 +84,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(openPanelBlock).toContain('!treePanel || p.group !== treePanel.group');
 
     // Pinned Dockview tab titles preserved across getPanelTitle, lang effect, preset, and restore
-    expect(appSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'Database Browser';");
+    expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'Database Browser';");
   });
 
   it('keeps all 6 workspace presets and responsive <1340px breakpoints in StudioTopBar.tsx', () => {
@@ -130,36 +135,63 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(moveTreeSrc).toContain('Math.min(window.innerHeight - 400, Math.max(8, e.clientY))');
 
     // Variation picker keeps border-b and capped scroll list
-    expect(moveTreeSrc).toContain('border-b border-[#8A6A3E] bg-[#161514] p-2.5 shadow-lg');
+    expect(moveTreeSrc).toContain('border-b border-[#8A6A3E] bg-[var(--sh-bg-subtle)] p-2.5 shadow-lg');
     expect(moveTreeSrc).toContain('max-h-[180px] space-y-1 overflow-y-auto');
 
-    // Every dark surface/border/text class used in MoveTree overlays/context menu is mapped in lightTheme.css
-    const mappedClasses = new Set<string>();
-    const selectorRe = /\.((?:\\.|[a-zA-Z0-9_-])+)/g;
-    let m: RegExpExecArray | null;
-    while ((m = selectorRe.exec(lightCss)) !== null) {
-      mappedClasses.add(m[1].replace(/\\/g, ''));
+    // Every semantic neutral surface/border/text token used in MoveTreePanel is defined across all 8 theme blocks in index.css
+    const indexCss = readSrc('index.css');
+    const semanticTokens = [
+      '--sh-bg-app',
+      '--sh-bg-panel',
+      '--sh-bg-surface',
+      '--sh-bg-elevated',
+      '--sh-bg-subtle',
+      '--sh-bg-input',
+      '--sh-border-subtle',
+      '--sh-border-strong',
+      '--sh-text-primary',
+      '--sh-text-secondary',
+      '--sh-text-muted',
+    ];
+    for (const selector of [
+      ':root {',
+      'html[data-theme="light"] {',
+      'html[data-theme="dark"][data-tone="cool"] {',
+      'html[data-theme="light"][data-tone="cool"] {',
+      'html[data-theme="dark"][data-tone="forest"] {',
+      'html[data-theme="dark"][data-tone="burgundy"] {',
+      'html[data-theme="dark"][data-tone="oled"] {',
+      'html[data-theme="light"][data-tone="sage"] {',
+    ]) {
+      const start = indexCss.indexOf(selector);
+      expect(start, `Missing theme block ${selector}`).toBeGreaterThan(-1);
+      const end = indexCss.indexOf('}', start);
+      const block = indexCss.slice(start, end + 1);
+      for (const tok of semanticTokens) {
+        expect(block, `Missing ${tok} in ${selector}`).toContain(`${tok}:`);
+      }
     }
 
     for (const cls of [
-      'bg-[#171615]',
-      'border-[#38332D]',
-      'bg-[#151413]',
-      'border-[#332E29]',
-      'bg-[#1E1D1B]',
-      'border-[#35312C]',
+      'bg-[var(--sh-bg-panel)]',
+      'bg-[var(--sh-bg-surface)]',
+      'bg-[var(--sh-bg-subtle)]',
+      'bg-[var(--sh-bg-elevated)]',
+      'bg-[var(--sh-bg-input)]',
+      'border-[var(--sh-border-subtle)]',
+      'border-[var(--sh-border-strong)]',
+      'text-[var(--sh-text-primary)]',
+      'text-[var(--sh-text-secondary)]',
+      'text-[var(--sh-text-muted)]',
       'text-[#ECC48B]',
       'text-[#E07A73]',
-      'border-[#473D31]',
       'border-[#6E3430]',
       'bg-[#291716]',
       'text-[#F4B4AF]',
-      'border-[#4A3A38]',
-      'bg-[#1E1A19]',
     ]) {
       expect(moveTreeSrc).toContain(cls);
-      expect(mappedClasses.has(cls)).toBe(true);
     }
+    expect(lightCss).toContain('html[data-theme="light"] .nag-glyph[data-nag-code="1"]');
 
     // RepertoireStudioModal embedded ResizeObserver stacking contract
     const repSrc = readSrc('components/RepertoireStudioModal.tsx');

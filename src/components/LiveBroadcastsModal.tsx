@@ -206,19 +206,19 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
         role="dialog"
         aria-label={isNl ? 'Live Toernooien (Broadcasts)' : 'Live Tournaments (Broadcasts)'}
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[84vh] w-full max-w-[1020px] flex-col overflow-hidden rounded-[6px] border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+        className="flex h-[84vh] w-full max-w-[1020px] flex-col overflow-hidden rounded-[6px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)] shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
       >
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-[#2E2B28] bg-[#161514] px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#8A6A3E] bg-[#262018]">
               <Radio className="h-4 w-4 text-[#C99A5B]" />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-[#F4EFE6]">
+              <h2 className="truncate text-sm font-semibold text-[var(--sh-text-primary)]">
                 {isNl ? 'Live Toernooien (Broadcasts)' : 'Live Tournaments (Broadcasts)'}
               </h2>
-              <p className="truncate text-[11px] text-[#8E877E]">
+              <p className="truncate text-[11px] text-[var(--sh-text-muted)]">
                 {isNl
                   ? 'Volg Lichess, Live PGN-URLs of DGT LiveChess en analyseer direct met Shamata-NNUE'
                   : 'Follow Lichess, Custom PGN URLs, or DGT LiveChess and analyze with Shamata-NNUE'}
@@ -228,7 +228,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
 
           <div className="flex shrink-0 items-center gap-2">
             {lastUpdatedAt && (
-              <span className="hidden font-mono text-[10px] text-[#8E877E] sm:inline">
+              <span className="hidden font-mono text-[10px] text-[var(--sh-text-muted)] sm:inline">
                 {streamMode !== 'idle' ? `${streamMode.toUpperCase()} · ` : ''}
                 {new Date(lastUpdatedAt).toLocaleTimeString()}
               </span>
@@ -240,7 +240,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               className={`flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition ${
                 followLive
                   ? 'border-[#5F9E75] bg-[#1D2D22] text-[#9EE2B2]'
-                  : 'border-[#35302B] bg-[#211E1B] text-[#B5AEA4]'
+                  : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
               }`}
             >
               {followLive ? <Play className="h-3 w-3" /> : <Pause className="h-3 w-3" />}
@@ -258,7 +258,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               type="button"
               onClick={() => void refreshActiveRound()}
               aria-label={isNl ? 'Vernieuwen' : 'Refresh'}
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
             >
               <RefreshCw
                 className={`h-4 w-4 ${loadingList || loadingGames ? 'animate-spin' : ''}`}
@@ -268,7 +268,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label={isNl ? 'Sluiten' : 'Close'}
-              className="rounded p-1.5 text-[#9A938A] hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              className="rounded p-1.5 text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -279,7 +279,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
         <div
           role="tablist"
           aria-label={isNl ? 'Broadcast-bron' : 'Broadcast Source'}
-          className="flex shrink-0 items-center gap-1.5 border-b border-[#2E2B28] bg-[#181715] px-4 py-1.5"
+          className="flex shrink-0 items-center gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-4 py-1.5"
         >
           {sourceTabs.map((tab) => {
             const active = sourceKind === tab.id;
@@ -409,7 +409,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                         className={`w-full rounded-[4px] border px-2.5 py-2 text-left transition ${
                           active
                             ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
-                            : 'border-transparent bg-transparent text-[#B5AEA4] hover:bg-[#24211E] hover:text-[#ECE7DF]'
+                            : 'border-transparent bg-transparent text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center justify-between gap-2">

@@ -117,8 +117,8 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         if (e.target === e.currentTarget && !installing) onClose();
       }}
     >
-      <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[#2C2824] bg-[#181715] text-[#F4EFE6] shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#2C2824] bg-[#1C1B19] px-5 py-3.5">
+      <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl">
+        <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <Sparkles className="h-4 w-4 text-[#C99A5B]" />
             <h2 className="text-sm font-semibold tracking-wide">
@@ -129,7 +129,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
             type="button"
             onClick={onClose}
             disabled={installing}
-            className="rounded p-1 text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#F4EFE6] disabled:opacity-40"
+            className="rounded p-1 text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] disabled:opacity-40"
           >
             <X className="h-4 w-4" />
           </button>
@@ -137,7 +137,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
 
         <div className="space-y-4 p-5 text-xs">
           {checking && !info ? (
-            <div className="flex items-center gap-2.5 py-6 text-[#B5AEA4]">
+            <div className="flex items-center gap-2.5 py-6 text-[var(--sh-text-secondary)]">
               <RefreshCw className="h-4 w-4 animate-spin text-[#C99A5B]" />
               <span>
                 {isNl ? 'Controleren op nieuwe versies op GitHub...' : 'Checking GitHub for updates...'}
@@ -146,16 +146,16 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ) : info ? (
             <>
               <div className="grid grid-cols-2 gap-2.5">
-                <div className="rounded-lg border border-[#2C2824] bg-[#1D1C1A] p-3">
-                  <div className="text-[10px] font-semibold text-[#8E877E] uppercase">
+                <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
+                  <div className="text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
                     {isNl ? 'Huidige versie' : 'Current Version'}
                   </div>
-                  <div className="mt-1 font-mono text-base font-bold text-[#F4EFE6]">
+                  <div className="mt-1 font-mono text-base font-bold text-[var(--sh-text-primary)]">
                     v{info.currentVersion}
                   </div>
                 </div>
-                <div className="rounded-lg border border-[#2C2824] bg-[#1D1C1A] p-3">
-                  <div className="text-[10px] font-semibold text-[#8E877E] uppercase">
+                <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
+                  <div className="text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
                     {isNl ? 'Nieuwste versie' : 'Latest Version'}
                   </div>
                   <div className="mt-1 flex items-center gap-2 font-mono text-base font-bold text-[#EBC288]">
@@ -181,14 +181,14 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
                 </div>
               ) : info.updateAvailable ? (
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] text-[#B5AEA4]">
-                    <span className="font-semibold text-[#F4EFE6]">{info.releaseName}</span>
+                  <div className="flex items-center justify-between text-[11px] text-[var(--sh-text-secondary)]">
+                    <span className="font-semibold text-[var(--sh-text-primary)]">{info.releaseName}</span>
                     {info.assetSize ? (
-                      <span className="font-mono text-[#8E877E]">{formatBytes(info.assetSize)}</span>
+                      <span className="font-mono text-[var(--sh-text-muted)]">{formatBytes(info.assetSize)}</span>
                     ) : null}
                   </div>
                   {info.releaseNotes ? (
-                    <div className="max-h-44 overflow-y-auto rounded-lg border border-[#2C2824] bg-[#141312] p-3 whitespace-pre-wrap text-[11.5px] leading-relaxed text-[#D8D1C7]">
+                    <div className="max-h-44 overflow-y-auto rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3 whitespace-pre-wrap text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)]">
                       {info.releaseNotes}
                     </div>
                   ) : null}
@@ -213,12 +213,12 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               )}
 
               {progress && (
-                <div className="space-y-1.5 rounded-lg border border-[#2C2824] bg-[#1D1C1A] p-3">
+                <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-3">
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-[#EBC288]">{progress.message}</span>
-                    <span className="font-mono text-[#9A938A]">{progress.percent}%</span>
+                    <span className="font-mono text-[var(--sh-text-muted)]">{progress.percent}%</span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#2C2824]">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
                     <div
                       className="h-full rounded-full bg-[#C99A5B] transition-all duration-200"
                       style={{ width: `${Math.max(4, progress.percent)}%` }}
@@ -237,13 +237,13 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#2C2824] bg-[#1C1B19] px-5 py-3">
+        <div className="flex items-center justify-between border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-5 py-3">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleCheck}
               disabled={checking || installing}
-              className="flex items-center gap-1.5 rounded-md border border-[#2E2B28] bg-[#24211E] px-3 py-1.5 text-xs font-medium text-[#D8D1C7] transition hover:border-[#C99A5B]/60 hover:text-[#F4EFE6] disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B]/60 hover:text-[var(--sh-text-primary)] disabled:opacity-40"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
               <span>{isNl ? 'Opnieuw controleren' : 'Check Again'}</span>
@@ -252,7 +252,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
               <button
                 type="button"
                 onClick={() => window.shamata?.updaterOpenReleasePage(info.htmlUrl)}
-                className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-[#9A938A] transition hover:text-[#F4EFE6]"
+                className="flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs text-[var(--sh-text-muted)] transition hover:text-[var(--sh-text-primary)]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 <span>GitHub</span>

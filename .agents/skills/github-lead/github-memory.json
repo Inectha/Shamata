@@ -2,6 +2,7 @@
   "version": 2,
   "lastUpdated": "2026-12-20",
   "repo": "Inectha/Shamata-GUI",
+  "latestRelease": "v1.5.3",
   "repoAliases": ["Inectha/Shamata"],
   "companionEngineRepo": "Inectha/Shamata-NNUE",
   "latestAuditReport": "docs/GITHUB_AUDIT_REPORT.md",
@@ -62,13 +63,23 @@
       "id": "recursive-trademark-guard-and-updater-slug",
       "area": ".github/workflows/*.yml, electron/updater.ts, electron/main.ts, pm_status.ps1",
       "summary": "PowerShell Select-String -Path 'src\\**\\*.ts' only scans 1 directory level; switched ci.yml, release.yml, and engine-push-build.yml to recursive Get-ChildItem -Recurse (enforced by pm_status.ps1) and scrubbed shamata.test.ts:1779. Aligned electron/updater.ts (GITHUB_REPO='Shamata-GUI') and tightened electron/main.ts updater:openReleasePage to strict regex allowlist (verified by 25/25 updaterRelaunch.test.ts)."
+    },
+    {
+      "id": "v153-release-hygiene-and-doc-parity",
+      "area": "README.md, ROADMAP.md, USER_GUIDE.md, release/",
+      "summary": "Local v1.5.3 package/release built with portable x86-64-v2 shamata.exe (v1.5.2) and unified 6-preset/MoveTree overhaul (v1.5.3). Keep README.md download links, test counts (213 tests across 25 suites), and release/*.blockmap hygiene strictly synced to the current version (pm_status.ps1 0 warnings). Note: existing release/ 1.5.3 exe/zip (03:36) predate post-03:36 M2/M3 source edits and require unsandboxed npm run dist:win before remote publishing."
+    },
+    {
+      "id": "v153-workflows-and-dependabot-triage",
+      "area": ".github/workflows/*.yml, package.json, ../Shamata-NNUE/Cargo.toml",
+      "summary": "Applied safe workflow action bumps locally (actions/setup-node@v7, actions/upload-artifact@v7, softprops/action-gh-release@v3, sync-engine.yml:9 v0.2.0 example). Triaged Dependabot: GUI npm #4-#8 (including electron 36->45.8.0 and dockview+dockview-core 4->8.11.1) deferred pending unsandboxed npm install + dist:win + test:e2e:unpacked; NNUE #2 (toml 1.2) applied locally, #4 (ureq 3.6.0) rejected (15 compile errors), and #6 (native-tls) rejected (must keep '=0.2.14' pinned for windows-gnu)."
     }
   ],
   "openLeads": [
-    "Push M6-synced README.md, showcase docs/screenshots/*.png, recursive CI guards, Shamata-GUI updater alignment, and release.yml CHANGELOG extractor when explicitly approved (with v1.5.1 packaging currently deferred)",
-    "Update v1.5.0 & v1.4.0 release descriptions on GitHub (awaiting user approval per docs/GITHUB_AUDIT_REPORT.md)",
-    "Align Shamata-NNUE remote main to 0.2.0 (gen11_c768.nnue), remove protected trademark in ../Shamata-NNUE/README.md, add CODE_OF_CONDUCT.md, and fix notify-shamata-app.yml dispatch target (awaiting user approval)",
-    "Triage 8 open Dependabot PRs (#1-#8) on Shamata-GUI (test electron 36->45 & dockview-core 4->8 carefully) and 7 open PRs on Shamata-NNUE",
-    "Align remote homepage/links for Inectha/Shamata-GUI (gh repo edit), clean orphan tag v1.1.2 if approved, and consider enabling GitHub Discussions"
+    "Run unsandboxed npm install (Dependabot GUI #4-#8 validation), Shamata-NNUE 0.2.1 rebuild, fresh npm run dist:win (superseding pre-M2/M3 03:36 artifacts in release/), and npm run test:e2e:unpacked before publishing",
+    "Push v1.5.3 docs/refactor/QA/workflow updates and verify remote release notes/tags after all local and unpacked gates pass",
+    "Update v1.4.0 / v1.5.0 (and v1.5.3) release descriptions on GitHub using curated CHANGELOG.md / docs/GITHUB_AUDIT_REPORT.md drafts",
+    "Align Shamata-NNUE remote main to 0.2.0/0.2.1 (gen11_c768.nnue, release/SHA256SUMS.txt, CODE_OF_CONDUCT.md) and fix notify-shamata-app.yml dispatch target before any sync-engine.yml run; close/reject NNUE Dependabot #4 (ureq 3.6.0) and #6 (native-tls)",
+    "Align remote homepage/links for Inectha/Shamata-GUI (gh repo edit) and clean orphan tag v1.1.2 if approved"
   ]
 }

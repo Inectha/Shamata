@@ -1,9 +1,9 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-20T01:00:00+01:00",
-  "lastVerifiedRelease": "v1.5.0",
-  "nextReleaseTarget": "v1.5.1 (packaging deferred pending Shamata-NNUE v0.2.0 + user tag approval)",
-  "bundledEngine": "Shamata NNUE 0.2.0",
+  "lastUpdated": "2026-12-20T05:00:00+01:00",
+  "lastVerifiedRelease": "v1.5.3",
+  "nextReleaseTarget": "Unsandboxed Wave-4 final gate: Shamata-NNUE 0.2.1 rebuild, npm install (Dependabot #4-#8), dist:win + test:e2e:unpacked, and remote GitHub push/tags -> v2.0 North Star",
+  "bundledEngine": "Shamata NNUE 0.2.0 (x86-64-v2)",
   "bundledNet": "gen11_c768.nnue",
   "unifiedTeam": {
     "totalSpecialists": 26,
@@ -75,13 +75,33 @@
       "area": ".github/workflows/*.yml, pm_status.ps1, electron/updater.ts, electron/main.ts, ChessBoardPanel.tsx, DatabaseBrowserModal.tsx, src/lightTheme.css, src/index.css, docs/TEAM_GRILL_v1.5.1.md",
       "summary": "Deferred v1.5.1 dist:win packaging (keep package.json 1.5.0) pending Shamata-NNUE v0.2.0 push/tag and user approval; executed M1-M4 local-safe batch: recursive Trademark Guard across workflows + pm_status.ps1, sandbox-safe external engine test guards (205/205 Vitest across 23 suites), Inectha/Shamata-GUI updater/allowlist + release.yml CHANGELOG extractor, 1280x720 ChessBoardPanel footer + docked DatabaseBrowserModal responsive fixes, DownloadHubModal/RepertoireStudioModal light_sage/dark_burgundy contrast fixes, and 01-board-and-sparring L3",
       "guard": "205/205 Vitest (23 files) + 01-board-and-sparring (5/5) + 09-visual-themes-and-contrast (3/3) + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v152-x86-64-v2-engine-and-accent-harmonization",
+      "release": "v1.5.2",
+      "area": "resources/engines/shamata.exe, src/components/StudioTopBar.tsx, src/index.css, src/components/EvalGraphPanel.tsx",
+      "summary": "Rebuilt bundled shamata.exe (Shamata NNUE 0.2.0) with RUSTFLAGS='-C target-cpu=x86-64-v2' to eliminate 0xC000001D on CI runners and older CPUs, added viewport-bounded scrollable topbar dropdowns, and harmonized --shamata-accent across themes and EvalGraphPanel",
+      "guard": "ci.yml SHAMATA_JSON 2.0 smoke + pm_status.ps1"
+    },
+    {
+      "id": "v153-workspace-tabs-menus-and-movetree-ergonomics",
+      "release": "v1.5.3",
+      "area": "src/components/StudioTopBar.tsx, src/App.tsx, src/components/MoveTreePanel.tsx, src/core/__tests__/workspaceErgonomicsContract.test.ts",
+      "summary": "Shipped unified 6-preset topbar switcher (<1340px responsive), 2-column Board/Workspace dropdowns (<600px scroll-free), full-height Chessboard + MoveTree Dockview topology across all 6 presets (CUSTOM_LAYOUT_SCHEMA_VERSION = 3, non-closable CoreDockTab, center-anchored on-demand panels), MoveTree <410px compact toolbar, bounded overlays, isolated scrollTop sync, portaled contextMenu, and stale release/*.blockmap cleanup",
+      "guard": "209/209 Vitest (24 suites) + workspaceErgonomicsContract.test.ts + Playwright 6-viewport audit + pm_status.ps1 (0 warnings)"
+    },
+    {
+      "id": "v153-wave2-modularization-tokens-and-l3-qa",
+      "release": "v1.5.3-post-release-hardening",
+      "area": "src/App.tsx, src/hooks/*, src/index.css, src/lightTheme.css, src/components/*, tests/e2e/specs/*, src/core/__tests__/*",
+      "summary": "Completed Wave-2 App.tsx extraction (6,175 -> 1,842 lines via useDockviewWorkspace, useSparringAndMatch, useLichessBotController), migrated 11 neutral --sh-bg-*/--sh-border-*/--sh-text-* CSS tokens across all 8 themes separate from --shamata-accent, advanced /bug-hunter domains 02/03/05/06/09 to L3 (07 remains L2 awaiting unsandboxed dist:win win-unpacked dry-run) and Design QA domains 01-08 to L3 (with real PNG inspection via read_file)",
+      "guard": "213/213 Vitest (25 suites) + 01-09 Playwright E2E + 11-design-qa-visual-audit + pm_status.ps1 (0 warnings)"
     }
   ],
   "openLeads": [
-    "CRITICAL cross-repo anti-downgrade guard: commit, push, and tag v0.2.0 on Inectha/Shamata-NNUE (and remove protected trademark from ..\\Shamata-NNUE\\README.md:46) before ever triggering sync-engine.yml",
-    "Remote GitHub mutations awaiting user approval: gh repo edit homepage/description, gh release edit v1.4.0/v1.5.0 curated bodies, orphan tag v1.1.2 cleanup, and explicit v1.5.1 packaging/tag approval (5-step checklist in docs/TEAM_GRILL_v1.5.1.md)",
-    "App.tsx wave-2 refactor (v1.5.2): extract useSparringAndMatch, useDockviewWorkspace, and useLichessBotController to bring src/App.tsx under 2,500 lines before v2.0 4-pillar consolidation",
-    "Semantic --sh-bg-* CSS tokens & remaining PlaySparPanel/EngineMatchPanel contrast QA + triage 8 open Dependabot PRs (#1-#8)",
-    "Advance remaining 5 /bug-hunter domains (02, 05, 06, 07, 09) from L2 -> L3 (01-board-and-sparring completed to L3)"
+    "SANDBOX-GATED: Rebuild Shamata-NNUE 0.2.1 portable x86-64-v2 binary and update resources/engines/shamata.exe + Shamata-NNUE/release/SHA256SUMS.txt (cargo/rustc blocked in sandbox)",
+    "SANDBOX-GATED: Run unsandboxed npm install (for Dependabot npm #4-#8 incl. electron 36->45.8.0 & dockview-core 4->8.11.1), fresh npm run dist:win (current release/ 1.5.3 exe/zip predate post-03:36 M2/M3 edits), and npm run test:e2e:unpacked (advancing 07-auto-updater L2 -> L3)",
+    "SANDBOX-GATED: Remote GitHub mutations after local/unpacked gates pass (push v1.5.3 + NNUE 0.2.0/0.2.1, gh repo edit homepage/description, gh release edit curated notes, orphan tag v1.1.2, Dependabot PR merges)",
+    "v2.0 North Star execution: 4-Pillar Workbench + orthogonal Focus, Unified Insight Panel, Multi-board Live Strip, Time-Trouble Risk, 'Why not X?' arrows, Broadcast Presentation Mode, Compact Opening Explorer, Repertoire Health/Anti-Prep, Horizon<->Repertoire batch queue, and Remote/Cloud-UCI"
   ]
 }

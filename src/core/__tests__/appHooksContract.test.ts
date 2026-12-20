@@ -6,9 +6,12 @@ import {
   formatTodayPgnDate,
   sanitizePgnFilenamePart,
 } from '../storageKeys';
+import { useDockviewWorkspace } from '../../hooks/useDockviewWorkspace';
 import { useEngineOrchestrator } from '../../hooks/useEngineOrchestrator';
+import { useLichessBotController } from '../../hooks/useLichessBotController';
 import { usePgnFileLifecycle } from '../../hooks/usePgnFileLifecycle';
 import { useRepertoireWorkflow } from '../../hooks/useRepertoireWorkflow';
+import { useSparringAndMatch } from '../../hooks/useSparringAndMatch';
 
 describe('App domain hooks & storageKeys contract (R1.3)', () => {
   it('preserves all exact localStorage STORAGE_KEYS values', () => {
@@ -39,24 +42,37 @@ describe('App domain hooks & storageKeys contract (R1.3)', () => {
     expect(sanitizePgnFilenamePart('Carlsen.. ', 'black')).toBe('Carlsen');
   });
 
-  it('exports the three refactored domain hooks as functions', () => {
+  it('exports the Wave-1 and Wave-2 domain hooks as functions', () => {
     expect(typeof useEngineOrchestrator).toBe('function');
     expect(typeof useRepertoireWorkflow).toBe('function');
     expect(typeof usePgnFileLifecycle).toBe('function');
+    expect(typeof useDockviewWorkspace).toBe('function');
+    expect(typeof useSparringAndMatch).toBe('function');
+    expect(typeof useLichessBotController).toBe('function');
   });
 
-  it('encapsulates internal horizon/task refs inside useEngineOrchestrator and delegates cleanly from App.tsx', () => {
+  it('encapsulates internal horizon/task/sparring/dock/bot refs inside hooks and delegates cleanly from App.tsx', () => {
     const appPath = path.resolve(process.cwd(), 'src/App.tsx');
     const appSource = fs.readFileSync(appPath, 'utf8');
 
     expect(appSource).toContain('useEngineOrchestrator(');
     expect(appSource).toContain('useRepertoireWorkflow(');
     expect(appSource).toContain('usePgnFileLifecycle(');
+    expect(appSource).toContain('useDockviewWorkspace(');
+    expect(appSource).toContain('useSparringAndMatch(');
+    expect(appSource).toContain('useLichessBotController(');
     expect(appSource).toContain('stopTasksForModeTransition(targetMode)');
     expect(appSource).toContain('handleDrillBoardMove(from, to, promotion)');
 
     expect(appSource).not.toContain('horizonRunIdRef');
     expect(appSource).not.toContain('horizonCancelRef');
     expect(appSource).not.toContain('wasAnalyzingBeforeTaskRef');
+    expect(appSource).not.toContain('engineMatchRunIdRef');
+    expect(appSource).not.toContain('activePlaySessionIdRef');
+    expect(appSource).not.toContain('inFlightPlayKeyRef');
+    expect(appSource).not.toContain('cloudPlayAbortRef');
+    expect(appSource).not.toContain('pendingThinkCommitRef');
+    expect(appSource).not.toContain('lichessSoundTrackerRef');
+    expect(appSource).not.toContain('dockApiRef');
   });
 });

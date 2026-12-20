@@ -784,6 +784,26 @@ export function importPgnToTree(inputText: string): GameTree | null {
 
   buildBranch(game.moves, 'root');
 
+  const hasParsedMoves = Object.keys(nodes).length > 1;
+  if (!hasParsedMoves) {
+    // Reject corrupt/garbage text with no explicit PGN headers and no legal moves,
+    // or non-comment/non-result move tokens that all failed SAN parsing.
+    const hasExplicitHeaderTag = /\[[A-Za-z0-9_]+\s+"(?:\\.|[^"])*"\]/.test(trimmed);
+    const bodyWithoutHeadersCommentsOrResult = trimmed
+      .replace(/\[[A-Za-z0-9_]+\s+"(?:\\.|[^"])*"\]/g, '')
+      .replace(/\{[^}]*\}/g, '')
+      .replace(/;[^\r\n]*/g, '')
+      .replace(/\b(?:1-0|0-1|1\/2-1\/2)\b|\*/g, '')
+      .trim();
+    if (
+      !hasExplicitHeaderTag ||
+      game.moves.children.length > 0 ||
+      bodyWithoutHeadersCommentsOrResult.length > 0
+    ) {
+      return null;
+    }
+  }
+
   return {
     rootId: 'root',
     currentNodeId: 'root',

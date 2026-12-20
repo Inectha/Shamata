@@ -31,7 +31,13 @@
       "version": "v1.5.1-staging",
       "channel": "GitHub Releases Automation (Local-Safe)",
       "url": "https://github.com/Inectha/Shamata-GUI/releases",
-      "lesson": "v1.5.1 packaging and public release remain deferred pending Shamata-NNUE v0.2.0 + user tag approval (package.json kept at 1.5.0, CHANGELOG.md staged under [Unreleased — v1.5.1]). Meanwhile .github/workflows/release.yml now automates CHANGELOG.md section extraction into release/RELEASE_NOTES.md (with Bundled Engine + Download table + Full Changelog link) so future tagged releases ship rich curated notes automatically without bare compare links."
+      "lesson": ".github/workflows/release.yml automates CHANGELOG.md section extraction into release/RELEASE_NOTES.md (with Bundled Engine + Download table + Full Changelog link) so tagged releases ship curated notes without bare compare links."
+    },
+    {
+      "version": "v1.5.3",
+      "channel": "Local Release Candidate & Doc Parity",
+      "url": "https://github.com/Inectha/Shamata-GUI/releases/tag/v1.5.3",
+      "lesson": "v1.5.2 (portable x86-64-v2 shamata.exe + accent harmonization) and v1.5.3 (unified 6-preset topbar switcher, 2-column scroll-free Board/Workspace menus, full-height Chessboard + MoveTree topology, compact <410px MoveTree toolbar) shipped locally with 209/209 Vitest across 24 suites. Keep README.md download links, USER_GUIDE.md, EN/NL helpContent.ts, and ROADMAP.md v2.0 North Star synced immediately after each release tag."
     }
   ]
 }

@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { launchShamata } from '../fixtures/electronApp';
+import { startLocalMockServer } from '../mocks/localMockServer';
 
 test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
   test('verifies canonical book matching, search filter, busy modal lock, cancel flow, Lc0 warning, and dynamic filters/custom forms', async () => {
@@ -338,6 +342,148 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
       await expect(dialog).toHaveCount(0);
     } finally {
       await session.close();
+    }
+  });
+
+  test('cancels TWIC 4-week batch mid-batch on item 2 and removes physical files + manifest entry via removeHubItem', async () => {
+    const mock = await startLocalMockServer({ slowTwicIssue: 1649, slowTwicDelayMs: 12_000 });
+    const session = await launchShamata({
+      hudLabel: 'Download Hub Batch Cancel & Remove Audit',
+      viewport: { width: 1280, height: 720 },
+    });
+
+    const createdTwicUrl = `${mock.baseUrl}/twic/twic1650g.zip`;
+    let createdFilePath: string | undefined;
+
+    try {
+      const { app: electronApp, page } = session;
+      await session.dismissWelcomeModal();
+
+      // Override only hub:fetchCatalog to point 4 TWIC issues to our localMockServer;
+      // keep real hub:downloadPgn, hub:cancel, hub:getStatus, and hub:removeItem!
+      await electronApp.evaluate(({ ipcMain }, baseUrl: string) => {
+        ipcMain.removeHandler('hub:fetchCatalog');
+        ipcMain.handle('hub:fetchCatalog', async () => ({
+          twicIssues: [
+            {
+              issue: 1650,
+              title: 'E2E TWIC #1650 (PGN)',
+              dateHint: 'Mock Week 1',
+              url: `${baseUrl}/twic/twic1650g.zip`,
+              isFallback: false,
+            },
+            {
+              issue: 1649,
+              title: 'E2E TWIC #1649 (PGN)',
+              dateHint: 'Mock Week 2',
+              url: `${baseUrl}/twic/twic1649g.zip`,
+              isFallback: false,
+            },
+            {
+              issue: 1648,
+              title: 'E2E TWIC #1648 (PGN)',
+              dateHint: 'Mock Week 3',
+              url: `${baseUrl}/twic/twic1648g.zip`,
+              isFallback: false,
+            },
+            {
+              issue: 1647,
+              title: 'E2E TWIC #1647 (PGN)',
+              dateHint: 'Mock Week 4',
+              url: `${baseUrl}/twic/twic1647g.zip`,
+              isFallback: false,
+            },
+          ],
+          broadcasts: [],
+          classicCollections: [],
+          pgnMentorPlayers: [],
+          pgnMentorOpenings: [],
+          pgnMentorTournaments: [],
+          books: [],
+          engines: [],
+        }));
+      }, mock.baseUrl);
+
+      // Open Download Hub
+      await page.locator('header nav > div').first().locator('button').first().click();
+      await page.getByText(/Download Hub/i).first().click();
+
+      const dialog = page.getByRole('dialog', { name: /Download Hub/i });
+      await expect(dialog).toBeVisible();
+
+      // Start TWIC 4-week batch
+      const batchBtn = dialog.getByRole('button', { name: /Latest 4 weeks|Laatste 4 weken/i });
+      await expect(batchBtn).toBeVisible();
+      await batchBtn.click();
+
+      // Wait until item 1 finishes and item 2 (#1649) is requested in-flight
+      await expect
+        .poll(() => mock.requests.some((r) => r.url.includes('twic1649g.zip')), { timeout: 10_000 })
+        .toBe(true);
+      await expect(dialog.getByText(/1649/).first()).toBeVisible();
+
+      // Cancel mid-batch on item 2
+      const cancelBtn = dialog.getByRole('button', { name: /^(Annuleren|Cancel)$/i });
+      await expect(cancelBtn).toBeVisible();
+      await cancelBtn.click();
+      await expect(cancelBtn).toHaveCount(0, { timeout: 5000 });
+
+      // Item 1 completed, item 2 aborted, items 3 and 4 were NEVER requested
+      expect(mock.requests.some((r) => r.url.includes('twic1650g.zip'))).toBe(true);
+      expect(mock.requests.some((r) => r.url.includes('twic1648g.zip'))).toBe(false);
+      expect(mock.requests.some((r) => r.url.includes('twic1647g.zip'))).toBe(false);
+
+      // Verify item 1 exists on disk and in hub-manifest.json
+      const statusBeforeRemove = (await page.evaluate(() => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (window as any).shamata.hubGetStatus();
+      })) as {
+        rootDir: string;
+        entries: Array<{ id: string; filePath?: string }>;
+      };
+      const entry1 = statusBeforeRemove.entries.find((e) => e.id === createdTwicUrl);
+      expect(
+        entry1,
+        `Expected ${createdTwicUrl} in hub entries: ${JSON.stringify(statusBeforeRemove.entries)}`
+      ).toBeTruthy();
+      createdFilePath = entry1?.filePath;
+      expect(createdFilePath && fs.existsSync(createdFilePath)).toBe(true);
+
+      // Remove item 1 via UI Trash button (calls real hub:removeItem)
+      const removeBtn = dialog.getByRole('button', { name: /Remove download|Verwijder download/i }).first();
+      await expect(removeBtn).toBeVisible();
+      await removeBtn.click();
+      await expect(removeBtn).toHaveCount(0, { timeout: 5000 });
+
+      // Verify physical file is deleted and hub-manifest.json no longer contains item 1
+      expect(createdFilePath && fs.existsSync(createdFilePath)).toBe(false);
+      const manifestPath = path.join(statusBeforeRemove.rootDir, 'hub-manifest.json');
+      const manifestAfter = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as Array<{ id: string }>;
+      expect(manifestAfter.some((e) => e.id === createdTwicUrl)).toBe(false);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      session.assertNoRuntimeErrors();
+    } finally {
+      // Clean up any imported DB source for E2E TWIC #1650 so user's ~/.shamata-databases stays clean
+      await session.page
+        .evaluate(async () => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const api = (window as any).shamata;
+          if (!api?.dbListSources || !api?.dbRemoveSource) return;
+          const srcs = (await api.dbListSources()) as Array<{ id: string; name: string }>;
+          for (const s of srcs) {
+            if (s.name.includes('E2E_TWIC__1650')) {
+              await api.dbRemoveSource(s.id);
+            }
+          }
+        })
+        .catch(() => {});
+      if (createdFilePath && fs.existsSync(createdFilePath)) {
+        fs.rmSync(createdFilePath, { force: true });
+      }
+      await session.close();
+      await mock.close();
     }
   });
 });

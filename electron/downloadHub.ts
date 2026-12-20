@@ -316,8 +316,14 @@ export async function fetchBufferWithTimeout(
   }
 }
 
+let hubStorageRootOverride: string | null = null;
+
+export function setHubStorageRootOverride(dir: string | null): void {
+  hubStorageRootOverride = dir ? path.resolve(dir) : null;
+}
+
 export function getHubStorageRoot(): string {
-  const dir = path.join(os.homedir(), '.shamata-downloads');
+  const dir = hubStorageRootOverride ?? path.join(os.homedir(), '.shamata-downloads');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

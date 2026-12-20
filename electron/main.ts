@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -24,6 +24,7 @@ import {
   getHubStorageStatus,
   getSyzygyHubStatus,
   removeHubItem,
+  setHubStorageRootOverride,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 import { createWindowRevealCoordinator, revealMainWindowOnSecondInstance } from './windowVisibility';
@@ -363,10 +364,16 @@ function getOrCreateManager(): UciMultiEngineManager {
   return uciManager;
 }
 
+function getDbStorageDir(): string {
+  if (isE2eHarnessActive()) {
+    return path.join(app.getPath('userData'), 'shamata-databases');
+  }
+  return path.join(os.homedir(), '.shamata-databases');
+}
+
 function getOrCreateDbEngine(): PersistentDatabaseEngine {
   if (!dbEngine) {
-    const dbDir = path.join(os.homedir(), '.shamata-databases');
-    dbEngine = new PersistentDatabaseEngine(dbDir);
+    dbEngine = new PersistentDatabaseEngine(getDbStorageDir());
   }
   return dbEngine;
 }
@@ -380,8 +387,7 @@ function getOrCreateBroadcastWatcher(): BroadcastPgnFileWatcher {
 
 function getOrCreateBookManager(): PolyglotBookManager {
   if (!bookManager) {
-    const dbDir = path.join(os.homedir(), '.shamata-databases');
-    bookManager = new PolyglotBookManager(dbDir);
+    bookManager = new PolyglotBookManager(getDbStorageDir());
     if (
       fs.existsSync(SHAMATA_DEFAULT_BOOK) &&
       !bookManager
@@ -415,6 +421,10 @@ function getOrCreateLichessBotService(): LichessBotService {
 }
 
 function registerIpcHandlers(): void {
+  if (isE2eHarnessActive()) {
+    setHubStorageRootOverride(path.join(app.getPath('userData'), 'shamata-downloads'));
+  }
+
   ipcMain.on('e2e:shouldSkipWelcomeModal', (evt) => {
     evt.returnValue = shouldSkipWelcomeModalInE2e();
   });
@@ -673,6 +683,15 @@ function registerIpcHandlers(): void {
       totalRamMb,
       freeRamMb,
     };
+  });
+
+  ipcMain.handle('files:copyText', (_evt, text: string) => {
+    try {
+      clipboard.writeText(String(text ?? ''));
+      return true;
+    } catch {
+      return false;
+    }
   });
 
   ipcMain.handle(

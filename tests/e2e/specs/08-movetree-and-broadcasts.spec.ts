@@ -169,6 +169,15 @@ test.describe('08 — Move Tree Overhaul, Live Broadcasts, Theme Reset & Lichess
         '1. d4 Nf6 1/2-1/2',
       ].join('\n');
 
+      await page.route('https://lichess.org/api/stream/broadcast/**', async (route) => {
+        const url = route.request().url();
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/x-chess-pgn',
+          body: url.includes('tata-r12') ? round12Pgn : round1Pgn,
+        });
+      });
+
       await page.route('https://lichess.org/api/broadcast**', async (route) => {
         const url = route.request().url();
         if (url.includes('/api/broadcast/top')) {
