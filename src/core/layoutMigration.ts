@@ -168,6 +168,21 @@ function insertPanelIntoArenaGridNode(node: unknown, panelId: string): { node: u
   return { node, inserted: false };
 }
 
+export function stripCoreTabFromLayout(layout: unknown): unknown {
+  if (!isValidDockviewLayout(layout)) {
+    return layout;
+  }
+  const cloned = cloneJsonSafe(layout);
+  if (isPlainRecord(cloned.panels)) {
+    for (const panelEntry of Object.values(cloned.panels)) {
+      if (isPlainRecord(panelEntry) && panelEntry.tabComponent === 'coreTab') {
+        delete panelEntry.tabComponent;
+      }
+    }
+  }
+  return cloned;
+}
+
 export function stripPanelFromDockviewLayout(
   layout: unknown,
   panelId: string
@@ -237,14 +252,16 @@ function sanitizeLayoutsRecord(rawLayouts: unknown): Partial<Record<WorkspacePre
       if (removedPanelEntry !== null) {
         extractedEngineMatchFromLive = removedPanelEntry;
       }
-      result.live = cleanedLive;
+      result.live = stripCoreTabFromLayout(cleanedLive);
     } else if (!result[pillar] || rawKey === pillar) {
-      result[pillar] = cloneJsonSafe(rawVal);
+      result[pillar] = stripCoreTabFromLayout(rawVal);
     }
   }
 
   if (extractedEngineMatchFromLive !== null && result.arena) {
-    result.arena = attachEngineMatchToArenaLayout(result.arena, extractedEngineMatchFromLive);
+    result.arena = stripCoreTabFromLayout(
+      attachEngineMatchToArenaLayout(result.arena, extractedEngineMatchFromLive)
+    );
   }
 
   return result;
@@ -266,10 +283,11 @@ export function createNamedCustomPreset(params: {
   if (!cleanName || !isValidDockviewLayout(params.layout)) return null;
   const now = typeof params.now === 'number' && Number.isFinite(params.now) ? params.now : Date.now();
   const basePillar = VALID_PILLARS.has(params.basePillar) ? params.basePillar : 'analysis';
-  const cleanedLayout =
+  const cleanedLayout = stripCoreTabFromLayout(
     basePillar === 'live'
       ? stripPanelFromDockviewLayout(params.layout, 'engineMatch').layout
-      : cloneJsonSafe(params.layout);
+      : params.layout
+  );
 
   const rawId = params.id ? params.id.trim() : '';
   const id =
@@ -413,10 +431,11 @@ export function migrateLayoutV3ToV4(raw: unknown): MigrateLayoutResult {
     const { pillar, focusActive } = normalizeLegacyPresetId(
       parsed.activePreset ?? parsed.activePillar
     );
-    const cleanedLayout =
+    const cleanedLayout = stripCoreTabFromLayout(
       pillar === 'live'
         ? stripPanelFromDockviewLayout(parsed.layout, 'engineMatch').layout
-        : cloneJsonSafe(parsed.layout);
+        : parsed.layout
+    );
 
     return {
       store: {
@@ -438,7 +457,7 @@ export function migrateLayoutV3ToV4(raw: unknown): MigrateLayoutResult {
         schemaVersion: 4,
         activePillar: 'analysis',
         focusActive: false,
-        layouts: { analysis: cloneJsonSafe(parsed) },
+        layouts: { analysis: stripCoreTabFromLayout(parsed) },
         customPresets: [],
       },
       migrated: true,

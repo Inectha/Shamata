@@ -210,4 +210,46 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
     expect(engineMgrSrc).toContain('Shamata-NNUE');
     expect(engineMgrSrc).toContain('gen11_c768.nnue');
   });
+
+  it('harmonizes all legacy warm-gold/amber accent classes across non-warm themes and custom accents without dead data-tone="light" selectors', () => {
+    const indexCss = fs.readFileSync(path.join(ROOT_SRC, 'index.css'), 'utf8');
+    const lightCss = fs.readFileSync(path.join(ROOT_SRC, 'lightTheme.css'), 'utf8');
+
+    expect(indexCss).toContain('--sh-accent:');
+    expect(indexCss).not.toContain('data-tone="light"');
+
+    const harmonizedSelectors = [
+      '.text-\\[\\#E6BC82\\]',
+      '.text-\\[\\#E8BE82\\]',
+      '.text-\\[\\#E8BC81\\]',
+      '.text-\\[\\#EBC48D\\]',
+      '.text-\\[\\#EED8B8\\]',
+      '.ring-\\[\\#C99A5B\\]\\/35',
+      '.ring-\\[\\#C99A5B\\]\\/45',
+      '.ring-\\[\\#C99A5B\\]\\/50',
+      '.ring-\\[\\#C99A5B\\]\\/60',
+      '.bg-\\[\\#C99A5B\\]\\/20',
+      '.bg-\\[\\#C99A5B\\]\\/50',
+      '.border-\\[\\#C99A5B\\]\\/45',
+      '.focus\\:border-\\[\\#C99A5B\\]:focus',
+      '.hover\\:border-\\[\\#C99A5B\\]:hover',
+    ];
+
+    for (const sel of harmonizedSelectors) {
+      expect(
+        indexCss,
+        `Missing non-warm accent harmonization for ${sel}`
+      ).toContain(`html[data-theme][data-tone]:not([data-tone="warm"]) ${sel}`);
+      expect(
+        indexCss,
+        `Missing custom-accent harmonization for ${sel}`
+      ).toContain(`html[data-theme][data-tone][data-custom-accent="true"] ${sel}`);
+    }
+
+    // Semantic warning text (#F0C886) must never be hijacked by theme accent overrides
+    expect(indexCss).not.toContain('.text-\\[\\#F0C886\\]');
+
+    // Warm Light text & ring parity
+    expect(lightCss).toContain('html[data-theme="light"] .text-\\[\\#E8BE82\\]');
+  });
 });

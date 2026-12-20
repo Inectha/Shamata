@@ -6,6 +6,7 @@ import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
 import type {
+  BoardBarModeId,
   BoardThemeId,
   LanguageId,
   PieceSetId,
@@ -20,9 +21,11 @@ export interface UseStudioCommandsDeps {
   soundEnabled: boolean;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
   applyWorkspacePreset: (preset: WorkspacePresetId) => void;
+  onResetActiveWorkspace?: () => void;
   handleOpenPanel: (panelId: PanelId) => void;
   onToggleFocus?: () => void;
   onToggleBroadcastPresentation?: () => void;
+  onChangeBoardBarMode?: (mode: BoardBarModeId) => void;
   onTriggerSaveNamedPreset?: () => void;
   customPresets?: NamedCustomPresetV4[];
   onApplyNamedPreset?: (id: string) => void;
@@ -62,9 +65,11 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     soundEnabled,
     transitionStudioModeRef,
     applyWorkspacePreset,
+    onResetActiveWorkspace,
     handleOpenPanel,
     onToggleFocus,
     onToggleBroadcastPresentation,
+    onChangeBoardBarMode,
     onTriggerSaveNamedPreset,
     customPresets,
     onApplyNamedPreset,
@@ -235,6 +240,85 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         keywords: 'save named custom preset layout workspace',
         action: () => onTriggerSaveNamedPreset?.(),
       },
+      {
+        id: 'reset_active_workspace',
+        label: t(lang, 'emptyWorkspaceRestorePreset'),
+        category: catWorkspace,
+        keywords: `reset restore active workspace preset ${t(lang, 'resetActiveWorkspace')} herstel actieve werkbank`,
+        action: () => onResetActiveWorkspace?.(),
+      },
+      {
+        id: 'open_board',
+        label: t(lang, 'emptyWorkspaceOpenBoard'),
+        category: catWorkspace,
+        keywords: `open reopen show board chessboard ${t(lang, 'panelBoard')} schaakbord bord`,
+        action: () => handleOpenPanel('board'),
+      },
+      {
+        id: 'open_tree',
+        label: isNl
+          ? `${t(lang, 'emptyWorkspaceOpenTree')} (${t(lang, 'panelTree')})`
+          : `${t(lang, 'emptyWorkspaceOpenTree')} (${t(lang, 'panelTree')})`,
+        category: catWorkspace,
+        keywords: `open reopen show move tree notation zettenboom notatie`,
+        action: () => handleOpenPanel('tree'),
+      },
+      {
+        id: 'open_studio',
+        label: isNl ? 'Open Shamata Studio' : 'Open Shamata Studio',
+        category: catWorkspace,
+        keywords: 'open panel studio shamata insight',
+        action: () => handleOpenPanel('studio'),
+      },
+      {
+        id: 'open_story',
+        label: isNl ? 'Open Verhaal (Move Story)' : 'Open Move Story',
+        category: catWorkspace,
+        keywords: 'open panel story verhaal narrative',
+        action: () => handleOpenPanel('story'),
+      },
+      {
+        id: 'open_engines_panel',
+        label: isNl ? 'Open Multi-Engine UCI' : 'Open Multi-Engine UCI',
+        category: catWorkspace,
+        keywords: 'open panel engines multi-engine uci',
+        action: () => handleOpenPanel('engines'),
+      },
+      {
+        id: 'open_graph_panel',
+        label: isNl ? 'Open Evaluatiegrafiek' : 'Open Evaluation Graph',
+        category: catWorkspace,
+        keywords: 'open panel evaluation graph eval curve grafiek',
+        action: () => handleOpenPanel('graph'),
+      },
+      {
+        id: 'open_preparation_panel',
+        label: isNl ? 'Open Database & Repertoire' : 'Open Database & Repertoire',
+        category: catWorkspace,
+        keywords: 'open panel preparation db repertoire',
+        action: () => handleOpenPanel('preparation'),
+      },
+      {
+        id: 'open_play_panel',
+        label: isNl ? 'Open Spelen & Sparren' : 'Open Play & Spar',
+        category: catWorkspace,
+        keywords: 'open panel play spar arena sparring',
+        action: () => handleOpenPanel('play'),
+      },
+      {
+        id: 'open_engine_match_panel',
+        label: isNl ? 'Open Engine Match' : 'Open Engine Match',
+        category: catWorkspace,
+        keywords: 'open panel engine match arena tournament',
+        action: () => handleOpenPanel('engineMatch'),
+      },
+      {
+        id: 'open_lichess_bot_panel',
+        label: isNl ? 'Open Lichess Bot' : 'Open Lichess Bot',
+        category: catWorkspace,
+        keywords: 'open panel lichess bot live cockpit',
+        action: () => handleOpenPanel('lichessBot'),
+      },
       ...namedPresetCommands,
       {
         id: 'player_rating_dossier',
@@ -347,6 +431,34 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         category: catBoard,
         shortcut: 'F',
         action: () => setFlipped((v) => !v),
+      },
+      {
+        id: 'board_bar_auto',
+        label: `${t(lang, 'boardBarsSection')}: ${t(lang, 'boardBarAuto')}`,
+        category: catBoard,
+        keywords: `board bar bars controls auto side rail stacked top bottom ${t(lang, 'boardBarAutoTooltip')} bordbalk balken zijbalk`,
+        action: () => onChangeBoardBarMode?.('auto'),
+      },
+      {
+        id: 'board_bar_stacked',
+        label: `${t(lang, 'boardBarsSection')}: ${t(lang, 'boardBarStacked')}`,
+        category: catBoard,
+        keywords: `board bar bars controls stacked top bottom ${t(lang, 'boardBarStackedTooltip')} bordbalk balken boven onder`,
+        action: () => onChangeBoardBarMode?.('stacked'),
+      },
+      {
+        id: 'board_bar_side_rail',
+        label: `${t(lang, 'boardBarsSection')}: ${t(lang, 'boardBarSideRail')}`,
+        category: catBoard,
+        keywords: `board bar bars controls side rail ${t(lang, 'boardBarSideRailTooltip')} bordbalk balken zijbalk`,
+        action: () => onChangeBoardBarMode?.('side_rail'),
+      },
+      {
+        id: 'board_bar_hidden',
+        label: `${t(lang, 'boardBarsSection')}: ${t(lang, 'boardBarHidden')}`,
+        category: catBoard,
+        keywords: `board bar bars controls hidden hide show ${t(lang, 'boardBarHiddenTooltip')} bordbalk balken verborgen verbergen`,
+        action: () => onChangeBoardBarMode?.('hidden'),
       },
       {
         id: 'sound',
@@ -554,9 +666,11 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     transitionStudioModeRef,
     handleChangeLanguage,
     applyWorkspacePreset,
+    onResetActiveWorkspace,
     handleOpenPanel,
     onToggleFocus,
     onToggleBroadcastPresentation,
+    onChangeBoardBarMode,
     onTriggerSaveNamedPreset,
     customPresets,
     onApplyNamedPreset,

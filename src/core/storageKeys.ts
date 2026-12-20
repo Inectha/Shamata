@@ -16,6 +16,9 @@ export const STORAGE_KEYS = {
   USER_PROFILE: 'shamata.userProfile.v1',
   RATING_LEDGER: 'shamata.ratingLedger.v1',
   UNIFIED_INSIGHT_VIEW: 'shamata.unifiedInsightView.v1',
+  BOARD_BAR_MODE: 'shamata.boardBarMode.v1',
+  SHOW_BOARD_PLAYER_STRIPS: 'shamata.showBoardPlayerStrips.v1',
+  SHOW_BOARD_TRANSPORT_BAR: 'shamata.showBoardTransportBar.v1',
 } as const;
 
 export type StudioTargetMode =

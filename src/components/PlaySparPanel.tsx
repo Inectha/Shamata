@@ -509,9 +509,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     <span
                       className={`rounded px-1 py-0.5 font-mono text-[10px] font-semibold ${
                         lastHistoryEntry.delta > 0
-                          ? 'bg-[#19291E] text-[#9AD0A7]'
+                          ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                           : lastHistoryEntry.delta < 0
-                            ? 'bg-[#2D1A18] text-[#F2A49E]'
+                            ? 'bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                             : 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
                       }`}
                     >
@@ -553,7 +553,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         <span
                           className={`rounded border px-1.5 py-0.5 text-[9.5px] font-semibold ${
                             playSession.rated
-                              ? 'border-[#2F5239] bg-[#19291E] text-[#9AD0A7]'
+                              ? 'border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                               : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
                           }`}
                           title={playSession.unratedReason || undefined}
@@ -563,12 +563,12 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       </div>
                       <div className="mt-0.5 flex items-center gap-1.5 text-sm font-semibold text-[var(--sh-text-primary)]">
                         {playSession.engineKind === 'cloud' && (
-                          <Cloud className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+                          <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--sh-text-secondary)]" />
                         )}
                         <span className="truncate">{playSession.engineName}</span>
                       </div>
                       {playSession.cloudSourceNote && (
-                        <div className="mt-0.5 text-[10.5px] text-[#93C5FD]">
+                        <div className="mt-0.5 text-[10.5px] text-[var(--sh-text-secondary)]">
                           {playSession.cloudSourceNote}
                         </div>
                       )}
@@ -651,7 +651,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   )}
 
                   {playSession.engineError && (
-                    <div className="rounded border border-[#7A3834] bg-[#2E1A19] px-3 py-2 text-[11.5px] text-[#F4A6A1]">
+                    <div className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-3 py-2 text-[11.5px] text-[var(--sh-status-danger)]">
                       {playSession.engineError}
                     </div>
                   )}
@@ -676,8 +676,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             <span
                               className={
                                 playSession.ratingChange.delta >= 0
-                                  ? 'text-[#9AD0A7]'
-                                  : 'text-[#F2A49E]'
+                                  ? 'text-[var(--sh-accent-text)]'
+                                  : 'text-[var(--sh-text-muted)]'
                               }
                             >
                               {playSession.ratingChange.delta >= 0
@@ -887,7 +887,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       </select>
                       {effectiveCloud && (
                         <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[#2F3E4F] bg-[#182028] px-2.5 py-1.5 text-[10.5px] text-[#B8D4F5]">
-                          <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[#93C5FD]" />
+                          <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[var(--sh-text-secondary)]" />
                           <span>
                             {effectiveCloud.provider === 'custom'
                               ? effectiveCloud.endpointUrl
@@ -1217,8 +1217,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     <span
                       className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${
                         engineMatch.status === 'running'
-                          ? 'border-[#3A5A42] bg-[#19291E] text-[#9AD0A7]'
-                          : 'border-[#5A472B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                          ? 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+                          : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
                       }`}
                     >
                       {engineMatch.status.toUpperCase()}
@@ -1323,10 +1323,10 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                                 <span
                                   className={`rounded border px-1.5 py-0.2 font-mono text-[9px] font-semibold ${
                                     matchSprt.status === 'H1'
-                                      ? 'border-[#3A5A42] bg-[#19291E] text-[#9AD0A7]'
+                                      ? 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                                       : matchSprt.status === 'H0'
-                                        ? 'border-[#7A3530] bg-[#2E1917] text-[#F4A6A1]'
-                                        : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[#C99A5B]'
+                                        ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
+                                        : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                                   }`}
                                 >
                                   {matchSprt.status === 'H1'
@@ -1559,7 +1559,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     {/* Contender B */}
                     <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#93C5FD]">
+                        <span className="text-[11px] font-semibold text-[var(--sh-text-primary)]">
                           Contender B
                         </span>
                         <span className="text-[10px] text-[var(--sh-text-muted)]">Slot B</span>

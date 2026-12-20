@@ -13,6 +13,8 @@ import {
   DOCK_COMPONENTS,
   DOCK_TAB_COMPONENTS,
   EmbeddedDockContext,
+  EmptyWorkspaceWatermark,
+  FocusExitFallbackPill,
   SHAMATA_DOCK_THEME,
   StudioContext,
   type StudioContextValue,
@@ -82,6 +84,7 @@ import { useStudioCommands } from './hooks/useStudioCommands';
 import { useStudioKeyboardShortcuts } from './hooks/useStudioKeyboardShortcuts';
 import type {
   BoardArrow,
+  BoardBarModeId,
   BoardThemeId,
   CustomThemeConfig,
   DatabaseGameRecord,
@@ -234,6 +237,16 @@ export const App: React.FC = () => {
     return false;
   });
   const [showEngineArrows, setShowEngineArrows] = useState(true);
+  const [boardBarMode, setBoardBarMode] = useState<BoardBarModeId>(() => {
+    const s = localStorage.getItem(STORAGE_KEYS.BOARD_BAR_MODE);
+    return s === 'auto' || s === 'stacked' || s === 'side_rail' || s === 'hidden' ? s : 'auto';
+  });
+  const [showBoardPlayerStrips, setShowBoardPlayerStrips] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.SHOW_BOARD_PLAYER_STRIPS) !== 'false'
+  );
+  const [showBoardTransportBar, setShowBoardTransportBar] = useState(
+    () => localStorage.getItem(STORAGE_KEYS.SHOW_BOARD_TRANSPORT_BAR) !== 'false'
+  );
   const [showXRay, setShowXRay] = useState(false);
   const [blindCalcMode, setBlindCalcMode] = useState(false);
   const [isAutoPlaying, setIsAutoPlaying] = useState(false);
@@ -454,11 +467,14 @@ export const App: React.FC = () => {
     activePreset,
     focusActive,
     broadcastPresentationActive,
+    openPanelIds,
     hasCustomSavedLayout,
     customPresets,
     handleOpenPanel,
+    togglePanelInWorkspace,
     openPanelIfDockReady,
     applyWorkspacePreset,
+    resetActiveWorkspace,
     toggleFocusMode,
     toggleBroadcastPresentation,
     handleDockReady,
@@ -790,8 +806,9 @@ export const App: React.FC = () => {
 
   const handleAddCurrentToRepertoire = useCallback(() => {
     handleQuickAddCurrentLineToRepertoire();
+    applyWorkspacePreset('prep');
     handleOpenPanel('repertoire');
-  }, [handleQuickAddCurrentLineToRepertoire, handleOpenPanel]);
+  }, [handleQuickAddCurrentLineToRepertoire, applyWorkspacePreset, handleOpenPanel]);
 
   // Auto-play timer
   useEffect(() => {
@@ -1044,6 +1061,13 @@ export const App: React.FC = () => {
       return next;
     });
   }, []);
+
+  const handleChangeBoardBarMode = useCallback((mode: BoardBarModeId) => {
+    setBoardBarMode(mode);
+    localStorage.setItem(STORAGE_KEYS.BOARD_BAR_MODE, mode);
+  }, []);
+  const handleToggleBoardPlayerStrips = useCallback(() => setShowBoardPlayerStrips((p) => { localStorage.setItem(STORAGE_KEYS.SHOW_BOARD_PLAYER_STRIPS, String(!p)); return !p; }), []);
+  const handleToggleBoardTransportBar = useCallback(() => setShowBoardTransportBar((p) => { localStorage.setItem(STORAGE_KEYS.SHOW_BOARD_TRANSPORT_BAR, String(!p)); return !p; }), []);
 
   const handleImportDatabasePgnFile = useCallback(async () => {
     if (window.shamata?.dbImportPgnDialog) {
@@ -1299,6 +1323,7 @@ export const App: React.FC = () => {
     soundEnabled,
     transitionStudioModeRef,
     applyWorkspacePreset,
+    onResetActiveWorkspace: resetActiveWorkspace,
     handleOpenPanel,
     onToggleFocus: () => toggleFocusMode(),
     onToggleBroadcastPresentation: () => toggleBroadcastPresentation(),
@@ -1316,6 +1341,7 @@ export const App: React.FC = () => {
     handleChangeUiTheme,
     handleChangeBoardTheme,
     handleChangePieceSet,
+    onChangeBoardBarMode: handleChangeBoardBarMode,
     handleExportGamePdf,
     setDbBrowserScope,
     setShowEngineManagerModal,
@@ -1392,6 +1418,17 @@ export const App: React.FC = () => {
       liveBroadcast.activeGameId && liveBroadcast.autoSyncMainBoard
         ? liveBroadcast.liveClocks
         : null,
+    focusActive,
+    onExitFocus: () => toggleFocusMode(false),
+    boardBarMode,
+    handleChangeBoardBarMode,
+    showBoardPlayerStrips,
+    handleToggleBoardPlayerStrips,
+    showBoardTransportBar,
+    handleToggleBoardTransportBar,
+    openPanelIds,
+    onOpenPanel: handleOpenPanel,
+    onResetActiveWorkspace: resetActiveWorkspace,
     broadcastPresentationActive,
     refutationArrows:
       refutationOverlay && refutationOverlay.fen === currentFen ? refutationOverlay.arrows : [],
@@ -1774,9 +1811,14 @@ export const App: React.FC = () => {
 
           <StudioTopBar
             lang={lang}
+            hidden={focusActive}
             activePreset={activePreset}
             focusActive={focusActive}
             broadcastPresentationActive={broadcastPresentationActive}
+            boardBarMode={boardBarMode}
+            showBoardPlayerStrips={showBoardPlayerStrips}
+            showBoardTransportBar={showBoardTransportBar}
+            openPanelIds={openPanelIds}
             hasCustomSavedLayout={hasCustomSavedLayout}
             customPresets={customPresets}
             openWorkspacePresetInputSignal={openWorkspacePresetInputSignal}
@@ -1802,6 +1844,9 @@ export const App: React.FC = () => {
             }}
             onToggleFocus={() => toggleFocusMode()}
             onToggleBroadcastPresentation={() => toggleBroadcastPresentation()}
+            onChangeBoardBarMode={handleChangeBoardBarMode}
+            onToggleBoardPlayerStrips={handleToggleBoardPlayerStrips}
+            onToggleBoardTransportBar={handleToggleBoardTransportBar}
             onSaveCustomLayout={handleSaveCustomLayout}
             onRestoreCustomLayout={handleRestoreCustomLayout}
             onSaveNamedPreset={saveNamedCustomPreset}
@@ -1810,6 +1855,7 @@ export const App: React.FC = () => {
             onOverwriteNamedPreset={overwriteNamedCustomPreset}
             onDeleteNamedPreset={deleteNamedCustomPreset}
             onOpenPanel={handleOpenPanel}
+            onTogglePanel={togglePanelInWorkspace}
             onOpenCommandPalette={() => setShowCommandPalette(true)}
             onOpenBoardSetup={() => setShowBoardSetupModal(true)}
             onOpenDatabaseBrowser={() => {
@@ -1865,14 +1911,19 @@ export const App: React.FC = () => {
             onAddToRepertoire={(game) => liveBroadcast.sendGameToRepertoire(game)}
           />
 
-          <main className="relative flex-1 min-h-0 overflow-hidden p-1.5">
+          <main
+            data-focus-active={focusActive ? 'true' : 'false'}
+            className="relative flex-1 min-h-0 overflow-hidden p-1.5"
+          >
             <DockviewReact
               theme={SHAMATA_DOCK_THEME}
               components={DOCK_COMPONENTS}
               tabComponents={DOCK_TAB_COMPONENTS}
               defaultTabComponent={ClosableDockTab}
+              watermarkComponent={EmptyWorkspaceWatermark}
               onReady={handleDockReady}
             />
+            <FocusExitFallbackPill />
           </main>
 
           <StudioModals {...modalsProps} />

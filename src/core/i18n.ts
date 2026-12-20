@@ -400,6 +400,31 @@ export const TRANSLATIONS = {
     nextStepAnalyzeStory: 'Analyze Story',
     nextStepAddToRepertoire: '+ Add to Repertoire',
     nextStepAddedToRepertoireToast: 'Position added to Repertoire chapter.',
+
+    // Focus Mode Exit Pill & Board Bar Controls
+    exitFocusPill: 'Exit Focus (Esc)',
+    exitFocusAriaLabel: 'Exit Focus Mode (Escape)',
+    exitFocusTooltip: 'Exit Focus Mode (Esc or F11)',
+    boardBarsSection: 'Board Bars & Controls',
+    boardBarAuto: 'Auto',
+    boardBarStacked: 'Top/Bottom',
+    boardBarSideRail: 'Side-Rail',
+    boardBarHidden: 'Hidden',
+    boardBarAutoTooltip: 'Top/Bottom when balanced; Side-Rail when wide',
+    boardBarStackedTooltip: 'Always place player strips & controls above/below board',
+    boardBarSideRailTooltip: 'Place player strips & controls beside board when wide enough',
+    boardBarHiddenTooltip: 'Hide player strips & controls for maximum board height',
+    boardShowPlayerStrips: 'Player Strips',
+    boardShowTransportBar: 'Transport Bar',
+
+    // Tab Freedom & Empty Workspace Watermark
+    workspacePanelsSection: 'Panels (Show / Hide)',
+    emptyWorkspaceTitle: 'No workspace panels open',
+    emptyWorkspaceDesc: 'Reopen individual panels or restore your active workspace preset.',
+    emptyWorkspaceRestorePreset: 'Restore Active Workspace',
+    emptyWorkspaceOpenBoard: 'Open Chessboard',
+    emptyWorkspaceOpenTree: 'Open Move Tree',
+    emptyWorkspaceExitFocus: 'Exit Focus Mode',
   },
   nl: {
     // Menubar & TopBar
@@ -801,6 +826,31 @@ export const TRANSLATIONS = {
     nextStepAnalyzeStory: 'Analyseer Verhaal',
     nextStepAddToRepertoire: '+ Toevoegen aan Repertoire',
     nextStepAddedToRepertoireToast: 'Stelling toegevoegd aan Repertoire-hoofdstuk.',
+
+    // Focus Mode Exit Pill & Board Bar Controls
+    exitFocusPill: 'Focus sluiten (Esc)',
+    exitFocusAriaLabel: 'Focusmodus sluiten (Escape)',
+    exitFocusTooltip: 'Focusmodus sluiten (Esc of F11)',
+    boardBarsSection: 'Bordbalken & Bediening',
+    boardBarAuto: 'Auto',
+    boardBarStacked: 'Boven/Onder',
+    boardBarSideRail: 'Zijbalk',
+    boardBarHidden: 'Verborgen',
+    boardBarAutoTooltip: 'Boven/Onder standaard; Zijbalk bij breed paneel',
+    boardBarStackedTooltip: 'Plaats spelersbalken & knoppen altijd boven/onder bord',
+    boardBarSideRailTooltip: 'Plaats spelersbalken & knoppen naast bord bij voldoende breedte',
+    boardBarHiddenTooltip: 'Verberg spelersbalken & knoppen voor maximale bordhoogte',
+    boardShowPlayerStrips: 'Spelerlints',
+    boardShowTransportBar: 'Transportbalk',
+
+    // Tab Freedom & Empty Workspace Watermark
+    workspacePanelsSection: 'Panelen (Tonen / Sluiten)',
+    emptyWorkspaceTitle: 'Geen werkbankpanelen open',
+    emptyWorkspaceDesc: 'Heropen losse panelen of herstel je actieve werkbank-preset.',
+    emptyWorkspaceRestorePreset: 'Herstel Actieve Werkbank',
+    emptyWorkspaceOpenBoard: 'Open Schaakbord',
+    emptyWorkspaceOpenTree: 'Open Zettenboom',
+    emptyWorkspaceExitFocus: 'Focusmodus sluiten',
   },
 } as const;
 

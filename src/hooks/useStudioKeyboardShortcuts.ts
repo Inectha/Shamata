@@ -286,13 +286,15 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
           onClearRefutationOverlay();
           return;
         }
-        if (broadcastPresentationActive && onExitBroadcastPresentation) {
-          onExitBroadcastPresentation();
-          return;
-        }
-        if (focusActive && onToggleFocus) {
-          onToggleFocus(false);
-          return;
+        if (!inInput && !e.defaultPrevented) {
+          if (broadcastPresentationActive && onExitBroadcastPresentation) {
+            onExitBroadcastPresentation();
+            return;
+          }
+          if (focusActive && onToggleFocus) {
+            onToggleFocus(false);
+            return;
+          }
         }
       }
 

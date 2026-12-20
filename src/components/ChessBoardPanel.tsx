@@ -16,8 +16,9 @@ import {
   Swords,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { computeBoardLayout } from '../core/boardLayout';
 import {
   getBoardPieces,
   getCheckedKingSquare,
@@ -31,10 +32,12 @@ import type { StrategicTelemetry } from '../core/positionTelemetry';
 import { deriveRefutationSanMoves } from '../core/refutationArrows';
 import type {
   BoardArrow,
+  BoardBarModeId,
   BoardFrameStyleId,
   BoardTextureId,
   BoardThemeId,
   CoordsPlacementId,
+  EffectiveBoardBarLayout,
   LanguageId,
   LegalMoveStyleId,
   OpeningInfo,
@@ -100,6 +103,14 @@ interface ChessBoardPanelProps {
   refutationSanMoves?: string[];
   onClearRefutationArrows?: () => void;
   broadcastPresentationActive?: boolean;
+  boardBarMode?: BoardBarModeId;
+  onChangeBoardBarMode?: (mode: BoardBarModeId) => void;
+  showBoardPlayerStrips?: boolean;
+  onToggleBoardPlayerStrips?: () => void;
+  showBoardTransportBar?: boolean;
+  onToggleBoardTransportBar?: () => void;
+  focusActive?: boolean;
+  onExitFocus?: () => void;
   canInteractMove?: boolean;
   boardLockReason?: string | null;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
@@ -212,6 +223,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   refutationSanMoves,
   onClearRefutationArrows,
   broadcastPresentationActive = false,
+  boardBarMode = 'auto',
+  onChangeBoardBarMode,
+  showBoardPlayerStrips = true,
+  onToggleBoardPlayerStrips,
+  showBoardTransportBar = true,
+  onToggleBoardTransportBar,
+  focusActive = false,
+  onExitFocus,
   canInteractMove = true,
   boardLockReason = null,
   onPlayMove,
@@ -235,7 +254,22 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
-  const [boardSize, setBoardSize] = useState(520);
+  const sideRailActiveRef = useRef(false);
+  const settledMountRef = useRef(false);
+  const lastMeasuredSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const appearanceBtnRef = useRef<HTMLButtonElement>(null);
+  const appearanceMenuRef = useRef<HTMLDivElement>(null);
+  const [layout, setLayout] = useState<{
+    boardSize: number;
+    effectiveBarLayout: EffectiveBoardBarLayout;
+    sideRailWidth: number;
+    isNarrowFooter: boolean;
+  }>({
+    boardSize: 520,
+    effectiveBarLayout: 'stacked',
+    sideRailWidth: 0,
+    isNarrowFooter: false,
+  });
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [dragging, setDragging] = useState<DragState | null>(null);
   const draggingRef = useRef<DragState | null>(null);
@@ -252,6 +286,12 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     color: PieceColor;
   } | null>(null);
   const [showAppearanceMenu, setShowAppearanceMenu] = useState(false);
+  const [appearanceMenuPos, setAppearanceMenuPos] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+    maxHeight: number;
+  } | null>(null);
 
   const theme = BOARD_THEMES[boardTheme] ?? BOARD_THEMES.walnut;
   const turn = getTurnFromFen(fen);
@@ -274,6 +314,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setPendingPromotion(null);
         return;
       }
@@ -290,39 +331,189 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         setPendingPromotion(null);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [pendingPromotion, onPlayMove]);
 
-  // Measure panel space to keep board perfectly square & centered
+  const recomputeLayout = useCallback(
+    (width: number, height: number, allowLatchSideRail = settledMountRef.current) => {
+      if (width <= 0 || height <= 0) return;
+      const next = computeBoardLayout({
+        containerWidth: width,
+        containerHeight: height,
+        showEvalBar: effectiveShowEvalBar,
+        coordsPlacement,
+        broadcastPresentationActive,
+        boardBarMode,
+        prevSideRailActive: sideRailActiveRef.current,
+        showPlayerStrips: showBoardPlayerStrips,
+        showTransportBar: showBoardTransportBar,
+      });
+      sideRailActiveRef.current = allowLatchSideRail ? next.nextSideRailActive : false;
+      setLayout((prev) =>
+        prev.boardSize === next.boardSize &&
+        prev.effectiveBarLayout === next.effectiveBarLayout &&
+        prev.sideRailWidth === next.sideRailWidth &&
+        prev.isNarrowFooter === next.isNarrowFooter
+          ? prev
+          : {
+              boardSize: next.boardSize,
+              effectiveBarLayout: next.effectiveBarLayout,
+              sideRailWidth: next.sideRailWidth,
+              isNarrowFooter: next.isNarrowFooter,
+            }
+      );
+    },
+    [
+      effectiveShowEvalBar,
+      coordsPlacement,
+      broadcastPresentationActive,
+      boardBarMode,
+      showBoardPlayerStrips,
+      showBoardTransportBar,
+    ]
+  );
+
+  const recomputeLayoutRef = useRef(recomputeLayout);
+  recomputeLayoutRef.current = recomputeLayout;
+
+  // Reset Side-Rail hysteresis on mode/focus/presentation transitions so transient pre-split frames never latch Side-Rail
+  useLayoutEffect(() => {
+    sideRailActiveRef.current = false;
+  }, [focusActive, broadcastPresentationActive, boardBarMode]);
+
+  useLayoutEffect(() => {
+    settledMountRef.current = false;
+  }, [focusActive, broadcastPresentationActive]);
+
+  useEffect(() => {
+    settledMountRef.current = false;
+    const timerId = window.setTimeout(() => {
+      settledMountRef.current = true;
+      const el = containerRef.current;
+      if (el) {
+        const w = el.clientWidth - 24;
+        const h = el.clientHeight - 16;
+        if (w > 0 && h > 0) {
+          lastMeasuredSizeRef.current = { width: w, height: h };
+          recomputeLayoutRef.current(w, h, true);
+          return;
+        }
+      }
+      if (lastMeasuredSizeRef.current) {
+        recomputeLayoutRef.current(
+          lastMeasuredSizeRef.current.width,
+          lastMeasuredSizeRef.current.height,
+          true
+        );
+      }
+    }, 150);
+    return () => {
+      window.clearTimeout(timerId);
+    };
+  }, [focusActive, broadcastPresentationActive]);
+
+  // Measure panel space with ResizeObserver hysteresis to keep board square & centered
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const evalBarW = effectiveShowEvalBar ? 36 : 0;
-    const extraW = evalBarW + (coordsPlacement === 'outside' ? 14 : 0);
-    const extraCoordsH = coordsPlacement === 'outside' ? 12 : 0;
-    const verticalReserve = broadcastPresentationActive ? 116 : 130;
-    const narrowVerticalReserve = broadcastPresentationActive ? 124 : 160;
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const { width, height } = entry.contentRect;
-        const availW = Math.max(248, width - 28 - extraW);
-        const singleRowAvailH = Math.max(248, height - verticalReserve - extraCoordsH);
-        const tentativeSize = Math.max(
-          248,
-          Math.floor(Math.min(availW, singleRowAvailH) / 8) * 8
-        );
-        const isNarrowFooter = tentativeSize + evalBarW < 500;
-        const availH = isNarrowFooter
-          ? Math.max(248, height - narrowVerticalReserve - extraCoordsH)
-          : singleRowAvailH;
-        const size = Math.floor(Math.min(availW, availH) / 8) * 8;
-        setBoardSize(Math.max(248, size));
+        lastMeasuredSizeRef.current = { width, height };
+        recomputeLayout(width, height, settledMountRef.current);
       }
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [effectiveShowEvalBar, coordsPlacement, broadcastPresentationActive]);
+  }, [recomputeLayout]);
+
+  useLayoutEffect(() => {
+    const el = containerRef.current;
+    if (!settledMountRef.current && el) {
+      const contentWidth = el.clientWidth - 24;
+      const contentHeight = el.clientHeight - 16;
+      if (contentWidth > 0 && contentHeight > 0) {
+        recomputeLayout(contentWidth, contentHeight, false);
+        return;
+      }
+    }
+    if (lastMeasuredSizeRef.current) {
+      recomputeLayout(
+        lastMeasuredSizeRef.current.width,
+        lastMeasuredSizeRef.current.height,
+        settledMountRef.current
+      );
+    } else if (el) {
+      const contentWidth = el.clientWidth - 24;
+      const contentHeight = el.clientHeight - 16;
+      if (contentWidth > 0 && contentHeight > 0) {
+        recomputeLayout(contentWidth, contentHeight, false);
+      }
+    }
+  }, [recomputeLayout]);
+
+  const updateAppearanceMenuPos = useCallback(() => {
+    const btn = appearanceBtnRef.current;
+    if (!btn || typeof window === 'undefined') return;
+    const rect = btn.getBoundingClientRect();
+    const menuW = 288;
+    const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, rect.right - menuW));
+    const spaceAbove = rect.top - 14;
+    const spaceBelow = window.innerHeight - rect.bottom - 14;
+    if (spaceAbove >= 260 || spaceAbove >= spaceBelow) {
+      setAppearanceMenuPos({
+        left,
+        bottom: Math.max(8, window.innerHeight - rect.top + 6),
+        maxHeight: Math.min(window.innerHeight - 16, Math.max(180, spaceAbove)),
+      });
+    } else {
+      setAppearanceMenuPos({
+        left,
+        top: Math.max(8, rect.bottom + 6),
+        maxHeight: Math.min(window.innerHeight - 16, Math.max(180, spaceBelow)),
+      });
+    }
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!showAppearanceMenu) {
+      setAppearanceMenuPos(null);
+      return;
+    }
+    updateAppearanceMenuPos();
+  }, [showAppearanceMenu, updateAppearanceMenuPos, layout]);
+
+  useEffect(() => {
+    if (!showAppearanceMenu) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setShowAppearanceMenu(false);
+      }
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (
+        target &&
+        (appearanceMenuRef.current?.contains(target) ||
+          appearanceBtnRef.current?.contains(target))
+      ) {
+        return;
+      }
+      setShowAppearanceMenu(false);
+    };
+    const onResize = () => updateAppearanceMenuPos();
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [showAppearanceMenu, updateAppearanceMenuPos]);
 
   const legalTargets = useMemo(() => {
     const activeSq = dragging?.square ?? selectedSquare;
@@ -705,15 +896,29 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     );
   };
 
+  const { boardSize, effectiveBarLayout, sideRailWidth, isNarrowFooter } = layout;
   const whiteBarPct = evalToWhiteBarPercent(evalCp, evalMate);
   const evalText = formatEval(evalCp, evalMate);
   const topColor: PieceColor = flipped ? 'w' : 'b';
   const bottomColor: PieceColor = flipped ? 'b' : 'w';
   const stripWidth = effectiveShowEvalBar ? boardSize + 36 : boardSize;
-  const isNarrowFooter = stripWidth < 500;
   const footerIconBtnPad = isNarrowFooter ? 'p-1' : 'p-1.5';
+  const showExitFocusPill = Boolean(focusActive && onExitFocus);
+  const [exitFocusPillFaded, setExitFocusPillFaded] = useState(false);
 
-  const renderPlayerStrip = (side: PieceColor) => {
+  useEffect(() => {
+    if (!showExitFocusPill) {
+      setExitFocusPillFaded(false);
+      return;
+    }
+    setExitFocusPillFaded(false);
+    const timer = window.setTimeout(() => {
+      setExitFocusPillFaded(true);
+    }, 2200);
+    return () => window.clearTimeout(timer);
+  }, [showExitFocusPill]);
+
+  const renderPlayerStrip = (side: PieceColor, inSideRail = false) => {
     const isWhite = side === 'w';
     const name = isWhite ? whiteName : blackName;
     const elo = isWhite ? whiteElo : blackElo;
@@ -725,6 +930,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         ? playSession.whiteTimeMs
         : playSession.blackTimeMs
       : null;
+    const hasSparringClock = Boolean(playSession?.timeControl && clockMs !== null);
     const liveClockText =
       !playSession?.timeControl && liveClocks
         ? isWhite
@@ -732,6 +938,87 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           : liveClocks.black
         : undefined;
     const isLiveClockActive = Boolean(liveClockText && liveClocks?.activeTurn === side);
+
+    if (inSideRail) {
+      const hasSecondRow =
+        captured.length > 0 || adv > 0 || hasSparringClock || Boolean(liveClockText);
+
+      return (
+        <div
+          className="flex w-full min-w-0 flex-col gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-1.5"
+          style={{ width: '100%' }}
+        >
+          <div className="flex min-w-0 items-center justify-between gap-1.5">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden pl-1 py-0.5">
+              <span
+                className={`h-2.5 w-2.5 shrink-0 rounded-full border transition-all ${
+                  isWhite
+                    ? 'border-[var(--sh-border-strong)] bg-[#F2ECE1]'
+                    : 'border-[var(--sh-border-strong)] bg-[#282320]'
+                } ${isTurn ? 'ring-2 ring-[var(--sh-accent-text)]' : 'opacity-70'}`}
+              />
+              <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium tracking-tight text-[var(--sh-text-primary)]">
+                {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}
+              </span>
+            </div>
+            {elo && (
+              <span className="shrink-0 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10.5px] tabular-nums text-[var(--sh-text-secondary)]">
+                {elo}
+              </span>
+            )}
+          </div>
+
+          {hasSecondRow && (
+            <div className="flex min-w-0 items-center justify-between gap-1.5">
+              <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-hidden opacity-85">
+                {captured.slice(0, 8).map((role, idx) => (
+                  <div key={`${role}-${idx}`} className="-ml-1 first:ml-0 h-3 w-3 shrink-0">
+                    <ChessPieceSvg
+                      color={isWhite ? 'b' : 'w'}
+                      role={role}
+                      set={pieceSet}
+                      className="h-full w-full"
+                    />
+                  </div>
+                ))}
+                {adv > 0 && (
+                  <span className="ml-1 shrink-0 font-mono text-[10.5px] font-medium tabular-nums text-[var(--sh-accent-text)]">
+                    +{adv}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center">
+                {hasSparringClock && clockMs !== null ? (
+                  <div
+                    className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums transition-colors ${
+                      isTurn && playSession?.status === 'playing'
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
+                    }`}
+                  >
+                    {formatClockMs(clockMs)}
+                  </div>
+                ) : (
+                  liveClockText && (
+                    <div
+                      data-testid={`live-clock-${side}`}
+                      className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums transition-colors ${
+                        isLiveClockActive
+                          ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                          : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
+                      }`}
+                    >
+                      {liveClockText}
+                    </div>
+                  )
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
 
     return (
       <div
@@ -748,15 +1035,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           <span
             className={`${broadcastPresentationActive ? 'h-3 w-3' : 'h-2.5 w-2.5'} shrink-0 rounded-full border transition-all ${
               isWhite
-                ? 'border-[#C99A5B]/60 bg-[#F2ECE1]'
-                : 'border-[#787067] bg-[#282320]'
-            } ${isTurn ? 'ring-2 ring-[#C99A5B]/60' : 'opacity-70'}`}
+                ? 'border-[var(--sh-border-strong)] bg-[#F2ECE1]'
+                : 'border-[var(--sh-border-strong)] bg-[#282320]'
+            } ${isTurn ? 'ring-2 ring-[var(--sh-accent-text)]' : 'opacity-70'}`}
           />
           <span
             className={
               broadcastPresentationActive
                 ? 'min-w-0 truncate text-[15px] sm:text-[16px] font-semibold tracking-tight text-[var(--sh-text-primary)]'
-                : 'min-w-0 truncate text-[13px] font-medium tracking-tight text-[#ECE7DF]'
+                : 'min-w-0 truncate text-[13px] font-medium tracking-tight text-[var(--sh-text-primary)]'
             }
           >
             {name || (isWhite ? t(lang, 'white') : t(lang, 'black'))}
@@ -767,7 +1054,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
               className={
                 broadcastPresentationActive
                   ? 'shrink-0 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 font-mono text-[12px] font-semibold tabular-nums text-[var(--sh-text-secondary)]'
-                  : 'shrink-0 rounded bg-[#262421] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[#9A938A]'
+                  : 'shrink-0 rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-[var(--sh-text-muted)]'
               }
             >
               {elo}
@@ -785,7 +1072,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
               </div>
             ))}
             {adv > 0 && (
-              <span className="ml-1 shrink-0 font-mono text-[11px] font-medium tabular-nums text-[#C99A5B]">
+              <span className="ml-1 shrink-0 font-mono text-[11px] font-medium tabular-nums text-[var(--sh-accent-text)]">
                 +{adv}
               </span>
             )}
@@ -793,19 +1080,19 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {playSession && playSession.timeControl && clockMs !== null ? (
+          {hasSparringClock && clockMs !== null ? (
             <div
               className={
                 broadcastPresentationActive
                   ? `rounded-md border px-3 py-1 font-mono text-[15px] font-bold tracking-wider tabular-nums transition-colors ${
-                      isTurn && playSession.status === 'playing'
+                      isTurn && playSession?.status === 'playing'
                         ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
                         : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
                     }`
-                  : `rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
-                      isTurn && playSession.status === 'playing'
-                        ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
-                        : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+                  : `rounded-[2px] border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
+                      isTurn && playSession?.status === 'playing'
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                     }`
               }
             >
@@ -822,10 +1109,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                           ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
                           : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
                       }`
-                    : `rounded border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
+                    : `rounded-[2px] border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
                         isLiveClockActive
-                          ? 'border-[#C99A5B]/70 bg-[#2A231B] text-[#F5EFE6]'
-                          : 'border-[#2E2B28] bg-[#1A1917] text-[#8E877E]'
+                          ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                          : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                       }`
                 }
               >
@@ -838,86 +1125,339 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     );
   };
 
-  const squarePx = boardSize / 8;
-  const draggedPiecePx = Math.round(squarePx * 0.94);
+  const renderExitFocusPill = (extraClass = '') => {
+    if (!showExitFocusPill) return null;
+    const fadeClass = exitFocusPillFaded
+      ? 'opacity-20 hover:opacity-100 focus-visible:opacity-100'
+      : 'opacity-100';
+    return (
+      <button
+        type="button"
+        data-testid="exit-focus-pill"
+        onClick={onExitFocus}
+        aria-label={t(lang, 'exitFocusAriaLabel')}
+        title={t(lang, 'exitFocusTooltip')}
+        className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--sh-text-secondary)] shadow-sm transition-[opacity,background-color,color] duration-500 motion-reduce:transition-none hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] ${fadeClass} ${extraClass}`}
+      >
+        <X className="h-3 w-3 shrink-0" />
+        <span>{t(lang, 'exitFocusPill')}</span>
+      </button>
+    );
+  };
 
-  return (
-    <div
-      ref={containerRef}
-      onContextMenu={(e) => e.preventDefault()}
-      data-broadcast-presentation={broadcastPresentationActive ? 'true' : undefined}
-      className={`relative flex h-full w-full flex-col items-center justify-between bg-[#161514] px-3 ${
-        broadcastPresentationActive ? 'py-1.5' : 'py-2'
-      } select-none`}
-    >
-      {/* Top Player Strip */}
-      <div className="flex w-full flex-col items-center">{renderPlayerStrip(topColor)}</div>
-
-      {/* Center Stage: Eval Bar + Board */}
-      <div className="flex items-center gap-2.5">
-        {effectiveShowEvalBar && (
-          <div
-            data-eval-bar="true"
-            className="relative flex w-[26px] flex-col overflow-hidden rounded-[4px] border border-[#2E2B28] bg-[#23201D] shadow-inner"
-            style={{ height: boardSize }}
-            title={`Evaluatie: ${evalText}${
-              wdl
-                ? ` | W ${(wdl[0] / 10).toFixed(0)}% · D ${(wdl[1] / 10).toFixed(0)}% · L ${(wdl[2] / 10).toFixed(0)}%`
-                : ''
-            }`}
+  const clearRefutationPill =
+    hasActiveRefutation && onClearRefutationArrows ? (
+      <button
+        type="button"
+        data-testid="clear-refutation-arrows"
+        onClick={onClearRefutationArrows}
+        title={t(lang, 'broadcastClearRefutation')}
+        aria-label={t(lang, 'broadcastClearRefutation')}
+        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[var(--sh-status-danger)] transition hover:brightness-110 broadcast-alert-critical"
+      >
+        <X className="h-3 w-3 shrink-0" />
+        <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
+        {refutationSanPreview && (
+          <span
+            data-testid="refutation-san-preview"
+            className="max-w-[140px] truncate font-mono text-[10px] tabular-nums"
           >
-            <div
-              className="w-full transition-all duration-300 ease-out"
-              style={{
-                height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
-                backgroundColor: flipped ? '#E5DDD0' : '#23201D',
-              }}
-            />
-            <div
-              className="w-full flex-1 transition-all duration-300 ease-out"
-              style={{
-                backgroundColor: flipped ? '#23201D' : '#E5DDD0',
-              }}
-            />
-            <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-[1px] bg-[#C99A5B]/50" />
-            <div
-              className={`pointer-events-none absolute left-0 right-0 text-center font-mono text-[9px] font-semibold tracking-tighter ${
-                (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)
-                  ? flipped
-                    ? 'top-1 text-[#1E1B18]'
-                    : 'bottom-1 text-[#1E1B18]'
-                  : flipped
-                    ? 'bottom-1 text-[#E5DDD0]'
-                    : 'top-1 text-[#E5DDD0]'
-              }`}
-            >
-              {evalText.replace(/^\+/, '')}
-            </div>
-          </div>
+            {refutationSanPreview}
+          </span>
         )}
+      </button>
+    ) : null;
 
-        {/* Main Chessboard Frame */}
+  const footerStatusContent = (
+    <div
+      className={`flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden ${
+        effectiveBarLayout === 'stacked' && !isNarrowFooter ? 'pr-2' : ''
+      }`}
+    >
+      {clearRefutationPill}
+      {boardLockReason ? (
+        <span
+          data-testid="board-lock-pill"
+          aria-live="polite"
+          title={boardLockReason}
+          className="inline-flex min-w-0 max-w-full items-center gap-1.5 truncate rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[var(--sh-accent-text)]"
+        >
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sh-accent-text)]" />
+          <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
+        </span>
+      ) : opening ? (
+        <>
+          <span className="shrink-0 whitespace-nowrap rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[var(--sh-accent-text)]">
+            {opening.eco}
+          </span>
+          <span
+            className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[var(--sh-text-secondary)]"
+            title={opening.name}
+          >
+            {opening.name}
+          </span>
+        </>
+      ) : (
+        <span
+          className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[var(--sh-text-muted)]"
+          title={t(lang, 'startPositionStudy')}
+        >
+          {t(lang, 'startPositionStudy')}
+        </span>
+      )}
+    </div>
+  );
+
+  const footerTransportControls = (
+    <div className="flex shrink-0 items-center gap-0.5">
+      <button
+        type="button"
+        onClick={onStepStart}
+        title={lang === 'nl' ? 'Naar begin (Home)' : 'Go to start (Home)'}
+        className={`rounded ${footerIconBtnPad} text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]`}
+      >
+        <ChevronFirst className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={onStepBack}
+        title={lang === 'nl' ? 'Vorige zet (←)' : 'Previous move (←)'}
+        className={`rounded ${footerIconBtnPad} text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]`}
+      >
+        <ChevronLeft className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={onToggleAutoPlay}
+        title={
+          isAutoPlaying
+            ? lang === 'nl'
+              ? 'Stop automatisch afspelen'
+              : 'Stop auto-play'
+            : lang === 'nl'
+              ? 'Speel partij automatisch af'
+              : 'Auto-play game moves'
+        }
+        className={`rounded ${footerIconBtnPad} transition ${
+          isAutoPlaying
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+            : 'text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        {isAutoPlaying ? (
+          <StopCircle className="h-4 w-4" />
+        ) : (
+          <PlayCircle className="h-4 w-4" />
+        )}
+      </button>
+      <button
+        type="button"
+        onClick={onStepForward}
+        title={lang === 'nl' ? 'Volgende zet (→)' : 'Next move (→)'}
+        className={`rounded ${footerIconBtnPad} text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]`}
+      >
+        <ChevronRight className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={onStepEnd}
+        title={lang === 'nl' ? 'Naar einde (End)' : 'Go to end (End)'}
+        className={`rounded ${footerIconBtnPad} text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]`}
+      >
+        <ChevronLast className="h-4 w-4" />
+      </button>
+    </div>
+  );
+
+  const footerStudyTools = (
+    <div
+      className={`flex min-w-0 max-w-full flex-wrap items-center gap-0.5 sm:gap-1 ${
+        effectiveBarLayout === 'side_rail' ? 'justify-center' : 'justify-end'
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onToggleAnalysis}
+        title={
+          lang === 'nl'
+            ? 'Engine-analyse starten / pauzeren (Spatie)'
+            : 'Start / pause engine analysis (Space)'
+        }
+        className={`flex items-center gap-1 rounded ${
+          isNarrowFooter ? 'px-1.5 py-1' : 'px-2 py-1'
+        } text-[11px] font-medium transition ${
+          isAnalyzing
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)] ring-1 ring-[var(--sh-border-strong)]'
+            : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleThreat}
+        title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
+        className={`rounded ${footerIconBtnPad} transition ${
+          isThreatMode
+            ? 'bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)] ring-1 ring-[var(--sh-status-danger-border)]'
+            : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        <Crosshair className="h-3.5 w-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleXRay}
+        title={
+          lang === 'nl'
+            ? 'Stelling-Röntgen: veldcontrole & hangende stukken (X)'
+            : 'Position X-Ray: square control & hanging pieces (X)'
+        }
+        className={`rounded ${footerIconBtnPad} transition ${
+          showXRay
+            ? 'bg-[var(--sh-status-info-bg)] text-[var(--sh-status-info)] ring-1 ring-[var(--sh-status-info-border)]'
+            : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        <Radar className="h-3.5 w-3.5" />
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleBlindCalc}
+        title={
+          blindCalcMode
+            ? lang === 'nl'
+              ? 'Rekenmodus actief (evaluaties verborgen) — klik om te onthullen (B)'
+              : 'Calculation mode active (evals hidden) — click to reveal (B)'
+            : lang === 'nl'
+              ? 'Rekenmodus: verberg engine-spoilers tijdens zelf rekenen (B)'
+              : 'Blind calculation mode: hide engine spoilers while calculating (B)'
+        }
+        className={`rounded ${footerIconBtnPad} transition ${
+          blindCalcMode
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)] ring-1 ring-[var(--sh-border-strong)]'
+            : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        {blindCalcMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+      </button>
+
+      <button
+        type="button"
+        onClick={onFlipBoard}
+        title={lang === 'nl' ? 'Bord draaien (F)' : 'Flip board (F)'}
+        className={`rounded ${footerIconBtnPad} text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]`}
+      >
+        <RotateCw className="h-3.5 w-3.5" />
+      </button>
+
+      {onSparFromCurrentPosition && !playSession?.active && (
+        <button
+          type="button"
+          onClick={onSparFromCurrentPosition}
+          title={
+            lang === 'nl'
+              ? 'Speel & Spar vanaf deze bordstelling'
+              : 'Play & Spar from this board position'
+          }
+          className={`flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] ${
+            isNarrowFooter ? 'px-1.5 py-0.5' : 'px-2 py-1'
+          } text-[11px] font-medium whitespace-nowrap text-[var(--sh-accent-text)] transition hover:border-[var(--sh-accent-text)]`}
+        >
+          <Swords className="h-3.5 w-3.5 shrink-0" />
+          <span>{lang === 'nl' ? 'Spar' : 'Spar'}</span>
+        </button>
+      )}
+
+      <button
+        ref={appearanceBtnRef}
+        type="button"
+        onClick={() => setShowAppearanceMenu((v) => !v)}
+        aria-expanded={showAppearanceMenu}
+        title={
+          lang === 'nl'
+            ? 'Stukkenstijl & Bordthema kiezen'
+            : 'Choose piece set & board theme'
+        }
+        className={`rounded ${footerIconBtnPad} transition ${
+          showAppearanceMenu
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+            : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        <Palette className="h-3.5 w-3.5" />
+      </button>
+    </div>
+  );
+
+  const centerStage = (
+    <div className="flex items-center gap-2.5">
+      {effectiveShowEvalBar && (
         <div
-          className={`relative flex flex-col items-center ${
-            coordsPlacement === 'outside' ? 'ml-3.5' : ''
+          data-eval-bar="true"
+          className="relative flex w-[26px] flex-col overflow-hidden rounded-[4px] border border-[#2E2B28] bg-[#23201D] shadow-inner"
+          style={{ height: boardSize }}
+          title={`Evaluatie: ${evalText}${
+            wdl
+              ? ` | W ${(wdl[0] / 10).toFixed(0)}% · D ${(wdl[1] / 10).toFixed(0)}% · L ${(wdl[2] / 10).toFixed(0)}%`
+              : ''
           }`}
         >
           <div
-            ref={boardRef}
-            className="relative overflow-hidden"
+            className="w-full transition-all duration-300 ease-out"
             style={{
-              width: boardSize,
-              height: boardSize,
-              ...getBoardFrameStyle(theme.border, boardFrameStyle),
-              ...(customBoardImg
-                ? {
-                    backgroundImage: `url("${customBoardImg}")`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }
-                : {}),
+              height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
+              backgroundColor: flipped ? '#E5DDD0' : '#23201D',
             }}
+          />
+          <div
+            className="w-full flex-1 transition-all duration-300 ease-out"
+            style={{
+              backgroundColor: flipped ? '#23201D' : '#E5DDD0',
+            }}
+          />
+          <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-[1px] bg-[#C99A5B]/50" />
+          <div
+            className={`pointer-events-none absolute left-0 right-0 text-center font-mono text-[9px] font-semibold tracking-tighter ${
+              (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)
+                ? flipped
+                  ? 'top-1 text-[#1E1B18]'
+                  : 'bottom-1 text-[#1E1B18]'
+                : flipped
+                  ? 'bottom-1 text-[#E5DDD0]'
+                  : 'top-1 text-[#E5DDD0]'
+            }`}
           >
+            {evalText.replace(/^\+/, '')}
+          </div>
+        </div>
+      )}
+
+      {/* Main Chessboard Frame */}
+      <div
+        className={`relative flex flex-col items-center ${
+          coordsPlacement === 'outside' ? 'ml-3.5' : ''
+        }`}
+      >
+        <div
+          ref={boardRef}
+          className="relative overflow-hidden"
+          style={{
+            width: boardSize,
+            height: boardSize,
+            ...getBoardFrameStyle(theme.border, boardFrameStyle),
+            ...(customBoardImg
+              ? {
+                  backgroundImage: `url("${customBoardImg}")`,
+                  backgroundSize: 'cover',
+                  backgroundPosition: 'center',
+                }
+              : {}),
+          }}
+        >
           <div className="grid h-full w-full grid-cols-8 grid-rows-8">
             {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) =>
               [0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => {
@@ -1186,458 +1726,589 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             </div>
           )}
         </div>
-          {coordsPlacement === 'outside' && (
-            <>
-              <div
-                className="pointer-events-none absolute top-0 bottom-0 -left-3.5 flex flex-col justify-around font-mono text-[9.5px] font-semibold text-[#8E877E]"
-                style={{ height: boardSize }}
-              >
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) => (
-                  <span key={visualRow} className="leading-none">
-                    {flipped ? visualRow + 1 : 8 - visualRow}
-                  </span>
-                ))}
-              </div>
-              <div
-                className="pointer-events-none mt-0.5 flex justify-around font-mono text-[9.5px] font-semibold text-[#8E877E]"
-                style={{ width: boardSize }}
-              >
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => (
-                  <span key={visualCol} className="leading-none">
-                    {FILES[flipped ? 7 - visualCol : visualCol]}
-                  </span>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Bottom Player Strip + Compact Studio Transport Bar */}
-      <div className="flex w-full flex-col items-center gap-1">
-        {renderPlayerStrip(bottomColor)}
-
-        {(() => {
-          const clearRefutationPill =
-            hasActiveRefutation && onClearRefutationArrows ? (
-              <button
-                type="button"
-                data-testid="clear-refutation-arrows"
-                onClick={onClearRefutationArrows}
-                title={t(lang, 'broadcastClearRefutation')}
-                aria-label={t(lang, 'broadcastClearRefutation')}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#743832] bg-[#2E1A19] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[#F4B0AA] transition hover:bg-[#3A201E] broadcast-alert-critical"
-              >
-                <X className="h-3 w-3 shrink-0" />
-                <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
-                {refutationSanPreview && (
-                  <span
-                    data-testid="refutation-san-preview"
-                    className="max-w-[140px] truncate font-mono text-[10px] tabular-nums text-[#FCE0DC]"
-                  >
-                    {refutationSanPreview}
-                  </span>
-                )}
-              </button>
-            ) : null;
-
-          if (broadcastPresentationActive) {
-            return clearRefutationPill ? (
-              <div className="flex items-center justify-center pt-0.5" style={{ width: stripWidth }}>
-                {clearRefutationPill}
-              </div>
-            ) : null;
-          }
-
-          const footerStatusContent = (
+        {coordsPlacement === 'outside' && (
+          <>
             <div
-              className={`flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden ${
-                isNarrowFooter ? '' : 'pr-2'
+              className="pointer-events-none absolute top-0 bottom-0 -left-3.5 flex flex-col justify-around font-mono text-[9.5px] font-semibold text-[var(--sh-text-muted)]"
+              style={{ height: boardSize }}
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((visualRow) => (
+                <span key={visualRow} className="leading-none">
+                  {flipped ? visualRow + 1 : 8 - visualRow}
+                </span>
+              ))}
+            </div>
+            <div
+              className="pointer-events-none mt-0.5 flex justify-around font-mono text-[9.5px] font-semibold text-[var(--sh-text-muted)]"
+              style={{ width: boardSize }}
+            >
+              {[0, 1, 2, 3, 4, 5, 6, 7].map((visualCol) => (
+                <span key={visualCol} className="leading-none">
+                  {FILES[flipped ? 7 - visualCol : visualCol]}
+                </span>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+
+  const hasSparringClocks = Boolean(
+    playSession?.timeControl &&
+      (Number.isFinite(playSession.whiteTimeMs) || Number.isFinite(playSession.blackTimeMs))
+  );
+  const hasLiveClocks = Boolean(!hasSparringClocks && (liveClocks?.white || liveClocks?.black));
+  const hasHiddenClocks = hasSparringClocks || hasLiveClocks;
+  const effectiveShowPlayerStrips = broadcastPresentationActive || showBoardPlayerStrips;
+  const effectiveShowTransportBar = !broadcastPresentationActive && showBoardTransportBar;
+  const showFloatingLeftPills =
+    effectiveBarLayout !== 'hidden' &&
+    !effectiveShowTransportBar &&
+    !broadcastPresentationActive &&
+    Boolean(clearRefutationPill || boardLockReason);
+  const showFloatingClocks =
+    effectiveBarLayout !== 'hidden' && !effectiveShowPlayerStrips && hasHiddenClocks;
+
+  const renderFloatingClocks = () => (
+    <>
+      {hasSparringClocks &&
+        (['w', 'b'] as const).map((side) => {
+          const ms = side === 'w' ? playSession!.whiteTimeMs : playSession!.blackTimeMs;
+          if (!Number.isFinite(ms)) return null;
+          const active = playSession!.status === 'playing' && turn === side;
+          return (
+            <div
+              key={side}
+              data-testid={`hidden-clock-${side}`}
+              className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
+                active
+                  ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                  : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
               }`}
             >
-              {clearRefutationPill}
-              {boardLockReason ? (
-                <span
-                  data-testid="board-lock-pill"
-                  aria-live="polite"
-                  title={boardLockReason}
-                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 truncate rounded-full border border-[#C99A5B]/45 bg-[#2A231B] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[#E8BE82]"
-                >
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C99A5B]" />
-                  <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
-                </span>
-              ) : opening ? (
-                <>
-                  <span className="shrink-0 whitespace-nowrap rounded bg-[#2B2620] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#C99A5B]">
-                    {opening.eco}
-                  </span>
-                  <span
-                    className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[#B5AEA4]"
-                    title={opening.name}
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full border border-[var(--sh-border-strong)] ${
+                  side === 'w' ? 'bg-[#F2ECE1]' : 'bg-[#282320]'
+                }`}
+              />
+              <span>{formatClockMs(ms)}</span>
+            </div>
+          );
+        })}
+
+      {!hasSparringClocks &&
+        liveClocks &&
+        (['w', 'b'] as const).map((side) => {
+          const text = side === 'w' ? liveClocks.white : liveClocks.black;
+          if (!text) return null;
+          const active = liveClocks.activeTurn === side;
+          return (
+            <div
+              key={side}
+              data-testid={`live-clock-${side}`}
+              className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
+                active
+                  ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                  : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full border border-[var(--sh-border-strong)] ${
+                  side === 'w' ? 'bg-[#F2ECE1]' : 'bg-[#282320]'
+                }`}
+              />
+              <span>{text}</span>
+            </div>
+          );
+        })}
+    </>
+  );
+
+  const squarePx = boardSize / 8;
+  const draggedPiecePx = Math.round(squarePx * 0.94);
+
+  const outerContainerClass =
+    effectiveBarLayout === 'side_rail'
+      ? 'relative flex h-full w-full flex-row items-center justify-center gap-3 bg-[var(--sh-bg-subtle)] px-3 py-2 select-none'
+      : effectiveBarLayout === 'hidden'
+        ? 'relative flex h-full w-full flex-col items-center justify-center bg-[var(--sh-bg-subtle)] px-3 py-2 select-none'
+        : `relative flex h-full w-full flex-col items-center justify-between bg-[var(--sh-bg-subtle)] px-3 ${
+            broadcastPresentationActive ? 'py-1.5' : 'py-2'
+          } select-none`;
+
+  return (
+    <div
+      ref={containerRef}
+      onContextMenu={(e) => e.preventDefault()}
+      data-board-bar-layout={effectiveBarLayout}
+      data-broadcast-presentation={broadcastPresentationActive ? 'true' : undefined}
+      className={outerContainerClass}
+    >
+      {(effectiveBarLayout !== 'hidden' &&
+        (showExitFocusPill || showFloatingLeftPills || showFloatingClocks)) && (
+        <div className="pointer-events-none absolute inset-x-2 top-1.5 z-40 flex flex-wrap items-start justify-between gap-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {showFloatingLeftPills && clearRefutationPill && (
+              <div className="pointer-events-auto">{clearRefutationPill}</div>
+            )}
+            {showFloatingLeftPills && boardLockReason && (
+              <span
+                data-testid="board-lock-pill"
+                aria-live="polite"
+                title={boardLockReason}
+                className="inline-flex min-w-0 max-w-[260px] items-center gap-1.5 truncate rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[var(--sh-accent-text)] shadow-sm"
+              >
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sh-accent-text)]" />
+                <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+            {showFloatingClocks && renderFloatingClocks()}
+            {showExitFocusPill && (
+              <div className="pointer-events-auto">{renderExitFocusPill()}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {effectiveBarLayout === 'stacked' && (
+        <>
+          {/* Top Player Strip */}
+          {effectiveShowPlayerStrips && (
+            <div className="flex w-full flex-col items-center">{renderPlayerStrip(topColor, false)}</div>
+          )}
+
+          {centerStage}
+
+          {/* Bottom Player Strip + Compact Studio Transport Bar */}
+          {(effectiveShowPlayerStrips || effectiveShowTransportBar || (broadcastPresentationActive && clearRefutationPill)) && (
+            <div className="flex w-full flex-col items-center gap-1">
+              {effectiveShowPlayerStrips && renderPlayerStrip(bottomColor, false)}
+
+              {broadcastPresentationActive ? (
+                clearRefutationPill ? (
+                  <div className="flex items-center justify-center pt-0.5" style={{ width: stripWidth }}>
+                    {clearRefutationPill}
+                  </div>
+                ) : null
+              ) : effectiveShowTransportBar ? (
+                isNarrowFooter ? (
+                  <div
+                    className="relative flex min-w-0 max-w-full flex-col gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-1"
+                    style={{ width: stripWidth }}
                   >
-                    {opening.name}
-                  </span>
-                </>
-              ) : (
-                <span
-                  className="min-w-0 flex-1 truncate whitespace-nowrap text-[11.5px] text-[#7A746C]"
-                  title={t(lang, 'startPositionStudy')}
-                >
-                  {t(lang, 'startPositionStudy')}
-                </span>
-              )}
-            </div>
-          );
-
-          const footerTransportControls = (
-            <div className="flex shrink-0 items-center gap-0.5">
-              <button
-                onClick={onStepStart}
-                title={lang === 'nl' ? 'Naar begin (Home)' : 'Go to start (Home)'}
-                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
-              >
-                <ChevronFirst className="h-4 w-4" />
-              </button>
-              <button
-                onClick={onStepBack}
-                title={lang === 'nl' ? 'Vorige zet (←)' : 'Previous move (←)'}
-                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </button>
-              <button
-                onClick={onToggleAutoPlay}
-                title={
-                  isAutoPlaying
-                    ? lang === 'nl'
-                      ? 'Stop automatisch afspelen'
-                      : 'Stop auto-play'
-                    : lang === 'nl'
-                      ? 'Speel partij automatisch af'
-                      : 'Auto-play game moves'
-                }
-                className={`rounded ${footerIconBtnPad} transition ${
-                  isAutoPlaying
-                    ? 'bg-[#C99A5B]/20 text-[#E8BC81]'
-                    : 'text-[#B5AEA4] hover:bg-[#2A2724] hover:text-[#F2ECE1]'
-                }`}
-              >
-                {isAutoPlaying ? (
-                  <StopCircle className="h-4 w-4" />
+                    <div className="flex w-full min-w-0 items-center border-b border-[var(--sh-border-subtle)] pb-1">
+                      {footerStatusContent}
+                    </div>
+                    <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-x-1 gap-y-1">
+                      {footerTransportControls}
+                      {footerStudyTools}
+                    </div>
+                  </div>
                 ) : (
-                  <PlayCircle className="h-4 w-4" />
+                  <div
+                    className="relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1"
+                    style={{ width: stripWidth }}
+                  >
+                    {footerStatusContent}
+                    {footerTransportControls}
+                    {footerStudyTools}
+                  </div>
+                )
+              ) : null}
+            </div>
+          )}
+        </>
+      )}
+
+      {effectiveBarLayout === 'side_rail' && (
+        <>
+          {centerStage}
+          <aside
+            data-testid="board-side-rail"
+            style={{ width: sideRailWidth, maxHeight: boardSize }}
+            className="flex min-h-0 shrink-0 flex-col justify-between gap-2 overflow-y-auto"
+          >
+            {effectiveShowPlayerStrips && renderPlayerStrip(topColor, true)}
+
+            {effectiveShowTransportBar && (
+              <div className="flex w-full min-w-0 flex-col gap-1.5 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-2">
+                <div className="flex w-full min-w-0 items-center border-b border-[var(--sh-border-subtle)] pb-1.5">
+                  {footerStatusContent}
+                </div>
+                <div className="flex w-full justify-center">{footerTransportControls}</div>
+                <div className="flex w-full justify-center">{footerStudyTools}</div>
+              </div>
+            )}
+
+            {effectiveShowPlayerStrips && renderPlayerStrip(bottomColor, true)}
+          </aside>
+        </>
+      )}
+
+      {effectiveBarLayout === 'hidden' && (
+        <>
+          {(clearRefutationPill || boardLockReason || hasHiddenClocks || showExitFocusPill) && (
+            <div
+              data-testid="board-hidden-overlays"
+              className="pointer-events-none absolute inset-x-2 top-1.5 z-20 flex flex-wrap items-start justify-between gap-1.5"
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                {clearRefutationPill && (
+                  <div className="pointer-events-auto">{clearRefutationPill}</div>
                 )}
-              </button>
+                {boardLockReason && (
+                  <span
+                    data-testid="board-lock-pill"
+                    aria-live="polite"
+                    title={boardLockReason}
+                    className="inline-flex min-w-0 max-w-[260px] items-center gap-1.5 truncate rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-[var(--sh-accent-text)] shadow-sm"
+                  >
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sh-accent-text)]" />
+                    <span className="min-w-0 truncate whitespace-nowrap">{boardLockReason}</span>
+                  </span>
+                )}
+              </div>
+
+              {(hasHiddenClocks || showExitFocusPill) && (
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                  {hasSparringClocks &&
+                    (['w', 'b'] as const).map((side) => {
+                      const ms =
+                        side === 'w' ? playSession!.whiteTimeMs : playSession!.blackTimeMs;
+                      if (!Number.isFinite(ms)) return null;
+                      const active = playSession!.status === 'playing' && turn === side;
+                      return (
+                        <div
+                          key={side}
+                          data-testid={`hidden-clock-${side}`}
+                          className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
+                            active
+                              ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full border border-[var(--sh-border-strong)] ${
+                              side === 'w' ? 'bg-[#F2ECE1]' : 'bg-[#282320]'
+                            }`}
+                          />
+                          <span>{formatClockMs(ms)}</span>
+                        </div>
+                      );
+                    })}
+
+                  {!hasSparringClocks &&
+                    liveClocks &&
+                    (['w', 'b'] as const).map((side) => {
+                      const text = side === 'w' ? liveClocks.white : liveClocks.black;
+                      if (!text) return null;
+                      const active = liveClocks.activeTurn === side;
+                      return (
+                        <div
+                          key={side}
+                          data-testid={`live-clock-${side}`}
+                          className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
+                            active
+                              ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
+                          }`}
+                        >
+                          <span
+                            className={`h-2 w-2 shrink-0 rounded-full border border-[var(--sh-border-strong)] ${
+                              side === 'w' ? 'bg-[#F2ECE1]' : 'bg-[#282320]'
+                            }`}
+                          />
+                          <span>{text}</span>
+                        </div>
+                      );
+                    })}
+
+                  {showExitFocusPill && (
+                    <div className="pointer-events-auto">{renderExitFocusPill()}</div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {centerStage}
+        </>
+      )}
+
+      {/* Portaled Appearance Menu (immune to Dockview overflow:hidden and Side-Rail <aside>) */}
+      {showAppearanceMenu &&
+        appearanceMenuPos &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={appearanceMenuRef}
+            style={{
+              left: appearanceMenuPos.left,
+              ...(appearanceMenuPos.bottom !== undefined
+                ? { bottom: appearanceMenuPos.bottom }
+                : { top: appearanceMenuPos.top }),
+              maxHeight: appearanceMenuPos.maxHeight,
+            }}
+            className="fixed z-50 w-72 max-h-[calc(100vh-16px)] overflow-y-auto rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] p-3 shadow-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold tracking-wider text-[var(--sh-accent-text)] uppercase">
+                {t(lang, 'studioAppearance')}
+              </span>
               <button
-                onClick={onStepForward}
-                title={lang === 'nl' ? 'Volgende zet (→)' : 'Next move (→)'}
-                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
+                type="button"
+                onClick={() => setShowAppearanceMenu(false)}
+                className="text-xs text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]"
               >
-                <ChevronRight className="h-4 w-4" />
-              </button>
-              <button
-                onClick={onStepEnd}
-                title={lang === 'nl' ? 'Naar einde (End)' : 'Go to end (End)'}
-                className={`rounded ${footerIconBtnPad} text-[#B5AEA4] transition hover:bg-[#2A2724] hover:text-[#F2ECE1]`}
-              >
-                <ChevronLast className="h-4 w-4" />
+                {t(lang, 'close')}
               </button>
             </div>
-          );
 
-          const footerStudyTools = (
-            <div className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-0.5 sm:gap-1">
-              <button
-                onClick={onToggleAnalysis}
-                title={
-                  lang === 'nl'
-                    ? 'Engine-analyse starten / pauzeren (Spatie)'
-                    : 'Start / pause engine analysis (Space)'
-                }
-                className={`flex items-center gap-1 rounded ${
-                  isNarrowFooter ? 'px-1.5 py-1' : 'px-2 py-1'
-                } text-[11px] font-medium transition ${
-                  isAnalyzing
-                    ? 'bg-[#C99A5B]/20 text-[#E5B879] ring-1 ring-[#C99A5B]/45'
-                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-                }`}
-              >
-                {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-              </button>
-
-              <button
-                onClick={onToggleThreat}
-                title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
-                className={`rounded ${footerIconBtnPad} transition ${
-                  isThreatMode
-                    ? 'bg-[#C85A53]/25 text-[#F09A94] ring-1 ring-[#C85A53]/50'
-                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-                }`}
-              >
-                <Crosshair className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={onToggleXRay}
-                title={
-                  lang === 'nl'
-                    ? 'Stelling-Röntgen: veldcontrole & hangende stukken (X)'
-                    : 'Position X-Ray: square control & hanging pieces (X)'
-                }
-                className={`rounded ${footerIconBtnPad} transition ${
-                  showXRay
-                    ? 'bg-[#6FA3B8]/25 text-[#9FD0E4] ring-1 ring-[#6FA3B8]/50'
-                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-                }`}
-              >
-                <Radar className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                onClick={onToggleBlindCalc}
-                title={
-                  blindCalcMode
-                    ? lang === 'nl'
-                      ? 'Rekenmodus actief (evaluaties verborgen) — klik om te onthullen (B)'
-                      : 'Calculation mode active (evals hidden) — click to reveal (B)'
-                    : lang === 'nl'
-                      ? 'Rekenmodus: verberg engine-spoilers tijdens zelf rekenen (B)'
-                      : 'Blind calculation mode: hide engine spoilers while calculating (B)'
-                }
-                className={`rounded ${footerIconBtnPad} transition ${
-                  blindCalcMode
-                    ? 'bg-[#C99A5B]/25 text-[#ECC48B] ring-1 ring-[#C99A5B]/50'
-                    : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-                }`}
-              >
-                {blindCalcMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              </button>
-
-              <button
-                onClick={onFlipBoard}
-                title={lang === 'nl' ? 'Bord draaien (F)' : 'Flip board (F)'}
-                className={`rounded ${footerIconBtnPad} text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]`}
-              >
-                <RotateCw className="h-3.5 w-3.5" />
-              </button>
-
-              {onSparFromCurrentPosition && !playSession?.active && (
-                <button
-                  onClick={onSparFromCurrentPosition}
-                  title={
-                    lang === 'nl'
-                      ? 'Speel & Spar vanaf deze bordstelling'
-                      : 'Play & Spar from this board position'
-                  }
-                  className={`flex items-center gap-1 rounded border border-[#C99A5B]/45 bg-[#252019] ${
-                    isNarrowFooter ? 'px-1.5 py-0.5' : 'px-2 py-1'
-                  } text-[11px] font-medium whitespace-nowrap text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281E]`}
+            {onChangeBoardBarMode && (
+              <div className="mb-2.5 border-b border-[var(--sh-border-subtle)] pb-2.5">
+                <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
+                  {t(lang, 'boardBarsSection')}
+                </div>
+                <div
+                  role="group"
+                  aria-label={t(lang, 'boardBarsSection')}
+                  className="grid grid-cols-4 gap-1"
                 >
-                  <Swords className="h-3.5 w-3.5 shrink-0" />
-                  <span>{lang === 'nl' ? 'Spar' : 'Spar'}</span>
-                </button>
-              )}
-
-              <div className="relative">
-                <button
-                  onClick={() => setShowAppearanceMenu((v) => !v)}
-                  title={
-                    lang === 'nl'
-                      ? 'Stukkenstijl & Bordthema kiezen'
-                      : 'Choose piece set & board theme'
-                  }
-                  className={`rounded ${footerIconBtnPad} transition ${
-                    showAppearanceMenu
-                      ? 'bg-[#2E2A25] text-[#C99A5B]'
-                      : 'text-[#9A938A] hover:bg-[#2A2724] hover:text-[#ECE7DF]'
-                  }`}
-                >
-                  <Palette className="h-3.5 w-3.5" />
-                </button>
-
-                {showAppearanceMenu && (
-                  <div className="absolute right-0 bottom-9 z-40 w-72 rounded-lg border border-[#38332E] bg-[#1E1D1B] p-3 shadow-2xl">
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="text-[11px] font-semibold tracking-wider text-[#C99A5B] uppercase">
-                        {t(lang, 'studioAppearance')}
-                      </span>
+                  {(
+                    [
+                      {
+                        id: 'auto' as const,
+                        label: t(lang, 'boardBarAuto'),
+                        title: t(lang, 'boardBarAutoTooltip'),
+                      },
+                      {
+                        id: 'stacked' as const,
+                        label: t(lang, 'boardBarStacked'),
+                        title: t(lang, 'boardBarStackedTooltip'),
+                      },
+                      {
+                        id: 'side_rail' as const,
+                        label: t(lang, 'boardBarSideRail'),
+                        title: t(lang, 'boardBarSideRailTooltip'),
+                      },
+                      {
+                        id: 'hidden' as const,
+                        label: t(lang, 'boardBarHidden'),
+                        title: t(lang, 'boardBarHiddenTooltip'),
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const active = boardBarMode === opt.id;
+                    return (
                       <button
-                        onClick={() => setShowAppearanceMenu(false)}
-                        className="text-xs text-[#8A837A] hover:text-[#ECE7DF]"
+                        key={opt.id}
+                        type="button"
+                        data-testid={`appearance-board-bar-mode-${opt.id}`}
+                        aria-pressed={active}
+                        title={opt.title}
+                        onClick={() => onChangeBoardBarMode(opt.id)}
+                        className={`truncate whitespace-nowrap rounded-[2px] border px-1.5 py-1 text-[10.5px] font-medium transition ${
+                          active
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-primary)]'
+                        }`}
                       >
-                        {t(lang, 'close')}
+                        {opt.label}
                       </button>
-                    </div>
-
-                    <div className="mb-2.5">
-                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                        {t(lang, 'interfaceTheme')}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {(
-                          [
-                            { id: 'dark' as const, label: lang === 'nl' ? 'Donker Warm' : 'Dark Warm' },
-                            { id: 'dark_cool' as const, label: lang === 'nl' ? 'Donker Koel' : 'Dark Cool' },
-                            { id: 'light' as const, label: lang === 'nl' ? 'Licht Warm' : 'Light Warm' },
-                            { id: 'light_cool' as const, label: lang === 'nl' ? 'Licht Koel' : 'Light Cool' },
-                          ] as const
-                        ).map((opt) => (
-                          <button
-                            key={opt.id}
-                            onClick={() => onChangeUiTheme(opt.id)}
-                            className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
-                              uiTheme === opt.id
-                                ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                                : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mb-2.5">
-                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                        {t(lang, 'chessPieces')}
-                      </div>
-                      <div className="space-y-1">
-                        {PIECE_SETS.map((ps) => (
-                          <button
-                            key={ps.id}
-                            onClick={() => {
-                              onChangePieceSet(ps.id);
-                              if (ps.id === 'custom_tint' && onOpenThemeStudio) {
-                                setShowAppearanceMenu(false);
-                                onOpenThemeStudio();
-                              }
-                            }}
-                            className={`flex w-full items-center gap-2.5 rounded-md border px-2 py-1.5 text-left transition ${
-                              pieceSet === ps.id
-                                ? 'border-[#C99A5B]/60 bg-[#2A251F]'
-                                : 'border-[#2B2825] bg-[#181715] hover:border-[#3A3530]'
-                            }`}
-                          >
-                            <div className="flex shrink-0 items-center">
-                              <ChessPieceSvg
-                                color="w"
-                                role="knight"
-                                set={ps.id}
-                                className="h-6 w-6"
-                              />
-                              <ChessPieceSvg
-                                color="b"
-                                role="queen"
-                                set={ps.id}
-                                className="-ml-1.5 h-6 w-6"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="text-[12px] font-medium text-[#ECE7DF]">
-                                {lang === 'nl' ? ps.nameNl : ps.name}
-                              </div>
-                              <div className="truncate text-[10px] text-[#8E877E]">
-                                {lang === 'nl' ? ps.subtitleNl : ps.subtitle}
-                              </div>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div className="mb-2.5">
-                      <div className="mb-1.5 text-[11px] font-medium text-[#9A938A]">
-                        {t(lang, 'boardTheme')}
-                      </div>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {Object.values(BOARD_THEMES).map((bt) => (
-                          <button
-                            key={bt.id}
-                            onClick={() => {
-                              onChangeBoardTheme(bt.id);
-                              if (bt.id === 'custom' && onOpenThemeStudio) {
-                                setShowAppearanceMenu(false);
-                                onOpenThemeStudio();
-                              }
-                            }}
-                            className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11.5px] transition ${
-                              boardTheme === bt.id
-                                ? 'border-[#C99A5B]/65 bg-[#2A251F] text-[#F2ECE1]'
-                                : 'border-[#2B2825] bg-[#181715] text-[#B5AEA4] hover:border-[#3A3530]'
-                            }`}
-                          >
-                            <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded-[2px] border border-black/30">
-                              <span style={{ backgroundColor: bt.light }} />
-                              <span style={{ backgroundColor: bt.dark }} />
-                              <span style={{ backgroundColor: bt.dark }} />
-                              <span style={{ backgroundColor: bt.light }} />
-                            </span>
-                            <span className="truncate">{lang === 'nl' ? bt.nameNl : bt.name}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <label className="flex cursor-pointer items-center justify-between border-t border-[#2B2825] pt-2 text-[11.5px] text-[#C8C1B6]">
-                      <span>{t(lang, 'showArrowsOnBoard')}</span>
-                      <input
-                        type="checkbox"
-                        checked={showEngineArrows}
-                        onChange={onToggleEngineArrows}
-                        className="accent-[#C99A5B]"
-                      />
-                    </label>
-                    {onOpenThemeStudio && (
+                    );
+                  })}
+                </div>
+                {(onToggleBoardPlayerStrips || onToggleBoardTransportBar) && (
+                  <div
+                    className={`mt-1.5 grid grid-cols-2 gap-1 ${
+                      boardBarMode === 'hidden' ? 'pointer-events-none opacity-45' : ''
+                    }`}
+                  >
+                    {onToggleBoardPlayerStrips && (
                       <button
-                        onClick={() => {
-                          setShowAppearanceMenu(false);
-                          onOpenThemeStudio();
-                        }}
-                        className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] py-1.5 text-[11px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                        type="button"
+                        data-testid="appearance-toggle-player-strips"
+                        aria-pressed={showBoardPlayerStrips}
+                        onClick={onToggleBoardPlayerStrips}
+                        className={`flex items-center justify-between rounded-[2px] border px-2 py-1 text-[10.5px] font-medium transition ${
+                          showBoardPlayerStrips
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
+                        }`}
                       >
-                        <Palette className="h-3.5 w-3.5" />
-                        <span>
-                          {lang === 'nl'
-                            ? 'Eigen Thema & Kleuren Studio...'
-                            : 'Custom Theme & Color Studio...'}
+                        <span className="truncate">{t(lang, 'boardShowPlayerStrips')}</span>
+                        <span className="ml-1 font-mono text-[10px]">
+                          {showBoardPlayerStrips ? '✓' : '—'}
+                        </span>
+                      </button>
+                    )}
+                    {onToggleBoardTransportBar && (
+                      <button
+                        type="button"
+                        data-testid="appearance-toggle-transport-bar"
+                        aria-pressed={showBoardTransportBar}
+                        onClick={onToggleBoardTransportBar}
+                        className={`flex items-center justify-between rounded-[2px] border px-2 py-1 text-[10.5px] font-medium transition ${
+                          showBoardTransportBar
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
+                        }`}
+                      >
+                        <span className="truncate">{t(lang, 'boardShowTransportBar')}</span>
+                        <span className="ml-1 font-mono text-[10px]">
+                          {showBoardTransportBar ? '✓' : '—'}
                         </span>
                       </button>
                     )}
                   </div>
                 )}
               </div>
-            </div>
-          );
+            )}
 
-          if (isNarrowFooter) {
-            return (
-              <div
-                className="relative flex min-w-0 max-w-full flex-col gap-1 rounded-md border border-[#2A2724] bg-[#1C1B19] px-2 py-1"
-                style={{ width: stripWidth }}
-              >
-                <div className="flex w-full min-w-0 items-center border-b border-[#2A2724]/80 pb-1">
-                  {footerStatusContent}
-                </div>
-                <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-x-1 gap-y-1">
-                  {footerTransportControls}
-                  {footerStudyTools}
-                </div>
+            <div className="mb-2.5">
+              <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
+                {t(lang, 'interfaceTheme')}
               </div>
-            );
-          }
-
-          return (
-            <div
-              className="relative flex min-w-0 max-w-full flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-[#2A2724] bg-[#1C1B19] px-2.5 py-1"
-              style={{ width: stripWidth }}
-            >
-              {footerStatusContent}
-              {footerTransportControls}
-              {footerStudyTools}
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: 'dark' as const, label: lang === 'nl' ? 'Donker Warm' : 'Dark Warm' },
+                    { id: 'dark_cool' as const, label: lang === 'nl' ? 'Donker Koel' : 'Dark Cool' },
+                    { id: 'light' as const, label: lang === 'nl' ? 'Licht Warm' : 'Light Warm' },
+                    { id: 'light_cool' as const, label: lang === 'nl' ? 'Licht Koel' : 'Light Cool' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeUiTheme(opt.id)}
+                    className={`rounded border px-2 py-1 text-[11.5px] font-medium transition ${
+                      uiTheme === opt.id
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          );
-        })()}
-      </div>
+
+            <div className="mb-2.5">
+              <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
+                {t(lang, 'chessPieces')}
+              </div>
+              <div className="space-y-1">
+                {PIECE_SETS.map((ps) => (
+                  <button
+                    key={ps.id}
+                    type="button"
+                    onClick={() => {
+                      onChangePieceSet(ps.id);
+                      if (ps.id === 'custom_tint' && onOpenThemeStudio) {
+                        setShowAppearanceMenu(false);
+                        onOpenThemeStudio();
+                      }
+                    }}
+                    className={`flex w-full items-center gap-2.5 rounded-md border px-2 py-1.5 text-left transition ${
+                      pieceSet === ps.id
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] hover:border-[var(--sh-border-strong)]'
+                    }`}
+                  >
+                    <div className="flex shrink-0 items-center">
+                      <ChessPieceSvg
+                        color="w"
+                        role="knight"
+                        set={ps.id}
+                        className="h-6 w-6"
+                      />
+                      <ChessPieceSvg
+                        color="b"
+                        role="queen"
+                        set={ps.id}
+                        className="-ml-1.5 h-6 w-6"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-medium text-[var(--sh-text-primary)]">
+                        {lang === 'nl' ? ps.nameNl : ps.name}
+                      </div>
+                      <div className="truncate text-[10px] text-[var(--sh-text-muted)]">
+                        {lang === 'nl' ? ps.subtitleNl : ps.subtitle}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mb-2.5">
+              <div className="mb-1.5 text-[11px] font-medium text-[var(--sh-text-muted)]">
+                {t(lang, 'boardTheme')}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {Object.values(BOARD_THEMES).map((bt) => (
+                  <button
+                    key={bt.id}
+                    type="button"
+                    onClick={() => {
+                      onChangeBoardTheme(bt.id);
+                      if (bt.id === 'custom' && onOpenThemeStudio) {
+                        setShowAppearanceMenu(false);
+                        onOpenThemeStudio();
+                      }
+                    }}
+                    className={`flex items-center gap-2 rounded border px-2 py-1.5 text-left text-[11.5px] transition ${
+                      boardTheme === bt.id
+                        ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                        : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
+                    }`}
+                  >
+                    <span className="grid h-4 w-4 shrink-0 grid-cols-2 overflow-hidden rounded-[2px] border border-black/30">
+                      <span style={{ backgroundColor: bt.light }} />
+                      <span style={{ backgroundColor: bt.dark }} />
+                      <span style={{ backgroundColor: bt.dark }} />
+                      <span style={{ backgroundColor: bt.light }} />
+                    </span>
+                    <span className="truncate">{lang === 'nl' ? bt.nameNl : bt.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-between border-t border-[var(--sh-border-subtle)] pt-2 text-[11.5px] text-[var(--sh-text-secondary)]">
+              <span>{t(lang, 'showArrowsOnBoard')}</span>
+              <input
+                type="checkbox"
+                checked={showEngineArrows}
+                onChange={onToggleEngineArrows}
+                className="accent-[var(--shamata-accent,#C99A5B)]"
+              />
+            </label>
+            {onOpenThemeStudio && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAppearanceMenu(false);
+                  onOpenThemeStudio();
+                }}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-[11px] font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
+              >
+                <Palette className="h-3.5 w-3.5" />
+                <span>
+                  {lang === 'nl'
+                    ? 'Eigen Thema & Kleuren Studio...'
+                    : 'Custom Theme & Color Studio...'}
+                </span>
+              </button>
+            )}
+          </div>,
+          document.body
+        )}
 
       {/* Viewport-Portal Dragged Piece: 100% immune to Dockview transform/contain offset! */}
       {dragging &&

@@ -198,22 +198,22 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('move-tree-panel')).toBeVisible();
 
-      // Switch to Prep, manually add Unified Insight / Engines tab, and close it cleanly
+      // Switch to Prep, toggle Move Story open via Workspace menu, then close it cleanly
       await page.getByTestId('pillar-btn-prep').click();
       await wsMenuBtn.click();
       await page
         .locator('header nav > div')
         .nth(3)
-        .getByRole('button', { name: /Multi-Engine UCI/i })
+        .getByRole('button', { name: /Move Story/i })
         .click();
 
-      const enginesTab = page.locator('.dv-tab', { hasText: /^Engines$/i }).first();
-      await expect(enginesTab).toBeVisible();
-      const enginesCloseBtn = enginesTab.locator('.dv-default-tab-action').first();
-      await expect(enginesCloseBtn).toBeVisible();
-      await enginesCloseBtn.click();
+      const storyTab = page.locator('.dv-tab', { hasText: /^Story$/i }).first();
+      await expect(storyTab).toBeVisible();
+      const storyCloseBtn = storyTab.locator('.dv-default-tab-action').first();
+      await expect(storyCloseBtn).toBeVisible();
+      await storyCloseBtn.click();
 
-      await expect(page.locator('.dv-tab', { hasText: /^Engines$/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^Story$/i })).toHaveCount(0);
       await expect(page.getByTestId('pillar-btn-prep')).toHaveAttribute('aria-pressed', 'true');
 
       session.assertNoRuntimeErrors();
@@ -274,6 +274,107 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await expect(wsMenuContainer.locator('[data-testid^="named-preset-row-"]')).toHaveCount(0);
 
       await page.keyboard.press('Escape');
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
+
+  test('supports closing tree & board, Workspace menu non-destructive toggling, empty-workspace recovery, and Focus Mode exit fallback', async () => {
+    const session = await launchShamata({
+      hudLabel: 'Tab Freedom & Empty Workspace Recovery',
+      viewport: { width: 1280, height: 720 },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      const wsMenuContainer = page.locator('header nav > div').nth(3);
+      const wsMenuBtn = wsMenuContainer.locator('button').first();
+
+      // 1. Workspace menu toggles arbitrary panels (Engine Match Arena, Move Story) without switching pillar
+      await wsMenuBtn.click();
+      await wsMenuContainer.getByRole('button', { name: /^Engine Match Arena/i }).click();
+      await expect(page.locator('.dv-tab', { hasText: /^Engine Match$/i }).first()).toBeVisible();
+      await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
+
+      // Clicking an open panel in Workspace menu toggles it closed without resetting preset
+      await wsMenuBtn.click();
+      await wsMenuContainer.getByRole('button', { name: /^Engine Match Arena/i }).click();
+      await expect(page.locator('.dv-tab', { hasText: /^Engine Match$/i })).toHaveCount(0);
+      await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
+
+      // 2. Close Move Tree via its × tab button and Chessboard via right-click -> Close
+      const treeTab = page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first();
+      await expect(treeTab.locator('.dv-default-tab-action').first()).toBeVisible();
+      await treeTab.locator('.dv-default-tab-action').first().click();
+      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i })).toHaveCount(0);
+
+      const boardTab = page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first();
+      await boardTab.click({ button: 'right' });
+      await page.locator('div.fixed').filter({ hasText: /^Close$/i }).locator('button', { hasText: /^Close$/i }).click();
+      await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i })).toHaveCount(0);
+
+      // 3. Close remaining tabs in Analysis until EmptyWorkspaceWatermark renders
+      const closeAllTabs = async () => {
+        while ((await page.locator('.dv-tab').count()) > 0) {
+          const tab = page.locator('.dv-tab').first();
+          await tab.click();
+          await tab.hover();
+          await tab.locator('.dv-default-tab-action').first().click();
+        }
+      };
+
+      await closeAllTabs();
+      const watermark = page.getByTestId('empty-workspace-watermark');
+      await expect(watermark).toBeVisible();
+
+      // Reopen board & tree from watermark + Workspace menu, then restore active workspace from watermark
+      await page.getByTestId('empty-workspace-open-board-btn').click();
+      await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first()).toBeVisible();
+      await wsMenuBtn.click();
+      await wsMenuContainer.getByRole('button', { name: /Move Tree & Notation/i }).click();
+      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first()).toBeVisible();
+
+      await closeAllTabs();
+      await expect(watermark).toBeVisible();
+      await page.getByTestId('empty-workspace-restore-btn').click();
+      await expect(watermark).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first()).toBeVisible();
+      await expect(page.locator('.dv-tab', { hasText: /Move Tree & Notation/i }).first()).toBeVisible();
+
+      // 4. Focus Mode (F11): dragging Engines into board group reveals board tab header;
+      // closing Chessboard while Move Tree stays open renders FocusExitFallbackPill (exit-focus-pill);
+      // closing all remaining tabs renders empty-workspace-watermark with exit-focus-pill.
+      await page.keyboard.press('F11');
+      await expect(page.getByTestId('topbar-focus-btn')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('exit-focus-pill')).toBeVisible();
+
+      const enginesFocusTab = page.locator('.dv-tab', { hasText: /^Engines$/i }).first();
+      const boardStage = page.locator('[data-board-bar-layout]').first();
+      await enginesFocusTab.dragTo(boardStage);
+
+      const boardFocusTab = page.locator('.dv-tab', { hasText: /^Chessboard$/i }).first();
+      await expect(boardFocusTab).toBeVisible();
+      await boardFocusTab.click();
+      await boardFocusTab.hover();
+      await boardFocusTab.locator('.dv-default-tab-action').first().click();
+      await expect(page.locator('.dv-tab', { hasText: /^Chessboard$/i })).toHaveCount(0);
+
+      // FocusExitFallbackPill keeps exit-focus-pill accessible while other tabs remain open
+      await expect(page.getByTestId('exit-focus-pill')).toBeVisible();
+
+      // Close remaining tabs in Focus Mode -> EmptyWorkspaceWatermark with exit-focus-pill
+      await closeAllTabs();
+      await expect(watermark).toBeVisible();
+      const watermarkExitPill = watermark.getByTestId('exit-focus-pill');
+      await expect(watermarkExitPill).toBeVisible();
+      await watermarkExitPill.click();
+
+      await expect(page.getByTestId('topbar-focus-btn')).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('header')).toBeVisible();
+
       session.assertNoRuntimeErrors();
     } finally {
       await session.close();

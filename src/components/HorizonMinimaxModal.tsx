@@ -765,17 +765,17 @@ export const HorizonMinimaxModal: React.FC<HorizonMinimaxModalProps> = ({
                               {
                                 id: 'forced' as const,
                                 label: isNl ? 'Forcerend' : 'Must-Play',
-                                cls: 'border-[#5F9E75] bg-[#1E3326] text-[#9EE2B2]',
+                                cls: 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]',
                               },
                               {
                                 id: 'interesting' as const,
                                 label: isNl ? 'Idee' : 'Idea',
-                                cls: 'border-[#4A6B8C] bg-[#18222E] text-[#93C5FD]',
+                                cls: 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]',
                               },
                               {
                                 id: 'forbidden' as const,
                                 label: isNl ? 'Verboden' : 'Avoid',
-                                cls: 'border-[#7D3A36] bg-[#2E1918] text-[#F2A19B]',
+                                cls: 'border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]',
                               },
                             ] as const
                           ).map((tagOpt) => {

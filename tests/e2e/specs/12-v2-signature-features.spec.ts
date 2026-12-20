@@ -273,4 +273,170 @@ test.describe('12 — Shamata v2.0.0 Signature Features (P1/P2 E2E)', () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  test('Chessboard Maximization: F11 Focus Mode (1280x720 stacked vs 1920x1080 Side-Rail + Broadcast stacked) and Studio Board menu Hidden overlays', async () => {
+    const session = await launchShamata({
+      hudLabel: 'Chessboard Maximization & Board Bar Modes',
+      viewport: { width: 1280, height: 720 },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      const header = page.locator('header');
+      const focusBtn = page.getByTestId('topbar-focus-btn');
+      const bpBtn = page.getByTestId('topbar-broadcast-presentation-btn');
+      const exitFocusPill = page.getByTestId('exit-focus-pill');
+      const sideRail = page.getByTestId('board-side-rail');
+
+      const getBoardStageInfo = () =>
+        page.evaluate(() => {
+          const stage = document.querySelector('[data-board-bar-layout]') as HTMLElement | null;
+          const sq = document.querySelector('[data-square="e4"]') as HTMLElement | null;
+          const boardEl = sq?.closest('.grid')?.parentElement as HTMLElement | null;
+          const boardGroup = sq?.closest('.dv-groupview') as HTMLElement | null;
+          const boardHeader = boardGroup?.querySelector(
+            '.dv-tabs-and-actions-container'
+          ) as HTMLElement | null;
+          const headerEl = document.querySelector('header') as HTMLElement | null;
+          return {
+            layout: stage?.getAttribute('data-board-bar-layout') ?? null,
+            boardHeight: boardEl ? Math.round(boardEl.getBoundingClientRect().height) : 0,
+            boardWidth: boardEl ? Math.round(boardEl.getBoundingClientRect().width) : 0,
+            headerDisplay: headerEl ? getComputedStyle(headerEl).display : null,
+            headerHeight: headerEl ? Math.round(headerEl.getBoundingClientRect().height) : -1,
+            boardHeaderDisplay: boardHeader ? getComputedStyle(boardHeader).display : null,
+          };
+        });
+
+      // 1. F11 Focus Mode at 1280x720: topbar hidden (0px), board Dockview header hidden,
+      // exit-focus-pill visible & keyboard-focusable, Side-Rail inactive (0 count), zero overflow/clipping
+      await page.keyboard.press('F11');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'true');
+      await expect(exitFocusPill).toBeVisible();
+      await expect(sideRail).toHaveCount(0);
+
+      const focus1280 = await getBoardStageInfo();
+      expect(focus1280.headerDisplay).toBe('none');
+      expect(focus1280.headerHeight).toBe(0);
+      expect(focus1280.boardHeaderDisplay).toBe('none');
+      expect(focus1280.layout).toBe('stacked');
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      expect(await session.auditDockviewTabClipping()).toEqual([]);
+
+      // Keyboard-focusable exit-focus-pill (focus + Enter exits Focus Mode)
+      await exitFocusPill.focus();
+      await expect(exitFocusPill).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'false');
+      await expect(header).toBeVisible();
+
+      // Re-enter via F11 and verify Escape exits cleanly
+      await page.keyboard.press('F11');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'false');
+      await expect(header).toBeVisible();
+
+      // 2. F11 Focus Mode at 1920x1080: Side-Rail activates alongside board; Broadcast Presentation stays stacked
+      await page.setViewportSize({ width: 1920, height: 1080 });
+      await page.waitForTimeout(250);
+
+      await page.keyboard.press('F11');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'true');
+      await expect(sideRail).toBeVisible();
+      const focus1920 = await getBoardStageInfo();
+      expect(focus1920.layout).toBe('side_rail');
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      expect(await session.auditDockviewTabClipping()).toEqual([]);
+
+      await page.keyboard.press('Escape');
+      await expect(focusBtn).toHaveAttribute('aria-pressed', 'false');
+
+      await bpBtn.click();
+      await expect(bpBtn).toHaveAttribute('aria-pressed', 'true');
+      await expect(sideRail).toHaveCount(0);
+      const bp1920 = await getBoardStageInfo();
+      expect(bp1920.layout).toBe('stacked');
+      await page.keyboard.press('Escape');
+      await expect(bpBtn).toHaveAttribute('aria-pressed', 'false');
+
+      // 3. Studio Mode Board menu -> Hidden: preserves live clocks, clear-refutation-arrows & board-lock-pill
+      // Resize to 1400x900 where board height grows when bars are hidden
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.waitForTimeout(250);
+
+      const moveTree = page.getByTestId('move-tree-panel');
+      const pasteBtn = moveTree.locator('button[title*="Paste"], button[title*="Plak"]').first();
+      const clockPgn = [
+        '[Event "Hidden Bar Clock & Refutation Test"]',
+        '[White "Alpha"]',
+        '[Black "Beta"]',
+        '[TimeControl "300+0"]',
+        '[Result "*"]',
+        '',
+        '1. e4 { [%clk 0:04:55] } 1... e5 { [%clk 0:04:50] } 2. Nf3 { [%clk 0:00:22] } *',
+      ].join('\n');
+      await pasteBtn.click();
+      await moveTree.locator('textarea').fill(clockPgn);
+      await moveTree.getByRole('button', { name: /^(Load|Laden|Inladen)$/i }).click();
+      await page.keyboard.press('End');
+
+      const toggleAnalysisBtn = page.getByTestId('unified-toggle-analysis-btn').first();
+      const analysisBtnText = (await toggleAnalysisBtn.innerText()).trim();
+      if (/^Start$/i.test(analysisBtnText)) {
+        await toggleAnalysisBtn.click();
+      }
+      await expect(page.getByTestId('unified-why-not-btn').first()).toBeVisible({ timeout: 15_000 });
+      await page.keyboard.press('w');
+      await expect(page.getByTestId('clear-refutation-arrows')).toBeVisible({ timeout: 5_000 });
+
+      const stackedStudio = await getBoardStageInfo();
+      const boardMenuBtn = page.locator('header nav > div').nth(1).locator('button').first();
+      await boardMenuBtn.click();
+      await page.getByTestId('board-bar-mode-hidden').click();
+      await page.waitForTimeout(200);
+
+      const hiddenStudio = await getBoardStageInfo();
+      expect(hiddenStudio.layout).toBe('hidden');
+      expect(hiddenStudio.boardHeight).toBeGreaterThanOrEqual(stackedStudio.boardHeight);
+      await expect(page.getByTestId('board-hidden-overlays')).toBeVisible();
+      await expect(page.getByTestId('clear-refutation-arrows')).toBeVisible();
+      await expect(page.getByTestId('live-clock-w')).toBeVisible();
+      await expect(page.getByTestId('live-clock-b')).toBeVisible();
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+
+      // Also verify board-lock-pill + active sparring clocks remain visible in Hidden mode
+      await page.getByTestId('pillar-btn-arena').click();
+      const startSparBtn = page
+        .getByRole('button', {
+          name: /Start Rated Sparring|Start Training|Start Game \/ Sparring Session|Start Partij/i,
+        })
+        .first();
+      await expect(startSparBtn).toBeVisible();
+      await startSparBtn.click();
+      await expect(page.getByTestId('hidden-clock-w')).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByTestId('hidden-clock-b')).toBeVisible();
+
+      await page.locator('[data-square="e2"]').dispatchEvent('pointerdown', { button: 0 });
+      await page.locator('[data-square="e4"]').dispatchEvent('pointerdown', { button: 0 });
+      await expect(page.locator('[data-square="e4"] svg').first()).toBeVisible();
+      await page.keyboard.press('ArrowLeft');
+      await expect(page.getByTestId('board-lock-pill')).toBeVisible();
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+
+      // Restore Auto via Board menu cleanly
+      await boardMenuBtn.click();
+      await page.getByTestId('board-bar-mode-auto').click();
+      await page.waitForTimeout(200);
+      const restoredStudio = await getBoardStageInfo();
+      expect(restoredStudio.layout).toBe('stacked');
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
 });

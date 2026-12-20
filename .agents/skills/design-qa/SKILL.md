@@ -38,7 +38,9 @@ Gebruik `launchShamata` uit `tests/e2e/fixtures/electronApp.ts`:
 4. **Echte PNG-Inspectie (`read_file`):**
    - Sla PNG's op in `test-results/visual-designer/<timestamp>/`.
    - Open **elke** PNG direct met `read_file` en toets op:
-     - Clipping / ontbrekende `min-w-0` / `truncate` in kaarten en Dockview-tabs
+     - **All-Panel Dekking:** Bij `pre-release-design-gate` en `multi-theme-matrix-qa` moeten **alle 14 Dockview-panelen** over alle 4 pillars (inclusief achtergrond-tabs zoals `Engine Match` en alle `Lichess Bot Studio` sub-tabs) én kernmodals minstens één keer actief geopend en visueel gecontroleerd zijn.
+     - Off-palette hardcoded groene/rode/blauwe tags of tekstkleuren (alles wat geen echte `--sh-status-danger-*` foutmelding is moet via `--sh-bg-elevated`/`--sh-border-strong`/`--sh-accent-text` meebewegen met alle 8 thema's)
+     - Clipping / ontbrekende `min-w-0` / `truncate` in kaarten en Dockview-tabs, en afgeknipte `ring-2` indicatoren in `overflow-hidden` containers
      - Donkere eilanden in Light Theme (ongemapte `/opacity` utilities vs. `src/lightTheme.css`)
      - Bordtextuur-continuïteit, Staunton-stukcontrast en `[data-eval-bar="true"]` leesbaarheid
      - `MoveTreePanel.tsx` rust (0 ruwe `[%eval]`/`[%clk]`/`[%cal]` tags) en `titleBarOverlay` kleurmatch

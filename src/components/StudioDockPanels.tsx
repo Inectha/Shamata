@@ -2,7 +2,9 @@ import {
   DockviewDefaultTab,
   type DockviewTheme,
   type IDockviewPanelHeaderProps,
+  type IWatermarkPanelProps,
 } from 'dockview';
+import { Crown, X } from 'lucide-react';
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -24,6 +26,7 @@ import type { LiveClocksState } from '../hooks/useLiveBroadcast';
 import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
 import type {
   BoardArrow,
+  BoardBarModeId,
   BoardFrameStyleId,
   BoardTextureId,
   BoardThemeId,
@@ -67,6 +70,7 @@ import {
 } from './MoveTreePanel';
 import { PlaySparPanel } from './PlaySparPanel';
 import { PreparationPanel } from './PreparationPanel';
+import type { PanelId } from './StudioTopBar';
 import {
   UnifiedInsightPanel,
   type UnifiedInsightRouteAlias,
@@ -133,7 +137,18 @@ export interface StudioContextValue {
   srsStore: SrsProgressStore;
   activeDrill: ActiveDrillState | null;
   playSession: PlaySession | null;
+  openPanelIds: ReadonlySet<string>;
+  onOpenPanel: (id: PanelId) => void;
+  onResetActiveWorkspace: () => void;
   liveClocks: LiveClocksState | null;
+  focusActive: boolean;
+  onExitFocus: () => void;
+  boardBarMode: BoardBarModeId;
+  handleChangeBoardBarMode: (mode: BoardBarModeId) => void;
+  showBoardPlayerStrips: boolean;
+  handleToggleBoardPlayerStrips: () => void;
+  showBoardTransportBar: boolean;
+  handleToggleBoardTransportBar: () => void;
   broadcastPresentationActive: boolean;
   refutationArrows: BoardArrow[];
   refutationSanMoves: string[];
@@ -417,6 +432,14 @@ const DockBoardPanel: React.FC = () => {
       refutationArrows={activeRefutationArrows}
       refutationSanMoves={refutationSanMoves}
       onClearRefutationArrows={s.onClearRefutationArrows}
+      focusActive={s.focusActive}
+      onExitFocus={s.onExitFocus}
+      boardBarMode={s.boardBarMode}
+      onChangeBoardBarMode={s.handleChangeBoardBarMode}
+      showBoardPlayerStrips={s.showBoardPlayerStrips}
+      onToggleBoardPlayerStrips={s.handleToggleBoardPlayerStrips}
+      showBoardTransportBar={s.showBoardTransportBar}
+      onToggleBoardTransportBar={s.handleToggleBoardTransportBar}
       broadcastPresentationActive={s.broadcastPresentationActive}
       canInteractMove={canMove}
       boardLockReason={boardLockReason}
@@ -804,9 +827,105 @@ const DockLichessBotAccount = makeLichessDockComponent('account');
 const DockLichessBotSettings = makeLichessDockComponent('settings');
 const DockLichessBotLogs = makeLichessDockComponent('logs');
 
-const CoreDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => (
-  <DockviewDefaultTab {...props} hideClose />
-);
+export const EmptyWorkspaceWatermark: React.FC<IWatermarkPanelProps> = () => {
+  const s = useContext(StudioContext);
+  const lang = s?.lang ?? 'en';
+  const showEmptyFocusExit = Boolean(s?.focusActive && s.openPanelIds.size === 0);
+
+  return (
+    <div
+      data-testid="empty-workspace-watermark"
+      className="flex h-full w-full items-center justify-center overflow-y-auto bg-[var(--sh-bg-subtle)] p-4"
+    >
+      <div className="flex w-full max-w-md flex-col items-center rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-6 py-6 text-center shadow-lg">
+        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)]">
+          <Crown className="h-5 w-5 text-[var(--sh-accent-text,#EBC288)]" />
+        </div>
+        <h2 className="text-sm font-semibold text-[var(--sh-text-primary)]">
+          {t(lang, 'emptyWorkspaceTitle')}
+        </h2>
+        <p className="mt-1.5 text-xs leading-relaxed text-[var(--sh-text-secondary)]">
+          {t(lang, 'emptyWorkspaceDesc')}
+        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            data-testid="empty-workspace-restore-btn"
+            onClick={() => s?.onResetActiveWorkspace()}
+            className="rounded-md border border-[var(--sh-accent-text,#C99A5B)]/60 bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-xs font-medium text-[var(--sh-accent-text,#EBC288)] transition hover:border-[var(--sh-accent-text,#C99A5B)]"
+          >
+            {t(lang, 'emptyWorkspaceRestorePreset')}
+          </button>
+          <button
+            type="button"
+            data-testid="empty-workspace-open-board-btn"
+            onClick={() => s?.onOpenPanel('board')}
+            className="rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
+          >
+            {t(lang, 'emptyWorkspaceOpenBoard')}
+          </button>
+          <button
+            type="button"
+            data-testid="empty-workspace-open-tree-btn"
+            onClick={() => s?.onOpenPanel('tree')}
+            className="rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
+          >
+            {t(lang, 'emptyWorkspaceOpenTree')}
+          </button>
+          {showEmptyFocusExit && (
+            <button
+              type="button"
+              data-testid="exit-focus-pill"
+              aria-label={t(lang, 'exitFocusAriaLabel')}
+              title={t(lang, 'exitFocusTooltip')}
+              onClick={() => s?.onExitFocus()}
+              className="rounded-md border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+            >
+              {t(lang, 'emptyWorkspaceExitFocus')}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const FocusExitFallbackPill: React.FC = () => {
+  const s = useContext(StudioContext);
+  const visible = Boolean(
+    s && s.focusActive && !s.openPanelIds.has('board') && s.openPanelIds.size > 0
+  );
+  const [faded, setFaded] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setFaded(false);
+      return;
+    }
+    setFaded(false);
+    const timer = window.setTimeout(() => setFaded(true), 2200);
+    return () => window.clearTimeout(timer);
+  }, [visible]);
+
+  if (!s || !visible) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      data-testid="exit-focus-pill"
+      onClick={s.onExitFocus}
+      aria-label={t(s.lang, 'exitFocusAriaLabel')}
+      title={t(s.lang, 'exitFocusTooltip')}
+      className={`absolute right-3 bottom-3 z-40 inline-flex items-center gap-1.5 rounded-full border border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] px-2.5 py-1 text-[11px] font-medium whitespace-nowrap text-[var(--sh-text-secondary)] shadow-sm transition-[opacity,background-color,color] duration-500 motion-reduce:transition-none hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] ${
+        faded ? 'opacity-20 hover:opacity-100 focus-visible:opacity-100' : 'opacity-100'
+      }`}
+    >
+      <X className="h-3 w-3 shrink-0" />
+      <span>{t(s.lang, 'exitFocusPill')}</span>
+    </button>
+  );
+};
 
 export const ClosableDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => {
   const s = useContext(StudioContext);
@@ -815,11 +934,18 @@ export const ClosableDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => {
   useEffect(() => {
     if (!menuPos) return;
     const closeMenu = () => setMenuPos(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMenuPos(null);
+      }
+    };
     window.addEventListener('mousedown', closeMenu);
-    window.addEventListener('keydown', closeMenu);
+    window.addEventListener('keydown', onKeyDown, true);
     return () => {
       window.removeEventListener('mousedown', closeMenu);
-      window.removeEventListener('keydown', closeMenu);
+      window.removeEventListener('keydown', onKeyDown, true);
     };
   }, [menuPos]);
 
@@ -859,7 +985,7 @@ export const ClosableDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => {
 };
 
 export const DOCK_TAB_COMPONENTS = {
-  coreTab: CoreDockTab,
+  coreTab: ClosableDockTab,
   closableTab: ClosableDockTab,
 };
 

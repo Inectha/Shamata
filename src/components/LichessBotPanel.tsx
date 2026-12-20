@@ -348,8 +348,8 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
               : 'ONLINE (CHALLENGES PAUSED)'
             : 'ONLINE · LIVE STREAM',
           cls: snapshot.pauseNewChallenges
-            ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
-            : 'border-[#336040] bg-[#182B1E] text-[#9AD0A7]',
+            ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
+            : 'border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]',
         };
       case 'connecting':
       case 'reconnecting':
@@ -367,7 +367,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
       case 'error':
         return {
           label: isNl ? 'FOUT' : 'ERROR',
-          cls: 'border-[#7A3530] bg-[#2E1917] text-[#F4A6A1]',
+          cls: 'border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]',
         };
       default:
         return {
@@ -433,7 +433,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
               disabled={busyAction === 'connect'}
               className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition ${
                 isOnline
-                  ? 'border border-[#7A3530] bg-[#331A18] text-[#F4B0AA] hover:bg-[#44221F]'
+                  ? 'border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]'
                   : 'bg-[#C99A5B] text-[#161514] hover:bg-[#D8AA6B]'
               }`}
             >
@@ -562,11 +562,11 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     {snapshot.account.isBotAccount ? (
-                      <span className="rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#ECC48B]">
+                      <span className="rounded border border-[var(--sh-accent-text)]/55 bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--sh-accent-text)]">
                         BOT
                       </span>
                     ) : (
-                      <span className="rounded border border-[#7A3530] bg-[#2E1917] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F4A6A1]">
+                      <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[var(--sh-text-secondary)]">
                         HUMAN
                       </span>
                     )}
@@ -630,7 +630,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 </div>
               </div>
               {engines.length === 0 ? (
-                <div className="rounded border border-[#4A2623] bg-[#291716] px-2.5 py-1.5 text-[11px] text-[#F4A6A1]">
+                      <div className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2.5 py-1.5 text-[11px] text-[var(--sh-status-danger)]">
                   {isNl
                     ? 'Geen lokale UCI-engine gevonden. Voeg eerst een engine toe via Analyse → Manage UCI Engines.'
                     : 'No local UCI engine found. Add an engine via Analysis → Manage UCI Engines first.'}
@@ -1079,9 +1079,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     </span>
                     <span>
                       W/D/L:{' '}
-                      <strong className="text-[#9AD0A7]">+{snapshot.account.wins}</strong> /{' '}
+                      <strong className="text-[var(--sh-accent-text)]">+{snapshot.account.wins}</strong> /{' '}
                       <strong className="text-[var(--sh-text-secondary)]">={snapshot.account.draws}</strong> /{' '}
-                      <strong className="text-[#F2A49E]">−{snapshot.account.losses}</strong>
+                      <strong className="text-[var(--sh-text-muted)]">−{snapshot.account.losses}</strong>
                     </span>
                   </div>
 
@@ -1227,9 +1227,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         <span
                           className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                             g.botOutcome === 'win'
-                              ? 'border-[#2F5239] bg-[#19291E] text-[#9AD0A7]'
+                              ? 'border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                               : g.botOutcome === 'loss'
-                                ? 'border-[#63322E] bg-[#2D1A18] text-[#F2A49E]'
+                                ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                                 : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
                           }`}
                         >
@@ -2208,11 +2208,11 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                   );
                   const colorCls =
                     entry.level === 'error'
-                      ? 'text-[#F4A6A1]'
+                      ? 'text-[var(--sh-status-danger)]'
                       : entry.level === 'warn'
-                        ? 'text-[#ECC48B]'
+                        ? 'text-[var(--sh-accent-text)]'
                         : entry.level === 'game'
-                          ? 'text-[#9AD0A7]'
+                          ? 'text-[var(--sh-text-primary)]'
                           : 'text-[var(--sh-text-secondary)]';
                   return (
                     <div key={entry.id} className={`leading-relaxed ${colorCls}`}>

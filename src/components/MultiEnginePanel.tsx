@@ -396,7 +396,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                         backgroundColor: config.enabled ? config.color : '#5C564E',
                       }}
                     />
-                    {config.isCloud && <Cloud className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />}
+                    {config.isCloud && <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--sh-text-secondary)]" />}
                     <span className="truncate text-[12.5px] font-semibold text-[#ECE7DF]">
                       {!config.isCloud && state.detectedName
                         ? state.detectedName

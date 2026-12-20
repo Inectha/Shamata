@@ -19,6 +19,7 @@ import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import { getUiThemeMeta, UI_THEMES } from '../core/themePresets';
 import type {
+  BoardBarModeId,
   BoardThemeId,
   LanguageId,
   PieceSetId,
@@ -45,9 +46,14 @@ export type PanelId =
 
 interface StudioTopBarProps {
   lang: LanguageId;
+  hidden?: boolean;
   activePreset: WorkspacePresetId;
   focusActive: boolean;
   broadcastPresentationActive: boolean;
+  boardBarMode: BoardBarModeId;
+  showBoardPlayerStrips: boolean;
+  showBoardTransportBar: boolean;
+  openPanelIds: ReadonlySet<string>;
   hasCustomSavedLayout: boolean;
   customPresets: NamedCustomPresetV4[];
   openWorkspacePresetInputSignal?: number;
@@ -65,6 +71,9 @@ interface StudioTopBarProps {
   onApplyPreset: (preset: WorkspacePresetId) => void;
   onToggleFocus: () => void;
   onToggleBroadcastPresentation: () => void;
+  onChangeBoardBarMode: (mode: BoardBarModeId) => void;
+  onToggleBoardPlayerStrips: () => void;
+  onToggleBoardTransportBar: () => void;
   onSaveCustomLayout: () => void;
   onRestoreCustomLayout: () => void;
   onSaveNamedPreset: (name: string) => void;
@@ -73,6 +82,7 @@ interface StudioTopBarProps {
   onOverwriteNamedPreset: (id: string) => void;
   onDeleteNamedPreset: (id: string) => void;
   onOpenPanel: (panelId: PanelId) => void;
+  onTogglePanel: (panelId: PanelId) => void;
   onOpenCommandPalette: () => void;
   onOpenBoardSetup: () => void;
   onOpenDatabaseBrowser: () => void;
@@ -109,31 +119,6 @@ interface StudioTopBarProps {
 
 type MenuKey = 'file' | 'board' | 'analysis' | 'workspace' | 'help' | null;
 
-const PILLAR_PANEL_IDS: Record<WorkspacePresetId, ReadonlySet<PanelId>> = {
-  analysis: new Set<PanelId>([
-    'board',
-    'tree',
-    'graph',
-    'studio',
-    'story',
-    'engines',
-    'database',
-    'horizon',
-  ]),
-  prep: new Set<PanelId>([
-    'board',
-    'tree',
-    'graph',
-    'preparation',
-    'repertoire',
-    'opponentPrep',
-    'database',
-    'engines',
-  ]),
-  arena: new Set<PanelId>(['board', 'tree', 'graph', 'play', 'engineMatch', 'engines']),
-  live: new Set<PanelId>(['board', 'tree', 'graph', 'lichessBot', 'studio', 'engines']),
-};
-
 const MenuItem: React.FC<{
   label: string;
   shortcut?: string;
@@ -145,7 +130,7 @@ const MenuItem: React.FC<{
     type="button"
     onClick={onSelect}
     title={label}
-    className="flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 py-1 text-left text-[12px] leading-4 text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
+    className="flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 py-[3px] text-left text-[12px] leading-4 text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
   >
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
@@ -178,9 +163,14 @@ const MenuSectionLabel: React.FC<{ text: string }> = ({ text }) => (
 
 export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   lang,
+  hidden = false,
   activePreset,
   focusActive,
   broadcastPresentationActive,
+  boardBarMode,
+  showBoardPlayerStrips,
+  showBoardTransportBar,
+  openPanelIds,
   hasCustomSavedLayout,
   customPresets,
   openWorkspacePresetInputSignal,
@@ -198,6 +188,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onApplyPreset,
   onToggleFocus,
   onToggleBroadcastPresentation,
+  onChangeBoardBarMode,
+  onToggleBoardPlayerStrips,
+  onToggleBoardTransportBar,
   onSaveCustomLayout,
   onRestoreCustomLayout,
   onSaveNamedPreset,
@@ -206,6 +199,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onOverwriteNamedPreset,
   onDeleteNamedPreset,
   onOpenPanel,
+  onTogglePanel,
   onOpenCommandPalette,
   onOpenBoardSetup,
   onOpenDatabaseBrowser,
@@ -245,10 +239,16 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   const [editingPresetName, setEditingPresetName] = useState('');
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const presetInputRef = useRef<HTMLInputElement>(null);
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
   const isElectron = typeof window !== 'undefined' && Boolean(window.shamata);
 
   useEffect(() => {
-    if (!openWorkspacePresetInputSignal) return;
+    if (hidden) setOpenMenu(null);
+  }, [hidden]);
+
+  useEffect(() => {
+    if (!openWorkspacePresetInputSignal || hiddenRef.current) return;
     setOpenMenu('workspace');
     setTimeout(() => presetInputRef.current?.focus(), 0);
   }, [openWorkspacePresetInputSignal]);
@@ -277,7 +277,6 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'lichessBot', label: 'Lichess Bot Studio' },
   ];
 
-  const scopedPanels = allPanelsCatalog.filter((p) => PILLAR_PANEL_IDS[activePreset].has(p.id));
   const broadcastEligible = activePreset === 'analysis' || activePreset === 'live';
 
   useEffect(() => {
@@ -320,7 +319,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   };
 
   return (
-    <header className="app-drag-region relative z-40 flex h-9 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 select-none">
+    <header
+      aria-hidden={hidden || undefined}
+      className={`app-drag-region relative z-40 h-9 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 select-none ${
+        hidden ? 'hidden' : 'flex'
+      }`}
+    >
       {/* Left: Brand + Clean 5-Menu Desktop Menubar */}
       <div ref={menuContainerRef} className="flex min-w-0 shrink items-center gap-1.5 min-[1340px]:gap-3">
         <div className="flex shrink-0 items-center gap-2">
@@ -493,6 +497,73 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           onSelect={() => runAction(onOpenThemeStudio)}
                         />
                         <MenuDivider />
+                        <MenuSectionLabel text={t(lang, 'boardBarsSection')} />
+                        <div
+                          role="group"
+                          aria-label={t(lang, 'boardBarsSection')}
+                          className="grid grid-cols-4 gap-1 px-1 py-0.5"
+                        >
+                          {(
+                            [
+                              {
+                                id: 'auto' as const,
+                                label: t(lang, 'boardBarAuto'),
+                                tooltip: t(lang, 'boardBarAutoTooltip'),
+                              },
+                              {
+                                id: 'stacked' as const,
+                                label: t(lang, 'boardBarStacked'),
+                                tooltip: t(lang, 'boardBarStackedTooltip'),
+                              },
+                              {
+                                id: 'side_rail' as const,
+                                label: t(lang, 'boardBarSideRail'),
+                                tooltip: t(lang, 'boardBarSideRailTooltip'),
+                              },
+                              {
+                                id: 'hidden' as const,
+                                label: t(lang, 'boardBarHidden'),
+                                tooltip: t(lang, 'boardBarHiddenTooltip'),
+                              },
+                            ]
+                          ).map((opt) => {
+                            const active = boardBarMode === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                data-testid={`board-bar-mode-${opt.id}`}
+                                aria-pressed={active}
+                                title={`${opt.label} — ${opt.tooltip}`}
+                                onClick={() => runAction(() => onChangeBoardBarMode(opt.id))}
+                                className={`truncate whitespace-nowrap rounded border px-1.5 py-1 text-center text-[11px] leading-4 font-medium transition ${
+                                  active
+                                    ? 'border-[var(--sh-accent-text,#C99A5B)]/60 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text,#EBC288)]'
+                                    : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div
+                          className={`mt-1.5 grid grid-cols-2 gap-1 ${
+                            boardBarMode === 'hidden' ? 'pointer-events-none opacity-45' : ''
+                          }`}
+                        >
+                          <MenuItem
+                            label={t(lang, 'boardShowPlayerStrips')}
+                            checked={showBoardPlayerStrips}
+                            onSelect={() => runAction(onToggleBoardPlayerStrips)}
+                          />
+                          <MenuItem
+                            label={t(lang, 'boardShowTransportBar')}
+                            checked={showBoardTransportBar}
+                            onSelect={() => runAction(onToggleBoardTransportBar)}
+                          />
+                        </div>
+                        <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'interfaceTheme')} />
                         <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
                           {UI_THEMES.map((ut) => (
@@ -627,20 +698,15 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             onSelect={() => runAction(onToggleBroadcastPresentation)}
                           />
                         )}
-                        {onOpenRepertoire && (
-                          <MenuItem
-                            label="Repertoire & SRS Studio..."
-                            onSelect={() => runAction(onOpenRepertoire)}
-                          />
-                        )}
                         <MenuDivider />
-                        <MenuSectionLabel text={t(lang, 'openFocusPanel')} />
-                        <div className="grid grid-cols-2 gap-1">
-                          {scopedPanels.map((p) => (
+                        <MenuSectionLabel text={t(lang, 'workspacePanelsSection')} />
+                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                          {allPanelsCatalog.map((p) => (
                             <MenuItem
                               key={p.id}
                               label={p.label}
-                              onSelect={() => runAction(() => onOpenPanel(p.id))}
+                              checked={openPanelIds.has(p.id)}
+                              onSelect={() => runAction(() => onTogglePanel(p.id))}
                             />
                           ))}
                         </div>
@@ -679,7 +745,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                               {t(lang, 'namedPresetEmpty')}
                             </p>
                           ) : (
-                            <div className="mt-1.5 max-h-40 space-y-1 overflow-y-auto">
+                            <div className="mt-1.5 max-h-28 space-y-1 overflow-y-auto">
                               {customPresets.map((preset) => (
                                 <div
                                   key={preset.id}

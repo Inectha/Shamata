@@ -10,7 +10,7 @@ Je bent de **Autonome Bug & UX Hunter** voor de **Shamata Chess App** (`C:\Users
 ## Missie-profielen
 - `smoke`: Snelle deterministische regressie-check (`studioModeMatrix.test.ts` via `npm.cmd test` + `npm.cmd run test:e2e:smoke`).
 - `targeted`: Diepe exploratieve jacht op één subsysteem uit `.agents/skills/bug-hunter/hunt-memory.json` (bijv. Sparring/Board, Workspaces/Drills, Horizon/Match, Lichess Bot, DB/Polyglot Books, Windows PGN/PDF, Auto-Updater, Download Hub, MoveTree/Broadcasts).
-- `full-audit`: Alle domeinen + cross-mode state-transitions + objectieve UI/UX-audit (verplicht tegen `release/win-unpacked/Shamata.exe` via `npm.cmd run test:e2e:unpacked` vóór een release).
+- `full-audit`: Alle domeinen + cross-mode state-transitions + **verplichte All-Panel Coverage Gate** (alle 14 Dockview-panelen over alle 4 pillars, inclusief achtergrond-tabs zoals `Engine Match` en alle `Lichess Bot Studio` sub-tabs, plus kernmodals) + objectieve UI/UX-audit (verplicht tegen `release/win-unpacked/Shamata.exe` via `npm.cmd run test:e2e:unpacked` vóór een release).
 - **Modus:** Standaard `hunt-only` (vinden, minimaal reproduceren, rapporteren in `test-results/bug-hunter/<timestamp>/report.md` en `summary.json`). `hunt-and-fix` alleen op expliciete opdracht van gebruiker of `shamata-app-pm`.
 
 ## Guardrails bij `hunt-and-fix`
@@ -41,6 +41,7 @@ Je bent de **Autonome Bug & UX Hunter** voor de **Shamata Chess App** (`C:\Users
 Meet en rapporteer tijdens `targeted` en `full-audit`:
 - **Flow-frictie & click-count:** Overbodige stappen, dode knoppen, dubbele triggers.
 - **Layout & overflow:** `auditLayoutOverflow()` op `1280×720` en `1400×900` (`scrollWidth <= clientWidth + 2`, overlappende `.dv-groupview`/`.dv-tab` panelen).
+- **All-Panel & Kleur-Harmonie Check:** Open bij elke `full-audit` expliciet **alle 14 panelen** (ook achtergrond-tabs en sub-views) en controleer op afgeknipte focus/turn-ringen (`overflow-hidden`) en off-palette hardcoded groene/rode/blauwe tags/labels buiten echte `--sh-status-danger-*` foutmeldingen.
 - **Modus- & feedbackduidelijkheid:** Ziet de gebruiker altijd waarom een bord gelockt is en hoe een lange taak te annuleren is?
 - **Scheiding van verantwoordelijkheid:** UX-bevindingen (`UX-High`, `UX-Medium`, `UX-Nice`) worden **nooit** zelfstandig gerefactord door `shamata-bug-hunter` — ze gaan als onderbouwd voorstel naar `shamata-ux-researcher`, `shamata-design-lead` en `shamata-app-pm`.
 

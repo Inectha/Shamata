@@ -10,6 +10,7 @@ import {
   migrateLayoutV3ToV4,
   normalizeLegacyPresetId,
   renameNamedCustomPreset,
+  stripCoreTabFromLayout,
   stripPanelFromDockviewLayout,
   upsertNamedCustomPreset,
 } from '../layoutMigration';
@@ -249,5 +250,77 @@ describe('Layout V3 -> V4 Migration, Session Normalization & Named Presets', () 
     expect(stripped.removedPanelEntry).toEqual({ id: 'engineMatch' });
     expect(isValidDockviewLayout(stripped.layout)).toBe(false);
     expect((stripped.layout as Record<string, unknown>).grid).toBeUndefined();
+  });
+
+  it('stripCoreTabFromLayout removes tabComponent: coreTab across V3 migration, V4 layouts, and named custom presets', () => {
+    const legacyLayout = makeValidDockLayout(['board', 'tree', 'studio']);
+    (legacyLayout.panels.board as Record<string, unknown>).tabComponent = 'coreTab';
+    (legacyLayout.panels.tree as Record<string, unknown>).tabComponent = 'coreTab';
+    (legacyLayout.panels.studio as Record<string, unknown>).tabComponent = 'closableTab';
+
+    // Direct helper strips coreTab while preserving closableTab
+    const directCleaned = stripCoreTabFromLayout(legacyLayout) as {
+      panels: Record<string, Record<string, unknown>>;
+    };
+    expect(directCleaned.panels.board.tabComponent).toBeUndefined();
+    expect(directCleaned.panels.tree.tabComponent).toBeUndefined();
+    expect(directCleaned.panels.studio.tabComponent).toBe('closableTab');
+
+    // Migrated V3 payload
+    const v3Migrated = migrateLayoutV3ToV4(
+      JSON.stringify({ version: 3, activePreset: 'analysis', layout: legacyLayout })
+    );
+    const v3Panels = (
+      v3Migrated.store.layouts.analysis as { panels: Record<string, Record<string, unknown>> }
+    ).panels;
+    expect(v3Panels.board.tabComponent).toBeUndefined();
+    expect(v3Panels.tree.tabComponent).toBeUndefined();
+    expect(v3Panels.studio.tabComponent).toBe('closableTab');
+
+    // V4 store layouts + customPresets (both via createNamedCustomPreset and migrateLayoutV3ToV4)
+    const createdPreset = createNamedCustomPreset({
+      id: 'legacy_desk',
+      name: 'Legacy Desk',
+      basePillar: 'analysis',
+      focusActive: false,
+      layout: legacyLayout,
+      now: 5000,
+    })!;
+    const createdPanels = (
+      createdPreset.layout as { panels: Record<string, Record<string, unknown>> }
+    ).panels;
+    expect(createdPanels.board.tabComponent).toBeUndefined();
+    expect(createdPanels.tree.tabComponent).toBeUndefined();
+
+    const v4Loaded = migrateLayoutV3ToV4(
+      JSON.stringify({
+        schemaVersion: 4,
+        activePillar: 'analysis',
+        focusActive: false,
+        layouts: { analysis: legacyLayout, live: legacyLayout },
+        customPresets: [
+          {
+            id: 'saved_v4_preset',
+            name: 'Saved Preset',
+            basePillar: 'prep',
+            focusActive: false,
+            layout: legacyLayout,
+            updatedAt: 6000,
+          },
+        ],
+      })
+    );
+    for (const pillar of ['analysis', 'live'] as const) {
+      const pMap = (
+        v4Loaded.store.layouts[pillar] as { panels: Record<string, Record<string, unknown>> }
+      ).panels;
+      expect(pMap.board.tabComponent).toBeUndefined();
+      expect(pMap.tree.tabComponent).toBeUndefined();
+    }
+    const presetPanels = (
+      v4Loaded.store.customPresets[0].layout as { panels: Record<string, Record<string, unknown>> }
+    ).panels;
+    expect(presetPanels.board.tabComponent).toBeUndefined();
+    expect(presetPanels.tree.tabComponent).toBeUndefined();
   });
 });

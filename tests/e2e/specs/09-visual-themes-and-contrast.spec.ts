@@ -747,8 +747,13 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
         await expect(hubDialog).toBeHidden();
 
         // 2. RepertoireStudioModal (embedded Dockview tab, no [role="dialog"], does not close on Escape)
-        await page.locator('header nav > div').nth(3).locator('button').first().click();
-        await page.getByText(/Repertoire & SRS Studio/i).first().click();
+        const existingRepTab = page.locator('.dv-tab', { hasText: /^Repertoire$/i }).first();
+        if (await existingRepTab.isVisible().catch(() => false)) {
+          await existingRepTab.click();
+        } else {
+          await page.locator('header nav > div').nth(3).locator('button').first().click();
+          await page.getByText(/Repertoire Studio/i).first().click();
+        }
 
         await expect(page.getByText('Grandmaster Repertoire Studio')).toBeVisible();
         await expect(page.getByRole('dialog')).toHaveCount(0);

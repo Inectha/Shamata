@@ -135,6 +135,12 @@ Alle 11 design-specialisten hebben de `v1.5.4`-codebase gegrild met drie represe
 
 ## Hergeprioriteerde Planning & Roadmap (Na Design Team Grill `2026-12-20`)
 
+### v2.0.0 Hotfix — Schaakbord-Maximalisatie (Design Team)
+- [ ] **Smarter Focus Mode (`F11`):** `StudioTopBar` + bord-Dockview-tabheader verbergen, zwevende `Exit Focus (Esc)`-pill (`focus-visible` ring, `aria-label`, EN/NL i18n) en automatische Side-Rail bij `availW - availH >= 200px` (`28px` hysterese `200px / 172px`, nooit op strakke `1280×720` splits; Broadcast Presentation altijd verticaal gestapeld).
+- [ ] **Studio Mode Bordbalk-Controle (`Board`-menu):** `Auto` / `Top / Bottom` / `Side-Rail` / `Hidden` selector (zonder 3e topbar-knop en zonder vrij versleepbare spelersbalken), waarbij `boardLockReason`, `clearRefutationPill` (als zwevende mini-pills) en actieve klokken zichtbaar blijven in `Hidden`.
+- [ ] **Volledige Tabblad-Vrijheid (`ClosableDockTab`, `EmptyWorkspaceWatermark`):** alle panelen inclusief `Move Tree` & `Chessboard` sluitbaar (`×` + rechtermuisknop `Close`) en vrij versleepbaar, volledige 14-panel togglelijst met statusvinkjes in `Werkbank`-menu zonder ongevraagde preset-reset, en lege-werkbank herstelknoppen + `Exit Focus`-fallback.
+- [ ] **Unit-, Contract- & Playwright E2E-Verificatie:** `boardLayout.test.ts`, `workspaceErgonomicsContract.test.ts`, `02-workspaces-and-drills.spec.ts`, `06-workspace-and-concept-audit.spec.ts`, `09-visual-themes-and-contrast.spec.ts` en `12-v2-signature-features.spec.ts` groen op alle viewports en thema's.
+
 ### `P0` — Baseline, Tokens & Risico-Isolatie
 - [ ] **Cross-Repo Engine Anti-Downgrade Gate (`Inectha/Shamata-NNUE`) — *Uitgesteld / Geïsoleerd*:** `..\Shamata-NNUE` repo-mutaties, git push en taggen zijn uitgesteld buiten deze lokale GUI-sandbox; lokale gebundelde `resources/engines/shamata.exe` (`Shamata NNUE 0.2.1`) en `gen11_c768.nnue` zijn lokaal geverifieerd via `pm_status.ps1`.
 - [ ] **Dependabot Major Upgrades (`dockview-core 4.13.1 → 8.11.1`, `electron 36.9.5 → 45.8.0`) — *Uitgesteld / Geïsoleerd*:** Geïsoleerd tot een aparte online/unsandboxed maintenance-pass (npm `#4`–`#8` `SANDBOX-GATED`; `dockview` 4→8 en `electron` 36→45 vereisen online binaire downloads en API-migratie buiten de deterministische `v2.0.0` RC).

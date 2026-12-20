@@ -145,10 +145,23 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
             const tabClipIssues = await session.auditDockviewTabClipping();
             const moveTreeGeo = await session.auditMoveTreeGeometry();
 
-            // Check topbar zones do not collide or overflow horizontally
-            const topbarMetrics = await page.evaluate(() => {
+            // Check topbar zones do not collide or overflow horizontally (or confirm hidden in Focus Mode)
+            const topbarMetrics = await page.evaluate((isFocusMode: boolean) => {
               const header = document.querySelector('header') as HTMLElement | null;
-              if (!header) return { ok: false, reason: 'missing header' };
+              if (!header) return { ok: false, reason: 'missing header', hidden: false };
+              const headerStyle = getComputedStyle(header);
+              const headerRect = header.getBoundingClientRect();
+              const isHidden = headerStyle.display === 'none' || headerRect.height === 0;
+              if (isFocusMode) {
+                return {
+                  ok: isHidden && headerStyle.display === 'none' && headerRect.height === 0,
+                  hidden: isHidden,
+                  display: headerStyle.display,
+                  height: headerRect.height,
+                  headerScrollOverflow: 0,
+                  zonesOverlap: false,
+                };
+              }
               const headerScrollOverflow = header.scrollWidth - header.clientWidth;
               const zones = Array.from(header.children).filter(
                 (el) => getComputedStyle(el).display !== 'none'
@@ -161,15 +174,16 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
                 }
               }
               return {
-                ok: headerScrollOverflow <= 2 && !zonesOverlap,
+                ok: !isHidden && headerScrollOverflow <= 2 && !zonesOverlap,
+                hidden: isHidden,
                 headerScrollOverflow,
                 zonesOverlap,
               };
-            });
+            }, preset.isFocus);
 
-            // Verify center 4-pillar switcher + Focus pill at >= 1080px
+            // Verify center 4-pillar switcher + Focus pill (retained in DOM with aria-pressed even when header is hidden in Focus Mode)
             const centerSwitcherCheck = await page.evaluate(
-              ({ expectedPreset, currentLang }) => {
+              ({ expectedPreset, currentLang, isFocusMode }) => {
                 const header = document.querySelector('header');
                 if (!header) return { ok: false, reason: 'missing header' };
                 const findByTestId = (id: string) =>
@@ -193,15 +207,31 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
                 const analysisLabelOk =
                   (analysisBtn?.innerText || '').trim() === expectedAnalysisLabel;
 
+                const exitFocusPill = document.querySelector<HTMLElement>(
+                  '[data-testid="exit-focus-pill"]'
+                );
+                const boardSq = document.querySelector('[data-square="e4"]');
+                const boardGroup = boardSq?.closest('.dv-groupview');
+                const boardHeaderContainer = boardGroup?.querySelector(
+                  '.dv-tabs-and-actions-container'
+                ) as HTMLElement | null;
+                const boardHeaderHidden = boardHeaderContainer
+                  ? getComputedStyle(boardHeaderContainer).display === 'none'
+                  : false;
+
                 return {
-                  hasAll4PillarsAndFocus: Boolean(
-                    isVisible(analysisBtn) &&
-                      isVisible(prepBtn) &&
-                      isVisible(arenaBtn) &&
-                      isVisible(liveBtn) &&
-                      isVisible(focusBtn) &&
-                      analysisLabelOk
-                  ),
+                  hasAll4PillarsAndFocus: isFocusMode
+                    ? Boolean(analysisBtn && prepBtn && arenaBtn && liveBtn && focusBtn)
+                    : Boolean(
+                        isVisible(analysisBtn) &&
+                          isVisible(prepBtn) &&
+                          isVisible(arenaBtn) &&
+                          isVisible(liveBtn) &&
+                          isVisible(focusBtn) &&
+                          analysisLabelOk
+                      ),
+                  exitFocusPillVisible: isVisible(exitFocusPill),
+                  boardHeaderHidden,
                   analysisActive: isActive(analysisBtn),
                   prepActive: isActive(prepBtn),
                   arenaActive: isActive(arenaBtn),
@@ -210,7 +240,7 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
                   expectedPreset,
                 };
               },
-              { expectedPreset: preset.id, currentLang: lang }
+              { expectedPreset: preset.id, currentLang: lang, isFocusMode: preset.isFocus }
             );
 
             const domMetrics = await page.evaluate(() => {
@@ -294,6 +324,15 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
             } else if (preset.id === 'live') {
               expect(centerSwitcherCheck.liveActive, `Live active mismatch in ${cellTag}`).toBe(true);
             } else if (preset.id === 'focus') {
+              expect(topbarMetrics.hidden, `Header must be hidden during Focus in ${cellTag}`).toBe(true);
+              expect(
+                centerSwitcherCheck.exitFocusPillVisible,
+                `exit-focus-pill must be visible during Focus in ${cellTag}`
+              ).toBe(true);
+              expect(
+                centerSwitcherCheck.boardHeaderHidden,
+                `Board group Dockview header must be hidden during Focus in ${cellTag}`
+              ).toBe(true);
               expect(centerSwitcherCheck.focusActive, `Focus active mismatch in ${cellTag}`).toBe(true);
               expect(centerSwitcherCheck.analysisActive, `Orthogonal pillar lost during Focus in ${cellTag}`).toBe(true);
             }
@@ -327,6 +366,13 @@ test.describe('06 — Structural Workspace, Menus, MoveTree & Viewport Audit', (
               await page.screenshot({
                 path: path.join(outDir, `ws-${preset.id}-${lang}-${vp.label}.png`),
               });
+            }
+
+            if (preset.isFocus) {
+              await page.keyboard.press('Escape');
+              await expect(page.getByTestId('topbar-focus-btn')).toHaveAttribute('aria-pressed', 'false');
+              await expect(page.locator('header')).toBeVisible();
+              await page.waitForTimeout(150);
             }
           }
         }

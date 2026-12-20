@@ -351,8 +351,16 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
         groups.forEach((g, groupIndex) => {
           const gRect = g.getBoundingClientRect();
           if (gRect.width === 0 || gRect.height === 0) return;
+          const headerContainer = (g.querySelector(':scope > .dv-tabs-and-actions-container') ||
+            g.querySelector('.dv-tabs-and-actions-container')) as HTMLElement | null;
+          if (headerContainer) {
+            const hStyle = getComputedStyle(headerContainer);
+            if (hStyle.display === 'none' || hStyle.visibility === 'hidden') return;
+          }
           const tabsContainer = g.querySelector('.dv-tabs-container') as HTMLElement | null;
           if (!tabsContainer) return;
+          const tcStyle = getComputedStyle(tabsContainer);
+          if (tcStyle.display === 'none' || tcStyle.visibility === 'hidden') return;
           const cRect = tabsContainer.getBoundingClientRect();
           const tabs = Array.from(tabsContainer.querySelectorAll('.dv-tab')) as HTMLElement[];
           const tabTitles = tabs.map((t) => (t.innerText || '').trim());

@@ -188,8 +188,8 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                 <span
                   className={`rounded px-1.5 py-0.5 text-[9.5px] font-semibold ${
                     provisional
-                      ? 'border border-[#5A472B] bg-[#2A2115] text-[#E8BF84]'
-                      : 'border border-[#2F5239] bg-[#19291E] text-[#9AD0A7]'
+                      ? 'border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)]'
+                      : 'border border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
                   }`}
                 >
                   {provisional
@@ -410,7 +410,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                         onResetRatingHistory(parsed);
                         setConfirmReset(false);
                       }}
-                      className="rounded border border-[#7A3530] bg-[#361B19] px-2.5 py-1 text-[11px] font-semibold text-[#F6B0AA] transition hover:bg-[#492320]"
+                      className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-status-danger)] transition hover:brightness-110"
                     >
                       {isNl ? 'Bevestig Reset' : 'Confirm Reset'}
                     </button>
@@ -460,12 +460,12 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                         g.result === 'win'
                           ? {
                               label: isNl ? 'Winst' : 'Win',
-                              cls: 'border-[#2F5239] bg-[#19291E] text-[#9AD0A7]',
+                              cls: 'border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]',
                             }
                           : g.result === 'loss'
                             ? {
                                 label: isNl ? 'Verlies' : 'Loss',
-                                cls: 'border-[#63322E] bg-[#2D1A18] text-[#F2A49E]',
+                                cls: 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]',
                               }
                             : {
                                 label: isNl ? 'Remise' : 'Draw',
@@ -502,9 +502,9 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                           <td
                             className={`px-3 py-1.5 text-right font-mono font-semibold ${
                               g.delta > 0
-                                ? 'text-[#9AD0A7]'
+                                ? 'text-[var(--sh-accent-text)]'
                                 : g.delta < 0
-                                  ? 'text-[#F2A49E]'
+                                  ? 'text-[var(--sh-text-muted)]'
                                   : 'text-[var(--sh-text-muted)]'
                             }`}
                           >

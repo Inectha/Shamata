@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DockviewApi, IDockviewPanelHeaderProps } from 'dockview';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ClosableDockTab, DOCK_TAB_COMPONENTS } from '../../components/StudioDockPanels';
 import {
   openPanelOnDockviewApi,
@@ -57,7 +57,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(appSrc).toContain('useDockviewWorkspace(');
     expect(layoutMigrationSrc).toContain('export const CUSTOM_LAYOUT_SCHEMA_VERSION = 4;');
     expect(dockWorkspaceSrc).toContain('export { CUSTOM_LAYOUT_SCHEMA_VERSION };');
-    expect(dockWorkspaceSrc).toContain("if (!api.getPanel('board') || !api.getPanel('tree'))");
+    expect(dockWorkspaceSrc).toContain('if (api.panels.length === 0)');
     expect(appSrc).toContain('role="dialog"');
     expect(STORAGE_KEYS.CUSTOM_LAYOUT).toBe('shamata.customLayout.v1');
 
@@ -82,34 +82,41 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(validateCustomLayoutEnvelope(JSON.stringify({ version: 3, layout: { grid: {}, panels: {} } })).ok).toBe(true);
   });
 
-  it('registers coreTab with hideClose, ClosableDockTab, and NEVER attaches coreTab in handleOpenPanel', () => {
+  it('makes all tabs closable/draggable (coreTab aliases ClosableDockTab) and keeps openPanelOnDockviewApi non-destructive', () => {
     const appSrc = readSrc('App.tsx');
     const dockPanelsSrc = readSrc('components/StudioDockPanels.tsx');
     const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
+    const topBarSrc = readSrc('components/StudioTopBar.tsx');
 
-    // coreTab hides close button on pinned core panels while ClosableDockTab handles closable tabs
-    expect(dockPanelsSrc).toContain('<DockviewDefaultTab {...props} hideClose />');
+    // coreTab aliases ClosableDockTab so even legacy serialized layouts get close (×) + right-click Close
     expect(dockPanelsSrc).toContain('export const ClosableDockTab');
+    expect(dockPanelsSrc).toContain('coreTab: ClosableDockTab');
+    expect(dockPanelsSrc).toContain('closableTab: ClosableDockTab');
+    expect(dockPanelsSrc).toContain('export const EmptyWorkspaceWatermark');
+    expect(dockPanelsSrc).toContain('export const FocusExitFallbackPill');
     expect(appSrc).toContain('components={DOCK_COMPONENTS}');
     expect(appSrc).toContain('tabComponents={DOCK_TAB_COMPONENTS}');
     expect(appSrc).toContain('defaultTabComponent={ClosableDockTab}');
+    expect(appSrc).toContain('watermarkComponent={EmptyWorkspaceWatermark}');
+    expect(appSrc).toContain('<FocusExitFallbackPill />');
 
-    // openPanelOnDockviewApi prefers center workbench candidates over MoveTree and NEVER attaches coreTab
+    // useDockviewWorkspace omits tabComponent: 'coreTab' and tracks openPanelIds + syncFocusBoardHeaderVisibility
+    expect(dockWorkspaceSrc).not.toContain("tabComponent: 'coreTab'");
+    expect(dockWorkspaceSrc).toContain('export function syncFocusBoardHeaderVisibility(');
+
+    // openPanelOnDockviewApi prefers center workbench candidates over MoveTree and NEVER switches activePreset
     const openPanelBlock = dockWorkspaceSrc
       .replace(/\r\n/g, '\n')
       .match(/export function openPanelOnDockviewApi\([\s\S]*?\n\}\n/)?.[0];
     expect(openPanelBlock).toBeDefined();
     expect(openPanelBlock).not.toContain("tabComponent: 'coreTab'");
+    expect(openPanelBlock).not.toContain('applyWorkspacePreset(');
     expect(openPanelBlock).toContain("api.getPanel('preparation')");
     expect(openPanelBlock).toContain("api.getPanel('studio')");
     expect(openPanelBlock).toContain("api.getPanel('lichessBot')");
     expect(openPanelBlock).toContain('!treePanel || p.group !== treePanel.group');
 
-    // Auto-pillar routing for exclusive tools
-    expect(openPanelBlock).toContain("panelId === 'engineMatch'");
-    expect(openPanelBlock).toContain("targetPillar = 'arena'");
-
-    // Prep pillar center group defaults to 2 core tabs (preparation + repertoire) to avoid tab overflow at 1080x700 / 1280x720
+    // Prep pillar center group defaults to 2 tabs (preparation + repertoire) to avoid tab overflow at 1080x700 / 1280x720
     const prepBlock = dockWorkspaceSrc
       .replace(/\r\n/g, '\n')
       .match(/\} else if \(preset === 'prep'\) \{[\s\S]*?\} else if \(preset === 'arena'\) \{/)?.[0];
@@ -118,6 +125,12 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(prepBlock).toContain("id: 'repertoire'");
     expect(prepBlock).not.toContain("id: 'database'");
     expect(prepBlock).not.toContain("id: 'opponentPrep'");
+
+    // StudioTopBar Workspace menu exposes all 14 panels toggled via onTogglePanel (no PILLAR_PANEL_IDS restriction)
+    expect(topBarSrc).not.toContain('PILLAR_PANEL_IDS');
+    expect(topBarSrc).toContain('allPanelsCatalog.map(');
+    expect(topBarSrc).toContain('checked={openPanelIds.has(p.id)}');
+    expect(topBarSrc).toContain('onSelect={() => runAction(() => onTogglePanel(p.id))}');
 
     // Pinned Dockview tab titles preserved across getPanelTitle, lang effect, preset, and restore
     expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'Database Browser';");
@@ -250,7 +263,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(TRANSLATIONS.nl.newBtn).toBe('Nieuw');
   });
 
-  it('renders closable close button on ClosableDockTab, omits it on coreTab, and closes added panels without resetting preset', () => {
+  it('renders close button on both ClosableDockTab and coreTab alias, and opens/closes panels without resetting preset', () => {
     const headerProps = {
       api: {
         title: 'Database Browser',
@@ -269,7 +282,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     const coreTabHtml = renderToStaticMarkup(
       React.createElement(DOCK_TAB_COMPONENTS.coreTab, headerProps)
     );
-    expect(coreTabHtml).not.toContain('dv-default-tab-action');
+    expect(coreTabHtml).toContain('dv-default-tab-action');
     expect(coreTabHtml).toContain('Database Browser');
 
     // Mock DockviewApi behavioral harness for openPanelOnDockviewApi + closing without preset reset
@@ -303,14 +316,15 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
       return panel;
     };
 
-    seedPanel('board', 'g-board', 'coreTab');
+    seedPanel('board', 'g-board');
     seedPanel('studio', 'g-center');
-    seedPanel('tree', 'g-tree', 'coreTab');
+    seedPanel('tree', 'g-tree');
 
     const mockApi = {
       get panels() {
         return Array.from(panelMap.values());
       },
+      groups: [],
       getPanel: (id: string) => panelMap.get(id),
       clear: () => {
         clearCount += 1;
@@ -331,49 +345,55 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     const applyPresetStub = (next: WorkspacePresetId) => {
       activePreset = next;
       mockApi.clear();
-      seedPanel('board', 'g-board', 'coreTab');
+      seedPanel('board', 'g-board');
       seedPanel(next === 'arena' ? 'play' : next === 'prep' ? 'preparation' : 'studio', 'g-center');
-      seedPanel('tree', 'g-tree', 'coreTab');
+      seedPanel('tree', 'g-tree');
     };
 
-    // Add 'story' manually in 'analysis' -> omits coreTab, anchors to center group, closing keeps preset intact
-    openPanelOnDockviewApi({
-      api: mockApi,
-      panelId: 'story',
-      lang: 'en',
-      activePreset,
-      focusActive: false,
-      broadcastPresentationActive: false,
-      applyWorkspacePreset: applyPresetStub,
-      exitFocusMode: () => {},
-    });
-    const addedStory = panelMap.get('story');
-    expect(addedStory).toBeDefined();
-    expect(addedStory?.tabComponent).toBeUndefined();
-    expect(addedStory?.group.id).toBe('g-center');
-    expect(clearCount).toBe(0);
+    vi.stubGlobal('window', { innerWidth: 1280 });
+    try {
+      // Add 'story' manually in 'analysis' -> omits coreTab, anchors to center group, closing keeps preset intact
+      openPanelOnDockviewApi({
+        api: mockApi,
+        panelId: 'story',
+        lang: 'en',
+        activePreset,
+        focusActive: false,
+        broadcastPresentationActive: false,
+        applyWorkspacePreset: applyPresetStub,
+        exitFocusMode: () => {},
+      });
+      const addedStory = panelMap.get('story');
+      expect(addedStory).toBeDefined();
+      expect(addedStory?.tabComponent).toBeUndefined();
+      expect(addedStory?.group.id).toBe('g-center');
+      expect(clearCount).toBe(0);
 
-    addedStory?.api.close();
-    expect(panelMap.has('story')).toBe(false);
-    expect(panelMap.has('board')).toBe(true);
-    expect(panelMap.has('studio')).toBe(true);
-    expect(panelMap.has('tree')).toBe(true);
-    expect(activePreset).toBe('analysis');
-    expect(clearCount).toBe(0);
+      addedStory?.api.close();
+      expect(panelMap.has('story')).toBe(false);
+      expect(panelMap.has('board')).toBe(true);
+      expect(panelMap.has('studio')).toBe(true);
+      expect(panelMap.has('tree')).toBe(true);
+      expect(activePreset).toBe('analysis');
+      expect(clearCount).toBe(0);
 
-    // Auto-pillar switch for 'engineMatch' -> 'arena' without coreTab
-    openPanelOnDockviewApi({
-      api: mockApi,
-      panelId: 'engineMatch',
-      lang: 'en',
-      activePreset,
-      focusActive: false,
-      broadcastPresentationActive: false,
-      applyWorkspacePreset: applyPresetStub,
-      exitFocusMode: () => {},
-    });
-    expect(activePreset).toBe('arena');
-    expect(panelMap.get('engineMatch')?.tabComponent).toBeUndefined();
+      // Opening 'engineMatch' in 'analysis' preserves activePreset & layout (no auto-pillar switch)
+      openPanelOnDockviewApi({
+        api: mockApi,
+        panelId: 'engineMatch',
+        lang: 'en',
+        activePreset,
+        focusActive: false,
+        broadcastPresentationActive: false,
+        applyWorkspacePreset: applyPresetStub,
+        exitFocusMode: () => {},
+      });
+      expect(activePreset).toBe('analysis');
+      expect(clearCount).toBe(0);
+      expect(panelMap.get('engineMatch')?.tabComponent).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('resolveRestorablePillarLayout never restores an arbitrary mismatched pillar layout', () => {
@@ -400,5 +420,53 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(resolveRestorablePillarLayout(store, 'analysis', false)).toBeNull();
     const initialFallback = resolveRestorablePillarLayout(store, 'analysis', true);
     expect(initialFallback?.pillar).toBe('prep');
+  });
+
+  it('enforces chessboard maximization hotfix contracts across Focus Mode, TopBar, BoardPanel & App.tsx budget', () => {
+    const appSrc = readSrc('App.tsx');
+    const dockWorkspaceSrc = readSrc('hooks/useDockviewWorkspace.ts');
+    const topBarSrc = readSrc('components/StudioTopBar.tsx');
+    const boardPanelSrc = readSrc('components/ChessBoardPanel.tsx');
+
+    // 1. Focus Mode hides board group Dockview header only when board is solo, and restores it cleanly on exit
+    expect(dockWorkspaceSrc).toContain('syncFocusBoardHeaderVisibility(');
+    expect(dockWorkspaceSrc).toContain(
+      "g.header.hidden = isFocusActive && g.panels.length === 1 && g.panels[0]?.id === 'board';"
+    );
+
+    // 2. Exit Focus pill with aria-label in ChessBoardPanel.tsx + App.tsx strictly < 2,000 lines
+    expect(boardPanelSrc).toContain('data-testid="exit-focus-pill"');
+    expect(boardPanelSrc).toContain("aria-label={t(lang, 'exitFocusAriaLabel')}");
+    const appLineCount = appSrc.replace(/\r\n/g, '\n').split('\n').length;
+    expect(appLineCount).toBeLessThan(2000);
+
+    // 3. Board menu exposes board-bar-mode-* selector while topbar center keeps strictly 2 orthogonal mode buttons
+    for (const modeId of ['auto', 'stacked', 'side_rail', 'hidden']) {
+      expect(topBarSrc).toContain(`data-testid={\`board-bar-mode-\${opt.id}\`}`);
+      expect(topBarSrc).toContain(`id: '${modeId}'`);
+    }
+    const centerBlock = topBarSrc
+      .replace(/\r\n/g, '\n')
+      .match(/\{\/\* Center:[\s\S]*?\{\/\* Right:/)?.[0];
+    expect(centerBlock).toBeDefined();
+    expect(centerBlock).toContain('data-testid="topbar-focus-btn"');
+    expect(centerBlock).toContain('data-testid="topbar-broadcast-presentation-btn"');
+    const centerModeBtnTestIds = Array.from(
+      centerBlock!.matchAll(/data-testid="(topbar-[^"]+-btn)"/g),
+      (m) => m[1]
+    );
+    expect(centerModeBtnTestIds).toEqual([
+      'topbar-focus-btn',
+      'topbar-broadcast-presentation-btn',
+    ]);
+
+    // 4. Player strips in ChessBoardPanel.tsx have zero drag handlers (no free-dragging detached bars)
+    const playerStripBlock = boardPanelSrc
+      .replace(/\r\n/g, '\n')
+      .match(/const renderPlayerStrip =[\s\S]*?const renderExitFocusPill =/)?.[0];
+    expect(playerStripBlock).toBeDefined();
+    expect(playerStripBlock).not.toContain('draggable');
+    expect(playerStripBlock).not.toContain('onDragStart');
+    expect(playerStripBlock).not.toContain('onPointerDown');
   });
 });

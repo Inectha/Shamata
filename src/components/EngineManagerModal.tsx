@@ -230,7 +230,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
             {activeTab === 'cloud' ? (
-              <Cloud className="h-5 w-5 text-[#93C5FD]" />
+              <Cloud className="h-5 w-5 text-[var(--sh-accent-text)]" />
             ) : (
               <Cpu className="h-5 w-5 text-[#C99A5B]" />
             )}
@@ -784,7 +784,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                     </button>
                   </div>
                   {autotuneNote && (
-                    <div className="mb-2.5 rounded border border-[#336040] bg-[#182B1E] px-2.5 py-1.5 text-[11px] text-[#9AD0A7]">
+                    <div className="mb-2.5 rounded border border-[var(--sh-accent-text)]/50 bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-accent-text)]">
                       {autotuneNote}
                     </div>
                   )}

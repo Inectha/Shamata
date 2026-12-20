@@ -62,3 +62,12 @@ Dit playbook vertaalt concrete bugs uit eerdere sessies naar **herbruikbare jach
   2. Verifieer bij elke feature-flag/state in panels dat zowel de input-controls als de live output-badges (`data-testid="match-sprt-toggle"`, `engine-match-sprt`) end-to-end gerenderd worden.
   3. Valideer elke `localStorage` lookup-key (`VALID_BOARD_THEMES`, `VALID_PIECE_SETS`, `VALID_UI_THEMES`) met fallback `?? default`, en isoleer E2E-opslag via `app.getPath('userData')` + PID-unieke `.tmp`-bestandsnamen.
 
+## 12. Blinde Vlek op Achtergrond-Tabs & Off-Palette Tag-Lekken (`v2.0.0` Bot Studio & Engine Match Lek)
+- **Bronbugs:**
+  - `LichessBotPanel.tsx` (`ONLINE · LIVE STREAM`, `HUMAN`, `W/D/L`, logs) en `PlaySparPanel.tsx` (`Engine Match` sub-tab: `Contender B` in felblauw `#93C5FD`, `RATED`/`RUNNING`/`PASS H1` in felgroen, `FAIL H0` in felrood) en andere sub-panelen/modals behielden hardcoded groen/rood/blauw tags die uit de toon vielen, omdat eerdere hunts alleen de standaard zichtbare tabs per pillar bekeken.
+  - `ChessBoardPanel.tsx` Side-Rail (`renderPlayerStrip(..., true)`) knipte het actieve beurtbolletje (`ring-2`) af door `overflow-hidden` zonder `pl-1 py-0.5`.
+- **Jachtregel (Verplichte All-Panel Coverage Gate):**
+  1. Een bughunt of pre-release audit is **nooit** compleet als alleen de actieve default-tabs zijn bekeken: klik **alle 14 Dockview-panelen** (inclusief achtergrond-tabs als `Engine Match` en alle `Lichess Bot Studio` sub-tabs) én alle kernmodals daadwerkelijk open.
+  2. Controleer elk paneel op hardcoded off-palette hexes (`#9AD0A7`, `#F4A6A1`, `#93C5FD`, `#182B1E`, `#2E1917`, etc.) en verifieer dat tags/labels uitsluitend `--sh-bg-elevated`, `--sh-border-strong`, `--sh-text-*` of `--sh-accent-text` gebruiken (en `--sh-status-danger-*` alleen voor echte fouten/waarschuwingen).
+  3. Controleer bij elke nieuwe layout-variant (zoals `Side-Rail`) expliciet `ring-2` / `outline` randen binnen `overflow-hidden` containers op clipping.
+
