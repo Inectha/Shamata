@@ -18,7 +18,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { importPgnToTree } from '../core/gameTree';
 import {
   computeChapterSrsSummary,
@@ -112,7 +112,33 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   const [addedDeviationKeys, setAddedDeviationKeys] = useState<Record<string, boolean>>({});
   const [scanningId, setScanningId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<RepertoireNoveltyScanResponse | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const [panelWidth, setPanelWidth] = useState<number>(embedded ? 640 : 1100);
   const [confirmAction, setConfirmAction] = useState<'delete' | 'overwrite' | 'resetSrs' | null>(null);
+
+  useEffect(() => {
+    if (!embedded) return;
+    const el = panelRef.current;
+    if (!el) return;
+    const updatePanelWidth = () => {
+      if (el.clientWidth > 0) {
+        setPanelWidth((prev) => (prev === el.clientWidth ? prev : el.clientWidth));
+      }
+    };
+    updatePanelWidth();
+    const ro = new ResizeObserver(updatePanelWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [embedded]);
+
+  const isStacked = embedded && panelWidth < 680;
+  const bodyLayoutClass = isStacked
+    ? 'flex min-h-0 flex-1 flex-col overflow-y-auto'
+    : embedded
+      ? panelWidth < 900
+        ? 'grid min-h-0 flex-1 grid-cols-[240px_1fr]'
+        : 'grid min-h-0 flex-1 grid-cols-[280px_1fr]'
+      : 'grid min-h-0 flex-1 grid-cols-[310px_1fr]';
 
   useEffect(() => {
     if (embedded) return;
@@ -192,9 +218,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
 
   const innerPanel = (
       <div
+        ref={panelRef}
         className={
           embedded
-            ? 'flex h-full w-full flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
+            ? 'flex h-full w-full min-w-0 flex-col overflow-hidden bg-[#1B1A18] text-[#ECE7DF]'
             : 'flex h-[88vh] w-full max-w-[1160px] flex-col overflow-hidden rounded-xl border border-[#3B352F] bg-[#1B1A18] text-[#ECE7DF] shadow-[0_24px_75px_rgba(0,0,0,0.78)]'
         }
         role={embedded ? undefined : 'dialog'}
@@ -203,13 +230,17 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Modal Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2E2B28] bg-[#161514] px-5 py-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
+        <div
+          className={`flex flex-wrap items-center justify-between gap-2.5 border-b border-[#2E2B28] bg-[#161514] ${
+            embedded ? 'px-3.5 py-2.5' : 'px-5 py-3'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
               <BookOpen className="h-4.5 w-4.5 text-[#C99A5B]" />
             </div>
-            <div>
-              <h2 className="text-sm font-semibold tracking-wide text-[#F4EFE6]">
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-semibold tracking-wide text-[#F4EFE6]">
                 {isNl ? 'Grandmaster Repertoire Studio' : 'Grandmaster Repertoire Studio'}
               </h2>
               <p className="text-[11px] text-[#8E877E]">
@@ -220,7 +251,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onImportPgnChapter}
               className="flex items-center gap-1.5 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B]"
@@ -257,7 +288,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   ? 'Naam van nieuw hoofdstuk (bijv. Zwart: Grunfeld 4.Bf4)...'
                   : 'Chapter title (e.g. Black: Grunfeld 4.Bf4)...'
               }
-              className="min-w-[240px] flex-1 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              className="min-w-0 flex-1 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
             />
             <div className="flex rounded border border-[#2F2B27] bg-[#141312] p-0.5 text-[11px]">
               {(['w', 'b'] as const).map((s) => (
@@ -290,9 +321,15 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         )}
 
         {/* Two-Pane Studio Body */}
-        <div className="grid min-h-0 flex-1 grid-cols-[310px_1fr]">
+        <div className={bodyLayoutClass}>
           {/* Left Chapter Sidebar */}
-          <div className="flex flex-col border-r border-[#2C2824] bg-[#171614]">
+          <div
+            className={`flex min-w-0 flex-col bg-[#171614] ${
+              isStacked
+                ? 'max-h-[220px] shrink-0 border-b border-[#2C2824]'
+                : 'min-h-0 border-r border-[#2C2824]'
+            }`}
+          >
             <div className="space-y-1.5 border-b border-[#272420] p-2.5 text-[11px]">
               <div className="flex items-center gap-1">
                 {(
@@ -421,7 +458,11 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           </div>
 
           {/* Right Chapter Inspector, Editor & Branch Browser */}
-          <div className="flex min-h-0 flex-col overflow-y-auto p-5">
+          <div
+            className={`flex min-w-0 flex-col ${
+              isStacked ? 'flex-1 p-3.5' : 'min-h-0 overflow-y-auto p-5'
+            }`}
+          >
             {!selectedChapter ? (
               <div className="flex flex-1 items-center justify-center text-xs text-[#8E877E]">
                 {isNl
@@ -433,7 +474,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 {/* Chapter Metadata & Editing */}
                 <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-[260px] flex-1 space-y-2">
+                    <div className="min-w-0 flex-1 space-y-2">
                       <input
                         type="text"
                         value={selectedChapter.title}
@@ -471,7 +512,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterMeta(selectedChapter.id, { notes: e.target.value })
                           }
                           placeholder={isNl ? 'Plan / strategie-notities...' : 'Strategic notes...'}
-                          className="min-w-[200px] flex-1 rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 text-xs text-[#CFC8BC] focus:border-[#C99A5B] focus:outline-none"
+                          className="min-w-0 flex-1 rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 text-xs text-[#CFC8BC] focus:border-[#C99A5B] focus:outline-none"
                         />
                       </div>
                     </div>
@@ -662,7 +703,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
 
                 {/* Mastery Stats Bar */}
                 {selectedSrs && (
-                  <div className="grid grid-cols-4 gap-2.5">
+                  <div className={isStacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-4 gap-2.5'}>
                     <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
                       <div className="text-[10px] text-[#8E877E] uppercase">
                         {isNl ? 'Varianten / Knopen' : 'Lines / Positions'}

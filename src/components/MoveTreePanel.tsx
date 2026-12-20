@@ -23,8 +23,10 @@ import {
   Save,
   Swords,
   Trash2,
+  X,
 } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   countSubtreeMoves,
   extractPgnCommentMeta,
@@ -157,8 +159,14 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     confirmDelete: boolean;
   } | null>(null);
 
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const contextMenuRef = useRef<HTMLDivElement | null>(null);
+  const [panelWidth, setPanelWidth] = useState<number>(440);
   const activeMoveRef = useRef<HTMLButtonElement | null>(null);
   const commentInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isCompactToolbar = panelWidth < 410;
 
   const currentNode = tree.nodes[tree.currentNodeId];
   const rootNode = tree.nodes[tree.rootId];
@@ -166,21 +174,45 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   const lineage = useMemo(() => getActiveLineageInfo(tree), [tree]);
 
   useEffect(() => {
+    const el = panelRef.current;
+    if (!el) return;
+    const updateWidth = () => {
+      if (el.clientWidth > 0) {
+        setPanelWidth((prev) => (prev === el.clientWidth ? prev : el.clientWidth));
+      }
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     setPendingToolbarDeleteId(null);
-    activeMoveRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const container = scrollContainerRef.current;
+    const el = activeMoveRef.current;
+    if (!container || !el) return;
+    const cRect = container.getBoundingClientRect();
+    const eRect = el.getBoundingClientRect();
+    if (cRect.height <= 0 || eRect.height <= 0) return;
+    if (eRect.top < cRect.top + 8) {
+      container.scrollTop -= cRect.top + 8 - eRect.top;
+    } else if (eRect.bottom > cRect.bottom - 8) {
+      container.scrollTop += eRect.bottom - (cRect.bottom - 8);
+    }
   }, [tree.currentNodeId, viewMode]);
 
   useEffect(() => {
     if (!contextMenu) return;
-    const close = () => setContextMenu(null);
-    const onKey = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape') setContextMenu(null);
+    const onPointerDown = (ev: MouseEvent) => {
+      if (contextMenuRef.current && contextMenuRef.current.contains(ev.target as Node)) {
+        return;
+      }
+      setContextMenu(null);
     };
-    window.addEventListener('click', close);
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onPointerDown);
     return () => {
-      window.removeEventListener('click', close);
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onPointerDown);
     };
   }, [contextMenu]);
 
@@ -212,8 +244,8 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   const openContextMenu = (e: React.MouseEvent, nodeId: string) => {
     e.preventDefault();
     e.stopPropagation();
-    const clampedX = Math.min(window.innerWidth - 245, Math.max(8, e.clientX));
-    const clampedY = Math.min(window.innerHeight - 310, Math.max(8, e.clientY));
+    const clampedX = Math.min(window.innerWidth - 256, Math.max(8, e.clientX));
+    const clampedY = Math.min(window.innerHeight - 400, Math.max(8, e.clientY));
     setContextMenu({
       nodeId,
       x: clampedX,
@@ -546,6 +578,42 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
       .filter((n): n is MoveNode => Boolean(n));
   }, [pickerParent, tree.nodes]);
 
+  useEffect(() => {
+    const hasPicker = Boolean(variationPicker && pickerChildren.length > 1);
+    if (!contextMenu && !showPasteModal && !showHeaderEditor && !hasPicker) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape') return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (contextMenu) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        setContextMenu(null);
+        return;
+      }
+      if (showPasteModal || showHeaderEditor) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        setShowPasteModal(false);
+        setShowHeaderEditor(false);
+        return;
+      }
+      if (hasPicker && onVariationPickerClose) {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        onVariationPickerClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [
+    contextMenu,
+    showPasteModal,
+    showHeaderEditor,
+    variationPicker,
+    pickerChildren.length,
+    onVariationPickerClose,
+  ]);
+
   const contextTargetNode = contextMenu ? tree.nodes[contextMenu.nodeId] : undefined;
   const contextCanPromote = contextTargetNode
     ? isNodeInSideVariation(contextTargetNode.id)
@@ -556,16 +624,23 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
 
   return (
     <div
+      ref={panelRef}
       data-testid="move-tree-panel"
       className="relative flex h-full w-full min-w-0 flex-col bg-[#1E1D1B] text-[#ECE7DF]"
     >
       {/* PGN, View Mode & Tree Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
-        <div className="flex flex-wrap items-center gap-0.5">
+      <div
+        className={`flex items-center justify-between gap-0.5 overflow-x-auto whitespace-nowrap border-b border-[#2E2B28] bg-[#1A1917] py-1 ${
+          isCompactToolbar ? 'px-1.5' : 'px-2'
+        }`}
+      >
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             onClick={onNewGame}
             title={t(lang, 'newGameEmpty')}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+            className={`flex shrink-0 items-center rounded py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+              isCompactToolbar ? 'gap-0.5 px-1' : 'gap-1 px-1.5'
+            }`}
           >
             <FilePlus2 className="h-3.5 w-3.5 text-[#C99A5B]" />
             <span>{t(lang, 'newBtn')}</span>
@@ -573,18 +648,24 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           <button
             onClick={onOpenPgnFile}
             title={t(lang, 'openPgnFile')}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+            aria-label={t(lang, 'openPgnFile')}
+            className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            }`}
           >
             <FolderOpen className="h-3.5 w-3.5" />
-            <span>{t(lang, 'openBtn')}</span>
+            {!isCompactToolbar && <span>{t(lang, 'openBtn')}</span>}
           </button>
           <button
             onClick={onSavePgnFile}
             title={t(lang, 'saveAsPgn')}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+            aria-label={t(lang, 'saveAsPgn')}
+            className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            }`}
           >
             <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
-            <span>.PGN</span>
+            {!isCompactToolbar && <span>.PGN</span>}
           </button>
           {onExportPdf && (
             <button
@@ -594,38 +675,55 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   ? 'Exporteer professioneel partijrapport als .PDF'
                   : 'Export professional game report as .PDF'
               }
-              className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+              aria-label={
+                isNl
+                  ? 'Exporteer professioneel partijrapport als .PDF'
+                  : 'Export professional game report as .PDF'
+              }
+              className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+                isCompactToolbar ? 'px-1' : 'px-1.5'
+              }`}
             >
               <FileDown className="h-3.5 w-3.5 text-[#C99A5B]" />
-              <span>.PDF</span>
+              {!isCompactToolbar && <span>.PDF</span>}
             </button>
           )}
           <button
             onClick={onSaveToLibrary}
             title={t(lang, 'saveToMyGames')}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+            aria-label={t(lang, 'saveToMyGames')}
+            className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            }`}
           >
             <BookmarkPlus className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => {
               setPasteError(false);
+              setShowHeaderEditor(false);
               setShowPasteModal((v) => !v);
             }}
             title={t(lang, 'pasteBtn')}
-            className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#CFC8BC] transition hover:bg-[#2A2724] hover:text-[#F5EFE6]"
+            aria-label={t(lang, 'pasteBtn')}
+            className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] transition hover:bg-[#2A2724] hover:text-[#F5EFE6] ${
+              showPasteModal ? 'bg-[#2C261F] text-[#E6BC82]' : 'text-[#CFC8BC]'
+            } ${isCompactToolbar ? 'px-1' : 'px-1.5'}`}
           >
             <ClipboardPaste className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5">
           {/* Tree vs 2-Column GM Notation Switcher */}
-          <div className="flex rounded border border-[#2E2B27] bg-[#151413] p-0.5">
+          <div className="flex shrink-0 rounded border border-[#2E2B27] bg-[#151413] p-0.5">
             <button
               onClick={() => setViewMode('tree')}
               title={t(lang, 'treeViewTooltip')}
-              className={`rounded px-1.5 py-0.5 text-[10.5px] transition ${
+              aria-label={t(lang, 'treeViewTooltip')}
+              className={`rounded py-0.5 text-[10.5px] transition ${
+                isCompactToolbar ? 'px-1' : 'px-1.5'
+              } ${
                 viewMode === 'tree'
                   ? 'bg-[#2C261F] text-[#E6BC82]'
                   : 'text-[#857E75] hover:text-[#ECE7DF]'
@@ -636,7 +734,10 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             <button
               onClick={() => setViewMode('columns')}
               title={t(lang, 'columnsViewTooltip')}
-              className={`rounded px-1.5 py-0.5 text-[10.5px] transition ${
+              aria-label={t(lang, 'columnsViewTooltip')}
+              className={`rounded py-0.5 text-[10.5px] transition ${
+                isCompactToolbar ? 'px-1' : 'px-1.5'
+              } ${
                 viewMode === 'columns'
                   ? 'bg-[#2C261F] text-[#E6BC82]'
                   : 'text-[#857E75] hover:text-[#ECE7DF]'
@@ -652,7 +753,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               flashCopied('FEN');
             }}
             title={isNl ? 'Kopieer huidige FEN' : 'Copy current FEN'}
-            className="rounded px-1.5 py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
+            className={`shrink-0 rounded py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF] ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            }`}
           >
             {copiedLabel === 'FEN' ? 'FEN ✓' : 'FEN'}
           </button>
@@ -662,24 +765,32 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               flashCopied('PGN');
             }}
             title={isNl ? 'Kopieer volledige PGN met zijlijnen' : 'Copy full PGN with variations'}
-            className="flex items-center gap-1 rounded px-1.5 py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF]"
+            className={`flex shrink-0 items-center gap-1 rounded py-1 font-mono text-[10.5px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#ECE7DF] ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            }`}
           >
-            <Copy className="h-3 w-3" />
+            {!isCompactToolbar && <Copy className="h-3 w-3" />}
             <span>{copiedLabel === 'PGN' ? 'PGN ✓' : 'PGN'}</span>
           </button>
         </div>
       </div>
 
       {/* On-Demand Display Controls Sub-Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-1 border-b border-[#272421] bg-[#181715] px-2.5 py-1">
-        <div className="flex flex-wrap items-center gap-1">
+      <div
+        className={`flex items-center justify-between gap-0.5 overflow-x-auto whitespace-nowrap border-b border-[#272421] bg-[#181715] py-1 ${
+          isCompactToolbar ? 'px-1.5' : 'px-2'
+        }`}
+      >
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             data-testid="movetree-toggle-evals"
             onClick={() => setShowEvals((v) => !v)}
             title={t(lang, 'toggleEvalsTooltip')}
             aria-pressed={showEvals}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] transition ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded border py-0.5 font-mono text-[10px] transition ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            } ${
               showEvals
                 ? 'border-[#8A6A3E] bg-[#2A2319] text-[#ECC48B]'
                 : 'border-[#2E2B27] bg-[#151413] text-[#857E75] hover:text-[#ECE7DF]'
@@ -695,7 +806,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             onClick={() => setShowComments((v) => !v)}
             title={t(lang, 'toggleCommentsTooltip')}
             aria-pressed={showComments}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] transition ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded border py-0.5 text-[10px] transition ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            } ${
               showComments
                 ? 'border-[#8A6A3E] bg-[#2A2319] text-[#ECC48B]'
                 : 'border-[#2E2B27] bg-[#151413] text-[#857E75] hover:text-[#ECE7DF]'
@@ -711,7 +824,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             onClick={() => setShowClocks((v) => !v)}
             title={t(lang, 'toggleClocksTooltip')}
             aria-pressed={showClocks}
-            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] transition ${
+            className={`inline-flex shrink-0 items-center gap-1 rounded border py-0.5 text-[10px] transition ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            } ${
               showClocks
                 ? 'border-[#8A6A3E] bg-[#2A2319] text-[#ECC48B]'
                 : 'border-[#2E2B27] bg-[#151413] text-[#857E75] hover:text-[#ECE7DF]'
@@ -732,7 +847,14 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               ? t(lang, 'expandAllVariations')
               : t(lang, 'collapseAllVariations')
           }
-          className="inline-flex items-center gap-1 rounded border border-[#2E2B27] bg-[#151413] px-1.5 py-0.5 text-[10px] text-[#CFC8BC] transition hover:border-[#4A433B] hover:text-[#ECE7DF] disabled:cursor-not-allowed disabled:opacity-40"
+          aria-label={
+            areAllVariationsCollapsed
+              ? t(lang, 'expandAllVariations')
+              : t(lang, 'collapseAllVariations')
+          }
+          className={`inline-flex shrink-0 items-center gap-1 rounded border border-[#2E2B27] bg-[#151413] py-0.5 text-[10px] text-[#CFC8BC] transition hover:border-[#4A433B] hover:text-[#ECE7DF] disabled:cursor-not-allowed disabled:opacity-40 ${
+            isCompactToolbar ? 'px-1' : 'px-1.5'
+          }`}
         >
           {areAllVariationsCollapsed ? (
             <ChevronsUpDown className="h-3 w-3 text-[#C99A5B]" />
@@ -741,8 +863,16 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           )}
           <span>
             {areAllVariationsCollapsed
-              ? t(lang, 'expandAllVariations')
-              : t(lang, 'collapseAllVariations')}
+              ? isCompactToolbar
+                ? isNl
+                  ? 'Uitklappen'
+                  : 'Expand'
+                : t(lang, 'expandAllVariations')
+              : isCompactToolbar
+                ? isNl
+                  ? 'Inklappen'
+                  : 'Collapse'
+                : t(lang, 'collapseAllVariations')}
           </span>
         </button>
       </div>
@@ -781,160 +911,228 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         </div>
       )}
 
-      {/* Paste PGN / FEN Inline Drawer */}
-      {showPasteModal && (
-        <div className="border-b border-[#2E2B28] bg-[#171615] p-2.5">
-          <textarea
-            value={pasteDraft}
-            onChange={(e) => setPasteDraft(e.target.value)}
-            placeholder={t(lang, 'pastePlaceholder')}
-            rows={3}
-            className="w-full rounded border border-[#35312C] bg-[#1E1D1B] p-2 font-mono text-xs text-[#ECE7DF] placeholder-[#736D65] focus:border-[#C99A5B] focus:outline-none"
-          />
-          {pasteError && (
-            <p className="mt-1 text-[11px] text-[#E07A73]">{t(lang, 'pasteError')}</p>
-          )}
-          <div className="mt-1.5 flex justify-end gap-1.5">
-            <button
-              onClick={() => setShowPasteModal(false)}
-              className="rounded px-2.5 py-1 text-xs text-[#9A938A] hover:text-[#ECE7DF]"
-            >
-              {t(lang, 'cancel')}
-            </button>
-            <button
-              onClick={() => {
-                const ok = onImportPgnOrFenText(pasteDraft);
-                if (ok) {
-                  setPasteDraft('');
-                  setShowPasteModal(false);
-                } else {
-                  setPasteError(true);
-                }
-              }}
-              className="rounded bg-[#C99A5B] px-3 py-1 text-xs font-semibold text-[#161514] hover:bg-[#D6A86A]"
-            >
-              {t(lang, 'loadBtn')}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Game Header Summary + Expanded Inline PGN Metadata Editor */}
-      <div className="border-b border-[#272421] bg-[#1B1A18] px-3 py-1.5">
-        <div className="flex items-center justify-between gap-2 text-[11px] text-[#9A938A]">
-          <span className="truncate">
-            <strong className="font-medium text-[#D8D1C7]">
-              {tree.headers.White || t(lang, 'white')}
-            </strong>
-            {tree.headers.WhiteElo ? ` (${tree.headers.WhiteElo})` : ''}
-            {' – '}
-            <strong className="font-medium text-[#D8D1C7]">
-              {tree.headers.Black || t(lang, 'black')}
-            </strong>
-            {tree.headers.BlackElo ? ` (${tree.headers.BlackElo})` : ''}
-            {tree.headers.Event ? ` · ${tree.headers.Event}` : ''}
-          </span>
-          <div className="flex shrink-0 items-center gap-2">
-            {tree.headers.ECO && (
-              <span className="rounded bg-[#24211E] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
-                {tree.headers.ECO}
+      {/* Body Wrapper (bounded overlays never overlap toolbars or multiPgnList) */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Paste PGN / FEN Bounded Overlay Drawer */}
+        {showPasteModal && (
+          <div
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                if (contextMenu || document.querySelector('[role="dialog"]')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
+                setShowPasteModal(false);
+              }
+            }}
+            className="absolute inset-x-2 top-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto rounded-lg border border-[#38332D] bg-[#171615] p-2.5 shadow-2xl"
+          >
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#ECC48B]">
+                {isNl ? 'Plak PGN of FEN' : 'Paste PGN or FEN'}
               </span>
-            )}
-            <span className="font-mono text-[#C99A5B]">{tree.headers.Result || '*'}</span>
-            <button
-              onClick={() => setShowHeaderEditor((v) => !v)}
-              title={t(lang, 'editHeadersTooltip')}
-              className={`rounded p-1 transition ${
-                showHeaderEditor
-                  ? 'bg-[#2E271E] text-[#E6BC82]'
-                  : 'text-[#857E75] hover:bg-[#272421] hover:text-[#ECE7DF]'
-              }`}
-            >
-              {showHeaderEditor ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
-            </button>
-          </div>
-        </div>
-
-        {showHeaderEditor && (
-          <div className="mt-2 grid grid-cols-2 gap-1.5 border-t border-[#282522] pt-2 text-[11px]">
-            <input
-              type="text"
-              value={tree.headers.White || ''}
-              onChange={(e) => onUpdateHeaders({ White: e.target.value })}
-              placeholder={isNl ? 'Wit speler' : 'White player'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.WhiteElo || ''}
-              onChange={(e) => onUpdateHeaders({ WhiteElo: e.target.value })}
-              placeholder={isNl ? 'Wit Elo' : 'White Elo'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.Black || ''}
-              onChange={(e) => onUpdateHeaders({ Black: e.target.value })}
-              placeholder={isNl ? 'Zwart speler' : 'Black player'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.BlackElo || ''}
-              onChange={(e) => onUpdateHeaders({ BlackElo: e.target.value })}
-              placeholder={isNl ? 'Zwart Elo' : 'Black Elo'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.Event || ''}
-              onChange={(e) => onUpdateHeaders({ Event: e.target.value })}
-              placeholder={isNl ? 'Toernooi / Event' : 'Tournament / Event'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.Site || ''}
-              onChange={(e) => onUpdateHeaders({ Site: e.target.value })}
-              placeholder={isNl ? 'Locatie / Site' : 'Location / Site'}
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <input
-              type="text"
-              value={tree.headers.Date || ''}
-              onChange={(e) => onUpdateHeaders({ Date: e.target.value })}
-              placeholder="YYYY.MM.DD"
-              className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            />
-            <div className="grid grid-cols-2 gap-1.5">
-              <input
-                type="text"
-                value={tree.headers.Round || ''}
-                onChange={(e) => onUpdateHeaders({ Round: e.target.value })}
-                placeholder={isNl ? 'Ronde' : 'Round'}
-                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-              />
-              <input
-                type="text"
-                value={tree.headers.ECO || ''}
-                onChange={(e) => onUpdateHeaders({ ECO: e.target.value })}
-                placeholder="ECO"
-                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-              />
+              <button
+                type="button"
+                onClick={() => setShowPasteModal(false)}
+                aria-label={t(lang, 'close')}
+                className="rounded p-0.5 text-[#8E877E] hover:bg-[#2A2724] hover:text-[#ECE7DF]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
-            <select
-              value={tree.headers.Result || '*'}
-              onChange={(e) => onUpdateHeaders({ Result: e.target.value })}
-              className="col-span-2 rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
-            >
-              <option value="*">{isNl ? '* (Lopend / Studie)' : '* (Ongoing / Study)'}</option>
-              <option value="1-0">{isNl ? '1-0 (Wit wint)' : '1-0 (White wins)'}</option>
-              <option value="0-1">{isNl ? '0-1 (Zwart wint)' : '0-1 (Black wins)'}</option>
-              <option value="1/2-1/2">{isNl ? '1/2-1/2 (Remise)' : '1/2-1/2 (Draw)'}</option>
-            </select>
+            <textarea
+              value={pasteDraft}
+              onChange={(e) => setPasteDraft(e.target.value)}
+              placeholder={t(lang, 'pastePlaceholder')}
+              rows={3}
+              className="w-full rounded border border-[#35312C] bg-[#1E1D1B] p-2 font-mono text-xs text-[#ECE7DF] placeholder-[#736D65] focus:border-[#C99A5B] focus:outline-none"
+            />
+            {pasteError && (
+              <p className="mt-1 text-[11px] text-[#E07A73]">{t(lang, 'pasteError')}</p>
+            )}
+            <div className="mt-1.5 flex justify-end gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowPasteModal(false)}
+                className="rounded px-2.5 py-1 text-xs text-[#9A938A] hover:text-[#ECE7DF]"
+              >
+                {t(lang, 'cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = onImportPgnOrFenText(pasteDraft);
+                  if (ok) {
+                    setPasteDraft('');
+                    setShowPasteModal(false);
+                  } else {
+                    setPasteError(true);
+                  }
+                }}
+                className="rounded bg-[#C99A5B] px-3 py-1 text-xs font-semibold text-[#161514] hover:bg-[#D6A86A]"
+              >
+                {t(lang, 'loadBtn')}
+              </button>
+            </div>
           </div>
         )}
-      </div>
+
+        {/* Bounded Overlay PGN Metadata Editor */}
+        {showHeaderEditor && (
+          <div
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                if (contextMenu || document.querySelector('[role="dialog"]')) return;
+                e.preventDefault();
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
+                setShowHeaderEditor(false);
+              }
+            }}
+            className="absolute inset-x-2 top-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto rounded-lg border border-[#38332D] bg-[#171615] p-2.5 shadow-2xl"
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold text-[#ECC48B]">
+                {isNl ? 'Partijgegevens bewerken' : 'Edit Game Headers'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowHeaderEditor(false)}
+                aria-label={t(lang, 'close')}
+                className="rounded p-0.5 text-[#8E877E] hover:bg-[#2A2724] hover:text-[#ECE7DF]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <input
+                type="text"
+                value={tree.headers.White || ''}
+                onChange={(e) => onUpdateHeaders({ White: e.target.value })}
+                placeholder={isNl ? 'Wit speler' : 'White player'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.WhiteElo || ''}
+                onChange={(e) => onUpdateHeaders({ WhiteElo: e.target.value })}
+                placeholder={isNl ? 'Wit Elo' : 'White Elo'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.Black || ''}
+                onChange={(e) => onUpdateHeaders({ Black: e.target.value })}
+                placeholder={isNl ? 'Zwart speler' : 'Black player'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.BlackElo || ''}
+                onChange={(e) => onUpdateHeaders({ BlackElo: e.target.value })}
+                placeholder={isNl ? 'Zwart Elo' : 'Black Elo'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.Event || ''}
+                onChange={(e) => onUpdateHeaders({ Event: e.target.value })}
+                placeholder={isNl ? 'Toernooi / Event' : 'Tournament / Event'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.Site || ''}
+                onChange={(e) => onUpdateHeaders({ Site: e.target.value })}
+                placeholder={isNl ? 'Locatie / Site' : 'Location / Site'}
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={tree.headers.Date || ''}
+                onChange={(e) => onUpdateHeaders({ Date: e.target.value })}
+                placeholder="YYYY.MM.DD"
+                className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              />
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={tree.headers.Round || ''}
+                  onChange={(e) => onUpdateHeaders({ Round: e.target.value })}
+                  placeholder={isNl ? 'Ronde' : 'Round'}
+                  className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={tree.headers.ECO || ''}
+                  onChange={(e) => onUpdateHeaders({ ECO: e.target.value })}
+                  placeholder="ECO"
+                  className="rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                />
+              </div>
+              <select
+                value={tree.headers.Result || '*'}
+                onChange={(e) => onUpdateHeaders({ Result: e.target.value })}
+                className="col-span-2 rounded border border-[#332E29] bg-[#151413] px-2 py-1 font-mono text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              >
+                <option value="*">{isNl ? '* (Lopend / Studie)' : '* (Ongoing / Study)'}</option>
+                <option value="1-0">{isNl ? '1-0 (Wit wint)' : '1-0 (White wins)'}</option>
+                <option value="0-1">{isNl ? '0-1 (Zwart wint)' : '0-1 (Black wins)'}</option>
+                <option value="1/2-1/2">{isNl ? '1/2-1/2 (Remise)' : '1/2-1/2 (Draw)'}</option>
+              </select>
+            </div>
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowHeaderEditor(false)}
+                className="rounded bg-[#C99A5B] px-3 py-1 text-xs font-semibold text-[#161514] hover:bg-[#D6A86A]"
+              >
+                {t(lang, 'doneBtn')}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Game Header Summary */}
+        <div className="border-b border-[#272421] bg-[#1B1A18] px-3 py-1.5">
+          <div className="flex items-center justify-between gap-2 text-[11px] text-[#9A938A]">
+            <span className="truncate">
+              <strong className="font-medium text-[#D8D1C7]">
+                {tree.headers.White || t(lang, 'white')}
+              </strong>
+              {tree.headers.WhiteElo ? ` (${tree.headers.WhiteElo})` : ''}
+              {' – '}
+              <strong className="font-medium text-[#D8D1C7]">
+                {tree.headers.Black || t(lang, 'black')}
+              </strong>
+              {tree.headers.BlackElo ? ` (${tree.headers.BlackElo})` : ''}
+              {tree.headers.Event ? ` · ${tree.headers.Event}` : ''}
+            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              {tree.headers.ECO && (
+                <span className="rounded bg-[#24211E] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+                  {tree.headers.ECO}
+                </span>
+              )}
+              <span className="font-mono text-[#C99A5B]">{tree.headers.Result || '*'}</span>
+              <button
+                onClick={() => {
+                  setShowPasteModal(false);
+                  setShowHeaderEditor((v) => !v);
+                }}
+                title={t(lang, 'editHeadersTooltip')}
+                aria-label={t(lang, 'editHeadersTooltip')}
+                className={`rounded p-1 transition ${
+                  showHeaderEditor
+                    ? 'bg-[#2E271E] text-[#E6BC82]'
+                    : 'text-[#857E75] hover:bg-[#272421] hover:text-[#ECE7DF]'
+                }`}
+              >
+                {showHeaderEditor ? <Check className="h-3 w-3" /> : <Pencil className="h-3 w-3" />}
+              </button>
+            </div>
+          </div>
+        </div>
 
       {/* Active Path Breadcrumb Bar (visible whenever inside a side variation or branching exists) */}
       {firstMoveId && lineage.isInSideVariation && (
@@ -1002,7 +1200,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               Esc
             </button>
           </div>
-          <div className="space-y-1">
+          <div className="max-h-[180px] space-y-1 overflow-y-auto">
             {pickerChildren.map((child, idx) => {
               const isSelected = idx === variationPicker.selectedIndex;
               const mNum = child.moveNumber ?? Math.ceil(child.ply / 2);
@@ -1062,6 +1260,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
 
       {/* Main Move View: Hierarchical Tree OR Hybrid 2-Column GM Scoresheet */}
       <div
+        ref={scrollContainerRef}
         data-testid="move-tree-scroll"
         className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden px-3 py-2.5"
       >
@@ -1285,14 +1484,17 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           </div>
         )}
       </div>
+      </div>
 
-      {/* Right-Click Move Context Menu */}
-      {contextMenu && contextTargetNode && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          style={{ left: contextMenu.x, top: contextMenu.y }}
-          className="fixed z-50 w-60 rounded-lg border border-[#473D31] bg-[#161514] p-1.5 text-xs text-[#ECE7DF] shadow-2xl"
-        >
+      {/* Right-Click Move Context Menu (portaled to document.body to prevent Dockview clipping) */}
+      {contextMenu &&
+        contextTargetNode &&
+        createPortal(
+          <div
+            ref={contextMenuRef}
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            className="fixed z-50 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-lg border border-[#473D31] bg-[#161514] p-1.5 text-xs text-[#ECE7DF] shadow-2xl"
+          >
           <div className="mb-1 flex items-center justify-between border-b border-[#2A2723] px-2 py-1">
             <span className="font-mono font-semibold text-[#ECC48B]">
               {contextTargetNode.turnBefore === 'w'
@@ -1455,16 +1657,17 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               </div>
             </div>
           )}
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
 
       {/* Bottom Branch, Handoff & Annotation Controls */}
-      <div className="border-t border-[#2E2B28] bg-[#1A1917] px-2.5 py-2">
-        <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1">
+      <div className="border-t border-[#2E2B28] bg-[#1A1917] px-2 py-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center gap-0.5">
             <button
               onClick={() => setShowAnnotator((v) => !v)}
-              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition ${
+              className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] transition ${
                 showAnnotator ||
                 (currentNode &&
                   (Boolean(formatDisplayComment(currentNode.comment)) ||
@@ -1480,7 +1683,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             {canPromoteCurrent && currentNode && (
               <button
                 onClick={() => onPromoteVariation(currentNode.id)}
-                className="flex items-center gap-1 rounded px-2 py-1 text-[11px] text-[#B5AEA4] transition hover:bg-[#272421] hover:text-[#ECE7DF]"
+                className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-[#B5AEA4] transition hover:bg-[#272421] hover:text-[#ECE7DF]"
               >
                 <ArrowUpLeft className="h-3.5 w-3.5 text-[#C99A5B]" />
                 <span>{t(lang, 'promoteLine')}</span>
@@ -1506,7 +1709,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           {currentNode && currentNode.id !== tree.rootId && (
             <button
               onClick={() => handleRequestDelete(currentNode.id)}
-              className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] transition ${
+              className={`flex items-center gap-1 rounded px-1.5 py-1 text-[11px] transition ${
                 pendingToolbarDeleteId === currentNode.id
                   ? 'border border-[#8C3D38] bg-[#361B19] font-semibold text-[#F6B0AA]'
                   : 'text-[#8E877E] hover:bg-[#2C201F] hover:text-[#E2857E]'

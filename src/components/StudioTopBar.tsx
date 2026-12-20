@@ -92,22 +92,30 @@ const MenuItem: React.FC<{
   <button
     type="button"
     onClick={onSelect}
-    className="flex w-full items-center justify-between gap-4 rounded px-2.5 py-1.5 text-left text-[12px] text-[#E4DDD2] transition hover:bg-[#2A2621]"
+    title={label}
+    className="flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 py-1 text-left text-[12px] leading-4 text-[#E4DDD2] transition hover:bg-[#2A2621]"
   >
-    <span className="flex items-center gap-2">
-      <span className="inline-flex h-3.5 w-3.5 items-center justify-center">
+    <span className="flex min-w-0 flex-1 items-center gap-2">
+      <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
         {checked && <Check className="h-3.5 w-3.5 text-[#C99A5B]" />}
       </span>
-      <span className={accent ? 'font-medium text-[#EBC288]' : ''}>{label}</span>
+      <span
+        title={label}
+        className={`min-w-0 truncate ${accent ? 'font-medium text-[#EBC288]' : ''}`}
+      >
+        {label}
+      </span>
     </span>
-    {shortcut && <span className="font-mono text-[10.5px] text-[#7D766D]">{shortcut}</span>}
+    {shortcut && (
+      <span className="shrink-0 font-mono text-[10.5px] text-[#7D766D]">{shortcut}</span>
+    )}
   </button>
 );
 
-const MenuDivider: React.FC = () => <div className="my-1 border-t border-[#2C2824]" />;
+const MenuDivider: React.FC = () => <div className="my-0.5 border-t border-[#2C2824]" />;
 
 const MenuSectionLabel: React.FC<{ text: string }> = ({ text }) => (
-  <div className="px-2.5 pt-1 pb-0.5 text-[10px] font-semibold tracking-wider text-[#857E74] uppercase">
+  <div className="px-2 py-0.5 text-[10px] leading-none font-semibold tracking-wider text-[#857E74] uppercase">
     {text}
   </div>
 );
@@ -218,19 +226,19 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   };
 
   return (
-    <header className="app-drag-region relative z-40 flex h-9 w-full shrink-0 items-center justify-between border-b border-[#292622] bg-[#161514] px-3 select-none">
+    <header className="app-drag-region relative z-40 flex h-9 w-full min-w-0 shrink-0 items-center justify-between gap-1.5 border-b border-[#292622] bg-[#161514] px-2.5 select-none">
       {/* Left: Brand + Clean 5-Menu Desktop Menubar */}
-      <div ref={menuContainerRef} className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <div className="flex h-5 w-5 items-center justify-center rounded border border-[#C99A5B]/45 bg-[#25201A]">
+      <div ref={menuContainerRef} className="flex min-w-0 shrink items-center gap-1.5 min-[1340px]:gap-3">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[#C99A5B]/45 bg-[#25201A]">
             <Crown className="h-3 w-3 text-[#C99A5B]" />
           </div>
-          <span className="font-display text-[17px] font-semibold tracking-wider text-[#F4EFE6]">
+          <span className="font-display hidden text-[17px] font-semibold tracking-wider text-[#F4EFE6] min-[1340px]:inline">
             SHAMATA
           </span>
         </div>
 
-        <nav className="app-no-drag flex items-center gap-0.5">
+        <nav className="app-no-drag flex min-w-0 shrink items-center gap-0.5">
           {(
             [
               { key: 'file' as const, label: t(lang, 'menuFile') },
@@ -241,14 +249,21 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
             ]
           ).map((item) => {
             const isOpen = openMenu === item.key;
+            const menuWidthClass =
+              item.key === 'board'
+                ? 'w-[430px]'
+                : item.key === 'workspace'
+                  ? 'w-[420px]'
+                  : 'w-72';
             return (
               <div key={item.key} className="relative">
                 <button
+                  type="button"
                   onClick={() => setOpenMenu(isOpen ? null : item.key)}
                   onMouseEnter={() => {
                     if (openMenu && openMenu !== item.key) setOpenMenu(item.key);
                   }}
-                  className={`rounded px-2.5 py-1 text-[12px] transition ${
+                  className={`whitespace-nowrap rounded px-1.5 py-1 text-[12px] transition min-[1340px]:px-2.5 ${
                     isOpen
                       ? 'bg-[#282420] text-[#F2ECE1]'
                       : 'text-[#B5AEA4] hover:bg-[#22201D] hover:text-[#ECE7DF]'
@@ -258,7 +273,9 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                 </button>
 
                 {isOpen && (
-                  <div className="absolute top-8 left-0 z-50 max-h-[calc(100vh-3rem)] w-72 overflow-y-auto overscroll-contain rounded-lg border border-[#38332D] bg-[#1D1C1A] p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.65)]">
+                  <div
+                    className={`absolute top-8 left-0 z-50 max-h-[calc(100vh-3.25rem)] max-w-[calc(100vw-1rem)] overflow-y-auto overscroll-contain rounded-lg border border-[#38332D] bg-[#1D1C1A] p-1 shadow-[0_16px_42px_rgba(0,0,0,0.65)] ${menuWidthClass}`}
+                  >
                     {item.key === 'file' && (
                       <>
                         <MenuItem label={t(lang, 'newGameEmpty')} onSelect={() => runAction(onNewGame)} />
@@ -383,44 +400,50 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         />
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'interfaceTheme')} />
-                        {UI_THEMES.map((ut) => (
-                          <MenuItem
-                            key={ut.id}
-                            label={lang === 'nl' ? ut.nameNl : ut.name}
-                            checked={uiTheme === ut.id}
-                            onSelect={() => runAction(() => onChangeUiTheme(ut.id))}
-                          />
-                        ))}
+                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                          {UI_THEMES.map((ut) => (
+                            <MenuItem
+                              key={ut.id}
+                              label={lang === 'nl' ? ut.nameNl : ut.name}
+                              checked={uiTheme === ut.id}
+                              onSelect={() => runAction(() => onChangeUiTheme(ut.id))}
+                            />
+                          ))}
+                        </div>
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'chessPieces')} />
-                        {PIECE_SETS.map((ps) => (
-                          <MenuItem
-                            key={ps.id}
-                            label={lang === 'nl' ? ps.nameNl : ps.name}
-                            checked={pieceSet === ps.id}
-                            onSelect={() =>
-                              runAction(() => {
-                                onChangePieceSet(ps.id);
-                                if (ps.id === 'custom_tint') onOpenThemeStudio();
-                              })
-                            }
-                          />
-                        ))}
+                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                          {PIECE_SETS.map((ps) => (
+                            <MenuItem
+                              key={ps.id}
+                              label={lang === 'nl' ? ps.nameNl : ps.name}
+                              checked={pieceSet === ps.id}
+                              onSelect={() =>
+                                runAction(() => {
+                                  onChangePieceSet(ps.id);
+                                  if (ps.id === 'custom_tint') onOpenThemeStudio();
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'boardTheme')} />
-                        {Object.values(BOARD_THEMES).map((bt) => (
-                          <MenuItem
-                            key={bt.id}
-                            label={lang === 'nl' ? bt.nameNl : bt.name}
-                            checked={boardTheme === bt.id}
-                            onSelect={() =>
-                              runAction(() => {
-                                onChangeBoardTheme(bt.id);
-                                if (bt.id === 'custom') onOpenThemeStudio();
-                              })
-                            }
-                          />
-                        ))}
+                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                          {Object.values(BOARD_THEMES).map((bt) => (
+                            <MenuItem
+                              key={bt.id}
+                              label={lang === 'nl' ? bt.nameNl : bt.name}
+                              checked={boardTheme === bt.id}
+                              onSelect={() =>
+                                runAction(() => {
+                                  onChangeBoardTheme(bt.id);
+                                  if (bt.id === 'custom') onOpenThemeStudio();
+                                })
+                              }
+                            />
+                          ))}
+                        </div>
                       </>
                     )}
 
@@ -513,13 +536,15 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         )}
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'openFocusPanel')} />
-                        {allPanels.map((p) => (
-                          <MenuItem
-                            key={p.id}
-                            label={p.label}
-                            onSelect={() => runAction(() => onOpenPanel(p.id))}
-                          />
-                        ))}
+                        <div className="grid grid-cols-2 gap-1">
+                          {allPanels.map((p) => (
+                            <MenuItem
+                              key={p.id}
+                              label={p.label}
+                              onSelect={() => runAction(() => onOpenPanel(p.id))}
+                            />
+                          ))}
+                        </div>
                         <MenuDivider />
                         <MenuItem
                           label={t(lang, 'saveCurrentLayout')}
@@ -532,6 +557,10 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             onSelect={() => runAction(onRestoreCustomLayout)}
                           />
                         )}
+                        <MenuItem
+                          label={t(lang, 'resetActiveWorkspace')}
+                          onSelect={() => runAction(() => onApplyPreset(activePreset))}
+                        />
                       </>
                     )}
 
@@ -584,15 +613,20 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         </nav>
       </div>
 
-      {/* Center: 1-Click Mode Switcher + Focus Toggle + Command Palette */}
-      <div className="app-no-drag flex items-center gap-1.5">
-        <div className="flex items-center rounded-md border border-[#2B2824] bg-[#181715] p-0.5">
+      {/* Center: Unified 6-Preset Workspace Switcher + Command Palette */}
+      <div className="app-no-drag flex min-w-0 shrink items-center gap-1 min-[1340px]:gap-1.5">
+        <div className="flex min-w-0 shrink items-center rounded-md border border-[#2B2824] bg-[#181715] p-0.5">
           {(
             [
               {
                 id: 'studio' as WorkspacePresetId,
-                label: lang === 'nl' ? 'Shamata Studio' : 'Shamata Studio',
-                active: activePreset === 'studio' || activePreset === 'analysis',
+                label: 'Shamata Studio',
+                active: activePreset === 'studio',
+              },
+              {
+                id: 'analysis' as WorkspacePresetId,
+                label: lang === 'nl' ? 'Analyse' : 'Analysis',
+                active: activePreset === 'analysis',
               },
               {
                 id: 'preparation' as WorkspacePresetId,
@@ -609,13 +643,21 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                 label: 'Lichess Bot',
                 active: activePreset === 'lichess-bot',
               },
+              {
+                id: 'focus' as WorkspacePresetId,
+                label: 'Focus',
+                title: lang === 'nl' ? 'Focus / Zen-modus' : 'Focus / Zen Mode',
+                active: activePreset === 'focus',
+              },
             ]
           ).map((mode) => (
             <button
               key={mode.id}
               type="button"
+              aria-pressed={mode.active}
+              title={'title' in mode ? mode.title : undefined}
               onClick={() => onApplyPreset(mode.id)}
-              className={`whitespace-nowrap rounded px-2 py-0.5 text-[11px] font-medium transition ${
+              className={`whitespace-nowrap rounded px-1.5 py-0.5 text-[11px] font-medium transition min-[1340px]:px-2 ${
                 mode.active
                   ? 'bg-[#2C251D] text-[#EBC288] shadow-sm'
                   : 'text-[#8E877E] hover:text-[#ECE7DF]'
@@ -627,40 +669,32 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         </div>
         <button
           type="button"
-          onClick={() => onApplyPreset(activePreset === 'focus' ? 'studio' : 'focus')}
-          title={lang === 'nl' ? 'Focus / Zen-modus' : 'Focus / Zen Mode'}
-          className={`hidden whitespace-nowrap rounded-md border px-2 py-1 text-[11px] font-medium transition md:inline-flex ${
-            activePreset === 'focus'
-              ? 'border-[#C99A5B] bg-[#2C251D] text-[#EBC288]'
-              : 'border-[#2B2824] bg-[#1C1B19] text-[#9A938A] hover:border-[#C99A5B]/55 hover:text-[#F2ECE1]'
-          }`}
-        >
-          Focus
-        </button>
-        <button
-          type="button"
           onClick={onOpenCommandPalette}
           title="Command Palette (Ctrl+K)"
-          className="flex items-center gap-1 whitespace-nowrap rounded-md border border-[#2B2824] bg-[#1C1B19] px-2 py-1 font-mono text-[10.5px] text-[#857E75] transition hover:border-[#C99A5B]/55 hover:text-[#F2ECE1]"
+          aria-label="Command Palette (Ctrl+K)"
+          className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[#2B2824] bg-[#1C1B19] px-1.5 py-1 font-mono text-[10.5px] text-[#857E75] transition hover:border-[#C99A5B]/55 hover:text-[#F2ECE1] min-[1340px]:px-2"
         >
-          <Command className="h-3 w-3" />
-          <span className="hidden sm:inline">Ctrl+K</span>
+          <Command className="h-3 w-3 shrink-0" />
+          <span className="hidden min-[1340px]:inline">Ctrl+K</span>
         </button>
       </div>
 
       {/* Right: Update Pill + Quick Light/Dark Toggle + Window Controls */}
-      <div className="app-no-drag flex items-center gap-1">
+      <div className="app-no-drag flex shrink-0 items-center gap-1">
         {availableUpdateVersion && (
           <button
+            type="button"
             onClick={onOpenUpdateModal}
-            className="mr-1 flex items-center gap-1 rounded-md border border-[#C99A5B]/60 bg-[#282016] px-2 py-1 text-[11px] font-semibold text-[#EBC288] transition hover:border-[#C99A5B]"
+            className="mr-0.5 flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-[#C99A5B]/60 bg-[#282016] px-1.5 py-1 text-[11px] font-semibold text-[#EBC288] transition hover:border-[#C99A5B] min-[1340px]:mr-1 min-[1340px]:px-2"
             title={t(lang, 'checkForUpdates')}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-[#C99A5B]" />
-            <span>Update v{availableUpdateVersion}</span>
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#C99A5B]" />
+            <span className="hidden min-[1340px]:inline">Update v{availableUpdateVersion}</span>
+            <span className="min-[1340px]:hidden">v{availableUpdateVersion}</span>
           </button>
         )}
         <button
+          type="button"
           onClick={() => {
             const order = UI_THEMES.map((u) => u.id);
             const next = order[(order.indexOf(uiTheme) + 1) % order.length];
@@ -673,7 +707,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
               return lang === 'nl' ? nextMeta.nameNl : nextMeta.name;
             })()
           }
-          className="rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#C99A5B]"
+          className="shrink-0 rounded p-1.5 text-[#8E877E] transition hover:bg-[#272421] hover:text-[#C99A5B]"
         >
           {!getUiThemeMeta(uiTheme).isLight ? (
             <Sun className="h-3.5 w-3.5" />

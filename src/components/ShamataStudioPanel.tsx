@@ -166,7 +166,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#1E1D1B] text-[#ECE7DF]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
         <div className="flex items-center gap-2">
           <button
             onClick={handleStartPause}
@@ -366,7 +366,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
       )}
 
       {/* Main Live Studio Body */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
         {!shamataConfig.enabled && (
           <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C99A5B]/45 bg-[#262018] px-3 py-2 text-[11px] text-[#EBC288]">
             <span>
@@ -421,8 +421,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         ) : (
           <>
             {/* Sharpness Meter & Engine vs Human Move */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-2.5">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-2">
                 <div className="mb-1.5 flex items-center justify-between text-[11px]">
                   <span className="flex items-center gap-1 font-semibold text-[#9A938A] uppercase">
                     <Flame className="h-3.5 w-3.5 text-[#C99A5B]" />
@@ -478,7 +478,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
-                        className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2.5 text-left transition hover:border-[#C99A5B]/60"
+                        className="flex flex-col justify-between rounded-lg border border-[#2C2824] bg-[#181715] p-2 text-left transition hover:border-[#C99A5B]/60"
                       >
                         <div className="flex items-center justify-between gap-1">
                           <span className="flex items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
@@ -502,7 +502,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
-                        className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition hover:border-[#C99A5B] ${
+                        className={`flex flex-col justify-between rounded-lg border p-2 text-left transition hover:border-[#C99A5B] ${
                           movesDiverge
                             ? 'border-[#C99A5B] bg-[#282016] shadow-[0_0_0_1px_rgba(201,154,91,0.25)]'
                             : 'border-[#2C2824] bg-[#181715]'
@@ -571,7 +571,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             </div>
 
             {/* ObjWDL vs HumanWDL */}
-            <div className="space-y-2 rounded-lg border border-[#2C2824] bg-[#181715] p-2.5">
+            <div className="space-y-1.5 rounded-lg border border-[#2C2824] bg-[#181715] p-2">
               {(() => {
                 const objPct = formatWdlPct(report.obj_wdl);
                 const humPct = formatWdlPct(report.human_wdl);
@@ -622,7 +622,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   <div
                     key={`${cand.move}-${idx}`}
                     onClick={() => cand.move && onPlayUciMove?.(cand.move)}
-                    className="cursor-pointer rounded-lg border border-[#2C2824] bg-[#181715] px-2.5 py-2 transition hover:border-[#C99A5B]/55"
+                    className="cursor-pointer rounded-lg border border-[#2C2824] bg-[#181715] px-2.5 py-1.5 transition hover:border-[#C99A5B]/55"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">

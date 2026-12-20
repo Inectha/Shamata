@@ -1,8 +1,10 @@
 import {
+  DockviewDefaultTab,
   DockviewReact,
   type DockviewApi,
   type DockviewReadyEvent,
   type DockviewTheme,
+  type IDockviewPanelHeaderProps,
 } from 'dockview';
 import { CheckCircle2, Info } from 'lucide-react';
 import { computeBoardInteractionState } from './core/studioModeGuards';
@@ -892,6 +894,14 @@ const DockLichessBotAccount = makeLichessDockComponent('account');
 const DockLichessBotSettings = makeLichessDockComponent('settings');
 const DockLichessBotLogs = makeLichessDockComponent('logs');
 
+const CoreDockTab: React.FC<IDockviewPanelHeaderProps> = (props) => (
+  <DockviewDefaultTab {...props} hideClose />
+);
+
+const DOCK_TAB_COMPONENTS = {
+  coreTab: CoreDockTab,
+};
+
 const DOCK_COMPONENTS = {
   board: DockBoardPanel,
   engines: DockEnginesPanel,
@@ -918,31 +928,31 @@ function getPanelTitle(lang: LanguageId, id: PanelId): string {
     case 'board':
       return t(lang, 'panelBoard');
     case 'engines':
-      return t(lang, 'panelEngines');
+      return 'Engines';
     case 'studio':
-      return t(lang, 'panelStudio');
+      return lang === 'nl' ? 'Studio' : 'Shamata Studio';
     case 'story':
-      return t(lang, 'panelStory');
+      return lang === 'nl' ? 'Verhaal' : 'Story';
     case 'tree':
       return t(lang, 'panelTree');
     case 'graph':
       return t(lang, 'panelGraph');
     case 'preparation':
-      return t(lang, 'panelPreparation');
+      return 'DB & Repertoire';
     case 'play':
       return t(lang, 'panelPlay');
     case 'engineMatch':
-      return 'Engine Match Arena';
+      return 'Engine Match';
     case 'horizon':
-      return 'Horizon Minimax';
+      return 'Horizon';
     case 'database':
       return 'Database Browser';
     case 'opponentPrep':
-      return lang === 'nl' ? 'Tegenstander Scout' : 'Opponent Scout';
+      return lang === 'nl' ? 'Scout' : 'Opponent Scout';
     case 'repertoire':
-      return 'Repertoire Studio';
+      return 'Repertoire';
     case 'lichessBot':
-      return 'Lichess Bot Cockpit';
+      return 'Bot Cockpit';
   }
 }
 
@@ -1434,11 +1444,34 @@ export const App: React.FC = () => {
       existing.api.setActive();
       return;
     }
-    const anchor = api.getPanel('tree') ?? api.getPanel('engines') ?? api.panels[0];
+    const treePanel = api.getPanel('tree');
+    const centerCandidates = [
+      api.getPanel('preparation'),
+      api.getPanel('studio'),
+      api.getPanel('engines'),
+      api.getPanel('play'),
+      api.getPanel('lichessBot'),
+    ];
+    const anchor =
+      centerCandidates.find((p) => p && (!treePanel || p.group !== treePanel.group)) ??
+      api.getPanel('preparation') ??
+      api.getPanel('studio') ??
+      api.getPanel('engines') ??
+      api.getPanel('play') ??
+      api.getPanel('lichessBot') ??
+      treePanel ??
+      api.panels[0];
+    const isOnDemandClosable =
+      panelId === 'horizon' ||
+      panelId === 'database' ||
+      panelId === 'opponentPrep' ||
+      panelId === 'repertoire' ||
+      panelId === 'engineMatch';
     api.addPanel({
       id: panelId,
       component: panelId,
       title: getPanelTitle(langRef.current, panelId),
+      ...(isOnDemandClosable ? {} : { tabComponent: 'coreTab' }),
       position: anchor ? { referencePanel: anchor, direction: 'within' } : undefined,
     });
   }, []);
@@ -1779,7 +1812,7 @@ export const App: React.FC = () => {
     }
     const botAccountPanel = api.getPanel('lichessBotAccount');
     if (botAccountPanel) {
-      botAccountPanel.api.setTitle(lang === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
+      botAccountPanel.api.setTitle('Account');
     }
     const botSettingsPanel = api.getPanel('lichessBotSettings');
     if (botSettingsPanel) {
@@ -1787,7 +1820,7 @@ export const App: React.FC = () => {
     }
     const botLogsPanel = api.getPanel('lichessBotLogs');
     if (botLogsPanel) {
-      botLogsPanel.api.setTitle(lang === 'nl' ? 'Logboek / Console' : 'Log / Console');
+      botLogsPanel.api.setTitle(lang === 'nl' ? 'Logboek' : 'Logs');
     }
   }, [lang]);
 
@@ -1799,28 +1832,45 @@ export const App: React.FC = () => {
     setActivePreset(preset);
     api.clear();
 
+    const vw = Math.max(1080, window.innerWidth - 12);
+    const vh = Math.max(660, window.innerHeight - 48);
+    const dockInnerW = Math.max(1062, window.innerWidth - 18);
+    const graphHeight = Math.max(138, Math.min(176, Math.round(vh * 0.21)));
+
     if (preset === 'analysis') {
       const boardP = api.addPanel({
         id: 'board',
         component: 'board',
         title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
       });
       const enginesP = api.addPanel({
         id: 'engines',
         component: 'engines',
         title: getPanelTitle(curLang, 'engines'),
+        tabComponent: 'coreTab',
         position: { referencePanel: boardP, direction: 'right' },
       });
+      api.addPanel({
+        id: 'studio',
+        component: 'studio',
+        title: getPanelTitle(curLang, 'studio'),
+        tabComponent: 'coreTab',
+        position: { referencePanel: enginesP, direction: 'within' },
+      });
+      enginesP.api.setActive();
       const treeP = api.addPanel({
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: enginesP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: enginesP, direction: 'right' },
       });
       api.addPanel({
         id: 'preparation',
         component: 'preparation',
         title: getPanelTitle(curLang, 'preparation'),
+        tabComponent: 'coreTab',
         position: { referencePanel: treeP, direction: 'within' },
       });
       treeP.api.setActive();
@@ -1828,10 +1878,14 @@ export const App: React.FC = () => {
         id: 'graph',
         component: 'graph',
         title: getPanelTitle(curLang, 'graph'),
-        position: { referencePanel: boardP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: enginesP, direction: 'below' },
       });
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.54) });
-      graphP.group.api.setSize({ height: 156 });
+      const treeW = Math.max(312, Math.round(vw * 0.27));
+      const boardW = Math.min(Math.round(vw * 0.4), dockInnerW - treeW - 240);
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
+      graphP.group.api.setSize({ height: graphHeight });
     } else if (preset === 'studio') {
       setEngineConfigs((prev) =>
         prev.map((c) => {
@@ -1853,23 +1907,27 @@ export const App: React.FC = () => {
         id: 'board',
         component: 'board',
         title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
       });
       const studioP = api.addPanel({
         id: 'studio',
         component: 'studio',
         title: getPanelTitle(curLang, 'studio'),
+        tabComponent: 'coreTab',
         position: { referencePanel: boardP, direction: 'right' },
       });
       api.addPanel({
         id: 'story',
         component: 'story',
         title: getPanelTitle(curLang, 'story'),
+        tabComponent: 'coreTab',
         position: { referencePanel: studioP, direction: 'within' },
       });
       api.addPanel({
         id: 'engines',
         component: 'engines',
         title: getPanelTitle(curLang, 'engines'),
+        tabComponent: 'coreTab',
         position: { referencePanel: studioP, direction: 'within' },
       });
       studioP.api.setActive();
@@ -1877,12 +1935,14 @@ export const App: React.FC = () => {
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: studioP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: studioP, direction: 'right' },
       });
       api.addPanel({
         id: 'preparation',
         component: 'preparation',
         title: getPanelTitle(curLang, 'preparation'),
+        tabComponent: 'coreTab',
         position: { referencePanel: treeP, direction: 'within' },
       });
       treeP.api.setActive();
@@ -1890,64 +1950,66 @@ export const App: React.FC = () => {
         id: 'graph',
         component: 'graph',
         title: getPanelTitle(curLang, 'graph'),
-        position: { referencePanel: boardP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: studioP, direction: 'below' },
       });
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.5) });
-      graphP.group.api.setSize({ height: 156 });
+      const treeW = Math.max(312, Math.round(vw * 0.27));
+      const boardW = Math.min(Math.round(vw * 0.4), dockInnerW - treeW - 260);
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
+      graphP.group.api.setSize({ height: graphHeight });
     } else if (preset === 'focus') {
       const boardP = api.addPanel({
         id: 'board',
         component: 'board',
         title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
       });
       const treeP = api.addPanel({
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
+        tabComponent: 'coreTab',
         position: { referencePanel: boardP, direction: 'right' },
       });
       api.addPanel({
         id: 'engines',
         component: 'engines',
         title: getPanelTitle(curLang, 'engines'),
+        tabComponent: 'coreTab',
         position: { referencePanel: treeP, direction: 'within' },
       });
       treeP.api.setActive();
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.68) });
+      const treeW = Math.max(360, Math.round(vw * 0.34));
+      const boardW = Math.max(480, Math.min(Math.round(vw * 0.66), Math.max(1065, window.innerWidth - 15) - treeW));
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
     } else if (preset === 'preparation') {
       const boardP = api.addPanel({
         id: 'board',
         component: 'board',
         title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
       });
       const prepP = api.addPanel({
         id: 'preparation',
         component: 'preparation',
         title: getPanelTitle(curLang, 'preparation'),
+        tabComponent: 'coreTab',
         position: { referencePanel: boardP, direction: 'right' },
       });
       api.addPanel({
         id: 'database',
         component: 'database',
         title: getPanelTitle(curLang, 'database'),
+        tabComponent: 'coreTab',
         position: { referencePanel: prepP, direction: 'within' },
       });
       api.addPanel({
         id: 'repertoire',
         component: 'repertoire',
         title: getPanelTitle(curLang, 'repertoire'),
-        position: { referencePanel: prepP, direction: 'within' },
-      });
-      api.addPanel({
-        id: 'opponentPrep',
-        component: 'opponentPrep',
-        title: getPanelTitle(curLang, 'opponentPrep'),
-        position: { referencePanel: prepP, direction: 'within' },
-      });
-      api.addPanel({
-        id: 'horizon',
-        component: 'horizon',
-        title: getPanelTitle(curLang, 'horizon'),
+        tabComponent: 'coreTab',
         position: { referencePanel: prepP, direction: 'within' },
       });
       prepP.api.setActive();
@@ -1955,98 +2017,118 @@ export const App: React.FC = () => {
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: prepP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: prepP, direction: 'right' },
       });
       api.addPanel({
         id: 'engines',
         component: 'engines',
         title: getPanelTitle(curLang, 'engines'),
+        tabComponent: 'coreTab',
         position: { referencePanel: treeP, direction: 'within' },
       });
       treeP.api.setActive();
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.5) });
+      const treeW = Math.max(312, Math.round(vw * 0.26));
+      const boardW = Math.min(Math.round(vw * 0.39), dockInnerW - treeW - 340);
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
     } else if (preset === 'play') {
       const boardP = api.addPanel({
         id: 'board',
         component: 'board',
         title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
       });
       const playP = api.addPanel({
         id: 'play',
         component: 'play',
         title: getPanelTitle(curLang, 'play'),
-        position: { referencePanel: boardP, direction: 'right' },
-      });
-      api.addPanel({
-        id: 'tree',
-        component: 'tree',
-        title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: playP, direction: 'below' },
-      });
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.62) });
-    } else if (preset === 'lichess-bot') {
-      const boardP = api.addPanel({
-        id: 'board',
-        component: 'board',
-        title: getPanelTitle(curLang, 'board'),
-      });
-      const cockpitP = api.addPanel({
-        id: 'lichessBot',
-        component: 'lichessBotCockpit',
-        title: 'Lichess Bot Cockpit',
+        tabComponent: 'coreTab',
         position: { referencePanel: boardP, direction: 'right' },
       });
       const treeP = api.addPanel({
         id: 'tree',
         component: 'tree',
         title: getPanelTitle(curLang, 'tree'),
-        position: { referencePanel: cockpitP, direction: 'below' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: playP, direction: 'right' },
+      });
+      const treeW = Math.max(312, Math.round(vw * 0.25));
+      const boardW = Math.min(Math.round(vw * 0.46), dockInnerW - treeW - 260);
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
+    } else if (preset === 'lichess-bot') {
+      const boardP = api.addPanel({
+        id: 'board',
+        component: 'board',
+        title: getPanelTitle(curLang, 'board'),
+        tabComponent: 'coreTab',
+      });
+      const cockpitP = api.addPanel({
+        id: 'lichessBot',
+        component: 'lichessBotCockpit',
+        title: getPanelTitle(curLang, 'lichessBot'),
+        tabComponent: 'coreTab',
+        position: { referencePanel: boardP, direction: 'right' },
       });
       api.addPanel({
         id: 'lichessBotAccount',
         component: 'lichessBotAccount',
-        title: curLang === 'nl' ? 'Account & Ratingen' : 'Account & Ratings',
-        position: { referencePanel: treeP, direction: 'within' },
+        title: 'Account',
+        tabComponent: 'coreTab',
+        position: { referencePanel: cockpitP, direction: 'within' },
       });
       api.addPanel({
         id: 'lichessBotSettings',
         component: 'lichessBotSettings',
         title: curLang === 'nl' ? 'Bot-Instellingen' : 'Bot Settings',
-        position: { referencePanel: treeP, direction: 'within' },
+        tabComponent: 'coreTab',
+        position: { referencePanel: cockpitP, direction: 'within' },
       });
       api.addPanel({
         id: 'lichessBotLogs',
         component: 'lichessBotLogs',
-        title: curLang === 'nl' ? 'Logboek / Console' : 'Log / Console',
-        position: { referencePanel: treeP, direction: 'within' },
+        title: curLang === 'nl' ? 'Logboek' : 'Logs',
+        tabComponent: 'coreTab',
+        position: { referencePanel: cockpitP, direction: 'within' },
       });
-      api.addPanel({
-        id: 'engineMatch',
-        component: 'engineMatch',
-        title: getPanelTitle(curLang, 'engineMatch'),
-        position: { referencePanel: treeP, direction: 'within' },
+      cockpitP.api.setActive();
+      const treeP = api.addPanel({
+        id: 'tree',
+        component: 'tree',
+        title: getPanelTitle(curLang, 'tree'),
+        tabComponent: 'coreTab',
+        position: { referencePanel: cockpitP, direction: 'right' },
       });
-      treeP.api.setActive();
-      boardP.group.api.setSize({ width: Math.round(window.innerWidth * 0.54) });
+      const treeW = Math.max(312, Math.round(vw * 0.25));
+      const boardW = Math.min(Math.round(vw * 0.4), dockInnerW - treeW - 364);
+      boardP.group.api.setSize({ width: boardW });
+      treeP.group.api.setSize({ width: treeW });
     }
   }, []);
 
-  const CUSTOM_LAYOUT_SCHEMA_VERSION = 2;
+  const CUSTOM_LAYOUT_SCHEMA_VERSION = 3;
 
   const restoreCustomLayoutOnApi = useCallback(
     (api: DockviewApi, silent = false): boolean => {
       const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_LAYOUT);
       if (!raw) return false;
       try {
-        const parsed = JSON.parse(raw) as { version?: number; layout?: unknown } | Record<string, unknown>;
-        const layoutJson =
-          parsed && typeof parsed === 'object' && 'layout' in parsed && parsed.version === CUSTOM_LAYOUT_SCHEMA_VERSION
-            ? parsed.layout
-            : parsed;
-        if (!layoutJson || typeof layoutJson !== 'object') return false;
-        api.fromJSON(layoutJson as Parameters<DockviewApi['fromJSON']>[0]);
-        // Validate critical board panel survived restore
-        if (!api.getPanel('board')) {
+        const parsed = JSON.parse(raw) as { version?: unknown; layout?: unknown } | null;
+        if (
+          !parsed ||
+          typeof parsed !== 'object' ||
+          !('version' in parsed) ||
+          parsed.version !== CUSTOM_LAYOUT_SCHEMA_VERSION ||
+          !parsed.layout ||
+          typeof parsed.layout !== 'object' ||
+          !('grid' in parsed.layout)
+        ) {
+          return false;
+        }
+        api.fromJSON(parsed.layout as Parameters<DockviewApi['fromJSON']>[0]);
+        // Validate critical board and move tree panels survived restore
+        if (!api.getPanel('board') || !api.getPanel('tree')) {
           return false;
         }
         const allIds: PanelId[] = [
@@ -2068,15 +2150,13 @@ export const App: React.FC = () => {
         for (const id of allIds) {
           api.getPanel(id)?.api.setTitle(getPanelTitle(langRef.current, id));
         }
-        api
-          .getPanel('lichessBotAccount')
-          ?.api.setTitle(langRef.current === 'nl' ? 'Account & Ratingen' : 'Account & Ratings');
+        api.getPanel('lichessBotAccount')?.api.setTitle('Account');
         api
           .getPanel('lichessBotSettings')
           ?.api.setTitle(langRef.current === 'nl' ? 'Bot-Instellingen' : 'Bot Settings');
         api
           .getPanel('lichessBotLogs')
-          ?.api.setTitle(langRef.current === 'nl' ? 'Logboek / Console' : 'Log / Console');
+          ?.api.setTitle(langRef.current === 'nl' ? 'Logboek' : 'Logs');
         if (!silent) {
           showToast(
             lang === 'nl' ? 'Bewaarde indeling hersteld.' : 'Saved workspace layout restored.',
@@ -2122,9 +2202,9 @@ export const App: React.FC = () => {
     const api = dockApiRef.current;
     if (!api) return;
     if (!restoreCustomLayoutOnApi(api, false)) {
-      applyWorkspacePreset('analysis');
+      applyWorkspacePreset(activePreset);
     }
-  }, [applyWorkspacePreset, restoreCustomLayoutOnApi]);
+  }, [activePreset, applyWorkspacePreset, restoreCustomLayoutOnApi]);
 
   /* Central Mode & Process Coordinator (Fase C) */
   const stopActiveEngineMatchNow = useCallback(() => {
@@ -5627,6 +5707,7 @@ export const App: React.FC = () => {
           <DockviewReact
             theme={SHAMATA_DOCK_THEME}
             components={DOCK_COMPONENTS}
+            tabComponents={DOCK_TAB_COMPONENTS}
             onReady={handleDockReady}
           />
         </main>
@@ -5835,7 +5916,11 @@ export const App: React.FC = () => {
         {/* Mode Transition Confirmation Dialog (Fase C) */}
         {pendingModeTransition && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4">
-            <div className="w-full max-w-md rounded-xl border border-[#473D31] bg-[#181715] p-5 text-[#F4EFE6] shadow-2xl">
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="w-full max-w-md rounded-xl border border-[#473D31] bg-[#181715] p-5 text-[#F4EFE6] shadow-2xl"
+            >
               <h3 className="text-sm font-bold text-[#ECC48B]">{pendingModeTransition.title}</h3>
               <p className="mt-2 text-xs leading-relaxed text-[#CFC8BC]">
                 {pendingModeTransition.message}

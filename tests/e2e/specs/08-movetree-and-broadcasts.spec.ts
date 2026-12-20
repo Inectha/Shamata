@@ -82,8 +82,13 @@ test.describe('08 — Move Tree Overhaul, Live Broadcasts, Theme Reset & Lichess
       await expect(moveTree.getByText('Sicilian sideline')).toBeVisible();
 
       // Verify Copy PGN preserves raw [%eval 0.35] [%clk 0:04:55] intact
+      await page.bringToFront();
       await moveTree.locator('button[title*="Copy full PGN"], button[title*="Kopieer volledige PGN"]').first().click();
-      await page.waitForTimeout(150);
+      await expect
+        .poll(async () => electronApp.evaluate(({ clipboard }) => clipboard.readText()), {
+          timeout: 3000,
+        })
+        .toContain('[%eval 0.35]');
       const copiedPgn = await electronApp.evaluate(({ clipboard }) => clipboard.readText());
       expect(copiedPgn).toContain('[%eval 0.35]');
       expect(copiedPgn).toContain('[%clk 0:04:55]');
@@ -411,6 +416,206 @@ test.describe('08 — Move Tree Overhaul, Live Broadcasts, Theme Reset & Lichess
         'Hello! Good luck and have fun — powered by Shamata Chess Studio.'
       );
       await expect(goodbyeInput).toHaveValue('Thanks for the game!');
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
+
+  test('MoveTree Paste & Header overlays keep scroll viewport visible, Escape closes cleanly, portaled context menu confirmDelete works unclipped, and arrow navigation isolates scroll', async () => {
+    const session = await launchShamata({
+      hudLabel: 'MoveTree Ergonomics & Scroll Isolation Audit',
+      viewport: { width: 1280, height: 720 },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      const longGamePgn = [
+        '[Event "MoveTree Ergonomics Test"]',
+        '[Site "Local"]',
+        '[Date "2026.02.01"]',
+        '[Round "1"]',
+        '[White "Alpha, Test"]',
+        '[Black "Beta, Test"]',
+        '[Result "1-0"]',
+        '',
+        '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O',
+        '9. h3 Na5 10. Bc2 c5 11. d4 Qc7 12. Nbd2 cxd4 13. cxd4 Nc6 14. Nb3 a5 15. Be3 a4',
+        '16. Nbd2 Bd7 17. Rc1 Qb7 18. Qe2 Rfe8 19. Nf1 Bf8 20. Ng3 g6 21. Qd2 Bg7 22. Bh6 Bxh6',
+        '23. Qxh6 Nxd4 24. Nxd4 exd4 25. Qf4 Kg7 26. Qxd6 Rad8 27. Qxd4 Bxh3 28. Qe3 Be6',
+        '29. e5 Nd5 30. Qg5 Qe7 31. Nh5+ Kh8 32. Nf6 Nxf6 33. exf6 Qf8 34. Qxb5 Bxa2 35. Qxa4 Bd5',
+        '36. Rcd1 Rxe1+ 37. Rxe1 Qd6 38. Re8+ Rxe8 39. Qxe8+ Qf8 40. Qxf8# 1-0',
+      ].join('\n');
+
+      const moveTree = page.getByTestId('move-tree-panel');
+      const moveScroll = page.getByTestId('move-tree-scroll');
+      await expect(moveTree).toBeVisible();
+      await expect(moveScroll).toBeVisible();
+
+      // 1. Open Paste drawer, load 40-move game, then verify overlay drawer does NOT collapse move-tree-scroll and closes on Escape
+      const pasteBtn = moveTree.locator('button[title*="Paste"], button[title*="Plak"]').first();
+      await pasteBtn.click();
+      await moveTree.locator('textarea').fill(longGamePgn);
+      await moveTree.getByRole('button', { name: /^(Load|Inladen|Laden)$/i }).click();
+
+      await expect(moveTree.getByText('Qxf8#')).toBeVisible();
+
+      // Re-open Paste overlay and check scroll viewport stays visible & uncollapsed
+      await pasteBtn.click();
+      const pasteTextarea = moveTree.locator('textarea');
+      await expect(pasteTextarea).toBeVisible();
+      const pasteScrollMetrics = await moveScroll.evaluate((el) => ({
+        clientHeight: el.clientHeight,
+        rectHeight: el.getBoundingClientRect().height,
+        scrollHeight: el.scrollHeight,
+      }));
+      expect(pasteScrollMetrics.clientHeight).toBeGreaterThanOrEqual(300);
+      expect(pasteScrollMetrics.rectHeight).toBeGreaterThanOrEqual(300);
+      expect(pasteScrollMetrics.scrollHeight).toBeGreaterThan(pasteScrollMetrics.clientHeight);
+
+      await page.keyboard.press('Escape');
+      await expect(pasteTextarea).toBeHidden();
+
+      // 2. Open Header Editor overlay, verify move-tree-scroll stays uncollapsed, and Escape closes cleanly
+      const headerBtn = moveTree
+        .locator('button[title*="Edit player names"], button[title*="Bewerk spelersnamen"]')
+        .first();
+      await headerBtn.click();
+      const whiteInput = moveTree.locator('input[placeholder*="White"], input[placeholder*="Wit"]').first();
+      await expect(whiteInput).toBeVisible();
+      const headerScrollHeight = await moveScroll.evaluate((el) => el.clientHeight);
+      expect(headerScrollHeight).toBeGreaterThanOrEqual(300);
+
+      await page.keyboard.press('Escape');
+      await expect(whiteInput).toBeHidden();
+
+      // 3. Scroll-isolation check: Home -> rapid ArrowRight 65 times -> End -> Home
+      await page.keyboard.press('Home');
+      await page.waitForTimeout(80);
+      for (let i = 0; i < 65; i++) {
+        await page.keyboard.press('ArrowRight');
+      }
+      await page.waitForTimeout(100);
+
+      const scrollIsolation = await page.evaluate(() => {
+        const docEl = document.documentElement;
+        const ancestors: Array<{ cls: string; scrollTop: number; scrollLeft: number }> = [];
+        document.querySelectorAll('.dv-groupview, .dv-content-container').forEach((el) => {
+          const h = el as HTMLElement;
+          if (h.scrollTop !== 0 || h.scrollLeft !== 0) {
+            ancestors.push({
+              cls: h.className,
+              scrollTop: h.scrollTop,
+              scrollLeft: h.scrollLeft,
+            });
+          }
+        });
+        const mtScroll = document.querySelector('[data-testid="move-tree-scroll"]') as HTMLElement | null;
+        const activeBtn = document.querySelector(
+          '[data-testid="move-tree-scroll"] [data-active="true"]'
+        ) as HTMLElement | null;
+        const mtRect = mtScroll?.getBoundingClientRect();
+        const actRect = activeBtn?.getBoundingClientRect();
+        return {
+          docScrollTop: docEl.scrollTop,
+          docScrollLeft: docEl.scrollLeft,
+          ancestors,
+          mtScrollTop: mtScroll?.scrollTop ?? -1,
+          activeVisibleInContainer: Boolean(
+            mtRect &&
+              actRect &&
+              actRect.top >= mtRect.top - 2 &&
+              actRect.bottom <= mtRect.bottom + 2
+          ),
+        };
+      });
+
+      expect(scrollIsolation.docScrollTop).toBe(0);
+      expect(scrollIsolation.docScrollLeft).toBe(0);
+      expect(scrollIsolation.ancestors).toEqual([]);
+      expect(scrollIsolation.mtScrollTop).toBeGreaterThan(0);
+      expect(scrollIsolation.activeVisibleInContainer).toBe(true);
+
+      // 4. Bottom Annotator state check
+      const annotateBtn = moveTree
+        .getByRole('button', { name: /^(Annotate Move|Annoteer zet)$/i })
+        .first();
+      await annotateBtn.click();
+      const commentInput = moveTree
+        .locator('input[placeholder*="Write a note"], input[placeholder*="Notitie"]')
+        .first();
+      await expect(commentInput).toBeVisible();
+      await commentInput.fill('Endgame technique check');
+      await expect(moveTree.getByText('Endgame technique check')).toBeVisible();
+      const annotatorScrollHeight = await moveScroll.evaluate((el) => el.clientHeight);
+      expect(annotatorScrollHeight).toBeGreaterThanOrEqual(240);
+      await annotateBtn.click();
+      await expect(commentInput).toBeHidden();
+
+      // 5. Portaled right-click context menu near bottom of MoveTree + confirmDelete (>3 plies) + non-clipping
+      await page.keyboard.press('End');
+      await page.waitForTimeout(80);
+      const rcd1Node = moveTree.locator('[data-testid^="move-node-"]', { hasText: /^Rcd1$/ }).first();
+      await expect(rcd1Node).toBeVisible();
+      await rcd1Node.click({ button: 'right' });
+
+      const deleteMenuItem = page
+        .getByRole('button', { name: /Delete variation from here|Verwijder variant vanaf hier/i })
+        .first();
+      await expect(deleteMenuItem).toBeVisible();
+
+      // Verify context menu is portaled outside move-tree-panel and stays inside viewport
+      const menuGeometry = await page.evaluate(() => {
+        const delBtn = Array.from(document.querySelectorAll('body > div button')).find((b) =>
+          /Delete variation from here|Verwijder variant vanaf hier/i.test(b.textContent || '')
+        );
+        const menuEl = Array.from(document.body.children).find(
+          (el) => el.tagName === 'DIV' && el.id !== 'root' && delBtn && el.contains(delBtn)
+        ) as HTMLElement | undefined;
+        if (!menuEl) return { portaled: false, insideViewport: false };
+        const rect = menuEl.getBoundingClientRect();
+        return {
+          portaled: !menuEl.closest('[data-testid="move-tree-panel"]'),
+          insideViewport:
+            rect.left >= 0 &&
+            rect.top >= 0 &&
+            rect.right <= window.innerWidth + 1 &&
+            rect.bottom <= window.innerHeight + 1,
+        };
+      });
+      expect(menuGeometry.portaled).toBe(true);
+      expect(menuGeometry.insideViewport).toBe(true);
+
+      // Click delete (>3 plies remaining) -> confirmDelete state must stay open and unclipped
+      await deleteMenuItem.click();
+      const confirmDeleteBtn = page.getByRole('button', { name: /^(Delete|Verwijder)$/i }).first();
+      await expect(confirmDeleteBtn).toBeVisible();
+
+      const confirmMenuGeometry = await page.evaluate(() => {
+        const cBtn = Array.from(document.querySelectorAll('body > div button')).find((b) =>
+          /^(Delete|Verwijder)$/i.test((b.textContent || '').trim())
+        );
+        const menuEl = Array.from(document.body.children).find(
+          (el) => el.tagName === 'DIV' && el.id !== 'root' && cBtn && el.contains(cBtn)
+        ) as HTMLElement | undefined;
+        if (!menuEl) return { insideViewport: false };
+        const rect = menuEl.getBoundingClientRect();
+        return {
+          insideViewport:
+            rect.left >= 0 &&
+            rect.top >= 0 &&
+            rect.right <= window.innerWidth + 1 &&
+            rect.bottom <= window.innerHeight + 1,
+        };
+      });
+      expect(confirmMenuGeometry.insideViewport).toBe(true);
+
+      await confirmDeleteBtn.click();
+      await expect(confirmDeleteBtn).toBeHidden();
+      await expect(moveTree.getByText('Qxf8#')).toHaveCount(0);
 
       session.assertNoRuntimeErrors();
     } finally {

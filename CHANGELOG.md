@@ -2,6 +2,14 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [1.5.3] — 2026-12-20
+
+### Workspace Tabs, Menus & MoveTree Ergonomics
+- **Unified Topbar Workspace Switcher & Scroll-Free 2-Column Menus (`StudioTopBar`):** Unified all 6 presets (`studio`, `analysis`, `preparation`, `play`, `lichess-bot`, `focus`) into one center switcher with responsive `< 1340px` compression, and converted the **Board** (`w-[430px]`) and **Workspace** (`w-[420px]`) dropdowns into compact 2-column grids that fit comfortably under `600px` without vertical scrolling on `1080×700` and `1280×720`.
+- **Full-Height Chessboard & MoveTree Dockview Topologies (`App.tsx`, `index.css`):** Replaced the 50/50 vertical right-column split with dedicated full-height `Chessboard` and `Move Tree & Notation` columns across all 6 presets (moving `Evaluation Graph` beneath the center pane in `studio`/`analysis`), added non-closable `CoreDockTab` (`coreTab`) tabs, anchored on-demand panels to the center pane so they never cover `MoveTree`, and bumped `CUSTOM_LAYOUT_SCHEMA_VERSION = 3`.
+- **MoveTree Scroll Isolation & Companion Panel Density (`MoveTreePanel`, `RepertoireStudioModal`, `PlaySparPanel`, `LichessBotPanel`, `ShamataStudioPanel`):** Collapsed secondary MoveTree toolbar buttons below `410px` (`ResizeObserver`), converted Paste/Header Editor to bounded internal overlays, replaced ancestor-bubbling `scrollIntoView` with synchronous container `scrollTop` sync, portaled `contextMenu` to `document.body`, added capture-phase `Escape` isolation, and tightened vertical density across side panels.
+- **Verification & Contract Tests:** Added `workspaceErgonomicsContract.test.ts` and expanded Playwright layout/overflow/MoveTree/dropdown audits across 6 viewports (`1080×700` to `1920×1080`, EN/NL).
+
 ## [1.5.2] — 2026-12-20
 
 ### Engine Compatibility Hotfix & UI Polish

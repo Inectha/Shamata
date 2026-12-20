@@ -431,7 +431,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
   return (
     <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
       {/* Header + Mode Switcher */}
-      <div className="border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
+      <div className="border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Swords className="h-4 w-4 text-[#C99A5B]" />
@@ -461,7 +461,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
         {/* Mode Tabs: only shown when mode === 'all' */}
         {mode === 'all' && (
-          <div className="mt-2 grid grid-cols-2 gap-1 rounded-md border border-[#2C2925] bg-[#141312] p-0.5 text-[11px]">
+          <div className="mt-1.5 grid grid-cols-2 gap-1 rounded-md border border-[#2C2925] bg-[#141312] p-0.5 text-[11px]">
             <button
               onClick={() => setPanelTab('sparring')}
               className={`flex items-center justify-center gap-1.5 rounded py-1 font-medium transition ${
@@ -489,11 +489,11 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       </div>
 
       {/* Main Content */}
-      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3 text-xs">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-xs">
         {panelTab === 'sparring' ? (
           <>
             {/* Compact Player Rating Bar */}
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38322B] bg-[#161514] px-3 py-2">
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38322B] bg-[#161514] px-2.5 py-1.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
                   <Award className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
@@ -838,9 +838,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
               </div>
             ) : (
               /* Sparring Setup Form */
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                  <label className="mb-0.5 block text-[11px] font-medium text-[#9A938A]">
                     {t(lang, 'uciOpponent')}
                   </label>
                   {engines.length === 0 && cloudEngines.length === 0 ? (
@@ -902,7 +902,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                 </div>
 
                 {/* Strength Mode: Adaptive | Manual | Full */}
-                <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                <div className="space-y-1.5 rounded-lg border border-[#2C2925] bg-[#181715] p-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-semibold text-[#D8D1C7]">
                       {isNl ? 'Speelsterkte Engine' : 'Engine Playing Strength'}
@@ -997,7 +997,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                 </div>
 
                 {/* Rated Toggle + Blunder Coach */}
-                <div className="space-y-2 rounded-lg border border-[#2C2925] bg-[#181715] p-2.5">
+                <div className="space-y-1.5 rounded-lg border border-[#2C2925] bg-[#181715] p-2">
                   <div className="space-y-1.5">
                     <div className="grid grid-cols-2 gap-1.5">
                       <button
@@ -1039,7 +1039,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   </div>
 
                   {!effectiveRated && (
-                    <div className="border-t border-[#262320] pt-2">
+                    <div className="border-t border-[#262320] pt-1.5">
                       <div className="mb-1 flex items-center justify-between">
                         <span className="text-[11px] font-medium text-[#CFC8BC]">
                           {isNl ? 'Blunder-Coach' : 'Blunder Coach'}
@@ -1075,7 +1075,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                 {/* Color & Clocks */}
                 <div>
-                  <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                  <label className="mb-0.5 block text-[11px] font-medium text-[#9A938A]">
                     {t(lang, 'yourColor')}
                   </label>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -1087,7 +1087,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <button
                         key={opt.id}
                         onClick={() => setColorChoice(opt.id)}
-                        className={`rounded border py-1.5 font-medium transition ${
+                        className={`rounded border py-1 font-medium transition ${
                           colorChoice === opt.id
                             ? 'border-[#C99A5B] bg-[#2C251D] text-[#F2ECE1]'
                             : 'border-[#2E2B28] bg-[#181715] text-[#9A938A] hover:text-[#ECE7DF]'
@@ -1101,13 +1101,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                    <label className="mb-0.5 block text-[11px] font-medium text-[#9A938A]">
                       {t(lang, 'timeControl')}
                     </label>
                     <select
                       value={timeId}
                       onChange={(e) => setTimeId(e.target.value)}
-                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
                     >
                       {timeControls.map((tc) => (
                         <option key={tc.id} value={tc.id}>
@@ -1117,13 +1117,13 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-[11px] font-medium text-[#9A938A]">
+                    <label className="mb-0.5 block text-[11px] font-medium text-[#9A938A]">
                       {t(lang, 'engineThinkTime')}
                     </label>
                     <select
                       value={enginePace}
                       onChange={(e) => setEnginePace(e.target.value as EnginePaceId)}
-                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-[#35302B] bg-[#161514] px-2 py-1 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
                     >
                       {enginePaces.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1134,7 +1134,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   </div>
                 </div>
 
-                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] px-2 py-1.5">
                   <div className="min-w-0">
                     <div className="text-[11.5px] font-medium text-[#D8D1C7]">
                       {isNl ? 'Menselijke bedenktijd' : 'Human-like think time'}
@@ -1153,7 +1153,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   />
                 </label>
 
-                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] p-2">
+                <label className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2925] bg-[#181715] px-2 py-1.5">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-[#D8D1C7]">
                       <span>{t(lang, 'playFromCurrentPos')}</span>
@@ -1775,7 +1775,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
       {/* Sticky Footer Action Button */}
       {panelTab === 'sparring' && !(playSession && playSession.active) && (
-        <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-3 py-2.5">
+        <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-2.5 py-2">
           <button
             disabled={!effectiveEngineId}
             onClick={handleStartSparring}
@@ -1794,7 +1794,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       )}
 
       {panelTab === 'match' && !engineMatch && (
-        <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-3 py-2.5">
+        <div className="shrink-0 border-t border-[#2E2B28] bg-[#1A1917] px-2.5 py-2">
           <button
             disabled={engines.length === 0}
             onClick={handleStartMatch}

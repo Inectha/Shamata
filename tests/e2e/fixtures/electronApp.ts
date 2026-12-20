@@ -23,6 +23,57 @@ export interface LayoutIssue {
   clientWidth: number;
 }
 
+export interface DocumentOverflowAudit {
+  scrollWidth: number;
+  clientWidth: number;
+  innerWidth: number;
+  scrollHeight: number;
+  clientHeight: number;
+  innerHeight: number;
+  hasHorizontalOverflow: boolean;
+  hasVerticalOverflow: boolean;
+}
+
+export interface DockviewTabClipIssue {
+  groupIndex: number;
+  scrollWidth: number;
+  clientWidth: number;
+  clippedTabs: string[];
+  hasOverflowAction: boolean;
+  tabTitles: string[];
+}
+
+export interface DropdownMenuAudit {
+  index: number;
+  present: boolean;
+  height: number;
+  width: number;
+  scrollHeight: number;
+  clientHeight: number;
+  scrollWidth: number;
+  clientWidth: number;
+  hasVerticalScroll: boolean;
+  hasHorizontalOverflow: boolean;
+  clippedLeft: boolean;
+  clippedRight: boolean;
+  clippedBottom: boolean;
+  exceedsMaxHeight: boolean;
+}
+
+export interface MoveTreeGeometryAudit {
+  present: boolean;
+  panelWidth: number;
+  panelHeight: number;
+  scrollClientHeight: number;
+  scrollClientWidth: number;
+  scrollWidth: number;
+  horizontalOverflow: number;
+  overlapsBoard: boolean;
+  overlapsEvalBar: boolean;
+  overlapsBoardControls: boolean;
+  overlapDetails: string[];
+}
+
 export interface ShamataTestSession {
   app: ElectronApplication;
   page: Page;
@@ -32,7 +83,12 @@ export interface ShamataTestSession {
   pageErrors: string[];
   assertNoRuntimeErrors: () => void;
   dismissWelcomeModal: () => Promise<void>;
+  switchLanguage: (lang: 'en' | 'nl') => Promise<void>;
   auditLayoutOverflow: () => Promise<LayoutIssue[]>;
+  auditDocumentOverflow: () => Promise<DocumentOverflowAudit>;
+  auditDockviewTabClipping: () => Promise<DockviewTabClipIssue[]>;
+  auditOpenTopbarDropdown: (menuIndex: number) => Promise<DropdownMenuAudit>;
+  auditMoveTreeGeometry: () => Promise<MoveTreeGeometryAudit>;
   close: () => Promise<void>;
 }
 
@@ -237,18 +293,33 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
         await overlay.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => {});
       }
     },
+    async switchLanguage(lang: 'en' | 'nl') {
+      const helpMenuBtn = page.locator('header nav > div').nth(4).locator('button').first();
+      await helpMenuBtn.click();
+      const label = lang === 'nl' ? 'Nederlands (Dutch)' : 'English (International)';
+      await page.locator('header nav > div').nth(4).getByRole('button', { name: label }).click();
+      const expectedPrepBtn = lang === 'nl' ? 'Voorbereiding' : 'Preparation';
+      await page
+        .locator('header')
+        .getByRole('button', { name: expectedPrepBtn })
+        .waitFor({ state: 'visible', timeout: 5000 });
+    },
     async auditLayoutOverflow(): Promise<LayoutIssue[]> {
       return page.evaluate(() => {
         const issues: LayoutIssue[] = [];
         const els = document.querySelectorAll('button, [role="tab"], .dv-tab');
         els.forEach((el) => {
           if (el.closest('[data-bughunter-hud="true"]')) return;
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden') return;
           const rect = el.getBoundingClientRect();
           if (rect.width === 0 || rect.height === 0) return;
           const htmlEl = el as HTMLElement;
           if (htmlEl.scrollWidth > htmlEl.clientWidth + 2) {
             issues.push({
-              selector: htmlEl.tagName.toLowerCase() + (htmlEl.className ? `.${String(htmlEl.className).split(' ')[0]}` : ''),
+              selector:
+                htmlEl.tagName.toLowerCase() +
+                (htmlEl.className ? `.${String(htmlEl.className).split(' ')[0]}` : ''),
               text: (htmlEl.innerText || '').trim().slice(0, 60),
               scrollWidth: htmlEl.scrollWidth,
               clientWidth: htmlEl.clientWidth,
@@ -256,6 +327,194 @@ export async function launchShamata(options: LaunchShamataOptions = {}): Promise
           }
         });
         return issues;
+      });
+    },
+    async auditDocumentOverflow(): Promise<DocumentOverflowAudit> {
+      return page.evaluate(() => {
+        const docEl = document.documentElement;
+        return {
+          scrollWidth: docEl.scrollWidth,
+          clientWidth: docEl.clientWidth,
+          innerWidth: window.innerWidth,
+          scrollHeight: docEl.scrollHeight,
+          clientHeight: docEl.clientHeight,
+          innerHeight: window.innerHeight,
+          hasHorizontalOverflow: docEl.scrollWidth > window.innerWidth,
+          hasVerticalOverflow: docEl.scrollHeight > window.innerHeight,
+        };
+      });
+    },
+    async auditDockviewTabClipping(): Promise<DockviewTabClipIssue[]> {
+      return page.evaluate(() => {
+        const issues: DockviewTabClipIssue[] = [];
+        const groups = Array.from(document.querySelectorAll('.dv-groupview'));
+        groups.forEach((g, groupIndex) => {
+          const gRect = g.getBoundingClientRect();
+          if (gRect.width === 0 || gRect.height === 0) return;
+          const tabsContainer = g.querySelector('.dv-tabs-container') as HTMLElement | null;
+          if (!tabsContainer) return;
+          const cRect = tabsContainer.getBoundingClientRect();
+          const tabs = Array.from(tabsContainer.querySelectorAll('.dv-tab')) as HTMLElement[];
+          const tabTitles = tabs.map((t) => (t.innerText || '').trim());
+          const clippedTabs: string[] = [];
+          for (const t of tabs) {
+            const tr = t.getBoundingClientRect();
+            const title = (t.innerText || '').trim();
+            if (tr.width <= 0 || tr.right > cRect.right + 2 || tr.left < cRect.left - 2) {
+              clippedTabs.push(title);
+            }
+          }
+          const overflowEls = g.querySelectorAll(
+            '.dv-tabs-overflow-dropdown, .dv-tabs-overflow-dropdown-default, .dv-tabs-overflow-action, .dv-hidden-tabs'
+          );
+          let hasOverflowAction = false;
+          overflowEls.forEach((oe) => {
+            const st = getComputedStyle(oe);
+            const r = oe.getBoundingClientRect();
+            if (st.display !== 'none' && st.visibility !== 'hidden' && r.width > 0 && r.height > 0) {
+              hasOverflowAction = true;
+            }
+          });
+          if (
+            tabsContainer.scrollWidth > tabsContainer.clientWidth + 2 ||
+            clippedTabs.length > 0 ||
+            hasOverflowAction
+          ) {
+            issues.push({
+              groupIndex,
+              scrollWidth: tabsContainer.scrollWidth,
+              clientWidth: tabsContainer.clientWidth,
+              clippedTabs,
+              hasOverflowAction,
+              tabTitles,
+            });
+          }
+        });
+        return issues;
+      });
+    },
+    async auditOpenTopbarDropdown(menuIndex: number): Promise<DropdownMenuAudit> {
+      return page.evaluate((idx: number) => {
+        const navGroup = document.querySelectorAll('header nav > div')[idx];
+        const menu = navGroup?.querySelector('div.absolute') as HTMLElement | null;
+        if (!menu) {
+          return {
+            index: idx,
+            present: false,
+            height: 0,
+            width: 0,
+            scrollHeight: 0,
+            clientHeight: 0,
+            scrollWidth: 0,
+            clientWidth: 0,
+            hasVerticalScroll: false,
+            hasHorizontalOverflow: false,
+            clippedLeft: false,
+            clippedRight: false,
+            clippedBottom: false,
+            exceedsMaxHeight: false,
+          };
+        }
+        const rect = menu.getBoundingClientRect();
+        return {
+          index: idx,
+          present: true,
+          height: Math.round(rect.height),
+          width: Math.round(rect.width),
+          scrollHeight: menu.scrollHeight,
+          clientHeight: menu.clientHeight,
+          scrollWidth: menu.scrollWidth,
+          clientWidth: menu.clientWidth,
+          hasVerticalScroll: menu.scrollHeight > menu.clientHeight + 2,
+          hasHorizontalOverflow: menu.scrollWidth > menu.clientWidth + 2,
+          clippedLeft: rect.left < 0,
+          clippedRight: rect.right > window.innerWidth + 1,
+          clippedBottom: rect.bottom > window.innerHeight + 1,
+          exceedsMaxHeight: rect.height >= 600,
+        };
+      }, menuIndex);
+    },
+    async auditMoveTreeGeometry(): Promise<MoveTreeGeometryAudit> {
+      return page.evaluate(() => {
+        const panel = document.querySelector('[data-testid="move-tree-panel"]') as HTMLElement | null;
+        const scrollEl = document.querySelector('[data-testid="move-tree-scroll"]') as HTMLElement | null;
+        if (!panel || !scrollEl) {
+          return {
+            present: false,
+            panelWidth: 0,
+            panelHeight: 0,
+            scrollClientHeight: 0,
+            scrollClientWidth: 0,
+            scrollWidth: 0,
+            horizontalOverflow: -1,
+            overlapsBoard: false,
+            overlapsEvalBar: false,
+            overlapsBoardControls: false,
+            overlapDetails: ['Missing move-tree-panel or move-tree-scroll'],
+          };
+        }
+
+        const pRect = panel.getBoundingClientRect();
+        const rectsOverlap = (a: DOMRect, b: DOMRect) =>
+          !(
+            a.right <= b.left + 1 ||
+            b.right <= a.left + 1 ||
+            a.bottom <= b.top + 1 ||
+            b.bottom <= a.top + 1
+          );
+
+        const overlapDetails: string[] = [];
+        let overlapsBoard = false;
+        let overlapsEvalBar = false;
+        let overlapsBoardControls = false;
+
+        const boardSq = document.querySelector('[data-square="e4"]') as HTMLElement | null;
+        if (boardSq) {
+          const bRect = boardSq.getBoundingClientRect();
+          if (bRect.width > 0 && bRect.height > 0 && rectsOverlap(pRect, bRect)) {
+            overlapsBoard = true;
+            overlapDetails.push(`MoveTree overlaps [data-square="e4"]`);
+          }
+        }
+
+        const evalBar = document.querySelector('[data-eval-bar="true"]') as HTMLElement | null;
+        if (evalBar) {
+          const eRect = evalBar.getBoundingClientRect();
+          if (eRect.width > 0 && eRect.height > 0 && rectsOverlap(pRect, eRect)) {
+            overlapsEvalBar = true;
+            overlapDetails.push(`MoveTree overlaps [data-eval-bar="true"]`);
+          }
+        }
+
+        const boardGroup = boardSq?.closest('.dv-groupview') as HTMLElement | null;
+        if (boardGroup) {
+          const controls = boardGroup.querySelectorAll(
+            'button[title*="Home"], button[title*="←"], button[title*="→"], button[title*="End"], [data-testid="board-lock-pill"]'
+          );
+          controls.forEach((ctrl) => {
+            const cRect = ctrl.getBoundingClientRect();
+            if (cRect.width > 0 && cRect.height > 0 && rectsOverlap(pRect, cRect)) {
+              overlapsBoardControls = true;
+              overlapDetails.push(
+                `MoveTree overlaps board control ${(ctrl as HTMLElement).getAttribute('title') || ctrl.textContent?.trim() || ctrl.tagName}`
+              );
+            }
+          });
+        }
+
+        return {
+          present: true,
+          panelWidth: Math.round(pRect.width),
+          panelHeight: Math.round(pRect.height),
+          scrollClientHeight: scrollEl.clientHeight,
+          scrollClientWidth: scrollEl.clientWidth,
+          scrollWidth: scrollEl.scrollWidth,
+          horizontalOverflow: scrollEl.scrollWidth - scrollEl.clientWidth,
+          overlapsBoard,
+          overlapsEvalBar,
+          overlapsBoardControls,
+          overlapDetails,
+        };
       });
     },
     async close() {

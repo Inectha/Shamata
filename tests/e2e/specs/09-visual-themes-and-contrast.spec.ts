@@ -456,6 +456,22 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
       await page.waitForTimeout(150);
       await page.screenshot({ path: path.join(outDir, 'welcome-modal-light-1280x720.png') });
       await page.keyboard.press('Escape');
+      await expect(welcomeOverlay).toBeHidden();
+
+      // 4. Capture Dark & Light studio screenshots at 1400x900 for visual checklist comparison
+      await page.setViewportSize({ width: 1400, height: 900 });
+      await page.waitForTimeout(200);
+      for (const themeId of ['dark', 'light'] as const) {
+        const meta = UI_THEMES.find((t) => t.id === themeId)!;
+        await switchThemeViaTopBar(page, meta, 'en');
+        await page.waitForTimeout(180);
+        const docOv = await session.auditDocumentOverflow();
+        const tabClips = await session.auditDockviewTabClipping();
+        expect(docOv.hasHorizontalOverflow, `1400x900 horizontal overflow (${themeId})`).toBe(false);
+        expect(docOv.hasVerticalOverflow, `1400x900 vertical overflow (${themeId})`).toBe(false);
+        expect(tabClips, `1400x900 Dockview tab clipping (${themeId})`).toEqual([]);
+        await page.screenshot({ path: path.join(outDir, `theme-${themeId}-en-1400x900.png`) });
+      }
 
       expect(
         allContrastFailures,
@@ -694,6 +710,9 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
         }));
       });
 
+      const outDir = path.resolve(__dirname, '../../../test-results/visual-audit');
+      fs.mkdirSync(outDir, { recursive: true });
+
       for (const themeId of ['light_sage', 'dark_burgundy'] as const) {
         const meta = UI_THEMES.find((t) => t.id === themeId)!;
         await switchThemeViaTopBar(page, meta, 'en');
@@ -733,11 +752,33 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
         const repOverflow = await session.auditLayoutOverflow();
         expect(repOverflow, `Overflow in RepertoireStudioModal (${themeId})`).toEqual([]);
 
+        const repTabClips = await session.auditDockviewTabClipping();
+        expect(repTabClips, `Dockview tab clipping with Repertoire tab (${themeId})`).toEqual([]);
+
+        const repPaneOverflow = await page.evaluate(() => {
+          const groupEl = Array.from(document.querySelectorAll('.dv-groupview')).find((g) =>
+            (g.textContent || '').includes('Grandmaster Repertoire Studio')
+          ) as HTMLElement | undefined;
+          if (!groupEl) return { ok: false, overflow: -1 };
+          return {
+            ok: groupEl.scrollWidth <= groupEl.clientWidth + 2,
+            overflow: groupEl.scrollWidth - groupEl.clientWidth,
+          };
+        });
+        expect(
+          repPaneOverflow.ok,
+          `Embedded RepertoireStudioModal horizontal pane overflow (${themeId}): ${repPaneOverflow.overflow}px`
+        ).toBe(true);
+
         const repContrast = await runContrastAudit(page);
         expect(
           repContrast.violations,
           `WCAG contrast violations in RepertoireStudioModal (${themeId}): ${JSON.stringify(repContrast.violations, null, 2)}`
         ).toEqual([]);
+
+        await page.screenshot({
+          path: path.join(outDir, `repertoire-embedded-${themeId}-1280x720.png`),
+        });
       }
 
       session.assertNoRuntimeErrors();

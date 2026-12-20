@@ -378,7 +378,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
   return (
     <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
       {/* Persistent Top Connection & Control Bar */}
-      <div className="border-b border-[#2E2B28] bg-[#181715] px-3 py-2">
+      <div className="border-b border-[#2E2B28] bg-[#181715] px-2.5 py-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bot className="h-4 w-4 text-[#C99A5B]" />
@@ -450,7 +450,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
         {/* Sub-navigation when rendered in unified mode */}
         {section === 'all' && (
-          <div className="mt-2 grid grid-cols-4 gap-1 rounded border border-[#2C2925] bg-[#141312] p-0.5 text-[10.5px]">
+          <div className="mt-1.5 grid grid-cols-4 gap-1 rounded border border-[#2C2925] bg-[#141312] p-0.5 text-[10.5px]">
             {(
               [
                 { id: 'cockpit' as const, label: 'Cockpit' },
@@ -476,7 +476,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
       </div>
 
       {/* Main Scrollable Section Body */}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-xs">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5 text-xs">
         {(snapshot.lastError || localBanner) && (
           <div
             data-testid="lichess-bot-banner"
@@ -500,10 +500,10 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
         {/* ==================== 1. COCKPIT VIEW ==================== */}
         {effectiveTab === 'cockpit' && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* Quick Token Setup Prompt if no token saved yet */}
             {!snapshot.hasSavedToken && (
-              <div className="space-y-1.5 rounded-lg border border-[#8A6A3E] bg-[#181715] p-2.5">
+              <div className="space-y-1.5 rounded-lg border border-[#8A6A3E] bg-[#181715] p-2">
                 <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#ECC48B]">
                   <KeyRound className="h-3.5 w-3.5" />
                   <span>
@@ -551,7 +551,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
             {/* Account Summary Banner */}
             {snapshot.account && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38322B] bg-[#161514] px-3 py-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#38322B] bg-[#161514] px-2.5 py-1.5">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     {snapshot.account.isBotAccount ? (
@@ -588,7 +588,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             )}
 
             {/* Inline Bot Engine Selector — always visible right in the Cockpit */}
-            <div className="rounded-lg border border-[#38322B] bg-[#181715] p-2.5">
+            <div className="rounded-lg border border-[#38322B] bg-[#181715] p-2">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#ECE7DF]">
                   <Cpu className="h-3.5 w-3.5 text-[#C99A5B]" />
@@ -716,7 +716,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
             {/* Live Active Bot Games Strip */}
             <div className="rounded-lg border border-[#38322B] bg-[#181715]">
-              <div className="flex items-center justify-between border-b border-[#2E2B28] px-3 py-2">
+              <div className="flex items-center justify-between border-b border-[#2E2B28] px-2.5 py-1.5">
                 <span className="text-[11px] font-semibold text-[#ECE7DF]">
                   {isNl ? 'Actieve Live Partijen' : 'Active Live Bot Games'} (
                   {snapshot.activeGames.length}/{cfg.maxConcurrentGames})
@@ -729,7 +729,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
               </div>
 
               {snapshot.activeGames.length === 0 ? (
-                <div className="px-3 py-5 text-center text-[11px] text-[#8E877E]">
+                <div className="px-2.5 py-3 text-center text-[11px] text-[#8E877E]">
                   {isOnline
                     ? isNl
                       ? 'Bot luistert naar uitdagingen op Lichess. Start hieronder eventueel een testpartij!'
@@ -909,7 +909,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             )}
 
             {/* Outgoing Challenge & Test Game vs Lichess AI */}
-            <div className="space-y-2 rounded-lg border border-[#2E2B28] bg-[#181715] p-3">
+            <div className="space-y-1.5 rounded-lg border border-[#2E2B28] bg-[#181715] p-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#ECE7DF]">
                 <Swords className="h-3.5 w-3.5 text-[#C99A5B]" />
                 <span>
@@ -1030,7 +1030,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
         {/* ==================== 2. ACCOUNT & RATINGS VIEW ==================== */}
         {effectiveTab === 'account' && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {!snapshot.account ? (
               <div className="rounded-lg border border-[#38322B] bg-[#181715] p-4 text-center text-[#9A938A]">
                 {isNl
@@ -1245,7 +1245,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
 
         {/* ==================== 3. BOT SETTINGS VIEW ==================== */}
         {effectiveTab === 'settings' && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {/* Quick Presets & Portable JSON Config Bar */}
             <div className="rounded-lg border border-[#38322B] bg-[#181715] p-2.5">
               <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
