@@ -518,11 +518,12 @@ describe('Milestone M5: Opening Explorer, DB Position Filters & Cross-Pillar CTA
   });
 
   it('wires db:queryPosition options and lichessBot:selectBookBin in electron main & preload', () => {
-    const mainSrc = fs.readFileSync(path.resolve(process.cwd(), 'electron/main.ts'), 'utf8');
-    const preloadSrc = fs.readFileSync(
-      path.resolve(process.cwd(), 'electron/preload.ts'),
-      'utf8'
-    );
+    const mainSrc = fs
+      .readFileSync(path.resolve(process.cwd(), 'electron/main.ts'), 'utf8')
+      .replace(/\r\n/g, '\n');
+    const preloadSrc = fs
+      .readFileSync(path.resolve(process.cwd(), 'electron/preload.ts'), 'utf8')
+      .replace(/\r\n/g, '\n');
 
     expect(mainSrc).toContain("ipcMain.handle(\n    'db:queryPosition'");
     expect(mainSrc).toContain('queryPosition(fen, options)');
