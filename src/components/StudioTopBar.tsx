@@ -258,7 +258,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                 </button>
 
                 {isOpen && (
-                  <div className="absolute top-8 left-0 z-50 w-72 rounded-lg border border-[#38332D] bg-[#1D1C1A] p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.65)]">
+                  <div className="absolute top-8 left-0 z-50 max-h-[calc(100vh-3rem)] w-72 overflow-y-auto overscroll-contain rounded-lg border border-[#38332D] bg-[#1D1C1A] p-1.5 shadow-[0_16px_42px_rgba(0,0,0,0.65)]">
                     {item.key === 'file' && (
                       <>
                         <MenuItem label={t(lang, 'newGameEmpty')} onSelect={() => runAction(onNewGame)} />

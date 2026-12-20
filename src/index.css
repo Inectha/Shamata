@@ -272,6 +272,25 @@ html[data-theme="light"][data-tone="cool"] .dockview-theme-shamata .dv-groupview
 }
 
 /* Dynamic accent harmonization in Cool Studio & custom accent mode */
+html[data-theme="dark"][data-tone="cool"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #5E9ED6;
+}
+html[data-theme="light"][data-tone="cool"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #3D7AB5;
+}
+html[data-theme="dark"][data-tone="forest"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #70B289;
+}
+html[data-theme="dark"][data-tone="burgundy"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #D98E79;
+}
+html[data-theme="dark"][data-tone="oled"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #D4A259;
+}
+html[data-theme="light"][data-tone="sage"]:not([data-custom-accent="true"]) {
+  --shamata-accent: #3F7D59;
+}
+
 html[data-tone="cool"] .dockview-theme-shamata .dv-tab.dv-active-tab {
   box-shadow: inset 0 2px 0 0 var(--shamata-accent, #5E9ED6) !important;
 }
@@ -279,9 +298,12 @@ html[data-tone="cool"] .dockview-theme-shamata .dv-tab.dv-active-tab {
 html[data-tone="cool"] .text-\[\#C99A5B\],
 html[data-tone="cool"] .text-\[\#E8BF84\],
 html[data-tone="cool"] .text-\[\#EBC288\],
+html[data-tone="cool"] .text-\[\#ECC48B\],
+html[data-tone="cool"] .text-\[\#E5B879\],
 html[data-tone="cool"] .text-\[\#EED09D\],
 html[data-tone="cool"] .text-\[\#F0CB90\],
 html[data-tone="cool"] .text-\[\#F2DFC2\],
+html[data-tone="cool"] .text-\[\#F2E6D4\],
 html[data-tone="cool"] .text-\[\#DFB678\] {
   color: var(--shamata-accent, #5E9ED6) !important;
 }
@@ -289,9 +311,12 @@ html[data-tone="cool"] .text-\[\#DFB678\] {
 html[data-theme="light"][data-tone="cool"] .text-\[\#C99A5B\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#E8BF84\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#EBC288\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#ECC48B\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#E5B879\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#EED09D\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#F0CB90\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#F2DFC2\],
+html[data-theme="light"][data-tone="cool"] .text-\[\#F2E6D4\],
 html[data-theme="light"][data-tone="cool"] .text-\[\#DFB678\] {
   color: #235D96 !important;
 }
@@ -300,6 +325,11 @@ html[data-tone="cool"] .bg-\[\#C99A5B\] {
   background-color: var(--shamata-accent, #5E9ED6) !important;
 }
 
+html[data-tone="cool"] .accent-\[\#C99A5B\] {
+  accent-color: var(--shamata-accent, #5E9ED6) !important;
+}
+
+html[data-tone="cool"] .border-\[\#8A6A3E\],
 html[data-tone="cool"] .border-\[\#C99A5B\],
 html[data-tone="cool"] .border-\[\#C99A5B\]\/55,
 html[data-tone="cool"] .border-\[\#C99A5B\]\/45,
@@ -309,12 +339,17 @@ html[data-tone="cool"] .border-\[\#C99A5B\]\/60 {
   border-color: color-mix(in srgb, var(--shamata-accent, #5E9ED6) 55%, transparent) !important;
 }
 
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#25201A\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#262018\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#252019\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#282117\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#28231C\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#29231B\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#292219\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2319\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A251F\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2C251D\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2C261F\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#231E17\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#221E18\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#201C16\],
@@ -947,6 +982,9 @@ html[data-theme][data-tone][data-custom-accent="true"] .hover\:text-\[\#C99A5B\]
 }
 html[data-theme][data-tone][data-custom-accent="true"] .bg-\[\#C99A5B\] {
   background-color: var(--shamata-accent) !important;
+}
+html[data-theme][data-tone][data-custom-accent="true"] .accent-\[\#C99A5B\] {
+  accent-color: var(--shamata-accent) !important;
 }
 html[data-theme][data-tone][data-custom-accent="true"] .border-\[\#C99A5B\],
 html[data-theme][data-tone][data-custom-accent="true"] .hover\:border-\[\#C99A5B\]:hover {

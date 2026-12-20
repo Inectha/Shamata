@@ -260,7 +260,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                   />
                   <path
                     d={svgPaths.areaPath}
-                    fill="rgba(201, 154, 91, 0.16)"
+                    fill="var(--shamata-accent, #C99A5B)"
+                    fillOpacity="0.16"
                     clipPath="url(#shamata-black-half)"
                   />
                   <path

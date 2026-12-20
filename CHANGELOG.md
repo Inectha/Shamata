@@ -4,8 +4,10 @@ All notable changes to **Shamata** are documented in this file.
 
 ## [1.5.2] — 2026-12-20
 
-### Engine Compatibility Hotfix
+### Engine Compatibility Hotfix & UI Polish
 - **Portable `x86-64-v2` Bundled Engine (`shamata.exe`):** Rebuilt `resources/engines/shamata.exe` (`Shamata NNUE 0.2.0`) with `RUSTFLAGS="-C target-cpu=x86-64-v2"` instead of `target-cpu=native`, preventing `0xC000001D (STATUS_ILLEGAL_INSTRUCTION)` crashes on older x86-64 CPUs and GitHub Actions `windows-latest` runners so the `SHAMATA_JSON 2.0` contract smoke test runs cleanly.
+- **Scrollable Top-Bar Dropdown Menus (`StudioTopBar`):** Added viewport-bounded `max-h-[calc(100vh-3rem)] overflow-y-auto overscroll-contain` to top-bar dropdown menus so tall menus (**Board**, **Workspace**) remain fully accessible on `1280×720` and `1400×900` screens.
+- **Cool Midnight & Theme Accent Harmonization:** Defined `--shamata-accent` per dark/light studio theme (when custom accent is off), added `.accent-[#C99A5B]` overrides for range sliders/checkboxes, harmonized remaining `MoveTreePanel` / `StudioTopBar` warm-hex classes in `src/index.css`, and switched `EvalGraphPanel` negative-area fill to `var(--shamata-accent, #C99A5B)`.
 
 ## [1.5.1] — 2026-12-20
 
