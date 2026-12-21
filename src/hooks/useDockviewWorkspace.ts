@@ -45,9 +45,9 @@ export function getPanelTitle(lang: LanguageId, id: PanelId): string {
     case 'horizon':
       return 'Horizon';
     case 'database':
-      return 'Database Browser';
+      return 'DB Browser';
     case 'opponentPrep':
-      return lang === 'nl' ? 'Scout' : 'Opponent Scout';
+      return 'Scout';
     case 'repertoire':
       return 'Repertoire';
     case 'lichessBot':

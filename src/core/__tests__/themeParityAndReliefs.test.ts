@@ -394,7 +394,7 @@ describe('Board reliefs, Lichess Bot transitions & Theme CSS parity regressions'
       'text-[var(--sh-text-secondary)]',
       'text-[var(--sh-text-muted)]',
       'border-[#8A6A3E]',
-      'text-[#ECC48B]',
+      'text-sh-accent-text',
     ]) {
       expect(moveTreeSrc).toContain(cls);
     }

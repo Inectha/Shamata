@@ -11,6 +11,8 @@ export interface PdfBrandContext {
   subtitle?: string;
   /** Optional explicit override; pass '' to force the inline SVG crown emblem. */
   logoDataUri?: string;
+  /** Optional layout override: `'classic'` (default table) or `'editorial'` (2-column FAN A4). */
+  layout?: 'classic' | 'editorial';
 }
 
 export interface WrapDossierDocumentOptions {
@@ -32,21 +34,62 @@ export function escHtml(text: unknown): string {
 }
 
 /**
- * Print-safe Dark Espresso + Antique Gold vector crown emblem (16.2:1 contrast on #FFFDF9).
+ * Print-safe Shamata Warm Parchment outline crown emblem (matches shamata-logo.png, rx="12").
  * Renders reliably even with webPreferences: { javascript: false }.
  */
 export function getInlineFallbackLogoSvg(sizePx = 44): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="12" fill="#1E1A15" stroke="#C99A5B" stroke-width="1.8"/><path d="M11 30L8.5 16L16 21L22 12L28 21L35.5 16L33 30H11ZM11 32.5H33V35H11V32.5Z" fill="#C99A5B"/></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${sizePx}" viewBox="0 0 44 44" role="img" aria-label="Shamata"><rect width="44" height="44" rx="12" fill="#F5F0E6" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>`;
 }
 
 export function getInlineFallbackLogoDataUri(): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(getInlineFallbackLogoSvg(44))}`;
 }
 
+export const FAN_SYMBOL_DEFS_SVG = `<svg style="display:none" aria-hidden="true" width="0" height="0" viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="fan-K" viewBox="0 0 45 45"><path d="M22.5 5.5v6.5M19.5 8.5h6" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/><path d="M22.5 25c0 0 4.5-7.5 3-11-1-2.5-5-2.5-6 0-1.5 3.5 3 11 3 11" fill="currentColor"/><path d="M12.5 37c5.5 3 14.5 3 20 0v-7s8-4.5 5.5-10.5c-3.5-6-12.5-3.5-15.5 4-3-7.5-12-10-15.5-4C4.5 25.5 12.5 30 12.5 30v7z" fill="currentColor"/></symbol><symbol id="fan-Q" viewBox="0 0 45 45"><circle cx="8" cy="13" r="2.6" fill="currentColor"/><circle cx="15" cy="10" r="2.6" fill="currentColor"/><circle cx="22.5" cy="8.5" r="2.6" fill="currentColor"/><circle cx="30" cy="10" r="2.6" fill="currentColor"/><circle cx="37" cy="13" r="2.6" fill="currentColor"/><path d="M9 15l5 13.5 2.2-16.5L21 27l1.5-16.2L24 27l4.8-15 2.2 16.5L36 15l-4 18H13L9 15z" fill="currentColor"/><path d="M12 33c4 2 17 2 21 0l1 5.5H11L12 33z" fill="currentColor"/></symbol><symbol id="fan-R" viewBox="0 0 45 45"><path d="M11 38.5h23l-1-3.5H12l-1 3.5zM14 35v-3.5h17V35H14zM15.5 31.5L17 17.5h11l1.5 14h-14zM13 17.5v-7h4v3h3.5v-3h4v3H28v-3h4v7H13z" fill="currentColor"/></symbol><symbol id="fan-B" viewBox="0 0 45 45"><circle cx="22.5" cy="8.5" r="2.8" fill="currentColor"/><path d="M15 32c4 2 11 2 15 0 .5-2 0-3-1-4.5 2-3 2.5-8-6.5-16.5-9 8.5-8.5 13.5-6.5 16.5-1 1.5-1.5 2.5-1 4.5z" fill="currentColor"/><path d="M11.5 38.5c4-2 18-2 22 0L31 34.5c-5 1-12 1-17 0l-2.5 4z" fill="currentColor"/><path d="M22.5 16.5v6M19.5 19.5h6" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/></symbol><symbol id="fan-N" viewBox="0 0 45 45"><path d="M22 10c9.5 1 14.5 8 14 28.5H13c0-8.5 9-12 8-19-2.5 2-5.5 4.5-9 4-1.5-.3-2.5-2-1.8-4 1.3-3.5 5.3-7 7.8-8.5l-.5-2.5L21 10.2 23.5 8l.5 2.3z" fill="currentColor"/><circle cx="16.5" cy="15.5" r="1.6" fill="#FFFFFF"/></symbol></defs></svg>`;
+
+/**
+ * Converts chess SAN piece designators (K, Q, R, B, N) to inline SVG Figurine Algebraic
+ * Notation (`<svg class="fan-g"><use href="#fan-*"/></svg>`) paired with a hidden `.fan-copy`
+ * span so Ctrl+F and text selection in PDF viewers still find plain SAN strings like `Nf3`.
+ */
+export function formatSanToFanHtml(sanText: string): string {
+  const escaped = escHtml(sanText);
+  return escaped.replace(
+    /(^|[\s(])([KQRBN])(?=[a-h1-8x])|(=)([QRBN])(?=$|[\s+#!?,.;:)\]])/g,
+    (
+      _m,
+      p1: string | undefined,
+      l1: string | undefined,
+      p2: string | undefined,
+      l2: string | undefined
+    ) => {
+      const prefix = p1 ?? p2 ?? '';
+      const letter = l1 ?? l2 ?? '';
+      return `${prefix}<svg class="fan-g" aria-hidden="true" width="12" height="12" viewBox="0 0 45 45"><use href="#fan-${letter}"/></svg><span class="fan-copy">${letter}</span>`;
+    }
+  );
+}
+
 export const WARM_ATELIER_PRINT_CSS = `
+  /* Chromium 136 (Electron 36), Route B (X / Y pages, 0 ghost margin-box footers) */
   @page {
-    size: A4;
-    margin: 13mm 13mm 16mm 13mm;
+    size: A4 portrait;
+    @top-left-corner { content: none !important; }
+    @top-left { content: none !important; }
+    @top-center { content: none !important; }
+    @top-right { content: none !important; }
+    @top-right-corner { content: none !important; }
+    @bottom-left-corner { content: none !important; }
+    @bottom-left { content: none !important; }
+    @bottom-center { content: none !important; }
+    @bottom-right { content: none !important; }
+    @bottom-right-corner { content: none !important; }
+    @left-top { content: none !important; }
+    @left-middle { content: none !important; }
+    @left-bottom { content: none !important; }
+    @right-top { content: none !important; }
+    @right-middle { content: none !important; }
+    @right-bottom { content: none !important; }
   }
 
   * {
@@ -155,8 +198,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     border-radius: 12px;
     overflow: hidden;
     flex-shrink: 0;
-    background: #1E1A15;
-    border: 1.5px solid #C99A5B;
+    background: transparent;
   }
 
   .brand-logo-slot svg {
@@ -171,6 +213,7 @@ export const WARM_ATELIER_PRINT_CSS = `
     width: 44px;
     height: 44px;
     object-fit: cover;
+    transform: scale(1.04);
     display: block;
   }
 
@@ -327,18 +370,18 @@ export const WARM_ATELIER_PRINT_CSS = `
   }
 
   .callout-box.callout-danger {
-    border-left-color: #9E2A22;
-    background: #FFF2F0;
+    border-left-color: #8F2D27;
+    background: #FAF6F0;
   }
 
   .callout-box.callout-success {
-    border-left-color: #1F6E4A;
-    background: #EEF8F2;
+    border-left-color: #5C4628;
+    background: #FAF6F0;
   }
 
   .callout-box.callout-warn {
     border-left-color: #8A5B14;
-    background: #FDF6E8;
+    background: #FAF6F0;
   }
 
   .callout-title {
@@ -350,8 +393,8 @@ export const WARM_ATELIER_PRINT_CSS = `
     margin-bottom: 3px;
   }
 
-  .callout-danger .callout-title { color: #9E2A22; }
-  .callout-success .callout-title { color: #1F6E4A; }
+  .callout-danger .callout-title { color: #8F2D27; }
+  .callout-success .callout-title { color: #5C4628; }
   .callout-warn .callout-title { color: #8A5B14; }
 
   .callout-body {
@@ -881,6 +924,104 @@ export const WARM_ATELIER_PRINT_CSS = `
     color: #746A5E;
     text-align: right;
   }
+
+  /* Editorial 2-Column FAN A4 Layout (New In Chess style) */
+  .scoresheet-columns {
+    column-count: 2;
+    column-gap: 7mm;
+    column-rule: 0.5pt solid #dcd8d0;
+    column-fill: balance;
+    font-family: "Cormorant Garamond", "Georgia", serif;
+    font-size: 9.2pt;
+    line-height: 1.38;
+    color: #161616;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .move-main {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 700;
+    font-size: 9.3pt;
+    white-space: nowrap;
+    color: #161616;
+  }
+
+  .move-var1 {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 400;
+    font-size: 8.7pt;
+    color: #262626;
+  }
+
+  .move-var2 {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 400;
+    font-size: 8.2pt;
+    color: #4a4a4a;
+  }
+
+  .editorial-comment {
+    font-family: "Cormorant Garamond", "Georgia", serif;
+    font-size: 9.4pt;
+    line-height: 1.38;
+    color: #23201c;
+  }
+
+  .editorial-var {
+    display: block;
+    margin: 1.2mm 0 1.4mm 3mm;
+    padding-left: 2mm;
+    border-left: 1pt solid #d4d0c8;
+  }
+
+  .editorial-var-nested {
+    display: inline;
+    margin-left: 1mm;
+  }
+
+  .fan-g {
+    display: inline-block;
+    width: 0.94em;
+    height: 0.94em;
+    vertical-align: -0.13em;
+    margin-right: 0.04em;
+    fill: currentColor;
+  }
+
+  .fan-copy {
+    display: inline-block;
+    width: 0.01px;
+    overflow: hidden;
+    opacity: 0;
+    font-size: 1px;
+  }
+
+  .diagram-block {
+    display: inline-block;
+    width: 100%;
+    margin: 3.5mm 0;
+    padding: 2mm 0;
+    border-top: 0.5pt solid #d4d0c8;
+    border-bottom: 0.5pt solid #d4d0c8;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .diagram-svg {
+    display: block;
+    width: 78mm;
+    height: 78mm;
+    margin: 0 auto;
+  }
+
+  .diagram-block .diagram-caption {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-size: 7.8pt;
+    color: #555555;
+    text-align: center;
+    margin-top: 1.5mm;
+  }
 `;
 
 export function renderBrandHeaderHtml(
@@ -915,7 +1056,7 @@ export function renderBrandHeaderHtml(
       <div class="brand-left">
         <div class="brand-logo-slot">${logoHtml}</div>
         <div>
-          <div class="brand-suite">SHAMATA CHESS STUDIO · v${SHAMATA_VERSION_PLACEHOLDER}</div>
+          <div class="brand-suite">SHAMATA · v${SHAMATA_VERSION_PLACEHOLDER}</div>
           <h1 class="doc-title">${escHtml(docTitle)}</h1>
           ${ctx?.subtitle ? `<div class="doc-subtitle">${escHtml(ctx.subtitle)}</div>` : ''}
         </div>
@@ -942,6 +1083,7 @@ export function wrapDossierDocument(options: WrapDossierDocumentOptions): string
 <style>${WARM_ATELIER_PRINT_CSS}</style>
 </head>
 <body>
+  ${FAN_SYMBOL_DEFS_SVG}
   <div class="doc-shell">
     ${renderBrandHeaderHtml(options.title, lang, mergedBrand)}
     ${options.bodyHtml}

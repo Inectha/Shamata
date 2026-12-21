@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-20T04:55:00+01:00",
+  "lastUpdated": "2026-12-21T19:35:00+01:00",
   "depthScale": {
     "L0": "Niet exploratief getest",
     "L1": "Basisflow / happy path",
@@ -78,7 +78,7 @@
         "Verifieer live NL/EN wissel op alle Dockview sub-tabs na custom layout restore",
         "Test voorgestelde 4-modus consolidatie en dockview-integratie zodra PM roadmap goedkeurt"
       ],
-      "lastSummary": "Volledige workspace-overlap (80%/75%/71.4%), 14-modal audit en concept-audit uitgevoerd + 3 P2 UI-bugs gevonden"
+      "lastSummary": "L3 behaald (v2.2): Editorial 2-koloms FAN A4-PDF Route B (16 @page margin-box resets + searchable .fan-copy + B&W-veilige [%cal] pijlen), Offline SHDB v3 Style & Error Report (Wilson 95% CI, EB shrinkage, 3-traps dimming, 3x2 heatmap), Badge/Toast primitieven, APCA |Lc|>=60/75 gate (dark_cool #8CC0F0) en THIRD_PARTY_LICENSES.md (chessops GPL-3.0-or-later) gedekt door pdfFanAndDiagrams.test.ts, playerDiagnosticReport.test.ts, licenseHygiene.test.ts, 14-style-error-report.spec.ts, 15-pdf-editorial-export.spec.ts en 09-visual-themes-and-contrast.spec.ts"
     },
     "09-download-hub": {
       "depth": "L3",

@@ -15,7 +15,30 @@ export interface RefutationOverlayResult {
 const DEFAULT_MAX_REFUTATION_MOVES = 4;
 
 /**
- * Builds a capped (1..4 ply) dashed, numbered ("1".."4") refutation arrow overlay
+ * Formats a 0-based refutation ply index as relative move-pair notation:
+ * 0 -> "1.", 1 -> "1…", 2 -> "2.", 3 -> "2…"
+ */
+export function formatRefutationPlyLabel(plyIndex: number): string {
+  const safeIdx = Math.max(0, Math.trunc(plyIndex));
+  const pairNum = Math.floor(safeIdx / 2) + 1;
+  return safeIdx % 2 === 0 ? `${pairNum}.` : `${pairNum}…`;
+}
+
+/**
+ * Formats a sequence of refutation SAN moves with matching relative move-pair
+ * labels so the board clear pill matches the SVG arrow badges.
+ */
+export function formatRefutationSanPreview(sanMoves: string[]): string {
+  if (!Array.isArray(sanMoves) || sanMoves.length === 0) return '';
+  return sanMoves
+    .slice(0, DEFAULT_MAX_REFUTATION_MOVES)
+    .map((san, idx) => `${formatRefutationPlyLabel(idx)} ${san}`)
+    .join(' ');
+}
+
+/**
+ * Builds a capped (1..4 ply) dashed, numbered ("1".."4" backwards-compatible `label`,
+ * plus chess move-pair `displayLabel` "1.", "1…", "2.", "2…") refutation arrow overlay
  * by delegating UCI-to-square resolution to `buildRefutationBoardArrows` / `playUciOnFen`.
  */
 export function buildRefutationOverlayArrows(
@@ -44,6 +67,8 @@ export function buildRefutationOverlayArrows(
     ...(overrideColor ? { color: overrideColor } : {}),
     dashed: true,
     label: String(idx + 1),
+    displayLabel: formatRefutationPlyLabel(idx),
+    isOpponentReply: idx % 2 === 1,
   }));
 
   return {

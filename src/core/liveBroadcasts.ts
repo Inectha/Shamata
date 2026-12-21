@@ -1646,6 +1646,8 @@ export interface BroadcastAlert {
   ply?: number;
   side?: 'w' | 'b';
   deltaCp?: number;
+  deltaWinPct?: number;
+  dramaScore?: number;
   clockSeconds?: number;
 }
 
@@ -1654,6 +1656,90 @@ export interface BroadcastAlertThresholds {
   criticalEvalSwingCp?: number;
   timeTroubleSec?: number;
   criticalTimeSec?: number;
+  recencyWindowPlies?: number;
+}
+
+function cpToWhiteWinPercent(cp: number): number {
+  const clamped = Math.max(-1200, Math.min(1200, cp));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * clamped)) - 1);
+}
+
+/**
+ * Composite NOC Drama score (0..100) combining empirical Win% swing, board sharpness, and clock pressure.
+ */
+export function computeBroadcastDramaScore(params: {
+  deltaWinPct: number;
+  sharpness?: number;
+  clockSeconds?: number | null;
+}): number {
+  const safeDelta = Math.max(0, Math.min(100, Number.isFinite(params.deltaWinPct) ? params.deltaWinPct : 0));
+  const safeSharpness = Math.max(10, Math.min(100, Number.isFinite(params.sharpness) ? (params.sharpness ?? 45) : 45));
+  const clk =
+    typeof params.clockSeconds === 'number' && Number.isFinite(params.clockSeconds) && params.clockSeconds >= 0
+      ? params.clockSeconds
+      : null;
+
+  const timePressure =
+    clk === null
+      ? 0
+      : clk <= 60
+        ? 1
+        : clk <= 180
+          ? 0.4 + ((180 - clk) / 120) * 0.6
+          : clk <= 300
+            ? ((300 - clk) / 120) * 0.4
+            : 0;
+
+  const sharpnessFactor = 0.6 + 0.65 * (safeSharpness / 100);
+  const clockMultiplier = 1 + 0.55 * timePressure;
+  const base = safeDelta * 1.35 + timePressure * 24;
+  return Math.max(0, Math.min(100, Math.round(base * sharpnessFactor * clockMultiplier)));
+}
+
+/**
+ * Determines whether a past evaluation swing has auto-expired in the NOC triage feed:
+ *  1) More than `recencyWindowPlies` (default 6 plies) behind the live tip, OR
+ *  2) Evaluation recovered (>= 60% of the Win% swing reversed back), OR
+ *  3) Evaluation stabilized cleanly (>= 3 subsequent plies with < 4.5pp fluctuation).
+ */
+export function hasEvalSwingAutoExpired(
+  evaluatedNodes: ReadonlyArray<{ ply: number; cp: number }>,
+  swingPrevCp: number,
+  swingCurrCp: number,
+  swingPly: number,
+  lastPly: number,
+  recencyWindowPlies = 6
+): boolean {
+  if (lastPly - swingPly >= recencyWindowPlies) {
+    return true;
+  }
+
+  const wPrev = cpToWhiteWinPercent(swingPrevCp);
+  const wSwing = cpToWhiteWinPercent(swingCurrCp);
+  const swingDelta = wSwing - wPrev; // signed shift in White Win%
+  if (Math.abs(swingDelta) < 4) return true;
+
+  const subsequent = evaluatedNodes.filter((n) => n.ply > swingPly);
+  if (subsequent.length === 0) return false;
+
+  const latestWin = cpToWhiteWinPercent(subsequent[subsequent.length - 1].cp);
+  // Recovery check: latest Win% bounced back >= 60% toward pre-swing Win%
+  const recoveredFraction = (wSwing - latestWin) / swingDelta;
+  if (recoveredFraction >= 0.6) {
+    return true;
+  }
+
+  // Stabilization check: >= 3 subsequent plies all staying within 4.5pp of each other (drama has settled)
+  if (subsequent.length >= 3) {
+    const winValues = [wSwing, ...subsequent.map((s) => cpToWhiteWinPercent(s.cp))];
+    const minW = Math.min(...winValues);
+    const maxW = Math.max(...winValues);
+    if (maxW - minW < 4.5) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function computeBroadcastAlerts(
@@ -1726,38 +1812,80 @@ export function computeBroadcastAlerts(
     }
 
     if (swings.length > 0) {
-      const recent = swings.filter((s) => s.ply > lastPly - 6);
-      const pool = recent.length > 0 ? recent : swings;
-      const criticalPool = pool.filter((s) => s.absDelta >= criticalEvalSwingCp);
-      const chosen =
-        criticalPool.length > 0
-          ? criticalPool[criticalPool.length - 1]
-          : pool.reduce((best, s) => (s.absDelta >= best.absDelta ? s : best), pool[0]);
+      const recencyWindowPlies = thresholds?.recencyWindowPlies ?? 6;
+      const activeSwings = swings.filter(
+        (s) =>
+          !hasEvalSwingAutoExpired(
+            evaluatedNodes,
+            s.prevCp,
+            s.currCp,
+            s.ply,
+            lastPly,
+            recencyWindowPlies
+          )
+      );
 
-      const severity: 'warning' | 'critical' =
-        chosen.absDelta >= criticalEvalSwingCp ? 'critical' : 'warning';
-      const moveLabel = `${chosen.moveNumber}.${chosen.side === 'w' ? '' : '..'}${chosen.san}`;
-      const deltaPawns = (chosen.absDelta / 100).toFixed(2);
-      const headline = isNl
-        ? `Eval-schommeling ${moveLabel} (±${deltaPawns})`
-        : `Eval swing ${moveLabel} (±${deltaPawns})`;
-      const detail = isNl
-        ? `${game.white} – ${game.black}: schommeling van ${(chosen.prevCp / 100).toFixed(2)} naar ${(chosen.currCp / 100).toFixed(2)}`
-        : `${game.white} – ${game.black}: shifted from ${(chosen.prevCp / 100).toFixed(2)} to ${(chosen.currCp / 100).toFixed(2)}`;
+      if (activeSwings.length > 0) {
+        const criticalPool = activeSwings.filter((s) => s.absDelta >= criticalEvalSwingCp);
+        const chosen =
+          criticalPool.length > 0
+            ? criticalPool[criticalPool.length - 1]
+            : activeSwings.reduce(
+                (best, s) => (s.absDelta >= best.absDelta ? s : best),
+                activeSwings[0]
+              );
 
-      alerts.push({
-        id: `${game.id}:eval:${chosen.ply}`,
-        gameId: game.id,
-        white: game.white,
-        black: game.black,
-        kind: 'eval-swing',
-        severity,
-        headline,
-        detail,
-        ply: chosen.ply,
-        side: chosen.side,
-        deltaCp: chosen.absDelta,
-      });
+        const clocks = extractLatestBroadcastClocks(tree);
+        const moverClockSec = parseClockToSeconds(
+          chosen.side === 'w' ? clocks.whiteClock : clocks.blackClock
+        );
+        const deltaWinPct = Math.abs(
+          cpToWhiteWinPercent(chosen.currCp) - cpToWhiteWinPercent(chosen.prevCp)
+        );
+        const sharpness = Math.min(
+          100,
+          Math.max(
+            20,
+            Math.round(
+              (Math.abs(chosen.currCp) <= 180 ? 58 : 38) +
+                (/[+x=]/.test(chosen.san) ? 16 : 0) +
+                Math.min(24, deltaWinPct * 0.5)
+            )
+          )
+        );
+        const dramaScore = computeBroadcastDramaScore({
+          deltaWinPct,
+          sharpness,
+          clockSeconds: moverClockSec,
+        });
+
+        const severity: 'warning' | 'critical' =
+          chosen.absDelta >= criticalEvalSwingCp || dramaScore >= 78 ? 'critical' : 'warning';
+        const moveLabel = `${chosen.moveNumber}.${chosen.side === 'w' ? '' : '..'}${chosen.san}`;
+        const deltaPawns = (chosen.absDelta / 100).toFixed(2);
+        const headline = isNl
+          ? `Eval-schommeling ${moveLabel} (±${deltaPawns})`
+          : `Eval swing ${moveLabel} (±${deltaPawns})`;
+        const detail = isNl
+          ? `${game.white} – ${game.black}: schommeling van ${(chosen.prevCp / 100).toFixed(2)} naar ${(chosen.currCp / 100).toFixed(2)} (Drama ${dramaScore})`
+          : `${game.white} – ${game.black}: shifted from ${(chosen.prevCp / 100).toFixed(2)} to ${(chosen.currCp / 100).toFixed(2)} (Drama ${dramaScore})`;
+
+        alerts.push({
+          id: `${game.id}:eval:${chosen.ply}`,
+          gameId: game.id,
+          white: game.white,
+          black: game.black,
+          kind: 'eval-swing',
+          severity,
+          headline,
+          detail,
+          ply: chosen.ply,
+          side: chosen.side,
+          deltaCp: chosen.absDelta,
+          deltaWinPct: Number(deltaWinPct.toFixed(1)),
+          dramaScore,
+        });
+      }
     }
 
     // 2. Time-trouble alerts (ongoing games only)
@@ -1786,6 +1914,20 @@ export function computeBroadcastAlerts(
             ? `${playerName} heeft nog ${Math.round(sec)}s op de klok (${game.white} – ${game.black})`
             : `${playerName} has ${Math.round(sec)}s remaining (${game.white} – ${game.black})`;
 
+          const lastEvalCp =
+            evaluatedNodes.length > 0 ? evaluatedNodes[evaluatedNodes.length - 1].cp : 0;
+          const prevEvalCp =
+            evaluatedNodes.length > 1 ? evaluatedNodes[evaluatedNodes.length - 2].cp : lastEvalCp;
+          const recentDeltaWin = Math.abs(
+            cpToWhiteWinPercent(lastEvalCp) - cpToWhiteWinPercent(prevEvalCp)
+          );
+          const clockSharpness = Math.abs(lastEvalCp) <= 180 ? 55 : 35;
+          const dramaScore = computeBroadcastDramaScore({
+            deltaWinPct: recentDeltaWin,
+            sharpness: clockSharpness,
+            clockSeconds: sec,
+          });
+
           alerts.push({
             id: `${game.id}:clk:${entry.side}`,
             gameId: game.id,
@@ -1797,6 +1939,7 @@ export function computeBroadcastAlerts(
             detail,
             side: entry.side,
             clockSeconds: sec,
+            dramaScore,
           });
         }
       }
@@ -1805,6 +1948,8 @@ export function computeBroadcastAlerts(
 
   alerts.sort((a, b) => {
     if (a.severity !== b.severity) return a.severity === 'critical' ? -1 : 1;
+    const dramaDiff = (b.dramaScore ?? 0) - (a.dramaScore ?? 0);
+    if (dramaDiff !== 0) return dramaDiff;
     if (a.kind !== b.kind) return a.kind === 'eval-swing' ? -1 : 1;
     if (a.kind === 'time-trouble' && b.kind === 'time-trouble') {
       return (a.clockSeconds ?? Infinity) - (b.clockSeconds ?? Infinity);

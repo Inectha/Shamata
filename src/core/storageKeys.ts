@@ -19,6 +19,7 @@ export const STORAGE_KEYS = {
   BOARD_BAR_MODE: 'shamata.boardBarMode.v1',
   SHOW_BOARD_PLAYER_STRIPS: 'shamata.showBoardPlayerStrips.v1',
   SHOW_BOARD_TRANSPORT_BAR: 'shamata.showBoardTransportBar.v1',
+  BROADCAST_STRIP_EDGE: 'shamata.broadcastStripEdge.v1',
 } as const;
 
 export type StudioTargetMode =

@@ -487,9 +487,9 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   const renderSortIcon = (col: DatabaseSortColumn) => {
     if (sortBy !== col) return null;
     return sortDir === 'asc' ? (
-      <ArrowUp className="ml-0.5 inline h-3 w-3 shrink-0 text-[#C99A5B]" />
+      <ArrowUp className="ml-0.5 inline h-3 w-3 shrink-0 text-sh-accent-text" />
     ) : (
-      <ArrowDown className="ml-0.5 inline h-3 w-3 shrink-0 text-[#C99A5B]" />
+      <ArrowDown className="ml-0.5 inline h-3 w-3 shrink-0 text-sh-accent-text" />
     );
   };
 
@@ -560,7 +560,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Database className="h-5 w-5 text-[#C99A5B]" />
+            <Database className="h-5 w-5 text-sh-accent-text" />
             <div>
               <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
                 {t(lang, 'dbBrowserTitle')}
@@ -570,7 +570,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1 font-mono text-[11px] text-[#C99A5B]">
+            <span className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 py-1 font-mono text-[11px] text-sh-accent-text">
               {queryLoading && <Loader2 className="h-3 w-3 animate-spin" />}
               <span>
                 {totalMatching.toLocaleString()} / {totalAll.toLocaleString()}{' '}
@@ -611,7 +611,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <div className="border-b border-[#C99A5B]/45 bg-[#231E17] px-5 py-2.5 text-xs">
             <div className="mb-1.5 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 font-medium text-[#F2DFC2]">
-                <Loader2 className="h-4 w-4 animate-spin text-[#C99A5B]" />
+                <Loader2 className="h-4 w-4 animate-spin text-sh-accent-text" />
                 <span>
                   {dbImportProgress.phase === 'saving'
                     ? t(lang, 'dbSavingCache')
@@ -621,7 +621,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 </span>
               </div>
               <div className="flex items-center gap-3">
-                <span className="font-mono text-[11px] text-[#E6BC82]">
+                <span className="font-mono text-[11px] text-sh-accent-text">
                   {dbImportProgress.gamesParsed > 0
                     ? `${dbImportProgress.gamesParsed.toLocaleString()} ${t(lang, 'gamesTotalLabel')}`
                     : ''}
@@ -638,7 +638,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 </button>
               </div>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#161514]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-sh-subtle">
               <div
                 className="h-full bg-[#C99A5B] transition-all duration-150"
                 style={{ width: `${Math.max(4, dbImportProgress.percent)}%` }}
@@ -649,7 +649,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
         {/* Rich Multi-Field Filter Bar with Clean Database Dropdown */}
         <div
-          className={`flex flex-wrap items-center border-b border-[#2C2824] bg-[#181715] text-xs ${
+          className={`flex flex-wrap items-center border-b border-sh-border-subtle bg-sh-surface text-xs ${
             panelWidth < 760 ? 'gap-1.5 px-3 py-1.5' : 'gap-2 px-4 py-2'
           }`}
         >
@@ -659,7 +659,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 value={sourceName}
                 onChange={(e) => setSourceName(e.target.value)}
                 aria-label={t(lang, 'selectDbSourceLabel')}
-                className="max-w-[230px] rounded border border-[#C99A5B]/45 bg-[#141312] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] focus:border-[#C99A5B] focus:outline-none"
+                className="max-w-[230px] rounded border border-[#C99A5B]/45 bg-sh-app px-2.5 py-1.5 text-xs font-medium text-sh-accent-text focus:border-sh-accent focus:outline-none"
               >
                 <option value="all">
                   {t(lang, 'filterSourceAll')} ({totalAll.toLocaleString()})
@@ -687,7 +687,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <select
             value={scope}
             onChange={(e) => setScope(e.target.value as DatabaseScopeMode)}
-            className="rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value="all">{t(lang, 'filterScopeAll')}</option>
             <option value="position">{t(lang, 'filterScopePosition')}</option>
@@ -698,7 +698,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <select
             value={materialPattern}
             onChange={(e) => setMaterialPattern(e.target.value as MaterialPatternKey)}
-            className="rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
             title={lang === 'nl' ? 'Filter op materiaal- of eindspelpatroon' : 'Filter by material or endgame pattern'}
           >
             <option value="all">{lang === 'nl' ? 'Alle patronen' : 'All Patterns'}</option>
@@ -723,14 +723,14 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                   ? 'Zoek speler, toernooi, opening of zetten (bijv. Carlsen, Najdorf, Rxd4)...'
                   : 'Search player, event, opening, or moves (e.g. Carlsen, Najdorf, Rxd4)...'
               }
-              className="w-full rounded border border-[#34302B] bg-[#141312] py-1.5 pr-3 pl-8 text-xs text-[#ECE7DF] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+              className="w-full rounded border border-sh-border-strong bg-sh-app py-1.5 pr-3 pl-8 text-xs text-sh-primary placeholder-[#6A645C] focus:border-sh-accent focus:outline-none"
             />
           </div>
 
           <select
             value={resultFilter}
             onChange={(e) => setResultFilter(e.target.value)}
-            className="rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value="all">{t(lang, 'filterResultAll')}</option>
             <option value="1-0">1-0</option>
@@ -741,7 +741,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <select
             value={minElo}
             onChange={(e) => setMinElo(Number(e.target.value))}
-            className="rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+            className="rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
           >
             <option value={0}>{t(lang, 'filterMinEloAll')}</option>
             <option value={2000}>2000+ Elo</option>
@@ -756,7 +756,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             value={ecoFilter}
             onChange={(e) => setEcoFilter(e.target.value)}
             placeholder={t(lang, 'filterEcoPlaceholder')}
-            className="w-[144px] shrink-0 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+            className="w-[144px] shrink-0 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-xs text-sh-primary placeholder-[#6A645C] focus:border-sh-accent focus:outline-none"
           />
         </div>
 
@@ -774,19 +774,19 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           <div
             className={`flex min-w-0 flex-1 flex-col ${
               isSideBySide
-                ? 'min-h-0 border-r border-[#2C2824]'
-                : 'min-h-[160px] border-b border-[#2C2824]'
+                ? 'min-h-0 border-r border-sh-border-subtle'
+                : 'min-h-[160px] border-b border-sh-border-subtle'
             }`}
           >
             {/* Fixed Sortable Header */}
             <div
-              className={`${gridColsClass} shrink-0 border-b border-[#2E2B27] bg-[#1A1917] text-[10.5px] font-semibold tracking-wide text-[#9A938A] uppercase select-none`}
+              className={`${gridColsClass} shrink-0 border-b border-[#2E2B27] bg-[#1A1917] text-[10.5px] font-semibold tracking-wide text-sh-muted uppercase select-none`}
             >
               {showSecondaryCols && (
                 <button
                   type="button"
                   onClick={() => handleSortClick('index')}
-                  className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-[#ECE7DF]"
+                  className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-sh-primary"
                 >
                   <span className="min-w-0 truncate">#</span>
                   {renderSortIcon('index')}
@@ -795,7 +795,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSortClick('white')}
-                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-sh-primary"
               >
                 <span className="min-w-0 truncate">{t(lang, 'colWhite')}</span>
                 {renderSortIcon('white')}
@@ -803,7 +803,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSortClick('black')}
-                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-sh-primary"
               >
                 <span className="min-w-0 truncate">{t(lang, 'colBlack')}</span>
                 {renderSortIcon('black')}
@@ -811,7 +811,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSortClick('elo')}
-                className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-sh-primary"
               >
                 <span className="min-w-0 truncate">Elo</span>
                 {renderSortIcon('elo')}
@@ -819,7 +819,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSortClick('result')}
-                className="flex min-w-0 w-full items-center justify-center overflow-hidden px-1.5 py-2 text-center hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-center overflow-hidden px-1.5 py-2 text-center hover:text-sh-primary"
               >
                 <span className="min-w-0 truncate">{t(lang, 'colResultShort')}</span>
                 {renderSortIcon('result')}
@@ -828,7 +828,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleSortClick('moves')}
-                  className="flex min-w-0 w-full items-center justify-end overflow-hidden px-1.5 py-2 text-right hover:text-[#ECE7DF]"
+                  className="flex min-w-0 w-full items-center justify-end overflow-hidden px-1.5 py-2 text-right hover:text-sh-primary"
                 >
                   <span className="min-w-0 truncate">{t(lang, 'colMovesShort')}</span>
                   {renderSortIcon('moves')}
@@ -837,7 +837,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               <button
                 type="button"
                 onClick={() => handleSortClick('eco')}
-                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-[#ECE7DF]"
+                className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2 py-2 text-left hover:text-sh-primary"
               >
                 <span className="min-w-0 truncate">{t(lang, 'colEco')}</span>
                 {renderSortIcon('eco')}
@@ -847,7 +847,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSortClick('event')}
-                    className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-[#ECE7DF]"
+                    className="flex min-w-0 w-full items-center justify-start overflow-hidden px-2.5 py-2 text-left hover:text-sh-primary"
                   >
                     <span className="min-w-0 truncate">{t(lang, 'colEvent')}</span>
                     {renderSortIcon('event')}
@@ -855,7 +855,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleSortClick('date')}
-                    className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-[#ECE7DF]"
+                    className="flex min-w-0 w-full items-center justify-end overflow-hidden px-2 py-2 text-right hover:text-sh-primary"
                   >
                     <span className="min-w-0 truncate">{t(lang, 'colDate')}</span>
                     {renderSortIcon('date')}
@@ -871,11 +871,11 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
               className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto"
             >
               {totalMatching === 0 ? (
-                <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-[#8E877E]">
+                <div className="flex h-full min-h-[120px] flex-col items-center justify-center gap-2.5 px-6 text-center text-xs text-sh-muted">
                   {dbImportProgress || queryLoading || (isPositionIndexing && (scope === 'position' || scope === 'pawns')) ? (
                     <>
-                      <Loader2 className="h-6 w-6 animate-spin text-[#C99A5B]" />
-                      <div className="font-medium text-[#E8BF84]">
+                      <Loader2 className="h-6 w-6 animate-spin text-sh-accent-text" />
+                      <div className="font-medium text-sh-accent-text">
                         {dbImportProgress
                           ? t(lang, 'dbPleaseWaitLoading')
                           : isPositionIndexing && (scope === 'position' || scope === 'pawns')
@@ -885,7 +885,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                             : t(lang, 'dbLoadingCache')}
                       </div>
                       {dbImportProgress && dbImportProgress.gamesParsed > 0 && (
-                        <div className="font-mono text-[11px] text-[#9A938A]">
+                        <div className="font-mono text-[11px] text-sh-muted">
                           {dbImportProgress.gamesParsed.toLocaleString()}{' '}
                           {t(lang, 'gamesTotalLabel')} · {dbImportProgress.percent}%
                         </div>
@@ -961,7 +961,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         }}
                         className={`${gridColsClass} absolute inset-x-0 cursor-pointer border-b border-[#24211E] text-xs transition-colors ${
                           isSel
-                            ? 'bg-[#2A231A] text-[#F4EFE6]'
+                            ? 'bg-sh-elevated text-sh-primary'
                             : 'text-[#D8D1C7] hover:bg-[#23211E]'
                         }`}
                       >
@@ -973,7 +973,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         <div className="flex min-w-0 items-center overflow-hidden px-2.5 font-medium">
                           <span className="min-w-0 truncate">{g.white}</span>
                           {g.whiteElo && (
-                            <span className="ml-1 shrink-0 font-mono text-[10px] text-[#8E877E]">
+                            <span className="ml-1 shrink-0 font-mono text-[10px] text-sh-muted">
                               {g.whiteElo}
                             </span>
                           )}
@@ -981,30 +981,30 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         <div className="flex min-w-0 items-center overflow-hidden px-2.5 font-medium">
                           <span className="min-w-0 truncate">{g.black}</span>
                           {g.blackElo && (
-                            <span className="ml-1 shrink-0 font-mono text-[10px] text-[#8E877E]">
+                            <span className="ml-1 shrink-0 font-mono text-[10px] text-sh-muted">
                               {g.blackElo}
                             </span>
                           )}
                         </div>
-                        <div className="flex min-w-0 items-center justify-end overflow-hidden px-2 text-right font-mono text-[11px] text-[#9A938A]">
+                        <div className="flex min-w-0 items-center justify-end overflow-hidden px-2 text-right font-mono text-[11px] text-sh-muted">
                           <span className="min-w-0 truncate">{avgElo ?? '—'}</span>
                         </div>
-                        <div className="flex min-w-0 items-center justify-center overflow-hidden px-1.5 text-center font-mono text-[11px] font-semibold text-[#C99A5B]">
+                        <div className="flex min-w-0 items-center justify-center overflow-hidden px-1.5 text-center font-mono text-[11px] font-semibold text-sh-accent-text">
                           <span className="min-w-0 truncate">
                             {g.result === '1/2-1/2' ? '½-½' : g.result}
                           </span>
                         </div>
                         {showSecondaryCols && (
-                          <div className="flex min-w-0 items-center justify-end overflow-hidden px-1.5 text-right font-mono text-[11px] text-[#9A938A]">
+                          <div className="flex min-w-0 items-center justify-end overflow-hidden px-1.5 text-right font-mono text-[11px] text-sh-muted">
                             <span className="min-w-0 truncate">{moveCount}</span>
                           </div>
                         )}
-                        <div className="flex min-w-0 items-center overflow-hidden px-2 font-mono text-[11px] text-[#E6BC82]">
+                        <div className="flex min-w-0 items-center overflow-hidden px-2 font-mono text-[11px] text-sh-accent-text">
                           <span className="min-w-0 truncate">{g.eco ?? '—'}</span>
                         </div>
                         {showSecondaryCols && (
                           <>
-                            <div className="flex min-w-0 items-center overflow-hidden px-2.5 text-[11px] text-[#9A938A]">
+                            <div className="flex min-w-0 items-center overflow-hidden px-2.5 text-[11px] text-sh-muted">
                               <span className="min-w-0 truncate">
                                 {g.event || g.opening || '—'}
                               </span>
@@ -1024,7 +1024,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
             </div>
 
             {/* Continuous Scroll Status Strip (replaces page-by-page buttons) */}
-            <div className="flex shrink-0 items-center justify-between border-t border-[#2C2824] bg-[#171615] px-4 py-1.5 text-[11px] text-[#9A938A]">
+            <div className="flex shrink-0 items-center justify-between border-t border-sh-border-subtle bg-[#171615] px-4 py-1.5 text-[11px] text-sh-muted">
               <span className="min-w-0 truncate font-mono">
                 {t(lang, 'showingRowsLabel')} {displayFirstRow.toLocaleString()} –{' '}
                 {displayLastRow.toLocaleString()} {t(lang, 'ofLabel')}{' '}
@@ -1038,7 +1038,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                     }
                     setScrollTop(0);
                   }}
-                  className="flex shrink-0 items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-2 py-0.5 text-[10.5px] text-[#E6BC82] hover:border-[#C99A5B]"
+                  className="flex shrink-0 items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10.5px] text-sh-accent-text hover:border-sh-accent"
                 >
                   <ArrowUpToLine className="h-3 w-3" />
                   <span>{t(lang, 'toTopLabel')}</span>
@@ -1051,20 +1051,20 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
           {isSideBySide ? (
             <div className="flex min-h-0 min-w-0 flex-col bg-[#1A1917]">
               {!selectedGame ? (
-                <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-[#8E877E]">
+                <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-sh-muted">
                   {t(lang, 'selectGameToPreview')}
                 </div>
               ) : (
                 <>
                   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3.5">
                     <div>
-                      <div className="text-xs font-semibold text-[#F4EFE6]">
+                      <div className="text-xs font-semibold text-sh-primary">
                         {selectedGame.white}{' '}
                         {selectedGame.whiteElo ? `(${selectedGame.whiteElo})` : ''} –{' '}
                         {selectedGame.black}{' '}
                         {selectedGame.blackElo ? `(${selectedGame.blackElo})` : ''}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-[#9A938A]">
+                      <div className="mt-0.5 text-[11px] text-sh-muted">
                         {selectedGame.eco ? `${selectedGame.eco} · ` : ''}
                         {selectedGame.opening || selectedGame.event || ''}
                         {selectedGame.date ? ` · ${selectedGame.date}` : ''}
@@ -1091,30 +1091,30 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => setPreviewPly(0)}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1.5 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronFirst className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1.5 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" />
                           </button>
-                          <span className="px-2 font-mono text-[11px] text-[#9A938A]">
+                          <span className="px-2 font-mono text-[11px] text-sh-muted">
                             {previewPly} / {Math.max(0, previewNodes.length - 1)}
                           </span>
                           <button
                             onClick={() =>
                               setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
                             }
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1.5 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronRight className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1.5 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1.5 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronLast className="h-3.5 w-3.5" />
                           </button>
@@ -1124,7 +1124,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
 
                     {/* Clickable Game Moves Notation */}
                     {previewNodes.length > 1 && (
-                      <div className="flex flex-wrap gap-x-1 gap-y-1 rounded-lg border border-[#2C2824] bg-[#161514] p-2.5 font-mono text-[11px] leading-relaxed">
+                      <div className="flex flex-wrap gap-x-1 gap-y-1 rounded-lg border border-sh-border-subtle bg-sh-subtle p-2.5 font-mono text-[11px] leading-relaxed">
                         {previewNodes.slice(1).map((node, i) => {
                           const plyIdx = i + 1;
                           const isCur = plyIdx === previewPly;
@@ -1135,7 +1135,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                               className={`rounded px-1 py-0.5 transition ${
                                 isCur
                                   ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                  : 'text-[#D8D1C7] hover:bg-[#262320]'
+                                  : 'text-[#D8D1C7] hover:bg-sh-elevated'
                               }`}
                             >
                               {node.turnBefore === 'w' ? `${node.moveNumber}.` : ''}
@@ -1148,7 +1148,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                   </div>
 
                   {/* Direct Action Buttons */}
-                  <div className="shrink-0 space-y-2 border-t border-[#2C2824] bg-[#161514] p-3">
+                  <div className="shrink-0 space-y-2 border-t border-sh-border-subtle bg-sh-subtle p-3">
                     <button
                       onClick={() => {
                         onLoadGameByIdAtPly(selectedGame.id, previewPly);
@@ -1164,7 +1164,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         onSparFromGameByIdAtPly(selectedGame.id, previewPly);
                         onClose();
                       }}
-                      className="flex w-full items-center justify-center gap-2 rounded-md border border-[#C99A5B]/55 bg-[#2A231A] py-2 text-xs font-semibold text-[#E8BF84] transition hover:bg-[#352C20]"
+                      className="flex w-full items-center justify-center gap-2 rounded-md border border-[#C99A5B]/55 bg-sh-elevated py-2 text-xs font-semibold text-sh-accent-text transition hover:bg-[#352C20]"
                     >
                       <Swords className="h-3.5 w-3.5" />
                       <span>{t(lang, 'sparFromPositionBtn')}</span>
@@ -1177,10 +1177,10 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                             onClose();
                             onScoutPlayer(selectedGame.white);
                           }}
-                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                           title={`Scout ${selectedGame.white} in Opponent Prep`}
                         >
-                          <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                          <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                           <span className="truncate">
                             {lang === 'nl' ? 'Scout Wit' : 'Scout White'}
                           </span>
@@ -1191,10 +1191,10 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                             onClose();
                             onScoutPlayer(selectedGame.black);
                           }}
-                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                          className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                           title={`Scout ${selectedGame.black} in Opponent Prep`}
                         >
-                          <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                          <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                           <span className="truncate">
                             {lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}
                           </span>
@@ -1211,8 +1211,8 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                 stackedPreviewCollapsed ? 'shrink-0' : 'max-h-[165px] overflow-hidden'
               }`}
             >
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262320] bg-[#161514] px-3 py-1">
-                <span className="min-w-0 truncate text-[11px] font-semibold text-[#F4EFE6]">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#262320] bg-sh-subtle px-3 py-1">
+                <span className="min-w-0 truncate text-[11px] font-semibold text-sh-primary">
                   {selectedGame
                     ? `${selectedGame.white}${
                         selectedGame.whiteElo ? ` (${selectedGame.whiteElo})` : ''
@@ -1235,7 +1235,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                           ? 'Verberg partijvoorvertoning'
                           : 'Hide game preview'
                     }
-                    className="flex shrink-0 items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-1.5 py-0.5 text-[10.5px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                    className="flex shrink-0 items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-1.5 py-0.5 text-[10.5px] text-sh-secondary hover:border-sh-accent"
                   >
                     {stackedPreviewCollapsed ? (
                       <ChevronUp className="h-3 w-3" />
@@ -1272,7 +1272,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                     )}
 
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
-                      <div className="truncate text-[11px] text-[#9A938A]">
+                      <div className="truncate text-[11px] text-sh-muted">
                         {selectedGame.eco ? `${selectedGame.eco} · ` : ''}
                         {selectedGame.opening || selectedGame.event || '—'}
                         {selectedGame.date ? ` · ${selectedGame.date}` : ''}
@@ -1282,30 +1282,30 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                         <div className="flex flex-wrap items-center gap-1">
                           <button
                             onClick={() => setPreviewPly(0)}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronFirst className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => setPreviewPly((p) => Math.max(0, p - 1))}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronLeft className="h-3.5 w-3.5" />
                           </button>
-                          <span className="px-1.5 font-mono text-[10.5px] text-[#9A938A]">
+                          <span className="px-1.5 font-mono text-[10.5px] text-sh-muted">
                             {previewPly} / {Math.max(0, previewNodes.length - 1)}
                           </span>
                           <button
                             onClick={() =>
                               setPreviewPly((p) => Math.min(previewNodes.length - 1, p + 1))
                             }
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronRight className="h-3.5 w-3.5" />
                           </button>
                           <button
                             onClick={() => setPreviewPly(Math.max(0, previewNodes.length - 1))}
-                            className="rounded border border-[#34302B] bg-[#211F1D] p-1 text-[#CFC8BC] hover:border-[#C99A5B]"
+                            className="rounded border border-sh-border-strong bg-sh-elevated p-1 text-sh-secondary hover:border-sh-accent"
                           >
                             <ChevronLast className="h-3.5 w-3.5" />
                           </button>
@@ -1328,7 +1328,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                             onSparFromGameByIdAtPly(selectedGame.id, previewPly);
                             onClose();
                           }}
-                          className="flex items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/55 bg-[#2A231A] px-2.5 py-1.5 text-[11px] font-semibold text-[#E8BF84] transition hover:bg-[#352C20]"
+                          className="flex items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/55 bg-sh-elevated px-2.5 py-1.5 text-[11px] font-semibold text-sh-accent-text transition hover:bg-[#352C20]"
                         >
                           <Swords className="h-3.5 w-3.5 shrink-0" />
                           <span>{t(lang, 'sparFromPositionBtn')}</span>
@@ -1341,10 +1341,10 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                                 onClose();
                                 onScoutPlayer(selectedGame.white);
                               }}
-                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                               title={`Scout ${selectedGame.white} in Opponent Prep`}
                             >
-                              <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                              <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                               <span>{lang === 'nl' ? 'Scout Wit' : 'Scout White'}</span>
                             </button>
                             <button
@@ -1353,10 +1353,10 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                                 onClose();
                                 onScoutPlayer(selectedGame.black);
                               }}
-                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-[#211E1B] px-2 py-1.5 text-[11px] text-[#DCD5CA] transition hover:border-[#C99A5B]"
+                              className="flex items-center justify-center gap-1 rounded border border-[#38322B] bg-sh-elevated px-2 py-1.5 text-[11px] text-sh-secondary transition hover:border-sh-accent"
                               title={`Scout ${selectedGame.black} in Opponent Prep`}
                             >
-                              <Target className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                              <Target className="h-3 w-3 shrink-0 text-sh-accent-text" />
                               <span>{lang === 'nl' ? 'Scout Zwart' : 'Scout Black'}</span>
                             </button>
                           </>

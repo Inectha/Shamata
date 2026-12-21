@@ -362,7 +362,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
               : isNl
                 ? 'HERVERBINDEN...'
                 : 'RECONNECTING...',
-          cls: 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]',
+          cls: 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-sh-accent-text',
         };
       case 'error':
         return {
@@ -388,7 +388,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
       <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-[#C99A5B]" />
+            <Bot className="h-4 w-4 text-sh-accent-text" />
             <span className="text-xs font-bold text-[var(--sh-text-primary)]">Lichess Bot Studio</span>
             <span
               className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9.5px] font-bold ${statusBadge.cls}`}
@@ -411,8 +411,8 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 }
                 className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition ${
                   snapshot.pauseNewChallenges
-                    ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
-                    : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]'
+                    ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                    : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:border-sh-accent'
                 }`}
               >
                 <Pause className="h-3 w-3" />
@@ -511,7 +511,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             {/* Quick Token Setup Prompt if no token saved yet */}
             {!snapshot.hasSavedToken && (
               <div className="space-y-1.5 rounded-lg border border-[#8A6A3E] bg-[var(--sh-bg-surface)] p-2">
-                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#ECC48B]">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-sh-accent-text">
                   <KeyRound className="h-3.5 w-3.5" />
                   <span>
                     {isNl
@@ -531,7 +531,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       value={tokenInput}
                       onChange={(e) => setTokenInput(e.target.value)}
                       placeholder="Paste your token (starts with lip_)"
-                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 pr-8 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 pr-8 font-mono text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     />
                     <button
                       type="button"
@@ -586,7 +586,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 </div>
                 <button
                   onClick={() => void onRefreshAccount()}
-                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1.5 text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B]"
+                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1.5 text-[var(--sh-text-secondary)] transition hover:border-sh-accent"
                   title={isNl ? 'Ververs account & ratings' : 'Refresh account & ratings'}
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -598,7 +598,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             <div className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-2">
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--sh-text-primary)]">
-                  <Cpu className="h-3.5 w-3.5 text-[#C99A5B]" />
+                  <Cpu className="h-3.5 w-3.5 text-sh-accent-text" />
                   <span>
                     {isNl
                       ? 'Jouw Bot-Engine (speelt online)'
@@ -618,7 +618,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         ? 'Stem Threads, Hash & Move Overhead automatisch af op jouw CPU en RAM'
                         : 'Automatically tune Threads, Hash & Move Overhead for your CPU and RAM'
                     }
-                    className="flex items-center gap-1 rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#ECC48B] transition hover:border-[#C99A5B] disabled:opacity-40"
+                    className="flex items-center gap-1 rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold text-sh-accent-text transition hover:border-sh-accent disabled:opacity-40"
                   >
                     {busyAction === 'autotune' ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -658,7 +658,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         });
                       }
                     }}
-                    className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11.5px] font-medium text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                    className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11.5px] font-medium text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                   >
                     {engines.map((eng) => (
                       <option key={eng.id} value={eng.id}>
@@ -674,7 +674,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         eloLimit: e.target.value === 'full' ? null : Number(e.target.value),
                       })
                     }
-                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] focus:border-[#C99A5B] focus:outline-none"
+                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] focus:border-sh-accent focus:outline-none"
                   >
                     <option value="full">{isNl ? 'Volle sterkte' : 'Full strength'}</option>
                     {[1400, 1600, 1800, 2000, 2200, 2400, 2600].map((el) => (
@@ -731,7 +731,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                   {snapshot.activeGames.length}/{cfg.maxConcurrentGames})
                 </span>
                 {selectedLiveGame && (
-                  <span className="font-mono text-[10px] text-[#C99A5B]">
+                  <span className="font-mono text-[10px] text-sh-accent-text">
                     #{selectedLiveGame.gameId}
                   </span>
                 )}
@@ -774,7 +774,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                             )}
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] text-[#ECC48B]">
+                            <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] text-sh-accent-text">
                               ⬜ {formatBotClockMs(g.wtimeMs)} · ⬛ {formatBotClockMs(g.btimeMs)}
                             </span>
                             <button
@@ -835,7 +835,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 <div className="border-t border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2">
                   <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-[var(--sh-text-muted)]">
                     <span className="flex items-center gap-1">
-                      <MessageSquare className="h-3 w-3 text-[#C99A5B]" />
+                      <MessageSquare className="h-3 w-3 text-sh-accent-text" />
                       <span>{isNl ? 'Live Partij-Chat' : 'Live Game Chat'}</span>
                     </span>
                     <span className="font-mono">{selectedLiveGame.chatMessages.length}</span>
@@ -844,7 +844,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     <div className="mb-1.5 max-h-28 space-y-0.5 overflow-y-auto text-[10.5px]">
                       {selectedLiveGame.chatMessages.slice(-15).map((m, idx) => (
                         <div key={idx} className="truncate text-[var(--sh-text-secondary)]">
-                          <strong className="text-[#C99A5B]">{m.sender}:</strong> {m.text}
+                          <strong className="text-sh-accent-text">{m.sender}:</strong> {m.text}
                         </div>
                       ))}
                     </div>
@@ -865,11 +865,11 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       placeholder={
                         isNl ? 'Stuur Lichess partij-chat...' : 'Send Lichess game chat...'
                       }
-                      className="flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                      className="flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2 py-1 text-[11px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     />
                     <button
                       type="submit"
-                      className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[#ECC48B] hover:border-[#C99A5B]"
+                      className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-sh-accent-text hover:border-sh-accent"
                     >
                       <Send className="h-3 w-3" />
                     </button>
@@ -881,7 +881,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             {/* Incoming Challenges Queue (when manual review or outgoing pending) */}
             {snapshot.pendingChallenges.length > 0 && (
               <div className="rounded-lg border border-[#8A6A3E] bg-[var(--sh-bg-surface)]">
-                <div className="border-b border-[var(--sh-border-subtle)] px-3 py-1.5 text-[11px] font-semibold text-[#ECC48B]">
+                <div className="border-b border-[var(--sh-border-subtle)] px-3 py-1.5 text-[11px] font-semibold text-sh-accent-text">
                   {isNl ? 'Uitdagingen-Wachtrij' : 'Challenges Queue'} (
                   {snapshot.pendingChallenges.length})
                 </div>
@@ -926,7 +926,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
             {/* Outgoing Challenge & Test Game vs Lichess AI */}
             <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
               <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--sh-text-primary)]">
-                <Swords className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <Swords className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>
                   {isNl
                     ? 'Speler / Bot Uitdagen of Testpartij Starten'
@@ -975,7 +975,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                   value={challengeTarget}
                   onChange={(e) => setChallengeTarget(e.target.value)}
                   placeholder={isNl ? 'Lichess gebruikersnaam...' : 'Lichess username...'}
-                  className="flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                  className="flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
                 <button
                   disabled={!snapshot.hasSavedToken || !challengeTarget.trim()}
@@ -998,7 +998,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       setLocalBanner({ kind: 'err', text: res.error });
                     }
                   }}
-                  className="rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-[#ECC48B] transition hover:border-[#C99A5B] disabled:opacity-40"
+                  className="rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-semibold text-sh-accent-text transition hover:border-sh-accent disabled:opacity-40"
                 >
                   {isNl ? 'Daag uit' : 'Challenge'}
                 </button>
@@ -1033,9 +1033,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       setLocalBanner({ kind: 'err', text: res.error });
                     }
                   }}
-                  className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                  className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent disabled:opacity-40"
                 >
-                  <Play className="h-3 w-3 text-[#C99A5B]" />
+                  <Play className="h-3 w-3 text-sh-accent-text" />
                   <span>{isNl ? 'Start AI-Testpartij' : 'Start AI Test Game'}</span>
                 </button>
               </div>
@@ -1057,7 +1057,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 <div className="rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <Award className="h-4 w-4 text-[#C99A5B]" />
+                      <Award className="h-4 w-4 text-sh-accent-text" />
                       <span className="text-sm font-bold text-[var(--sh-text-primary)]">
                         {snapshot.account.title ? `${snapshot.account.title} ` : ''}@
                         {snapshot.account.username}
@@ -1065,7 +1065,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     </div>
                     <button
                       onClick={() => void onRefreshAccount()}
-                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+                      className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
                     >
                       <RefreshCw className="h-3 w-3" />
                       <span>{isNl ? 'Ververs' : 'Refresh'}</span>
@@ -1104,7 +1104,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                           className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2"
                         >
                           <div className="text-[10px] text-[var(--sh-text-muted)]">{label}</div>
-                          <div className="font-mono text-sm font-bold text-[#ECC48B]">
+                          <div className="font-mono text-sm font-bold text-sh-accent-text">
                             {p ? p.rating : '—'}
                             {p?.prov ? '?' : ''}
                           </div>
@@ -1120,7 +1120,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                   {!snapshot.account.isBotAccount && (
                     <div className="mt-3 space-y-2 rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] p-2.5">
                       <div className="flex items-start gap-2">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ECC48B]" />
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-sh-accent-text" />
                         <div className="text-[11px] text-[#EDE0CE]">
                           <strong>
                             {isNl
@@ -1135,7 +1135,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       {upgradeStep === 0 && (
                         <button
                           onClick={() => setUpgradeStep(1)}
-                          className="rounded border border-[#8A6A3E] bg-[var(--sh-bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[#ECC48B] hover:border-[#C99A5B]"
+                          className="rounded border border-[#8A6A3E] bg-[var(--sh-bg-subtle)] px-2.5 py-1 text-[11px] font-semibold text-sh-accent-text hover:border-sh-accent"
                         >
                           {isNl ? 'Upgrade Account naar BOT...' : 'Upgrade Account to BOT...'}
                         </button>
@@ -1238,14 +1238,14 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         <button
                           onClick={() => onOpenCompletedInAnalysis(g)}
                           title={isNl ? 'Open in Analyseboom' : 'Open in Analysis Tree'}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1 text-[#ECC48B] hover:border-[#C99A5B]"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1 text-sh-accent-text hover:border-sh-accent"
                         >
                           <Microscope className="h-3.5 w-3.5" />
                         </button>
                         <button
                           onClick={() => onExportCompletedPgn(g)}
                           title={isNl ? 'Exporteer als .PGN' : 'Export as .PGN'}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1 text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1 text-[var(--sh-text-secondary)] hover:border-sh-accent"
                         >
                           <Download className="h-3.5 w-3.5" />
                         </button>
@@ -1272,7 +1272,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     type="button"
                     data-testid="lichess-config-export-json"
                     onClick={handleExportConfigJson}
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                   >
                     <Download className="h-3 w-3" />
                     <span>{t(lang, 'lichessExportConfigJson')}</span>
@@ -1281,7 +1281,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     type="button"
                     data-testid="lichess-config-import-json"
                     onClick={() => configFileInputRef.current?.click()}
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                   >
                     <Upload className="h-3 w-3" />
                     <span>{t(lang, 'lichessImportConfigJson')}</span>
@@ -1310,7 +1310,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     onClick={() => void handlePresetApply(pr.id)}
                     className={`rounded border py-1 text-[10.5px] font-semibold transition ${
                       cfg.preset === pr.id
-                        ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                        ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                         : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
                     }`}
                   >
@@ -1339,7 +1339,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                       : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                   }`}
                 >
-                  <sg.icon className="h-3 w-3 text-[#C99A5B]" />
+                  <sg.icon className="h-3 w-3 text-sh-accent-text" />
                   <span>{sg.label}</span>
                 </button>
               ))}
@@ -1454,7 +1454,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         ? 'Stem Threads, Hash & Move Overhead automatisch af op jouw CPU en RAM'
                         : 'Automatically tune Threads, Hash & Move Overhead for your CPU and RAM'
                     }
-                    className="flex items-center gap-1 rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold text-[#ECC48B] transition hover:border-[#C99A5B] disabled:opacity-40"
+                    className="flex items-center gap-1 rounded border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-semibold text-sh-accent-text transition hover:border-sh-accent disabled:opacity-40"
                   >
                     {busyAction === 'autotune' ? (
                       <Loader2 className="h-3 w-3 animate-spin" />
@@ -1644,7 +1644,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                             <div className="space-y-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-2">
                               <div className="flex items-center justify-between gap-1.5">
                                 <span className="flex items-center gap-1 text-[10px] font-semibold text-[var(--sh-text-muted)]">
-                                  <BookOpen className="h-3 w-3 text-[#C99A5B]" />
+                                  <BookOpen className="h-3 w-3 text-sh-accent-text" />
                                   <span>{t(lang, 'lichessBotBookLabel')}</span>
                                 </span>
                                 <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-medium text-[var(--sh-text-secondary)]">
@@ -1677,9 +1677,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                                       await onUpdateConfig({ bookPath: chosen.trim() });
                                     }
                                   }}
-                                  className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                                  className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                                 >
-                                  <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                                  <FolderOpen className="h-3 w-3 text-sh-accent-text" />
                                   <span>{t(lang, 'lichessBotBookChooseBtn')}</span>
                                 </button>
                                 <button
@@ -1688,7 +1688,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                                   disabled={!customBookPath}
                                   title={t(lang, 'lichessBotBookClearBtn')}
                                   onClick={() => void onUpdateConfig({ bookPath: '' })}
-                                  className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                                  className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent disabled:opacity-40"
                                 >
                                   <X className="h-3 w-3" />
                                   <span>{t(lang, 'lichessBotBookClearBtn')}</span>
@@ -1743,7 +1743,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                                 e.currentTarget.blur();
                               }
                             }}
-                            className="min-w-0 flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 font-mono text-[10.5px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
+                            className="min-w-0 flex-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 font-mono text-[10.5px] text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1756,9 +1756,9 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                                 await onUpdateConfig({ syzygyPath: trimmed });
                               }
                             }}
-                            className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                            className="flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                           >
-                            <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                            <FolderOpen className="h-3 w-3 text-sh-accent-text" />
                             <span>{t(lang, 'lichessBotSyzygyChooseBtn')}</span>
                           </button>
                           <button
@@ -1770,7 +1770,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                               setSyzygyDraft('');
                               void onUpdateConfig({ syzygyPath: '' });
                             }}
-                            className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                            className="flex shrink-0 items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-1.5 py-1 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent disabled:opacity-40"
                           >
                             <X className="h-3 w-3" />
                             <span>{t(lang, 'lichessBotSyzygyClearBtn')}</span>
@@ -1787,7 +1787,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                                 setSyzygyDraft(engineSyzygy);
                                 void onUpdateConfig({ syzygyPath: engineSyzygy });
                               }}
-                              className="shrink-0 text-[#C99A5B] underline-offset-2 hover:underline"
+                              className="shrink-0 text-sh-accent-text underline-offset-2 hover:underline"
                             >
                               {t(lang, 'lichessBotSyzygyUseEngineBtn')}
                             </button>
@@ -1822,7 +1822,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                 {/* Auto-Match (Online Bot Matchmaking) */}
                 <div className="space-y-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] p-2.5">
                   <label className="flex cursor-pointer items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#ECC48B]">
+                    <span className="text-[11px] font-semibold text-sh-accent-text">
                       {isNl
                         ? 'Auto-Match (daag automatisch online bots uit)'
                         : 'Auto-Match (auto-challenge online bots)'}
@@ -1955,7 +1955,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                           }
                           className={`rounded border px-1.5 py-1 text-[10.5px] font-medium ${
                             active
-                              ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                               : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
                           }`}
                         >
@@ -2108,7 +2108,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                         goodbyeChat: ENGLISH_DEFAULT_GOODBYE_CHAT,
                       })
                     }
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                   >
                     <RefreshCw className="h-3 w-3" />
                     <span>
@@ -2179,7 +2179,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
                     onClick={() => setLogFilter(f.id)}
                     className={`rounded border px-2 py-0.5 text-[10.5px] ${
                       logFilter === f.id
-                        ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                        ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                         : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
                     }`}
                   >
@@ -2189,7 +2189,7 @@ export const LichessBotPanel: React.FC<LichessBotPanelProps> = ({
               </div>
               <button
                 onClick={() => void onClearLogs()}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-muted)] hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-muted)] hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
               >
                 {isNl ? 'Wis log' : 'Clear'}
               </button>

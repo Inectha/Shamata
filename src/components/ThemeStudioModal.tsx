@@ -242,8 +242,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
-              <Palette className="h-4 w-4 text-[#C99A5B]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-sh-elevated">
+              <Palette className="h-4 w-4 text-sh-accent-text" />
             </div>
             <div>
               <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
@@ -370,7 +370,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 )}
               </div>
               {coordsPlacement === 'outside' && (
-                <div className="mt-0.5 flex justify-around px-1 font-mono text-[8px] text-[#8E877E]">
+                <div className="mt-0.5 flex justify-around px-1 font-mono text-[8px] text-sh-muted">
                   {PREVIEW_FILES.map((f) => (
                     <span key={f}>{f}</span>
                   ))}
@@ -381,10 +381,10 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
             {/* Quick Live Summary & Actions */}
             <div className="min-w-0 flex-1 space-y-2">
               <div className="space-y-0.5 text-[11px]">
-                <div className="truncate font-semibold text-[#F4EFE6]">
+                <div className="truncate font-semibold text-sh-primary">
                   {isNl ? activeBoardMeta.nameNl : activeBoardMeta.name}
                 </div>
-                <div className="truncate text-[#9A938A]">
+                <div className="truncate text-sh-muted">
                   {isNl
                     ? PIECE_SETS.find((p) => p.id === pieceSet)?.nameNl
                     : PIECE_SETS.find((p) => p.id === pieceSet)?.name}
@@ -399,7 +399,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               <div className="flex flex-wrap gap-1.5">
                 <button
                   onClick={handleHarmonizeAccent}
-                  className="flex items-center gap-1 rounded border border-[#C99A5B]/50 bg-[#262018] px-2 py-1 text-[10.5px] font-medium text-[#E8BF84] transition hover:border-[#C99A5B]"
+                  className="flex items-center gap-1 rounded border border-[#C99A5B]/50 bg-sh-elevated px-2 py-1 text-[10.5px] font-medium text-sh-accent-text transition hover:border-sh-accent"
                   title={
                     isNl
                       ? 'Stem de accentkleur van de app af op je bord'
@@ -418,7 +418,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     onChangeCustomTheme({ ...DEFAULT_CUSTOM_THEME, useCustomAccent: false });
                     flashStatus(isNl ? 'Standaardthema hersteld' : 'Restored default theme');
                   }}
-                  className="flex items-center gap-1 rounded border border-[#35302B] bg-[#211E1B] px-2 py-1 text-[10.5px] text-[#CFC8BC] transition hover:border-[#4A433B]"
+                  className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-1 text-[10.5px] text-sh-secondary transition hover:border-[#4A433B]"
                 >
                   <RotateCcw className="h-3 w-3" />
                   <span>Reset</span>
@@ -436,15 +436,15 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         </div>
 
         {/* Tab Bar */}
-        <div className="grid shrink-0 grid-cols-4 border-b border-[#2C2824] bg-[#161514] px-2 pt-1.5">
+        <div className="grid shrink-0 grid-cols-4 border-b border-sh-border-subtle bg-sh-subtle px-2 pt-1.5">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`border-b-2 px-1 py-2 text-[11px] font-semibold transition ${
                 activeTab === tab.id
-                  ? 'border-[#C99A5B] text-[#F4EFE6]'
-                  : 'border-transparent text-[#8E877E] hover:text-[#CFC8BC]'
+                  ? 'border-sh-accent text-sh-primary'
+                  : 'border-transparent text-sh-muted hover:text-sh-secondary'
               }`}
             >
               {tab.label}
@@ -457,7 +457,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           {activeTab === 'presets' && (
             <>
               <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Complete Stijlcollecties (1 klik)' : 'Complete Studio Bundles (1 click)'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -481,12 +481,12 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         }}
                         className={`flex flex-col gap-1.5 rounded-lg border p-2.5 text-left transition ${
                           isActive
-                            ? 'border-[#C99A5B] bg-[#29231B]'
-                            : 'border-[#2E2B28] bg-[#161514] hover:border-[#423B34]'
+                            ? 'border-sh-accent bg-[#29231B]'
+                            : 'border-sh-border-subtle bg-sh-subtle hover:border-[#423B34]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="truncate text-[11.5px] font-semibold text-[#ECE7DF]">
+                          <span className="truncate text-[11.5px] font-semibold text-sh-primary">
                             {isNl ? bundle.nameNl : bundle.name}
                           </span>
                           <span className="flex shrink-0 items-center -space-x-1">
@@ -499,7 +499,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                             ))}
                           </span>
                         </div>
-                        <span className="truncate text-[10px] text-[#8E877E]">
+                        <span className="truncate text-[10px] text-sh-muted">
                           {isNl ? bundle.subtitleNl : bundle.subtitle}
                         </span>
                       </button>
@@ -509,15 +509,15 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Save / Export / Import Custom Profiles */}
-              <div className="rounded-xl border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
+              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+                  <span className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                     {isNl ? 'Mijn Opgeslagen Thema’s' : 'My Saved Themes'}
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       onClick={handleExportCurrent}
-                      className="flex items-center gap-1 rounded border border-[#35302B] bg-[#211E1B] px-2 py-0.5 text-[10px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                      className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-sh-accent"
                       title={isNl ? 'Exporteer huidig thema als JSON' : 'Export current theme JSON'}
                     >
                       <Download className="h-3 w-3" />
@@ -525,7 +525,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     </button>
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1 rounded border border-[#35302B] bg-[#211E1B] px-2 py-0.5 text-[10px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                      className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-sh-accent"
                       title={isNl ? 'Importeer thema uit JSON' : 'Import theme JSON'}
                     >
                       <Upload className="h-3 w-3" />
@@ -552,7 +552,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     placeholder={
                       isNl ? 'Naam voor huidig thema...' : 'Name for current theme...'
                     }
-                    className="min-w-0 flex-1 rounded border border-[#35302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                    className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                   />
                   <button
                     onClick={handleSaveTheme}
@@ -574,7 +574,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     {savedThemes.map((st) => (
                       <div
                         key={st.id}
-                        className="flex items-center justify-between gap-2 rounded-lg border border-[#2C2824] bg-[#1C1B19] px-2.5 py-1.5"
+                        className="flex items-center justify-between gap-2 rounded-lg border border-sh-border-subtle bg-[#1C1B19] px-2.5 py-1.5"
                       >
                         <button
                           onClick={() => handleApplySaved(st)}
@@ -594,14 +594,14 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                               style={{ backgroundColor: st.customTheme.accentColor }}
                             />
                           </span>
-                          <span className="truncate text-xs font-medium text-[#ECE7DF] hover:text-[#C99A5B]">
+                          <span className="truncate text-xs font-medium text-sh-primary hover:text-sh-accent-text">
                             {st.name}
                           </span>
                         </button>
                         <button
                           onClick={() => handleDeleteSaved(st.id)}
                           aria-label={isNl ? 'Verwijderen' : 'Delete'}
-                          className="rounded p-1 text-[#7D766D] hover:bg-[#2E1A19] hover:text-[#EA8D87]"
+                          className="rounded p-1 text-sh-muted hover:bg-sh-danger-bg hover:text-sh-danger"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -616,7 +616,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           {activeTab === 'board' && (
             <>
               <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Bordthema’s (10)' : 'Board Themes (10)'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -626,8 +626,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => handleSelectBoardTheme(bt.id)}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                         boardTheme === bt.id
-                          ? 'border-[#C99A5B] bg-[#29231B] font-semibold text-[#F4EFE6]'
-                          : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4] hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[#29231B] font-semibold text-sh-primary'
+                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
                       }`}
                     >
                       <span className="grid h-5 w-5 shrink-0 grid-cols-2 overflow-hidden rounded-[3px] border border-black/40">
@@ -643,8 +643,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Texture & Intensity */}
-              <div className="rounded-xl border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
-                <div className="text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
+                <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Veldtextuur & Intensiteit' : 'Square Texture & Intensity'}
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -654,8 +654,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => updateField('texture', tex.id)}
                       className={`rounded border px-2 py-1.5 text-[11px] font-medium transition ${
                         texture === tex.id
-                          ? 'border-[#C99A5B] bg-[#2A2218] text-[#F2DFC2]'
-                          : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4] hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                          : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
                       }`}
                     >
                       {isNl ? tex.nameNl : tex.name}
@@ -664,9 +664,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
                 {texture !== 'none' && (
                   <label className="block space-y-1">
-                    <div className="flex justify-between text-[11px] text-[#B5AEA4]">
+                    <div className="flex justify-between text-[11px] text-sh-secondary">
                       <span>{isNl ? 'Textuurintensiteit' : 'Texture Intensity'}</span>
-                      <span className="font-mono text-[#E8BF84]">{textureIntensity}%</span>
+                      <span className="font-mono text-sh-accent-text">{textureIntensity}%</span>
                     </div>
                     <input
                       type="range"
@@ -682,9 +682,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Frame, Coordinates & Legal Indicators */}
-              <div className="rounded-xl border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
+              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                     {isNl ? 'Bordrand Stijl' : 'Board Frame Style'}
                   </div>
                   <div className="grid grid-cols-5 gap-1">
@@ -694,8 +694,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         onClick={() => updateField('frameStyle', fr.id)}
                         className={`rounded border px-1 py-1.5 text-[10px] font-medium transition ${
                           frameStyle === fr.id
-                            ? 'border-[#C99A5B] bg-[#2A2218] text-[#F2DFC2]'
-                            : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4] hover:border-[#423B34]'
+                            ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                            : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary hover:border-[#423B34]'
                         }`}
                       >
                         {isNl ? fr.nameNl : fr.name}
@@ -706,7 +706,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                       {isNl ? 'Coördinaten' : 'Coordinates'}
                     </div>
                     <div className="grid grid-cols-3 gap-1">
@@ -722,8 +722,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           onClick={() => updateField('coordsPlacement', opt.id)}
                           className={`rounded border py-1 text-[10.5px] font-medium transition ${
                             coordsPlacement === opt.id
-                              ? 'border-[#C99A5B] bg-[#2A2218] text-[#F2DFC2]'
-                              : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4]'
+                              ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                              : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                           }`}
                         >
                           {opt.label}
@@ -733,7 +733,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   </div>
 
                   <div>
-                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                    <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                       {isNl ? 'Zetstippen' : 'Move Dots'}
                     </div>
                     <div className="grid grid-cols-3 gap-1">
@@ -749,8 +749,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                           onClick={() => updateField('legalMoveStyle', opt.id)}
                           className={`rounded border py-1 text-[10.5px] font-medium transition ${
                             legalMoveStyle === opt.id
-                              ? 'border-[#C99A5B] bg-[#2A2218] text-[#F2DFC2]'
-                              : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4]'
+                              ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                              : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                           }`}
                         >
                           {opt.label}
@@ -762,9 +762,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Custom Board Color Pickers & Background Image */}
-              <div className="rounded-[5px] border border-[#2F2B27] bg-[#171614] p-3.5 space-y-2.5">
+              <div className="rounded-[5px] border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+                  <span className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                     {isNl ? 'Eigen Bordafbeelding (PNG/JPG/WebP)' : 'Custom Board Image (PNG/JPG/WebP)'}
                   </span>
                   {getCustomBoardImage() && (
@@ -773,7 +773,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         setCustomBoardImage(null);
                         flashStatus(isNl ? 'Bordafbeelding gewist' : 'Board image cleared');
                       }}
-                      className="rounded border border-[#35302B] bg-[#211E1B] px-2 py-0.5 text-[10px] text-[#CFC8BC] hover:border-[#EA8D87] hover:text-[#EA8D87]"
+                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[#EA8D87] hover:text-[#EA8D87]"
                     >
                       {isNl ? 'Wissen' : 'Clear'}
                     </button>
@@ -796,15 +796,15 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                     setCustomBoardImage(res.dataUrl);
                     flashStatus(isNl ? `Bord geladen: ${res.name}` : `Board loaded: ${res.name}`);
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#35302B] bg-[#1F1D1B] py-1.5 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-sh-border-strong bg-sh-panel py-1.5 text-[11px] font-medium text-sh-primary transition hover:border-sh-accent"
                 >
-                  <Upload className="h-3.5 w-3.5 text-[#C99A5B]" />
+                  <Upload className="h-3.5 w-3.5 text-sh-accent-text" />
                   <span>{isNl ? 'Kies bordafbeelding...' : 'Choose board image...'}</span>
                 </button>
               </div>
 
-              <div className="rounded-[5px] border border-[#2F2B27] bg-[#171614] p-3.5">
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+              <div className="rounded-[5px] border border-sh-border-subtle bg-sh-subtle p-3.5">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                   {isNl ? 'Eigen Bordkleuren' : 'Custom Board Colors'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -820,7 +820,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2824] bg-[#1D1B19] px-2.5 py-1.5"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5"
                     >
                       <span className="truncate text-[11px] text-[#D5CEC3]">{item.label}</span>
                       <input
@@ -842,7 +842,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           {activeTab === 'pieces' && (
             <>
               <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Stukkensets (8 stijlen)' : 'Piece Sets (8 styles)'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -852,8 +852,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => onChangePieceSet(ps.id)}
                       className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
                         pieceSet === ps.id
-                          ? 'border-[#C99A5B] bg-[#29231B]'
-                          : 'border-[#2E2B28] bg-[#161514] hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[#29231B]'
+                          : 'border-sh-border-subtle bg-sh-subtle hover:border-[#423B34]'
                       }`}
                     >
                       <div className="flex shrink-0 items-center">
@@ -861,10 +861,10 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         <ChessPieceSvg color="b" role="queen" set={ps.id} className="-ml-1.5 h-6 w-6" />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-[11px] font-medium text-[#ECE7DF]">
+                        <div className="truncate text-[11px] font-medium text-sh-primary">
                           {isNl ? ps.nameNl : ps.name}
                         </div>
-                        <div className="truncate text-[9.5px] text-[#8E877E]">
+                        <div className="truncate text-[9.5px] text-sh-muted">
                           {isNl ? ps.subtitleNl : ps.subtitle}
                         </div>
                       </div>
@@ -874,11 +874,11 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Scale & Shadow */}
-              <div className="rounded-xl border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
+              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <label className="block space-y-1">
-                  <div className="flex justify-between text-[11px] text-[#B5AEA4]">
+                  <div className="flex justify-between text-[11px] text-sh-secondary">
                     <span>{isNl ? 'Stukgrootte' : 'Piece Scale'}</span>
-                    <span className="font-mono text-[#E8BF84]">{pieceScale}%</span>
+                    <span className="font-mono text-sh-accent-text">{pieceScale}%</span>
                   </div>
                   <input
                     type="range"
@@ -892,7 +892,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </label>
 
                 <div>
-                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                  <div className="mb-1.5 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                     {isNl ? 'Slagschaduw' : 'Drop Shadow'}
                   </div>
                   <div className="grid grid-cols-3 gap-1.5">
@@ -908,8 +908,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         onClick={() => updateField('pieceShadow', opt.id)}
                         className={`rounded border py-1.5 text-[11px] font-medium transition ${
                           pieceShadow === opt.id
-                            ? 'border-[#C99A5B] bg-[#2A2218] text-[#F2DFC2]'
-                            : 'border-[#2E2B28] bg-[#161514] text-[#B5AEA4]'
+                            ? 'border-sh-accent bg-[#2A2218] text-[#F2DFC2]'
+                            : 'border-sh-border-subtle bg-sh-subtle text-sh-secondary'
                         }`}
                       >
                         {opt.label}
@@ -920,9 +920,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Custom Piece Color Pickers & Local Import */}
-              <div className="rounded-[5px] border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
+              <div className="rounded-[5px] border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+                  <span className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                     {isNl ? 'Eigen Stukkenset Laden (SVG/PNG)' : 'Import Local Piece Set (SVG/PNG)'}
                   </span>
                   {getCustomPieceImages() && (
@@ -931,7 +931,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         setCustomPieceImages(null, null);
                         flashStatus(isNl ? 'Eigen stukkenset gewist' : 'Custom piece set cleared');
                       }}
-                      className="rounded border border-[#35302B] bg-[#211E1B] px-2 py-0.5 text-[10px] text-[#CFC8BC] hover:border-[#EA8D87] hover:text-[#EA8D87]"
+                      className="rounded border border-sh-border-strong bg-sh-elevated px-2 py-0.5 text-[10px] text-sh-secondary hover:border-[#EA8D87] hover:text-[#EA8D87]"
                     >
                       {isNl ? 'Wissen' : 'Clear'}
                     </button>
@@ -959,9 +959,9 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                         : `Loaded ${res.count ?? 0} pieces (${res.name})`
                     );
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#35302B] bg-[#1F1D1B] py-2 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B]"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-sh-border-strong bg-sh-panel py-2 text-[11px] font-medium text-sh-primary transition hover:border-sh-accent"
                 >
-                  <Upload className="h-3.5 w-3.5 text-[#C99A5B]" />
+                  <Upload className="h-3.5 w-3.5 text-sh-accent-text" />
                   <span>
                     {isNl
                       ? 'Kies map (wK, wQ, wR, wB, wN, wP, bK...)'
@@ -975,8 +975,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </p>
               </div>
 
-              <div className="rounded-[5px] border border-[#2F2B27] bg-[#171614] p-3.5">
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+              <div className="rounded-[5px] border border-sh-border-subtle bg-sh-subtle p-3.5">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                   {isNl ? 'Eigen Stukkenkleuren' : 'Custom Piece Colors'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -992,7 +992,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   ).map((item) => (
                     <label
                       key={item.key}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-[#2C2824] bg-[#1D1B19] px-2.5 py-1.5"
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5"
                     >
                       <span className="truncate text-[11px] text-[#D5CEC3]">{item.label}</span>
                       <input
@@ -1014,7 +1014,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
           {activeTab === 'app' && (
             <>
               <div>
-                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="mb-2 text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Werkbank-omgeving (8 thema’s)' : 'App Environment (8 themes)'}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
@@ -1024,8 +1024,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       onClick={() => onChangeUiTheme(tOpt.id)}
                       className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition ${
                         uiTheme === tOpt.id
-                          ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
-                          : 'border-[#2E2B28] bg-[#161514] text-[#9A938A] hover:text-[#ECE7DF]'
+                          ? 'border-sh-accent bg-[#29231B] text-sh-primary'
+                          : 'border-sh-border-subtle bg-sh-subtle text-sh-muted hover:text-sh-primary'
                       }`}
                     >
                       <div className="min-w-0">
@@ -1051,12 +1051,12 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
               </div>
 
               {/* Universal Accent Color Control */}
-              <div className="rounded-xl border border-[#2F2B27] bg-[#171614] p-3.5 space-y-3">
+              <div className="rounded-xl border border-sh-border-subtle bg-sh-subtle p-3.5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-semibold tracking-wider text-[#E8BF84] uppercase">
+                  <span className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                     {isNl ? 'Universele Accentkleur' : 'Universal Accent Color'}
                   </span>
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#CFC8BC]">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-sh-secondary">
                     <input
                       type="checkbox"
                       checked={Boolean(customTheme.useCustomAccent)}
@@ -1068,7 +1068,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <label className="flex flex-1 cursor-pointer items-center justify-between rounded border border-[#2C2824] bg-[#1D1B19] px-2.5 py-1.5">
+                  <label className="flex flex-1 cursor-pointer items-center justify-between rounded border border-sh-border-subtle bg-[#1D1B19] px-2.5 py-1.5">
                     <span className="text-[11px] text-[#D5CEC3]">
                       {isNl ? 'Kies accentkleur' : 'Pick accent color'}
                     </span>
@@ -1087,7 +1087,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                   </label>
                   <button
                     onClick={handleHarmonizeAccent}
-                    className="shrink-0 rounded border border-[#C99A5B]/50 bg-[#262018] px-2.5 py-1.5 text-[11px] font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                    className="shrink-0 rounded border border-[#C99A5B]/50 bg-sh-elevated px-2.5 py-1.5 text-[11px] font-medium text-sh-accent-text hover:border-sh-accent"
                   >
                     {isNl ? 'Van bord' : 'From board'}
                   </button>
@@ -1127,8 +1127,8 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
                       className={`flex items-center gap-1.5 rounded border px-2 py-1 text-[10px] transition ${
                         customTheme.useCustomAccent &&
                         customTheme.accentColor.toUpperCase() === sw.color.toUpperCase()
-                          ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
-                          : 'border-[#2C2824] bg-[#1C1B19] text-[#B5AEA4] hover:border-[#423B34]'
+                          ? 'border-sh-accent bg-[#29231B] text-sh-primary'
+                          : 'border-sh-border-subtle bg-[#1C1B19] text-sh-secondary hover:border-[#423B34]'
                       }`}
                     >
                       <span
@@ -1145,7 +1145,7 @@ export const ThemeStudioModal: React.FC<ThemeStudioModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="shrink-0 border-t border-[#2C2824] bg-[#161514] px-4 py-2.5">
+        <div className="shrink-0 border-t border-sh-border-subtle bg-sh-subtle px-4 py-2.5">
           <button
             onClick={onClose}
             className="w-full rounded-md bg-[#C99A5B] py-2 text-xs font-semibold text-[#161514] transition hover:opacity-90"

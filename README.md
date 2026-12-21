@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-2.0.1-C99A5B?style=flat-square&logo=github" alt="Version 2.0.1" />
+      <img src="https://img.shields.io/badge/version-2.2.0-C99A5B?style=flat-square&logo=github" alt="Version 2.2.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -23,7 +23,7 @@
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v200">What's New</a>
+    <a href="#whats-new-in-v22-phase-3">What's New</a>
     &nbsp;•&nbsp;
     <a href="#whats-new-in-v154">v1.5.4</a>
     &nbsp;•&nbsp;
@@ -45,10 +45,23 @@
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-2.0.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-2.0.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-2.2.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
+| **[`Shamata-2.2.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
+
+## What's New in v2.2 (Phase 3)
+
+- **Editorial 2-Column FAN A4-PDF (`electron/pdfOptions.ts`, `pdfPrintTheme.ts`, `pdfDiagrams.ts`, `pdfGameAndRepertoire.ts`):** Exports game dossiers in a *New In Chess*-style 2-column layout with inline `<symbol>`/`<use>` SVG Figurine Algebraic Notation (searchable `Nf3` via hidden `.fan-copy`), inline `78 mm` B&W-laser-safe turning-point diagrams (solid plan arrows vs. dashed open-V refutation arrows), and Chromium 136 Route B pagination (exact `Page X / Y`, zero ghost margin-box footers).
+- **Offline `SHDB v3` Style & Error Report (`playerDiagnosticReport.ts`, `StyleErrorReportPanel.tsx`, `OpponentPrepModal.tsx`):** Computes 6 sample-honest player dimensions with Wilson 95% confidence intervals, Empirical Bayes shrinkage (`m = 12`), 3-tier sample dimming, 4 `SHAMATA_JSON` *Practical Risk Signature* meters, Stephen Few horizontal bullet charts (plus optional Okabe-Ito comparison), a `3×2` Phase×Clock accuracy heatmap, and 1-click *Generate 360-drill from weakest axis* — fitting cleanly inside `1280×720`.
+- **Shared `Badge`/`Toast` Primitives, APCA Contrast Gate & License Hygiene:** Extracts `<Badge>`/`<Toast>`, enforces exact APCA-W3 (`|Lc| >= 75/60`) alongside WCAG AA across all 8 studio environments, and documents all runtime SPDX licenses (including `chessops` `GPL-3.0-or-later`) in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+
+## What's New in v2.1 (Phase 2)
+
+- **Zero-Dependency `FSRS-6` Repertoire Scheduling (`repertoireFsrs.ts`, `repertoireSrs.ts`):** Upgrades repertoire spaced repetition to the 21-parameter **FSRS-6** model (golden-vector verified against `ts-fsrs@5.4.2`), creates an automatic one-time `repertoire_srs_sm2_backup_v1.json` snapshot before zero-shock `SM-2` migration (`tx::side::epd` preserved, zero bulk `dueAt` flood), supports per-chapter **Target Retention (`85%` / `90%` / `94%`)**, and computes deterministic chess auto-grades with `35s` AFK protection, free retry on strong alternative moves, and a 2.5s **`[1..4]`** override pill.
+- **Opt-In *"First Your Plan"* & *360 Decision Drill / Blunder Preventer* (`drill360.ts`, `TrainingCards.tsx`):** Practice up to 3 game turning points spoiler-free via a compact `40px` bar below the board (`data-spoiler-locked="true"`, zero numerical `cp` leaks, 1-click thinking tags, 3-column *Played / Your plan / Best line* comparison in `UnifiedInsightPanel`), or launch **360 Decision Drill** in **Prep → Repertoire** (~75% 2-choice *Blunder Preventer* + ~25% `quiet_control` positions under a uniform neutral header).
+- **Clean-Room 4–6 Ply `motifTagger.ts`, Null-Move Prophylaxis & 6 `SHAMATA_JSON` Archetypes:** Detects 11 tactical motifs (`backRankMate`, `zugzwang`, `interference`, `attraction`, `deflection`, `capturingDefender`, `trappedPiece`, `fork`, `skewer`, `pin`, `quietMove`) with SEE and `THEME_EXCLUSIONS` in `< 2 ms`, runs guarded null-move prophylaxis/zugzwang probes, and classifies human vs. objective tension into 6 calibrated archetypes (*Only Lifeline*, *Computer Tightrope*, *Practical Trap*, *Practical Preference*, *Fragile Equilibrium*, *Quiet Structural Flaw*).
+- **NOC Auto-Expiring Broadcast Drama-Triage (`LiveBroadcastStrip.tsx`):** Ranks live tournament crises by composite Drama score (`ΔWin%` × `sharpness` × clock pressure) while automatically expiring old (`>= 6` plies), recovered (`>= 60%` Win% bounce-back), or stabilized eval-swing alerts.
 
 ## What's New in v2.0.0
 
@@ -149,7 +162,7 @@
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v1.5.3 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v2.2.0 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>
@@ -180,7 +193,7 @@
 ### Persistent Database, Scouting &amp; Repertoire Studio
 - **SHDB v3 Disk-Backed Database:** Index large PGN archives in background workers without UI freezes, browse with infinite scroll, and filter by **exact position**, **pawn structure**, material, player, Elo, or ECO.
 - **Opponent Scouting &amp; Branded PDF Dossiers:** 1-click *Scout White / Scout Black* handoff from the Database Browser straight into **Opponent Prep**, with print-ready **Vector-SVG PDF Dossiers**.
-- **Repertoire Studio &amp; SM-2 SRS Trainer:** Organize White/Black chapters, drill lines with full prefix context, track side-aware transposition SRS (`tx::side::epd`), scan databases with `minElo`/`minYear` Novelty filters, and insert deviations in 1 click.
+- **Repertoire Studio &amp; FSRS-6 SRS Trainer:** Organize White/Black chapters, drill lines with full prefix context, track side-aware transposition SRS (`tx::side::epd`), scan databases with `minElo`/`minYear` Novelty filters, and insert deviations in 1 click.
 
 ### Play, Adaptive Elo, Engine Matches &amp; Lichess Bot Studio
 - **Play &amp; Spar:** Rated games with official post-game Elo calculation &amp; SVG Rating Dossier, Adaptive opponent Elo (`−75 / 0 / +75`), or Unrated training with instant **Blunder Coach** takeback prompts.
@@ -218,7 +231,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-2.0.1-win-x64.exe`** (recommended) or **`Shamata-2.0.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-2.2.0-win-x64.exe`** (recommended) or **`Shamata-2.2.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
@@ -262,4 +275,5 @@ npm test         # Run the Vitest test suite
 - **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes and version history.
 - **[Bug Reports &amp; Feature Requests](https://github.com/Inectha/Shamata-GUI/issues/new/choose)** — Use the structured issue forms to help improve Shamata.
 - **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
+- **[Third-Party Licenses (THIRD_PARTY_LICENSES.md)](THIRD_PARTY_LICENSES.md)** — Complete SPDX license inventory for bundled runtime libraries (including `chessops` GPL-3.0-or-later) and clean-room font/motif declarations.
 - **Bundled Engine License:** The bundled **Shamata-NNUE** UCI engine is developed separately in Rust and released under the **GPLv3 License** — source code at [Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE).

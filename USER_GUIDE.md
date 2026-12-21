@@ -1,8 +1,16 @@
-# Shamata — Comprehensive User Guide (v2.0.0)
+# Shamata — Comprehensive Technical User Guide (v2.2.0)
 
 Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analysis, opening preparation, broadcast commentary, database, and sparring workstation featuring a modular docking workbench and the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`).
 
-*(This complete manual is also built right inside Shamata in both **English** and **Dutch** — press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
+*(The complete **14-chapter visual technical manual**—including theme-aware SVG architecture diagrams, button/field reference tables, audience-level filters (`Basics` / `Advanced` / `Technical`), and copyable PGN/JSON examples—is built right inside Shamata in both **English** and **Dutch**: press **`F1`** or open **`Help → Comprehensive User Guide`** at any time.)*
+
+```mermaid
+flowchart LR
+  Topbar["StudioTopBar (Alt+1..4 · F11 · Ctrl+K)"] --> P1["Analysis: UnifiedInsight + EvalGraph + First Your Plan"]
+  Topbar --> P2["Prep: SHDB v3 + Opening Explorer + FSRS-6 + 360 Drill"]
+  Topbar --> P3["Arena: Play & Spar + Rating Ledger + Engine Match SPRT"]
+  Topbar --> P4["Live & Bot: Lichess Bot Studio + 4-Edge Broadcast Strip"]
+```
 
 ---
 
@@ -11,7 +19,7 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 - **Windows Portable ZIP:** Download **`Shamata-<version>-win-x64.zip`**, extract anywhere, and launch **`Shamata.exe`**. Includes the bundled **Shamata-NNUE** engine, neural network (`gen11_c768.nnue`), and opening book (`gm2001.bin`).
 - **From Source:** Double-click **`Start Shamata.bat`** or run `npm install && npm start`.
 - **Welcome Screen & Player Profile (`shamata.userProfile.v1`):**
-  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v2.0.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
+  - On first launch, Shamata opens the **Welcome & Player Profile** screen showing the universal espresso-and-gold crown seal, **What’s New in v2.2.0**, language switcher (**EN / NL**), quick studio environment pills (**Dark / Midnight / Light / Porcelain**, with all **8 Studio Environments** available in the Theme Studio), and your **Player Profile**:
     - **Player Name** (`Last, First`), **Elo Rating**, **FIDE Title** (`GM`–`WCM`), **Default Site / City**, and **Club / Federation**.
     - When **Automatically apply defaults** is enabled, your details are automatically filled in on **New Games**, **Play & Spar sessions**, **PGN Saves (`Ctrl+S`)**, and **PGN Copies**.
   - Edit anytime later via **`File → Player Profile & Welcome...`** or **`Help → Welcome & What's New...`**.
@@ -19,7 +27,7 @@ Welcome to **Shamata — Grandmaster Studio**, a local-first desktop chess analy
 ---
 
 ## 2. The 4-Pillar Modular Workbench, Orthogonal Focus & Custom Presets
-Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v2.0.0`, the topbar is organized around **4 calm EN-first pillars** (`Alt+1`–`Alt+4`), compact 2-column **Board** and **Workspace** menus, **closable (`×`) manually added tabs**, and an orthogonal **Focus** toggle (`F11` / `Esc`) that preserves your active pillar:
+Every tool lives in an independent dockable panel that can be dragged, split horizontally/vertically, stacked as tabs, or resized freely. In `v2.2.0`, the topbar is organized around **4 calm EN-first pillars** (`Alt+1`–`Alt+4`), compact 2-column **Board** and **Workspace** menus, **closable (`×`) manually added tabs**, and an orthogonal **Focus** toggle (`F11` / `Esc`) that preserves your active pillar:
 - **Analysis (`Alt+1`):** Full-height Chessboard (left), **`UnifiedInsightPanel`** in the center above the clickable **Evaluation Graph** (with **`Last Book Move`** marker and optional Sharpness/WDL band), and full-height **Move Tree & Notation** on the right. *Horizon Minimax* and *Database Browser* open cleanly inside the center workbench when summoned.
 - **Prep (`Alt+2`):** Full-height Chessboard (left), **Preparation & Database** (featuring the always-visible **Compact Opening Explorer** strip with `N`, `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, `N < 10` dimming, and active `Source | Elo >= X` filter chip) tabbed with **Repertoire Studio** in the center, and full-height **Move Tree & Notation** + **Multi-Engine PV** on the right. *Opponent Scout* and *Database Browser* open directly as scoped Dockview tabs.
 - **Arena (`Alt+3`):** Full-height Chessboard (left), **Play & Spar** (Adaptive Player Elo `shamata.ratingLedger.v1`, Blunder Coach, live increment clocks) tabbed with **Engine Match Arena** (SPRT, Gauntlet & Round-Robin) in the center, and full-height **Move Tree & Notation** on the right.
@@ -48,7 +56,7 @@ Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highl
 - **`UnifiedInsightPanel` (2-View Consolidation):** Switches in 1 click (and remembers your preference) between **Insight / Story** (human commentary comparing **Sharpness (0–100)**, **ObjWDL vs. HumanWDL**, **Engine vs. Human Move**, **Top-3 Candidates**, discreet **Time-Trouble Risk**, 1-click **`+ Add` to Repertoire** CTA, and collapsed-by-default **Layer 3 Raw Telemetry**) and **Multi-Engine PV** (side-by-side engines with live **Engine Disagreement** reasoning).
 - ***"Why not X?"* Refutation Arrows (`W`):** Press **`W`** (or click the refutation chip in `UnifiedInsightPanel` / `BroadcastAnalysisModal`) to inspect up to 3–4 dashed, numbered (`1..4`) refutation plies on an exclusive non-destructive SVG overlay (`refutation-arrows-layer`). Standard PV arrows dim to `<= 15%` while your `[%cal]`/`[%csl]` user shapes stay untouched; press `W`, `Esc`, or step to another move to clear.
 - **Discreet 3-State Time-Trouble Risk:** Displays a subtle **`Low` / `High` / `Crit`** clock-pressure badge inside `UnifiedInsightPanel` strictly when both `[%clk]` and `[TimeControl]` are present — factoring in increment, opponent clock gap (`opp_gap`), and move singularity (preventing false alarms on forced recaptures).
-- **`Last Book Move` Marker & Sharpness Band (`EvalGraphPanel`):** Marks where contiguous opening book theory ends (even beyond `ply <= 6`) with a vertical dashed line and `"Book"` pill, plus an optional Sharpness/WDL uncertainty band toggle.
+- **`Last Book Move` Marker, Sharpness Band & Opt-In *"First Your Plan"* (`EvalGraphPanel`, `BroadcastAnalysisModal`):** Marks where contiguous opening book theory ends (even beyond `ply <= 6`) with a vertical dashed line and `"Book"` pill, includes an optional Sharpness/WDL uncertainty band toggle, and offers an opt-in **First Your Plan** button on games with turning points. Clicking it locks the evaluation bar spoiler-free (`data-spoiler-locked="true"`, zero numerical `cp` text), opens a compact `40px` bar below the board with 1-click thinking tags (*Missed threat*, *Plan*, *Tactics*, *Time trouble*), lets you play your own improvement directly on the board, and reveals a 3-column *Played / Your plan / Best line* comparison card in `UnifiedInsightPanel` with clean-room tactical motif & 6-archetype badges (*Only Lifeline*, *Computer Tightrope*, *Practical Trap*, *Practical Preference*, *Fragile Equilibrium*, *Quiet Structural Flaw*) plus 1-click **`+ Add to 360 Drill`**.
 - **UCI Options Drawer & Quick Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
 - **Engine Disagreement & Cloud Engines:** Highlights tactical/positional disagreements between engines (≥0.40 pawns) and supports **Lichess Cloud**, **ChessDB**, built-in **Syzygy 3-4-5** local tablebase downloads, and **Syzygy 7-Man Tablebases** with offline local fallback.
 - **Download Hub (`File → Download Hub...`):** 1-click installer for TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, Polyglot `.bin` books, open-source UCI engines (architecture-aware for Windows x64 / arm64), and the guided **Syzygy 3-4-5** tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ with disk-space check and 1-click `SyzygyPath` linking).
@@ -69,8 +77,8 @@ Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highl
   - Inside **Prep**, the always-visible **Compact Opening Explorer** strip queries `dbQueryPosition` directly with selectable **Source** and **Elo (`All` / `2000+` / `2200+` / `2400+`)** filters, showing an active `Source | Elo >= X` chip, `N`, stacked `W/D/L%`, `Perf`, `Avg Elo`, `Last Year`, click-to-play SAN rows, and dimmed low-sample (`N < 10`) lines.
   - Clean, unclipped **`ECO (e.g. B90)`** filter, material/endgame pattern filters, infinite virtual scroll, live mini-board preview, and a **1-click `Show all ... games` reset button** on empty filter results.
 - **Polyglot Opening Books:** Bundled `gm2001.bin` (30,416 entries) plus support for adding custom `.bin` books.
-- **Opponent Scouting & PDF Dossiers:** Generate opening/vulnerability profiles for any player and export printable **A4 PDF Dossiers**.
-- **Repertoire Studio & SRS Drill:** Manage White/Black chapters, merge PGNs, drill lines with full prefix move-tree context, train random sidelines from move 1, track side-aware transposition SRS (`tx::side::epd`), and scan databases for novelties and deviations with `minElo` / `minYear` filters and 1-click **`+ Add`** insertion.
+- **Opponent Scouting, Offline `SHDB v3` Style & Error Report & Editorial PDF Dossiers:** Generate opening/vulnerability profiles for any player, switch to the **Style & Error Report** tab for 6 sample-honest dimensions (Stephen Few horizontal bullet charts, Wilson 95% CI, Empirical Bayes shrinkage, 3-tier sample dimming, optional Okabe-Ito *You vs. Opponent* comparison, 4 *Practical Risk Signature* strip meters, `3×2` Phase×Clock heatmap, and 1-click *Generate 360-drill from weakest axis*), and export printable **A4 PDF Dossiers** with 2-column Figurine Algebraic Notation (searchable `Nf3` + inline `78 mm` B&W-safe diagrams).
+- **Repertoire Studio, `FSRS-6` Spaced Repetition & *360 Decision Drill*:** Manage White/Black chapters, set per-chapter **FSRS-6 Target Retention (`85%` / `90%` / `94%`)**, migrate existing `SM-2` progress safely with an automatic one-time `repertoire_srs_sm2_backup_v1.json` backup and zero `dueAt` review floods, benefit from deterministic auto-grading (`35s` AFK cap, progressive piece/move hints, free retry on good alternative moves, and 2.5s `1..4` rating override), launch **360 Decision Drill** (~75% 2-choice *Blunder Preventer* + ~25% quiet control positions under a neutral spoiler-free header), and scan databases for novelties and deviations with `minElo` / `minYear` filters and 1-click **`+ Add`** insertion.
 
 ---
 

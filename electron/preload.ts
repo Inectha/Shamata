@@ -82,6 +82,8 @@ const api = {
     return () => ipcRenderer.removeListener('db:importProgress', handler);
   },
   dbProfileOpponent: (req: unknown) => ipcRenderer.invoke('db:profileOpponent', req),
+  dbGetPlayerDiagnosticGames: (req: { playerName: string; color: 'all' | 'w' | 'b'; limit?: number }) =>
+    ipcRenderer.invoke('db:getPlayerDiagnosticGames', req),
   dbListPlayers: (query: string) => ipcRenderer.invoke('db:listPlayers', query),
   dbScanRepertoireNovelties: (req: unknown) => ipcRenderer.invoke('db:scanRepertoireNovelties', req),
   horizonSaveProject: (payload: { defaultName: string; content: string }) =>

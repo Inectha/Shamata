@@ -41,6 +41,7 @@ import {
 import { formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import type { GameHeaders, GameTree, LanguageId, MoveNode } from '../types/chess';
+import type { LiveShadowSyncStatus } from '../hooks/useLiveBroadcast';
 
 export interface MultiPgnEntry {
   index: number;
@@ -80,6 +81,8 @@ interface MoveTreePanelProps {
   onImportPgnOrFenText: (text: string) => boolean;
   onCopyPgn: () => void;
   onCopyFen: () => void;
+  liveShadowSync?: LiveShadowSyncStatus | null;
+  onJumpToLiveTip?: () => void;
 }
 
 const CLASSIFICATION_DOT: Record<string, string> = {
@@ -135,6 +138,8 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   onImportPgnOrFenText,
   onCopyPgn,
   onCopyFen,
+  liveShadowSync,
+  onJumpToLiveTip,
 }) => {
   const isNl = lang === 'nl';
   const [viewMode, setViewMode] = useState<'tree' | 'columns'>('columns');
@@ -379,36 +384,29 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           data-active={isCurrent ? 'true' : undefined}
           onClick={() => onSelectNode(node.id)}
           onContextMenu={(e) => openContextMenu(e, node.id)}
-          className={`inline-flex items-baseline rounded px-1.5 py-0.5 font-mono ${
+          className={`inline-flex items-baseline rounded-[2px] px-1.5 py-0.5 font-mono ${
             compact ? 'text-[11.5px]' : 'text-[12.5px]'
           } transition ${
             isCurrent
-              ? 'bg-[#C99A5B] font-semibold text-[#161514] shadow-sm'
+              ? 'bg-[var(--sh-bg-elevated)] font-semibold text-[var(--sh-text-primary)] shadow-[inset_2px_0_0_0_var(--sh-accent-text,var(--shamata-accent,#C99A5B))]'
               : isAncestor
-                ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] ring-1 ring-[#8A6A3E]'
+                ? 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-primary)]'
                 : 'text-[var(--sh-text-primary)] hover:bg-[var(--sh-bg-elevated)]'
           }`}
         >
           {numPrefix && (
             <span
               className={`mr-1 text-[11px] ${
-                isCurrent
-                  ? 'text-[#2B2216]'
-                  : isAncestor
-                    ? 'text-[#C99A5B]'
-                    : 'text-[var(--sh-text-muted)]'
+                isCurrent || isAncestor
+                  ? 'text-[var(--sh-accent-text)]'
+                  : 'text-[var(--sh-text-muted)]'
               }`}
             >
               {numPrefix}
             </span>
           )}
           <span>{node.san}</span>
-          {!isCurrent && renderNagGlyphs(node.nags)}
-          {isCurrent && node.nags.length > 0 && (
-            <span className="ml-0.5 font-bold text-[#161514]">
-              {node.nags.map((c) => NAG_BY_CODE[c]?.glyph).join('')}
-            </span>
-          )}
+          {renderNagGlyphs(node.nags)}
           {!isCurrent && dotColor && node.nags.length === 0 && (
             <span
               className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
@@ -419,7 +417,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             <span
               className={`ml-1 rounded px-1 py-0 text-[9.5px] font-normal tabular-nums ${
                 isCurrent
-                  ? 'bg-[#B38446] text-[#161514]'
+                  ? 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)]'
                   : 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
               }`}
             >
@@ -430,7 +428,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             <span
               className={`ml-1 rounded px-1 py-0 text-[9.5px] font-normal tabular-nums ${
                 isCurrent
-                  ? 'bg-[#B38446] text-[#161514]'
+                  ? 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)]'
                   : 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
               }`}
             >
@@ -522,7 +520,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                             ? 'Variant inklappen'
                             : 'Collapse variation'
                       }
-                      className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-app)] px-1.5 py-0 font-mono text-[10px] font-semibold text-[#C99A5B] transition hover:border-[#C99A5B]"
+                      className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-app)] px-1.5 py-0 font-mono text-[10px] font-semibold text-sh-accent-text transition hover:border-sh-accent"
                     >
                       {isCollapsed ? (
                         <ChevronRight className="h-2.5 w-2.5" />
@@ -642,7 +640,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               isCompactToolbar ? 'gap-0.5 px-1' : 'gap-1 px-1.5'
             }`}
           >
-            <FilePlus2 className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <FilePlus2 className="h-3.5 w-3.5 text-sh-accent-text" />
             <span>{t(lang, 'newBtn')}</span>
           </button>
           <button
@@ -664,7 +662,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               isCompactToolbar ? 'px-1' : 'px-1.5'
             }`}
           >
-            <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <Save className="h-3.5 w-3.5 text-sh-accent-text" />
             {!isCompactToolbar && <span>.PGN</span>}
           </button>
           {onExportPdf && (
@@ -684,7 +682,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 isCompactToolbar ? 'px-1' : 'px-1.5'
               }`}
             >
-              <FileDown className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <FileDown className="h-3.5 w-3.5 text-sh-accent-text" />
               {!isCompactToolbar && <span>.PDF</span>}
             </button>
           )}
@@ -707,14 +705,37 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             title={t(lang, 'pasteBtn')}
             aria-label={t(lang, 'pasteBtn')}
             className={`flex shrink-0 items-center gap-1 rounded py-1 text-[11px] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] ${
-              showPasteModal ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82]' : 'text-[var(--sh-text-secondary)]'
+              showPasteModal ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text' : 'text-[var(--sh-text-secondary)]'
             } ${isCompactToolbar ? 'px-1' : 'px-1.5'}`}
           >
             <ClipboardPaste className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1">
+          {liveShadowSync && onJumpToLiveTip && (
+            <button
+              type="button"
+              data-testid="live-shadow-sync-chip"
+              onClick={onJumpToLiveTip}
+              title={
+                isNl
+                  ? `Spring terug naar live zet ${liveShadowSync.moveLabel} (G)`
+                  : `Jump back to live move ${liveShadowSync.moveLabel} (G)`
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 border border-sh-border-strong bg-sh-elevated px-2 py-0.5 font-mono text-[10.5px] tabular-nums text-sh-primary transition hover:border-sh-accent"
+            >
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--sh-status-success)]"
+                aria-hidden="true"
+              />
+              <span>
+                Live: {liveShadowSync.moveLabel}
+                {liveShadowSync.pliesBehind > 0 ? ` (+${liveShadowSync.pliesBehind})` : ''}
+              </span>
+              <kbd className="text-[9.5px] text-sh-muted">G</kbd>
+            </button>
+          )}
           {/* Tree vs 2-Column GM Notation Switcher */}
           <div className="flex shrink-0 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-0.5">
             <button
@@ -725,7 +746,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 isCompactToolbar ? 'px-1' : 'px-1.5'
               } ${
                 viewMode === 'tree'
-                  ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82]'
+                  ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                   : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
               }`}
             >
@@ -739,7 +760,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 isCompactToolbar ? 'px-1' : 'px-1.5'
               } ${
                 viewMode === 'columns'
-                  ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82]'
+                  ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                   : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
               }`}
             >
@@ -792,7 +813,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               isCompactToolbar ? 'px-1' : 'px-1.5'
             } ${
               showEvals
-                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
@@ -810,7 +831,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               isCompactToolbar ? 'px-1' : 'px-1.5'
             } ${
               showComments
-                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
@@ -828,7 +849,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               isCompactToolbar ? 'px-1' : 'px-1.5'
             } ${
               showClocks
-                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
@@ -857,9 +878,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           }`}
         >
           {areAllVariationsCollapsed ? (
-            <ChevronsUpDown className="h-3 w-3 text-[#C99A5B]" />
+            <ChevronsUpDown className="h-3 w-3 text-sh-accent-text" />
           ) : (
-            <ChevronsDownUp className="h-3 w-3 text-[#C99A5B]" />
+            <ChevronsDownUp className="h-3 w-3 text-sh-accent-text" />
           )}
           <span>
             {areAllVariationsCollapsed
@@ -880,13 +901,13 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
       {/* Multi-Game PGN Browser Strip */}
       {multiPgnList.length > 1 && (
         <div className="flex items-center gap-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1 text-[11px]">
-          <span className="shrink-0 font-mono text-[10.5px] text-[#C99A5B]">
+          <span className="shrink-0 font-mono text-[10.5px] text-sh-accent-text">
             {activeMultiPgnIndex + 1}/{multiPgnList.length}
           </span>
           <select
             value={activeMultiPgnIndex}
             onChange={(e) => onSelectMultiPgnIndex(Number(e.target.value))}
-            className="min-w-0 flex-1 truncate rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-0.5 text-[11px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+            className="min-w-0 flex-1 truncate rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-0.5 text-[11px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
           >
             {multiPgnList.map((g) => (
               <option key={g.index} value={g.index}>
@@ -928,7 +949,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             className="absolute inset-x-2 top-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-2.5 shadow-2xl"
           >
             <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#ECC48B]">
+              <span className="text-[11px] font-semibold text-sh-accent-text">
                 {isNl ? 'Plak PGN of FEN' : 'Paste PGN or FEN'}
               </span>
               <button
@@ -945,7 +966,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               onChange={(e) => setPasteDraft(e.target.value)}
               placeholder={t(lang, 'pastePlaceholder')}
               rows={3}
-              className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] p-2 font-mono text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
+              className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] p-2 font-mono text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
             />
             {pasteError && (
               <p className="mt-1 text-[11px] text-[#E07A73]">{t(lang, 'pasteError')}</p>
@@ -992,7 +1013,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             className="absolute inset-x-2 top-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-2.5 shadow-2xl"
           >
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold text-[#ECC48B]">
+              <span className="text-[11px] font-semibold text-sh-accent-text">
                 {isNl ? 'Partijgegevens bewerken' : 'Edit Game Headers'}
               </span>
               <button
@@ -1010,49 +1031,49 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 value={tree.headers.White || ''}
                 onChange={(e) => onUpdateHeaders({ White: e.target.value })}
                 placeholder={isNl ? 'Wit speler' : 'White player'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.WhiteElo || ''}
                 onChange={(e) => onUpdateHeaders({ WhiteElo: e.target.value })}
                 placeholder={isNl ? 'Wit Elo' : 'White Elo'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.Black || ''}
                 onChange={(e) => onUpdateHeaders({ Black: e.target.value })}
                 placeholder={isNl ? 'Zwart speler' : 'Black player'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.BlackElo || ''}
                 onChange={(e) => onUpdateHeaders({ BlackElo: e.target.value })}
                 placeholder={isNl ? 'Zwart Elo' : 'Black Elo'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.Event || ''}
                 onChange={(e) => onUpdateHeaders({ Event: e.target.value })}
                 placeholder={isNl ? 'Toernooi / Event' : 'Tournament / Event'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.Site || ''}
                 onChange={(e) => onUpdateHeaders({ Site: e.target.value })}
                 placeholder={isNl ? 'Locatie / Site' : 'Location / Site'}
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <input
                 type="text"
                 value={tree.headers.Date || ''}
                 onChange={(e) => onUpdateHeaders({ Date: e.target.value })}
                 placeholder="YYYY.MM.DD"
-                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               />
               <div className="grid grid-cols-2 gap-1.5">
                 <input
@@ -1060,20 +1081,20 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   value={tree.headers.Round || ''}
                   onChange={(e) => onUpdateHeaders({ Round: e.target.value })}
                   placeholder={isNl ? 'Ronde' : 'Round'}
-                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
                 <input
                   type="text"
                   value={tree.headers.ECO || ''}
                   onChange={(e) => onUpdateHeaders({ ECO: e.target.value })}
                   placeholder="ECO"
-                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
               </div>
               <select
                 value={tree.headers.Result || '*'}
                 onChange={(e) => onUpdateHeaders({ Result: e.target.value })}
-                className="col-span-2 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                className="col-span-2 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2 py-1 font-mono text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
               >
                 <option value="*">{isNl ? '* (Lopend / Studie)' : '* (Ongoing / Study)'}</option>
                 <option value="1-0">{isNl ? '1-0 (Wit wint)' : '1-0 (White wins)'}</option>
@@ -1114,7 +1135,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   {tree.headers.ECO}
                 </span>
               )}
-              <span className="font-mono text-[#C99A5B]">{tree.headers.Result || '*'}</span>
+              <span className="font-mono text-sh-accent-text">{tree.headers.Result || '*'}</span>
               <button
                 onClick={() => {
                   setShowPasteModal(false);
@@ -1124,7 +1145,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 aria-label={t(lang, 'editHeadersTooltip')}
                 className={`rounded p-1 transition ${
                   showHeaderEditor
-                    ? 'bg-[var(--sh-bg-elevated)] text-[#E6BC82]'
+                    ? 'bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                     : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
                 }`}
               >
@@ -1145,7 +1166,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   onSelectNode(lineage.mainlineSplitReturnId);
                 }
               }}
-              className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-medium text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+              className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-medium text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
             >
               {isNl ? 'Hoofdlijn' : 'Mainline'}
             </button>
@@ -1156,7 +1177,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectNode(fork.chosenChildId)}
-                  className="inline-flex items-center gap-1 rounded border border-[#5A472B] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[#ECC48B] transition hover:border-[#C99A5B]"
+                  className="inline-flex items-center gap-1 rounded border border-[#5A472B] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-sh-accent-text transition hover:border-sh-accent"
                 >
                   <span className="font-bold">[{fork.code}]</span>
                   <span>{fork.moveLabel}</span>
@@ -1174,7 +1195,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   ? 'Keer terug naar het splitsingspunt (Backspace)'
                   : 'Return to variation split point (Backspace)'
               }
-              className="flex shrink-0 items-center gap-1 rounded border border-[#5A472B] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[#E8BF84] transition hover:border-[#C99A5B]"
+              className="flex shrink-0 items-center gap-1 rounded border border-[#5A472B] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-sh-accent-text transition hover:border-sh-accent"
             >
               <CornerUpLeft className="h-2.5 w-2.5" />
               <span>{isNl ? 'Splitsing' : 'Split'}</span>
@@ -1187,7 +1208,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
       {pickerChildren.length > 1 && variationPicker && (
         <div className="border-b border-[#8A6A3E] bg-[var(--sh-bg-subtle)] p-2.5 shadow-lg">
           <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
-            <span className="font-semibold text-[#ECC48B]">
+            <span className="font-semibold text-sh-accent-text">
               {isNl
                 ? 'Kies voortzetting (↑/↓ + Enter of toets 1–9)'
                 : 'Choose continuation (↑/↓ + Enter or keys 1–9)'}
@@ -1195,7 +1216,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             <button
               type="button"
               onClick={() => onVariationPickerClose?.()}
-              className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+              className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
             >
               Esc
             </button>
@@ -1217,7 +1238,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   onClick={() => onVariationPickerSelect?.(child.id)}
                   className={`flex w-full items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-left text-xs transition ${
                     isSelected
-                      ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                      ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                       : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
                   }`}
                 >
@@ -1247,7 +1268,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                     )}
                   </div>
                   {hasEval && (
-                    <span className="shrink-0 font-mono text-[10.5px] text-[#ECC48B]">
+                    <span className="shrink-0 font-mono text-[10.5px] text-sh-accent-text">
                       {formatEval(child.evalCp, child.evalMate)}
                     </span>
                   )}
@@ -1267,7 +1288,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         {!firstMoveId ? (
           <div className="flex h-36 flex-col items-center justify-center text-center text-xs text-[var(--sh-text-muted)]">
             {showComments && rootCommentText && (
-              <div className="move-note mb-2 w-full rounded border-l-2 border-[#C99A5B] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-left text-xs italic text-[var(--sh-text-secondary)] break-words">
+              <div className="move-note mb-2 w-full rounded border-l-2 border-sh-accent bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-left text-xs italic text-[var(--sh-text-secondary)] break-words">
                 {rootCommentText}
               </div>
             )}
@@ -1277,7 +1298,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
         ) : viewMode === 'tree' ? (
           <div className="min-w-0 leading-7">
             {showComments && rootCommentText && (
-              <div className="move-note mb-2 rounded border-l-2 border-[#C99A5B] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs italic text-[var(--sh-text-secondary)] break-words">
+              <div className="move-note mb-2 rounded border-l-2 border-sh-accent bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs italic text-[var(--sh-text-secondary)] break-words">
                 {rootCommentText}
               </div>
             )}
@@ -1289,7 +1310,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           /* Hybrid 2-Column Grandmaster Scoresheet with expandable inline Side Variations */
           <div className="min-w-0">
             {showComments && rootCommentText && (
-              <div className="move-note mb-2 rounded border-l-2 border-[#C99A5B] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs italic text-[var(--sh-text-secondary)] break-words">
+              <div className="move-note mb-2 rounded border-l-2 border-sh-accent bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs italic text-[var(--sh-text-secondary)] break-words">
                 {rootCommentText}
               </div>
             )}
@@ -1331,22 +1352,17 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                       data-active={isCur ? 'true' : undefined}
                       onClick={() => onSelectNode(node.id)}
                       onContextMenu={(e) => openContextMenu(e, node.id)}
-                      className={`flex min-w-0 w-full items-center justify-between gap-1 rounded px-2 py-1 text-left transition ${
+                      className={`flex min-w-0 w-full items-center justify-between gap-1 rounded-[2px] px-2 py-1 text-left transition ${
                         isCur
-                          ? 'bg-[#C99A5B] font-semibold text-[#161514]'
+                          ? 'bg-[var(--sh-bg-elevated)] font-semibold text-[var(--sh-text-primary)] shadow-[inset_2px_0_0_0_var(--sh-accent-text,var(--shamata-accent,#C99A5B))]'
                           : isAnc
-                            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] ring-1 ring-[#8A6A3E]'
+                            ? 'bg-[var(--sh-bg-subtle)] text-[var(--sh-text-primary)]'
                             : 'text-[var(--sh-text-primary)] hover:bg-[var(--sh-bg-elevated)]'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-1 overflow-hidden">
                         <span className="truncate">{node.san}</span>
-                        {!isCur && renderNagGlyphs(node.nags)}
-                        {isCur && node.nags.length > 0 && (
-                          <span className="shrink-0 font-bold text-[#161514]">
-                            {node.nags.map((c) => NAG_BY_CODE[c]?.glyph).join('')}
-                          </span>
-                        )}
+                        {renderNagGlyphs(node.nags)}
                         {!isCur && dotColor && node.nags.length === 0 && (
                           <span
                             className="inline-block h-1.5 w-1.5 shrink-0 rounded-full align-middle"
@@ -1355,11 +1371,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                         )}
                         {hasVars && (
                           <span
-                            className={`shrink-0 rounded px-1 text-[9.5px] ${
-                              isCur
-                                ? 'bg-[#B38446] text-[#161514]'
-                                : 'bg-[var(--sh-bg-subtle)] text-[#C99A5B]'
-                            }`}
+                            className="shrink-0 rounded bg-[var(--sh-bg-subtle)] px-1 text-[9.5px] text-[var(--sh-accent-text)]"
                             title={
                               isNl
                                 ? `${varIds.length} zijvariant(en)`
@@ -1375,7 +1387,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                           {evalDisplay && (
                             <span
                               className={`text-[10px] tabular-nums ${
-                                isCur ? 'text-[#2B2216]' : 'text-[var(--sh-text-muted)]'
+                                isCur
+                                  ? 'text-[var(--sh-text-secondary)]'
+                                  : 'text-[var(--sh-text-muted)]'
                               }`}
                             >
                               {evalDisplay}
@@ -1384,7 +1398,9 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                           {clockDisplay && (
                             <span
                               className={`text-[9.5px] tabular-nums ${
-                                isCur ? 'text-[#2B2216]' : 'text-[var(--sh-text-muted)]'
+                                isCur
+                                  ? 'text-[var(--sh-text-secondary)]'
+                                  : 'text-[var(--sh-text-muted)]'
                               }`}
                             >
                               {clockDisplay}
@@ -1413,7 +1429,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                       <div className="my-1 ml-2 space-y-1">
                         {row.white && whiteComment && (
                           <div className="move-note rounded border-l-2 border-[#8A6A3E] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 font-sans text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)] break-words">
-                            <span className="mr-1.5 font-mono text-[10.5px] font-semibold text-[#C99A5B]">
+                            <span className="mr-1.5 font-mono text-[10.5px] font-semibold text-sh-accent-text">
                               {formatMoveHeaderLabel(row.white)}
                             </span>
                             <span className="italic">{whiteComment}</span>
@@ -1421,7 +1437,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                         )}
                         {row.black && blackComment && (
                           <div className="move-note rounded border-l-2 border-[#8A6A3E] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 font-sans text-[11.5px] leading-relaxed text-[var(--sh-text-secondary)] break-words">
-                            <span className="mr-1.5 font-mono text-[10.5px] font-semibold text-[#C99A5B]">
+                            <span className="mr-1.5 font-mono text-[10.5px] font-semibold text-sh-accent-text">
                               {formatMoveHeaderLabel(row.black)}
                             </span>
                             <span className="italic">{blackComment}</span>
@@ -1431,7 +1447,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                     )}
 
                     {allRowVars.length > 0 && (
-                      <div className="my-1 ml-7 min-w-0 rounded border-l-2 border-[#C99A5B] bg-[var(--sh-bg-surface)] px-2 py-1 font-sans">
+                      <div className="my-1 ml-7 min-w-0 rounded border-l-2 border-sh-accent bg-[var(--sh-bg-surface)] px-2 py-1 font-sans">
                         <div className="flex items-center justify-between">
                           <button
                             type="button"
@@ -1441,7 +1457,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                                 [row.moveNumber]: !prev[row.moveNumber],
                               }))
                             }
-                            className="flex items-center gap-1 text-[10px] font-semibold text-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                            className="flex items-center gap-1 text-[10px] font-semibold text-sh-accent-text hover:text-[var(--sh-text-primary)]"
                           >
                             {rowCollapsed ? (
                               <ChevronRight className="h-3 w-3" />
@@ -1467,7 +1483,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                                 key={vid}
                                 className="flex min-w-0 flex-wrap items-baseline gap-y-0.5 text-[11.5px]"
                               >
-                                <span className="mr-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-app)] px-1 font-mono text-[9.5px] font-semibold text-[#C99A5B]">
+                                <span className="mr-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-app)] px-1 font-mono text-[9.5px] font-semibold text-sh-accent-text">
                                   {formatVariationCode('', vIdx + 1)}
                                 </span>
                                 {renderBranch(vid, 1, formatVariationCode('', vIdx + 1), true)}
@@ -1496,7 +1512,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             className="fixed z-50 max-h-[calc(100vh-16px)] w-60 overflow-y-auto rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] p-1.5 text-xs text-[var(--sh-text-primary)] shadow-2xl"
           >
           <div className="mb-1 flex items-center justify-between border-b border-[var(--sh-border-subtle)] px-2 py-1">
-            <span className="font-mono font-semibold text-[#ECC48B]">
+            <span className="font-mono font-semibold text-sh-accent-text">
               {contextTargetNode.turnBefore === 'w'
                 ? `${contextTargetNode.moveNumber ?? Math.ceil(contextTargetNode.ply / 2)}.${contextTargetNode.san}`
                 : `${contextTargetNode.moveNumber ?? Math.ceil(contextTargetNode.ply / 2)}...${contextTargetNode.san}`}
@@ -1524,7 +1540,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   }}
                   className={`nag-glyph flex-1 rounded border py-0.5 font-mono text-[11px] font-bold transition ${
                     active
-                      ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)]'
+                      ? 'border-sh-accent bg-[var(--sh-bg-elevated)]'
                       : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] hover:border-[var(--sh-border-strong)]'
                   }`}
                   style={{ color: def.color }}
@@ -1545,7 +1561,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
             }}
             className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[var(--sh-bg-elevated)]"
           >
-            <MessageSquare className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <MessageSquare className="h-3.5 w-3.5 text-sh-accent-text" />
             <span>{isNl ? 'Commentaar toevoegen / bewerken' : 'Add / edit move comment'}</span>
           </button>
 
@@ -1559,7 +1575,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 }}
                 className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[var(--sh-bg-elevated)]"
               >
-                <ArrowUpLeft className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <ArrowUpLeft className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>{isNl ? 'Promoveer 1 niveau omhoog' : 'Promote 1 level up'}</span>
               </button>
 
@@ -1572,7 +1588,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   }}
                   className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[var(--sh-bg-elevated)]"
                 >
-                  <Crown className="h-3.5 w-3.5 text-[#ECC48B]" />
+                  <Crown className="h-3.5 w-3.5 text-sh-accent-text" />
                   <span>{isNl ? 'Maak nieuwe hoofdlijn' : 'Make new mainline'}</span>
                 </button>
               )}
@@ -1588,7 +1604,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               }}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[var(--sh-bg-elevated)]"
             >
-              <Compass className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <Compass className="h-3.5 w-3.5 text-sh-accent-text" />
               <span>
                 {isNl ? 'Verken in Horizon Minimax' : 'Explore in Horizon Minimax'}
               </span>
@@ -1604,7 +1620,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               }}
               className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-[11.5px] hover:bg-[var(--sh-bg-elevated)]"
             >
-              <Swords className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <Swords className="h-3.5 w-3.5 text-sh-accent-text" />
               <span>{isNl ? 'Spar vanaf deze stelling' : 'Spar from this position'}</span>
             </button>
           )}
@@ -1685,7 +1701,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 onClick={() => onPromoteVariation(currentNode.id)}
                 className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
-                <ArrowUpLeft className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <ArrowUpLeft className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>{t(lang, 'promoteLine')}</span>
               </button>
             )}
@@ -1700,7 +1716,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                 }
                 className="flex items-center gap-1 rounded px-1.5 py-1 text-[11px] text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
               >
-                <Compass className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <Compass className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span className="hidden sm:inline">Horizon</span>
               </button>
             )}
@@ -1741,7 +1757,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                       title={nag.label}
                       className={`rounded border px-2 py-0.5 font-mono text-xs font-semibold transition ${
                         active
-                          ? 'nag-glyph border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                          ? 'nag-glyph border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                           : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
                       }`}
                       style={{ color: active ? nag.color : undefined }}
@@ -1759,7 +1775,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
               value={currentNode.comment}
               onChange={(e) => onUpdateComment(currentNode.id, e.target.value)}
               placeholder={t(lang, 'commentPlaceholder')}
-              className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-[#C99A5B] focus:outline-none"
+              className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] placeholder:text-[var(--sh-text-muted)] focus:border-sh-accent focus:outline-none"
             />
             {HAS_RAW_PGN_TAGS_RE.test(currentNode.comment) && (
               <div className="text-[10px] text-[var(--sh-text-muted)]">

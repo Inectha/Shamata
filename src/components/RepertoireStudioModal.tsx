@@ -46,7 +46,7 @@ interface RepertoireStudioModalProps {
   onImportPgnChapter: () => void;
   onUpdateChapterMeta: (
     id: string,
-    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes' | 'targetRetention'>>
   ) => void;
   onUpdateChapterFromCurrentTree: (id: string) => void;
   onDeleteChapter: (id: string) => void;
@@ -72,6 +72,7 @@ interface RepertoireStudioModalProps {
     chapterId: string,
     pgnText: string
   ) => { ok: boolean; addedMoves: number; error?: string };
+  onStart360Drill?: () => void;
 }
 
 export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
@@ -95,6 +96,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
   onExportPgn,
   onExportPdf,
   onMergePgnIntoChapter,
+  onStart360Drill,
 }) => {
   const isNl = lang === 'nl';
   const [sideFilter, setSideFilter] = useState<'all' | 'w' | 'b'>('all');
@@ -236,8 +238,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           }`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
-              <BookOpen className="h-4.5 w-4.5 text-[#C99A5B]" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-sh-elevated">
+              <BookOpen className="h-4.5 w-4.5 text-sh-accent-text" />
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
@@ -254,9 +256,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={onImportPgnChapter}
-              className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[#C99A5B]"
+              className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-sh-accent"
             >
-              <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+              <FolderOpen className="h-3.5 w-3.5 text-sh-accent-text" />
               <span>{isNl ? 'Importeer .PGN' : 'Import .PGN'}</span>
             </button>
             <button
@@ -278,7 +280,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         </div>
 
         {showCreateForm && (
-          <div className="flex flex-wrap items-center gap-2 border-b border-[#2C2824] bg-[#201C16] px-5 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2 border-b border-sh-border-subtle bg-[#201C16] px-5 py-2.5 text-xs">
             <input
               type="text"
               value={newTitleDraft}
@@ -288,9 +290,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   ? 'Naam van nieuw hoofdstuk (bijv. Zwart: Grunfeld 4.Bf4)...'
                   : 'Chapter title (e.g. Black: Grunfeld 4.Bf4)...'
               }
-              className="min-w-0 flex-1 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+              className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
             />
-            <div className="flex rounded border border-[#2F2B27] bg-[#141312] p-0.5 text-[11px]">
+            <div className="flex rounded border border-sh-border-subtle bg-sh-app p-0.5 text-[11px]">
               {(['w', 'b'] as const).map((s) => (
                 <button
                   key={s}
@@ -298,7 +300,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   className={`rounded px-2.5 py-1 ${
                     newSideDraft === s
                       ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                      : 'text-[#9A938A]'
+                      : 'text-sh-muted'
                   }`}
                 >
                   {s === 'w' ? (isNl ? 'Wit' : 'White') : isNl ? 'Zwart' : 'Black'}
@@ -324,10 +326,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
         <div className={bodyLayoutClass}>
           {/* Left Chapter Sidebar */}
           <div
-            className={`flex min-w-0 flex-col bg-[#171614] ${
+            className={`flex min-w-0 flex-col bg-sh-subtle ${
               isStacked
-                ? 'max-h-[220px] shrink-0 border-b border-[#2C2824]'
-                : 'min-h-0 border-r border-[#2C2824]'
+                ? 'max-h-[220px] shrink-0 border-b border-sh-border-subtle'
+                : 'min-h-0 border-r border-sh-border-subtle'
             }`}
           >
             <div className="space-y-1.5 border-b border-[#272420] p-2.5 text-[11px]">
@@ -345,7 +347,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     className={`flex-1 rounded py-1 font-medium transition ${
                       sideFilter === tab.id
                         ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                        : 'bg-[#1F1D1B] text-[#9A938A] hover:text-[#ECE7DF]'
+                        : 'bg-sh-panel text-sh-muted hover:text-sh-primary'
                     }`}
                   >
                     {tab.label}
@@ -353,20 +355,20 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 ))}
               </div>
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-[#8E877E]" />
+                <Search className="pointer-events-none absolute top-1/2 left-2 h-3 w-3 -translate-y-1/2 text-sh-muted" />
                 <input
                   type="text"
                   value={chapterSearch}
                   onChange={(e) => setChapterSearch(e.target.value)}
                   placeholder={isNl ? 'Zoek titel, ECO of zet...' : 'Search title, ECO or move...'}
-                  className="w-full rounded border border-[#2C2824] bg-[#141312] py-1 pr-2 pl-6 text-[11px] text-[#ECE7DF] placeholder-[#6E6860] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded border border-sh-border-subtle bg-sh-app py-1 pr-2 pl-6 text-[11px] text-sh-primary placeholder-[#6E6860] focus:border-sh-accent focus:outline-none"
                 />
               </div>
             </div>
 
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto p-2.5">
               {visibleChapters.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-[#2C2824] p-4 text-center text-[11px] text-[#8E877E]">
+                <div className="rounded-lg border border-dashed border-sh-border-subtle p-4 text-center text-[11px] text-sh-muted">
                   {isNl
                     ? 'Geen hoofdstukken voor dit filter.'
                     : 'No chapters match this filter.'}
@@ -391,7 +393,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       }}
                       className={`w-full rounded-lg border p-2.5 text-left transition ${
                         active
-                          ? 'border-[#C99A5B] bg-[#252019]'
+                          ? 'border-sh-accent bg-[#252019]'
                           : 'border-[#2A2622] bg-[#1B1A18] hover:border-[#3D3731]'
                       }`}
                     >
@@ -403,18 +405,18 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               : 'border border-[#8C847A] bg-[#26221F]'
                           }`}
                         />
-                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#ECE7DF]">
+                        <span className="min-w-0 flex-1 truncate text-xs font-semibold text-sh-primary">
                           {chap.title}
                         </span>
                         {chap.eco && (
-                          <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[9.5px] text-[#C99A5B]">
+                          <span className="rounded bg-[#27231E] px-1.5 py-0.5 font-mono text-[9.5px] text-sh-accent-text">
                             {chap.eco}
                           </span>
                         )}
                       </div>
                       {srs && srs.totalCards > 0 && (
                         <div className="mt-2 space-y-1">
-                          <div className="flex justify-between font-mono text-[10px] text-[#9A938A]">
+                          <div className="flex justify-between font-mono text-[10px] text-sh-muted">
                             <span>
                               {srs.dueCount} {isNl ? 'te doen' : 'due'}
                             </span>
@@ -443,8 +445,8 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   isNl ? 'Algemeen' : 'General'
                 ).map((group) => (
                   <div key={group.folder} className="space-y-1">
-                    <div className="flex items-center gap-1.5 px-1.5 pt-1 text-[10px] font-semibold tracking-wide text-[#9A938A] uppercase">
-                      <FolderOpen className="h-3 w-3 text-[#C99A5B]" />
+                    <div className="flex items-center gap-1.5 px-1.5 pt-1 text-[10px] font-semibold tracking-wide text-sh-muted uppercase">
+                      <FolderOpen className="h-3 w-3 text-sh-accent-text" />
                       <span className="truncate">{group.folder}</span>
                       <span className="ml-auto font-mono text-[9.5px] text-[#7D766D]">
                         {group.chapters.length}
@@ -464,7 +466,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             }`}
           >
             {!selectedChapter ? (
-              <div className="flex flex-1 items-center justify-center text-xs text-[#8E877E]">
+              <div className="flex flex-1 items-center justify-center text-xs text-sh-muted">
                 {isNl
                   ? 'Selecteer of maak een repertoire-hoofdstuk aan.'
                   : 'Select or create a repertoire chapter.'}
@@ -472,7 +474,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
             ) : (
               <div className="space-y-4">
                 {/* Chapter Metadata & Editing */}
-                <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-4">
+                <div className="rounded-xl border border-sh-border-subtle bg-sh-surface p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-2">
                       <input
@@ -481,7 +483,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         onChange={(e) =>
                           onUpdateChapterMeta(selectedChapter.id, { title: e.target.value })
                         }
-                        className="w-full rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1.5 text-sm font-semibold text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 text-sm font-semibold text-sh-primary focus:border-sh-accent focus:outline-none"
                       />
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <select
@@ -491,7 +493,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               side: e.target.value as PieceColor,
                             })
                           }
-                          className="rounded border border-[#322E2A] bg-[#141312] px-2 py-1 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                          className="rounded border border-sh-border-subtle bg-sh-app px-2 py-1 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                         >
                           <option value="w">{isNl ? 'Wit-repertoire' : 'White Repertoire'}</option>
                           <option value="b">{isNl ? 'Zwart-repertoire' : 'Black Repertoire'}</option>
@@ -503,8 +505,23 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterMeta(selectedChapter.id, { eco: e.target.value })
                           }
                           placeholder="ECO"
-                          className="w-20 rounded border border-[#322E2A] bg-[#141312] px-2 py-1 font-mono text-xs text-[#E8BF84] focus:border-[#C99A5B] focus:outline-none"
+                          className="w-20 rounded border border-sh-border-subtle bg-sh-app px-2 py-1 font-mono text-xs text-sh-accent-text focus:border-sh-accent focus:outline-none"
                         />
+                        <select
+                          aria-label={isNl ? 'FSRS-6 Doelretentie' : 'FSRS-6 Target Retention'}
+                          data-testid="chapter-target-retention-select"
+                          value={String(selectedChapter.targetRetention ?? 0.9)}
+                          onChange={(e) =>
+                            onUpdateChapterMeta(selectedChapter.id, {
+                              targetRetention: Number(e.target.value),
+                            })
+                          }
+                          className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-app)] px-2 py-1 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[var(--sh-accent-text)] focus:outline-none"
+                        >
+                          <option value="0.85">{isNl ? '85% · Onderhoud' : '85% · Maintenance'}</option>
+                          <option value="0.9">{isNl ? '90% · Standaard' : '90% · Standard'}</option>
+                          <option value="0.94">{isNl ? '94% · Toernooi' : '94% · Tournament'}</option>
+                        </select>
                         <input
                           type="text"
                           value={selectedChapter.notes}
@@ -512,7 +529,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterMeta(selectedChapter.id, { notes: e.target.value })
                           }
                           placeholder={isNl ? 'Plan / strategie-notities...' : 'Strategic notes...'}
-                          className="min-w-0 flex-1 rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 text-xs text-[#CFC8BC] focus:border-[#C99A5B] focus:outline-none"
+                          className="min-w-0 flex-1 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-secondary focus:border-sh-accent focus:outline-none"
                         />
                       </div>
                     </div>
@@ -524,13 +541,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onDeleteChapter(selectedChapter.id);
                             setConfirmAction(null);
                           }}
-                          className="rounded border border-[#8C3F3A] bg-[#5C2220] px-2.5 py-1.5 text-[11px] font-semibold text-[#FFE0DC] hover:bg-[#732B28]"
+                          className="rounded border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--sh-status-danger)] hover:opacity-90"
                         >
                           {isNl ? 'Bevestig verwijderen' : 'Confirm delete'}
                         </button>
                         <button
                           onClick={() => setConfirmAction(null)}
-                          className="rounded border border-[#38332E] bg-[#23211E] px-2 py-1.5 text-[11px] text-[#CFC8BC]"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-1.5 text-[11px] text-[var(--sh-text-secondary)]"
                         >
                           {isNl ? 'Annuleer' : 'Cancel'}
                         </button>
@@ -538,7 +555,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ) : (
                       <button
                         onClick={() => setConfirmAction('delete')}
-                        className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-transparent p-2 text-[var(--sh-text-muted)] transition hover:border-[#8B4B46]/50 hover:bg-[#8B4B46]/10 hover:text-[#9E4640]"
+                        className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-transparent p-2 text-[var(--sh-text-muted)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
                         title={isNl ? 'Verwijder hoofdstuk' : 'Delete chapter'}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -553,9 +570,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         onOpenChapterTreeAtNode(selectedChapter);
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B]"
+                      className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-sh-primary hover:border-sh-accent"
                     >
-                      <ArrowRight className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <ArrowRight className="h-3.5 w-3.5 text-sh-accent-text" />
                       <span>{isNl ? 'Open in Analyseboom' : 'Open in Move Tree'}</span>
                     </button>
 
@@ -566,13 +583,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             onUpdateChapterFromCurrentTree(selectedChapter.id);
                             setConfirmAction(null);
                           }}
-                          className="rounded border border-[#C99A5B] bg-[#3A2C1B] px-2.5 py-1.5 text-xs font-semibold text-[#F4D3A1]"
+                          className="rounded border border-sh-accent bg-[#3A2C1B] px-2.5 py-1.5 text-xs font-semibold text-[#F4D3A1]"
                         >
                           {isNl ? 'Ja, overschrijf' : 'Yes, overwrite'}
                         </button>
                         <button
                           onClick={() => setConfirmAction(null)}
-                          className="rounded border border-[#38332E] bg-[#23211E] px-2 py-1.5 text-xs text-[#CFC8BC]"
+                          className="rounded border border-sh-border-strong bg-[#23211E] px-2 py-1.5 text-xs text-sh-secondary"
                         >
                           {isNl ? 'Annuleer' : 'Cancel'}
                         </button>
@@ -580,9 +597,9 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ) : (
                       <button
                         onClick={() => setConfirmAction('overwrite')}
-                        className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                        className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs font-medium text-sh-accent-text hover:border-sh-accent"
                       >
-                        <RefreshCw className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <RefreshCw className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>
                           {isNl ? 'Overschrijf met Analyseboom' : 'Update from Current Tree'}
                         </span>
@@ -605,11 +622,26 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         onStartDrill(selectedChapter, 'random');
                         onClose();
                       }}
-                      className="flex items-center gap-1.5 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2.5 py-1.5 text-xs font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                      className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-accent-text)] hover:border-[var(--sh-accent-text)]"
                     >
                       <Shuffle className="h-3.5 w-3.5" />
                       <span>{isNl ? 'Train Alle Zijlijnen' : 'Branch Drill'}</span>
                     </button>
+
+                    {onStart360Drill && (
+                      <button
+                        type="button"
+                        data-testid="repertoire-start-360-drill-btn"
+                        onClick={() => {
+                          onStart360Drill();
+                          onClose();
+                        }}
+                        className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]"
+                      >
+                        <Layers className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
+                        <span>{isNl ? '360 Beslisdrill' : '360 Decision Drill'}</span>
+                      </button>
+                    )}
 
                     {onMergePgnIntoChapter && (
                       <button
@@ -619,11 +651,11 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         }}
                         className={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition ${
                           showMergeForm
-                            ? 'border-[#C99A5B] bg-[#2C2419] text-[#F2DFC2]'
-                            : 'border-[#38332E] bg-[#23211E] text-[#ECE7DF] hover:border-[#C99A5B]'
+                            ? 'border-sh-accent bg-[#2C2419] text-[#F2DFC2]'
+                            : 'border-sh-border-strong bg-[#23211E] text-sh-primary hover:border-sh-accent'
                         }`}
                       >
-                        <GitMerge className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <GitMerge className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>{isNl ? 'PGN Samenvoegen' : 'Merge PGN'}</span>
                       </button>
                     )}
@@ -644,12 +676,12 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           setScanningId(null);
                         }
                       }}
-                      className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#23211E] px-2.5 py-1.5 text-xs text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-50"
+                      className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#23211E] px-2.5 py-1.5 text-xs text-sh-primary hover:border-sh-accent disabled:opacity-50"
                     >
                       {scanningId === selectedChapter.id ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-sh-accent-text" />
                       ) : (
-                        <Sparkles className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <Sparkles className="h-3.5 w-3.5 text-sh-accent-text" />
                       )}
                       <span>{isNl ? 'Scan Nieuwtjes' : 'Scan Novelties'}</span>
                     </button>
@@ -668,7 +700,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           </button>
                           <button
                             onClick={() => setConfirmAction(null)}
-                            className="rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#CFC8BC]"
+                            className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1.5 text-[11px] text-sh-secondary"
                           >
                             ✕
                           </button>
@@ -677,7 +709,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         <button
                           onClick={() => setConfirmAction('resetSrs')}
                           title={isNl ? 'Reset SRS geheugenscores' : 'Reset SRS progress'}
-                          className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2 py-1.5 text-[11px] text-[#9A938A] hover:border-[#C99A5B] hover:text-[#ECE7DF]"
+                          className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2 py-1.5 text-[11px] text-sh-muted hover:border-sh-accent hover:text-sh-primary"
                         >
                           <RotateCcw className="h-3 w-3" />
                           <span>Reset SRS</span>
@@ -685,16 +717,16 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       )}
                       <button
                         onClick={() => onExportPgn(selectedChapter)}
-                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2.5 py-1.5 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                        className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 text-[11px] text-sh-secondary hover:border-sh-accent"
                       >
-                        <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <Save className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>.PGN</span>
                       </button>
                       <button
                         onClick={() => onExportPdf(selectedChapter)}
-                        className="flex items-center gap-1 rounded border border-[#38332E] bg-[#1F1D1B] px-2.5 py-1.5 text-[11px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                        className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 text-[11px] text-sh-secondary hover:border-sh-accent"
                       >
-                        <FileDown className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <FileDown className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>.PDF</span>
                       </button>
                     </div>
@@ -704,35 +736,35 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 {/* Mastery Stats Bar */}
                 {selectedSrs && (
                   <div className={isStacked ? 'grid grid-cols-2 gap-2' : 'grid grid-cols-4 gap-2.5'}>
-                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
-                      <div className="text-[10px] text-[#8E877E] uppercase">
+                    <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-3">
+                      <div className="text-[10px] text-sh-muted uppercase">
                         {isNl ? 'Varianten / Knopen' : 'Lines / Positions'}
                       </div>
-                      <div className="font-mono text-base font-bold text-[#F4EFE6]">
+                      <div className="font-mono text-base font-bold text-sh-primary">
                         {chapterLines.length} / {selectedSrs.totalCards}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
-                      <div className="text-[10px] text-[#8E877E] uppercase">
+                    <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-3">
+                      <div className="text-[10px] text-sh-muted uppercase">
                         {isNl ? 'Nu te Oefenen' : 'Due Now'}
                       </div>
-                      <div className="font-mono text-base font-bold text-[#E8BF84]">
+                      <div className="font-mono text-base font-bold text-sh-accent-text">
                         {selectedSrs.dueCount}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
-                      <div className="text-[10px] text-[#8E877E] uppercase">
+                    <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3">
+                      <div className="text-[10px] text-[var(--sh-text-muted)] uppercase">
                         {isNl ? 'Beheerst' : 'Mastered'}
                       </div>
-                      <div className="font-mono text-base font-bold text-[#86C397]">
+                      <div className="font-mono text-base font-bold text-[var(--sh-accent-text)]">
                         {masteryPct}%
                       </div>
                     </div>
-                    <div className="rounded-lg border border-[#2C2824] bg-[#181715] p-3">
-                      <div className="text-[10px] text-[#8E877E] uppercase">
+                    <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-3">
+                      <div className="text-[10px] text-[var(--sh-text-muted)] uppercase">
                         {isNl ? 'Zwakke Plekken' : 'Lapsed Moves'}
                       </div>
-                      <div className="font-mono text-base font-bold text-[#F09A94]">
+                      <div className="font-mono text-base font-bold text-[var(--sh-text-primary)]">
                         {selectedSrs.lapsedCount}
                       </div>
                     </div>
@@ -741,16 +773,16 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
 
                 {/* Merge PGN into Chapter Panel */}
                 {showMergeForm && onMergePgnIntoChapter && (
-                  <div className="space-y-2 rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
+                  <div className="space-y-2 rounded-xl border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3.5 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-[#F4EFE6]">
+                      <span className="font-semibold text-[var(--sh-text-primary)]">
                         {isNl
                           ? `PGN samenvoegen in "${selectedChapter.title}"`
                           : `Merge PGN into "${selectedChapter.title}"`}
                       </span>
                       <button
                         onClick={() => setShowMergeForm(false)}
-                        className="rounded p-0.5 text-[#8E877E] hover:text-[#ECE7DF]"
+                        className="rounded p-0.5 text-sh-muted hover:text-sh-primary"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
@@ -764,7 +796,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           ? 'Plak hier een PGN-partij of zijvariant (bijv. 1. e4 c5 2. Nf3 d6 3. d4)...'
                           : 'Paste a PGN game or variation here (e.g. 1. e4 c5 2. Nf3 d6 3. d4)...'
                       }
-                      className="w-full rounded border border-[#322E2A] bg-[#141312] p-2 font-mono text-[11px] text-[#ECE7DF] placeholder-[#6E6860] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-sh-border-subtle bg-sh-app p-2 font-mono text-[11px] text-sh-primary placeholder-[#6E6860] focus:border-sh-accent focus:outline-none"
                     />
                     <div className="flex items-center justify-between gap-2">
                       {mergeFeedback ? (
@@ -776,7 +808,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                           {mergeFeedback.text}
                         </span>
                       ) : (
-                        <span className="text-[10.5px] text-[#8E877E]">
+                        <span className="text-[10.5px] text-sh-muted">
                           {isNl
                             ? 'Bestaande zetten en commentaren blijven intact.'
                             : 'Existing moves and comments are preserved.'}
@@ -826,10 +858,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     (n) => n.parentDbGames >= scanMinGames
                   );
                   return (
-                  <div className="rounded-xl border border-[#3E352B] bg-[#181715] p-3.5 text-xs">
+                  <div className="rounded-xl border border-[#3E352B] bg-sh-surface p-3.5 text-xs">
                     <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[#E8BF84]">
-                        <Sparkles className="h-4 w-4 text-[#C99A5B]" />
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-sh-accent-text">
+                        <Sparkles className="h-4 w-4 text-sh-accent-text" />
                         <span>
                           {isNl ? 'Nieuwtjes- & Database-scan' : 'Novelty & Database Scan'} (
                           {scanResult.scannedPositions}{' '}
@@ -840,7 +872,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       </div>
                       <button
                         onClick={() => setScanResult(null)}
-                        className="rounded p-1 text-[#8E877E] hover:bg-[#2A2622] hover:text-[#ECE7DF]"
+                        className="rounded p-1 text-sh-muted hover:bg-[#2A2622] hover:text-sh-primary"
                         aria-label={isNl ? 'Sluiten' : 'Close'}
                       >
                         <X className="h-3.5 w-3.5" />
@@ -848,7 +880,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     </div>
                     <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[#2A2622] pb-2">
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-[#8E877E]">
+                        <span className="text-[10px] text-sh-muted">
                           {isNl ? 'Min. partijen:' : 'Min games:'}
                         </span>
                         {([1, 3, 10] as const).map((n) => (
@@ -858,7 +890,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinGames === n
                                 ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
                             }`}
                           >
                             {n}+
@@ -866,7 +898,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         ))}
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-[#8E877E]">Min Elo:</span>
+                        <span className="text-[10px] text-sh-muted">Min Elo:</span>
                         {([0, 2000, 2200, 2400] as const).map((elo) => (
                           <button
                             key={elo}
@@ -874,7 +906,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinElo === elo
                                 ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
                             }`}
                           >
                             {elo === 0 ? (isNl ? 'Alle' : 'All') : `${elo}+`}
@@ -882,7 +914,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         ))}
                       </div>
                       <div className="flex items-center gap-1">
-                        <span className="text-[10px] text-[#8E877E]">
+                        <span className="text-[10px] text-sh-muted">
                           {isNl ? 'Min. jaar:' : 'Min year:'}
                         </span>
                         {([0, 2015, 2020, 2024] as const).map((yr) => (
@@ -892,7 +924,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             className={`rounded px-1.5 py-0.5 font-mono text-[10px] transition ${
                               scanMinYear === yr
                                 ? 'bg-[#C99A5B] font-semibold text-[#161514]'
-                                : 'border border-[#322E2A] bg-[#1F1D1B] text-[#B5AEA4] hover:text-[#ECE7DF]'
+                                : 'border border-sh-border-subtle bg-sh-panel text-sh-secondary hover:text-sh-primary'
                             }`}
                           >
                             {yr === 0 ? (isNl ? 'Alle' : 'All') : `${yr}+`}
@@ -910,7 +942,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                       <div className="mt-2 space-y-2">
                         {filteredDevs.length > 0 && (
                           <div className="space-y-1">
-                            <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
+                            <div className="text-[10.5px] font-semibold text-sh-muted uppercase">
                               {isNl
                                 ? `Ongedekte tegenstander-afwijkingen (${filteredDevs.length})`
                                 : `Uncovered Opponent Deviations (${filteredDevs.length})`}
@@ -921,7 +953,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                               return (
                                 <div
                                   key={`${devKey}_${i}`}
-                                  className="flex w-full items-center justify-between gap-2 rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 transition hover:border-[#524536]"
+                                  className="flex w-full items-center justify-between gap-2 rounded border border-sh-border-subtle bg-sh-panel px-2.5 py-1.5 transition hover:border-[#524536]"
                                 >
                                   <button
                                     type="button"
@@ -932,15 +964,15 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                     className="min-w-0 flex-1 truncate text-left"
                                     title={isNl ? 'Bekijk voorbeeldpartij' : 'View sample game'}
                                   >
-                                    <strong className="font-mono text-[#E8BF84]">
+                                    <strong className="font-mono text-sh-accent-text">
                                       {dev.dbMoveSan}
                                     </strong>{' '}
-                                    <span className="text-[#9A938A]">
+                                    <span className="text-sh-muted">
                                       {dev.samplePlayers} ({dev.pathSan || 'start'})
                                     </span>
                                   </button>
                                   <div className="flex shrink-0 items-center gap-2">
-                                    <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                                    <span className="font-mono text-[10.5px] text-sh-secondary">
                                       {dev.games}× {dev.latestDate ? `· ${dev.latestDate.slice(0, 4)}` : ''}
                                       {dev.maxElo > 0 ? ` · ${dev.maxElo}` : ''}
                                     </span>
@@ -986,7 +1018,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         )}
                         {filteredNovs.length > 0 && (
                           <div className="space-y-1">
-                            <div className="text-[10.5px] font-semibold text-[#9A938A] uppercase">
+                            <div className="text-[10.5px] font-semibold text-sh-muted uppercase">
                               {isNl
                                 ? `Potentiële Nieuwtjes (${filteredNovs.length})`
                                 : `Potential Novelties (${filteredNovs.length})`}
@@ -998,13 +1030,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                   onOpenChapterTreeAtNode(selectedChapter, nov.nodeId);
                                   onClose();
                                 }}
-                                className="flex w-full items-center justify-between rounded border border-[#2C2824] bg-[#1F1D1B] px-2.5 py-1.5 text-left transition hover:border-[#C99A5B]"
+                                className="flex w-full items-center justify-between rounded border border-sh-border-subtle bg-sh-panel px-2.5 py-1.5 text-left transition hover:border-sh-accent"
                               >
                                 <span>
                                   <strong className="font-mono text-[#86C397]">{nov.repertoireMoveSan}</strong>{' '}
-                                  <span className="text-[#9A938A]">{nov.pathSan || 'start'}</span>
+                                  <span className="text-sh-muted">{nov.pathSan || 'start'}</span>
                                 </span>
-                                <span className="font-mono text-[10.5px] text-[#CFC8BC]">
+                                <span className="font-mono text-[10.5px] text-sh-secondary">
                                   {nov.parentDbGames}×
                                 </span>
                               </button>
@@ -1018,10 +1050,10 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                 })()}
 
                 {/* Complete Variation Lines List inside Chapter */}
-                <div className="rounded-xl border border-[#2E2B28] bg-[#181715] p-3.5">
-                  <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="rounded-xl border border-sh-border-subtle bg-sh-surface p-3.5">
+                  <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold tracking-wider text-sh-muted uppercase">
                     <span className="flex items-center gap-1.5">
-                      <Layers className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <Layers className="h-3.5 w-3.5 text-sh-accent-text" />
                       <span>
                         {isNl
                           ? `Alle Variant-lijnen in dit Hoofdstuk (${chapterLines.length})`
@@ -1031,7 +1063,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                   </div>
                   <div className="space-y-1.5">
                     {chapterLines.length === 0 ? (
-                      <p className="text-xs text-[#8E877E]">
+                      <p className="text-xs text-sh-muted">
                         {isNl
                           ? 'Nog geen zetten in dit hoofdstuk.'
                           : 'No moves recorded in this chapter yet.'}
@@ -1039,7 +1071,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                     ) : (
                       <>
                         {chapterLinesMeta.truncated && (
-                          <div className="mb-2 rounded-lg border border-[#6E5629] bg-[#2D2314] px-3 py-1.5 text-[11px] text-[#F3D291]">
+                          <div className="mb-2 rounded border border-sh-warning-border bg-sh-warning-bg px-3 py-1.5 text-[11px] text-sh-warning">
                             {isNl
                               ? `Eerste ${chapterLines.length} van ${chapterLinesMeta.totalLines} lijnen getoond — splits grote openingen op in sub-hoofdstukken voor volledig overzicht.`
                               : `Showing first ${chapterLines.length} of ${chapterLinesMeta.totalLines} lines — split large openings into sub-chapters for full coverage.`}
@@ -1048,7 +1080,7 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                         {chapterLines.map((ln) => (
                         <div
                           key={ln.lineNumber}
-                          className="flex items-start justify-between gap-2 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-[#C99A5B]"
+                          className="flex items-start justify-between gap-2 rounded-lg border border-[#282420] bg-[#1C1B19] px-3 py-2 text-left text-xs transition hover:border-sh-accent"
                         >
                           <button
                             onClick={() => {
@@ -1057,14 +1089,14 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                             }}
                             className="min-w-0 flex-1 text-left"
                           >
-                            <span className="mr-2 font-mono text-[10.5px] font-semibold text-[#C99A5B]">
+                            <span className="mr-2 font-mono text-[10.5px] font-semibold text-sh-accent-text">
                               {ln.lineNumber === 1
                                 ? isNl
                                   ? 'Hoofdlijn'
                                   : 'Mainline'
                                 : `#${ln.lineNumber}`}
                             </span>
-                            <span className="font-mono text-[11.5px] text-[#DCD5CA]">
+                            <span className="font-mono text-[11.5px] text-sh-secondary">
                               {ln.lineText}
                             </span>
                           </button>
@@ -1075,13 +1107,13 @@ export const RepertoireStudioModal: React.FC<RepertoireStudioModalProps> = ({
                                   onStartLineDrill(selectedChapter, ln.leafNodeId);
                                   onClose();
                                 }}
-                                className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#2A231A] px-2 py-0.5 text-[10.5px] font-medium text-[#E8BF84] hover:bg-[#352C20]"
+                                className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-sh-elevated px-2 py-0.5 text-[10.5px] font-medium text-sh-accent-text hover:bg-[#352C20]"
                               >
                                 <GraduationCap className="h-3 w-3" />
                                 <span>{isNl ? 'Oefen' : 'Drill'}</span>
                               </button>
                             )}
-                            <span className="font-mono text-[10.5px] text-[#8E877E]">
+                            <span className="font-mono text-[10.5px] text-sh-muted">
                               {Math.ceil(ln.plyCount / 2)}m
                             </span>
                           </div>

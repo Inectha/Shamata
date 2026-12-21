@@ -425,7 +425,10 @@ export function usePgnFileLifecycle(
 
   const handleExportGamePdf = useCallback(async () => {
     if (!window.shamata?.exportPdf) return;
-    const htmlContent = buildGameAnalysisPdfHtml(tree, currentFen, lang, { userProfile });
+    const htmlContent = buildGameAnalysisPdfHtml(tree, currentFen, lang, {
+      userProfile,
+      layout: 'editorial',
+    });
     const whiteSlug = sanitizePgnFilenamePart(tree.headers.White, 'white');
     const blackSlug = sanitizePgnFilenamePart(tree.headers.Black, 'black');
     const res = await window.shamata.exportPdf({

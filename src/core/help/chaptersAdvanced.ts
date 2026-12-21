@@ -1,0 +1,379 @@
+import type { HelpChapter } from './types';
+
+export const ADVANCED_CHAPTERS_EN: HelpChapter[] = [
+  {
+    id: 'horizon',
+    group: 'analysis',
+    title: '10. Horizon Minimax Studio',
+    subtitle: 'Recursive N-ply lookahead explorer, multi-engine consensus, forbidden move exclusion, and PDF dossier export',
+    blocks: [
+      {
+        heading: 'Horizon Minimax Controls & Deepen Workflow',
+        audience: 'advanced',
+        controls: [
+          {
+            name: 'Depth (2 / 3 / 4 ply) & Top Candidates',
+            defaultRange: '2–4 ply',
+            description: 'Builds a recursive lookahead tree using warm persistent NNUE workers with instant cancelation and terminal mate/stalemate/draw detection.',
+          },
+          {
+            name: 'Dual-Engine Consensus (Average vs. Conservative)',
+            description: 'Blends evaluations across 2 enabled engines to catch single-engine horizon blind spots.',
+          },
+          {
+            name: 'Deepen Further (Forbidden Move Exclusion)',
+            description: 'Excludes previously analyzed root moves when broadening your search tree.',
+          },
+          {
+            name: 'Save / Resume (.shamata-horizon.json) & PDF Dossier',
+            description: 'Persists complete minimax trees to disk and exports vector-SVG A4 PDF dossiers.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'broadcasts',
+    group: 'play',
+    title: '11. Live Broadcasts, 4-Edge Strip & Drama-Triage',
+    subtitle: 'Lichess tournament streaming, DGT LiveChess watcher, 4-edge docking, and NOC auto-expiring eval-swing alerts',
+    badge: 'v2.1',
+    blocks: [
+      {
+        heading: '4-Edge Dockable LiveBroadcastStrip & Drama Score',
+        audience: 'advanced',
+        diagram: {
+          id: 'broadcast-drama-triage',
+          caption: 'Dock the broadcast strip to top, right, bottom, or left—and rely on automatic expiration of old or recovered eval swings.',
+        },
+        controls: [
+          {
+            name: 'Drag Handle & Edge Cycle Button',
+            defaultRange: 'top / right / bottom / left',
+            description: 'Moves LiveBroadcastStrip freely to any window edge (persisted automatically) and adapts into a vertical sidebar on left/right edges.',
+          },
+          {
+            name: 'Drama Triage Toggle & D{score} Badges',
+            description: 'Ranks live games by composite Drama Score (ΔWin% × sharpness × clock pressure) so the sharpest crises float to the top.',
+          },
+          {
+            name: 'DGT LiveChess Watcher (games.pgn)',
+            description: 'Monitors local tournament PGN files incrementally for live club or OTB broadcasts.',
+          },
+          {
+            name: 'Analyze Story / Close (×)',
+            description: 'Cross-pillar CTA loads the live game straight into Analysis preserving [%clk] and [TimeControl].',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'lichess_bot',
+    group: 'play',
+    title: '12. Lichess Bot Studio (Live & Bot Pillar, Alt+4)',
+    subtitle: 'Encrypted BOT token, challenge filters, per-bot Polyglot .bin & Syzygy pickers, presets, and portable JSON export',
+    blocks: [
+      {
+        heading: 'Bot Pipeline & All 4 Studio Tabs (Bot / Account / Settings / Logs)',
+        audience: 'advanced',
+        diagram: {
+          id: 'lichess-bot-pipeline',
+          caption: 'Token encryption via Electron safeStorage, per-bot local book/tablebase routing, and portable config export stripping local paths.',
+        },
+        controls: [
+          {
+            name: 'BOT Token (Account Tab)',
+            description: 'Stored strictly via Electron safeStorage OS encryption—never written in plaintext JSON.',
+          },
+          {
+            name: 'Bot Presets (Safe / Club / Competitive / Bullet-Turbo)',
+            description: 'Configures concurrency, Move Overhead, rated/casual filters, and time-control bounds in 1 click.',
+          },
+          {
+            name: 'Per-Bot Polyglot .BIN & Syzygy Folder Pickers',
+            description: 'Overrides global engine book/tablebase paths per bot. Portable JSON Config Export automatically strips machine-local paths.',
+          },
+          {
+            name: '429 Rate-Limit Cooldown & Auto-Reconnect',
+            description: 'Built-in HTTP 429 exponential backoff protects your Lichess account during bursts.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'hub_themes_export',
+    group: 'system',
+    title: '13. Download Hub, Theme Studio & PDF/Markdown Exports',
+    subtitle: '1-click open-source engines, TWIC/Syzygy 3-4-5 downloads, 8 calibrated themes, contrast clamping, and vector-SVG reports',
+    blocks: [
+      {
+        heading: 'Download Hub & Theme Studio Controls',
+        audience: 'beginner',
+        controls: [
+          {
+            name: 'Download Hub (File -> Download Hub...)',
+            description: '1-click installer for TWIC weekly PGNs, PGN Mentor archives, Lichess GM Broadcasts, Polyglot .bin books, open-source UCI engines (arch-aware), and guided Syzygy 3-4-5 (290 files + disk-space check).',
+          },
+          {
+            name: '8 Studio Environments & Textures',
+            description: 'Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain, and Botanical Linen—paired with 10 board themes, 8 piece sets, and Woodgrain/Marble/Slate/Linen/Newspaper textures.',
+          },
+          {
+            name: 'Custom Accent Contrast Clamp',
+            description: 'validateAndClampAccent() guarantees WCAG >= 4.5:1 legibility with a non-blocking low-contrast warning badge when extreme colors are chosen.',
+          },
+          {
+            name: 'Editorial 2-Column FAN A4-PDF & Vector Dossier Exports',
+            description: 'Game Analysis exports a New In Chess-style 2-column Figurine Algebraic Notation (FAN) A4-PDF using inline <symbol>/<use> SVG figurines (searchable plain SAN like Nf3 via hidden .fan-copy spans), inline 78 mm B&W-safe turning-point diagrams (solid plan arrows vs. dashed open-V refutation arrows), and Chromium 136 Route B pagination (exact Page X / Y, zero ghost footers). Repertoire, Opponent Scouting (incl. SHDB v3 diagnostics), Horizon, and Engine Match render pure vector SVG via a temp-file Electron pipeline.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'shortcuts_system',
+    group: 'system',
+    title: '14. Shortcuts, Storage Paths, Auto-Updater & Troubleshooting',
+    subtitle: 'Complete keyboard reference, local Electron storage keys, SHA-512 updater log, and recovery guide',
+    blocks: [
+      {
+        heading: 'Complete Keyboard & Mouse Reference',
+        audience: 'beginner',
+        table: {
+          headers: ['Input / Shortcut', 'Action'],
+          rows: [
+            ['<- / ->', 'Step backward / forward (opens Variation Picker 1–9 at forks)'],
+            ['↑ / ↓', 'Switch sibling variations / navigate Variation Picker'],
+            ['Backspace', 'Jump back to variation split point'],
+            ['Home / End', 'Jump to start / end of active line'],
+            ['Space', 'Start / pause Multi-Engine UCI analysis'],
+            ['W', 'Toggle "Why not X?" refutation arrows overlay'],
+            ['T', 'Toggle Null-Move Threat Analysis arrow'],
+            ['X', 'Toggle Position X-Ray overlay'],
+            ['B', 'Toggle Blind Calculation Mode'],
+            ['F', 'Flip chessboard orientation'],
+            ['G', 'Jump back to live broadcast tip (Shadow-Sync)'],
+            ['F11', 'Toggle orthogonal Focus Mode'],
+            ['Alt + 1..4', 'Switch pillars: Analysis, Prep, Arena, Live & Bot'],
+            ['Alt + 1..6 (Tree)', 'Toggle move NAG (!, ?, !?, ?!, !!, ??)'],
+            ['1..4 (FSRS Override)', 'Override auto-grade within 2.5s post-move'],
+            ['Ctrl + K', 'Open Command Palette'],
+            ['Ctrl + D', 'Open Database Browser'],
+            ['Ctrl + O / Ctrl + S', 'Open / Save .PGN file (<= 25 MB)'],
+            ['Ctrl + V', 'Paste FEN or PGN from clipboard'],
+            ['Ctrl + Z / Ctrl + Y', 'Undo / Redo GameTree edit'],
+            ['Esc', 'Priority close: modal -> Why-not-X arrows -> Presentation/Focus'],
+            ['F1', 'Open this Technical User Guide'],
+            ['Right-Click / Drag', 'Highlight square ([%csl]) / draw arrow ([%cal])'],
+          ],
+        },
+      },
+      {
+        heading: 'Local Storage Architecture & Updater Diagnostics',
+        audience: 'technical',
+        table: {
+          headers: ['Data / Log', 'Location / Key'],
+          rows: [
+            ['SHDB v3 Database Library', '~/.shamata-databases (manifest.json + *.shdb)'],
+            ['Repertoire & FSRS-6 State', '<userData>/repertoire-state.json'],
+            ['One-Time Legacy SM-2 Backup', '<userData>/repertoire_srs_sm2_backup_v1.json'],
+            ['Player Profile & Defaults', 'localStorage: shamata.userProfile.v1'],
+            ['Auto-Updater Diagnostics Log', '%TEMP%\\shamata-update-last.log'],
+          ],
+        },
+        technicalNote: 'The Auto-Updater automatically distinguishes NSIS installs (silent /S /D=... with SHA-512 verification) from portable ZIP builds (.NET ZipFile + robocopy safe swap) and logs both PowerShell and pre-PowerShell Node errors to %TEMP%\\shamata-update-last.log.',
+      },
+    ],
+  },
+];
+
+export const ADVANCED_CHAPTERS_NL: HelpChapter[] = [
+  {
+    id: 'horizon',
+    group: 'analysis',
+    title: '10. Horizon Minimax Studio',
+    subtitle: 'Recursieve N-ply vooruitblik, multi-engine consensus, uitsluiting van zetten en PDF-dossier export',
+    blocks: [
+      {
+        heading: 'Horizon Minimax Bediening & Deepen-workflow',
+        audience: 'advanced',
+        controls: [
+          {
+            name: 'Diepte (2 / 3 / 4 ply) & Topkandidaten',
+            defaultRange: '2–4 ply',
+            description: 'Bouwt een recursieve zoekboom met warme persistente NNUE-workers, directe annulering en mat/pat/remise-detectie.',
+          },
+          {
+            name: 'Dual-Engine Consensus (Gemiddeld vs. Conservatief)',
+            description: 'Combineert oordelen van 2 engines om horizonblinde vlekken te voorkomen.',
+          },
+          {
+            name: 'Verder verdiepen (Verboden zetten uitsluiten)',
+            description: 'Sluit eerder geanalyseerde wortelzetten uit om breder te zoeken.',
+          },
+          {
+            name: 'Opslaan / Hervatten (.shamata-horizon.json) & PDF-dossier',
+            description: 'Bewaart complete minimax-bomen op schijf en exporteert vector-SVG A4-dossiers.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'broadcasts',
+    group: 'play',
+    title: '11. Live Broadcasts, 4-Edge Strip & Drama-Triage',
+    subtitle: 'Lichess toernooistreams, DGT LiveChess watcher, 4-rand docking en NOC auto-verlopende eval-swing alarmen',
+    badge: 'v2.1',
+    blocks: [
+      {
+        heading: '4-Edge Dockbare LiveBroadcastStrip & Drama-score',
+        audience: 'advanced',
+        diagram: {
+          id: 'broadcast-drama-triage',
+          caption: 'Dock de broadcaststrip aan boven-, rechter-, onder- of linkerrand — verouderde of herstelde alarmen vervallen automatisch.',
+        },
+        controls: [
+          {
+            name: 'Sleephandvat & Rand-roteerknop',
+            defaultRange: 'top / right / bottom / left',
+            description: 'Verplaatst de LiveBroadcastStrip naar elke rand (automatisch onthouden) met verticale sidebar-layout links/rechts.',
+          },
+          {
+            name: 'Drama Triage-schakelaar & D{score} Badges',
+            description: 'Sorteert live-partijen op samengestelde Drama-score (ΔWin% × sharpness × tijdnood).',
+          },
+          {
+            name: 'DGT LiveChess Watcher (games.pgn)',
+            description: 'Volgt lokale toernooi-PGN-bestanden incrementeel tijdens live-uitzendingen.',
+          },
+          {
+            name: 'Analyseer verhaal / Sluit (×)',
+            description: 'Stuurt de live-partij met 1 klik naar Analyse met behoud van [%clk] en [TimeControl].',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'lichess_bot',
+    group: 'play',
+    title: '12. Lichess Bot Studio (Live & Bot pijler, Alt+4)',
+    subtitle: 'Versleutelde BOT-token, uitdagingsfilters, per-bot Polyglot .bin & Syzygy-kiezers, presets en JSON-export',
+    blocks: [
+      {
+        heading: 'Bot-pijplijn & Alle 4 Studio-tabs (Bot / Account / Settings / Logs)',
+        audience: 'advanced',
+        diagram: {
+          id: 'lichess-bot-pipeline',
+          caption: 'Token-versleuteling via Electron safeStorage, per-bot lokale boeken/tablebases en draagbare JSON-export.',
+        },
+        controls: [
+          {
+            name: 'BOT Token (Tab Account)',
+            description: 'Strikt opgeslagen via Electron safeStorage OS-versleuteling — nooit in leesbare JSON.',
+          },
+          {
+            name: 'Bot-presets (Safe / Club / Competitive / Bullet-Turbo)',
+            description: 'Stelt gelijktijdige partijen, Move Overhead, rated/casual en tempo-grenzen met 1 klik in.',
+          },
+          {
+            name: 'Per-bot Polyglot .BIN & Syzygy-kiezers',
+            description: 'Overschrijft globale boeken/tablebases per bot. JSON Export stript automatisch lokale schijfpaden.',
+          },
+          {
+            name: '429 Rate-Limit Cooldown & Auto-Reconnect',
+            description: 'Exponentiële backoff beschermt je Lichess-account tijdens piekbelasting.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'hub_themes_export',
+    group: 'system',
+    title: '13. Download Hub, Thema Studio & PDF/Markdown Exports',
+    subtitle: '1-klik open-source engines, TWIC/Syzygy 3-4-5 downloads, 8 thema’s, contrast-clamp en vector-SVG rapporten',
+    blocks: [
+      {
+        heading: 'Download Hub & Thema Studio Bediening',
+        audience: 'beginner',
+        controls: [
+          {
+            name: 'Download Hub (Bestand -> Download Hub...)',
+            description: '1-klik installatie voor TWIC week-PGN’s, PGN Mentor archieven, Lichess GM Broadcasts, Polyglot .bin-boeken, open-source UCI-engines en Syzygy 3-4-5 (290 bestanden + schijfruimtecheck).',
+          },
+          {
+            name: '8 Studio-thema’s & Texturen',
+            description: 'Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain en Botanical Linen + 10 bordthema’s, 8 stukkensets en texturen.',
+          },
+          {
+            name: 'Eigen Accent Contrast-clamp',
+            description: 'validateAndClampAccent() bewaakt WCAG >= 4.5:1 leesbaarheid met een niet-blokkerende waarschuwing bij extreme kleuren.',
+          },
+          {
+            name: 'Redactionele 2-Koloms FAN A4-PDF & Vector Dossier Exports',
+            description: 'Partijanalyse exporteert een tweekoloms New In Chess-stijl FAN A4-PDF met inline <symbol>/<use> SVG-figurinen (Ctrl+F vindt gewone SAN zoals Nf3 via verborgen .fan-copy), 78 mm zwart-witbestendige keerpuntdiagrammen (doorgetrokken planpijlen vs. gestippelde open-V weerleggingspijlen) en Chromium 136 Route B paginering (exact Pagina X / Y zonder spookvoetteksten). Repertoire, Scouting (incl. SHDB v3 diagnostiek), Horizon en Engine Match renderen pure vector-SVG via tijdelijk HTML-bestand.',
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'shortcuts_system',
+    group: 'system',
+    title: '14. Sneltoetsen, Opslagpaden, Auto-Updater & Problemen',
+    subtitle: 'Volledige toetsenbordreferentie, lokale opslagsleutels, SHA-512 updaterlog en herstelstappen',
+    blocks: [
+      {
+        heading: 'Volledig Overzicht Toetsenbord & Muis',
+        audience: 'beginner',
+        table: {
+          headers: ['Invoer / Sneltoets', 'Actie'],
+          rows: [
+            ['<- / ->', 'Vorige / volgende zet (opent Variation Picker 1–9 bij splitsing)'],
+            ['↑ / ↓', 'Wissel zijlijnen / navigeer Variation Picker'],
+            ['Backspace', 'Spring terug naar splitsingszet'],
+            ['Home / End', 'Begin / einde van actieve lijn'],
+            ['Spatie', 'Start / pauzeer Multi-Engine UCI analyse'],
+            ['W', 'Schakel "Waarom niet X?" weerleggingspijlen aan/uit'],
+            ['T', 'Schakel Null-Move Dreigingspijl aan/uit'],
+            ['X', 'Schakel Stelling-Röntgen overlay aan/uit'],
+            ['B', 'Schakel Rekenmodus (Blindfold) aan/uit'],
+            ['F', 'Schaakbord draaien'],
+            ['G', 'Spring terug naar live broadcast-zet (Shadow-Sync)'],
+            ['F11', 'Orthogonale Focus-modus aan/uit'],
+            ['Alt + 1..4', 'Wissel pijlers: Analyse, Prep, Arena, Live & Bot'],
+            ['Alt + 1..6 (Tree)', 'Schakel zet-NAG (!, ?, !?, ?!, !!, ??)'],
+            ['1..4 (FSRS Override)', 'Pas automatische score aan binnen 2.5s na zet'],
+            ['Ctrl + K', 'Command Palette openen'],
+            ['Ctrl + D', 'Database Browser openen'],
+            ['Ctrl + O / Ctrl + S', 'Open / Opslaan .PGN (<= 25 MB)'],
+            ['Ctrl + V', 'Plak FEN of PGN vanaf klembord'],
+            ['Ctrl + Z / Ctrl + Y', 'Ongedaan maken / Opnieuw uitvoeren'],
+            ['Esc', 'Sluit prioriteit: modal -> Why-not-X pijlen -> Presentatie/Focus'],
+            ['F1', 'Open deze Technische Handleiding'],
+            ['Rechtermuis / Sleep', 'Markeer veld ([%csl]) / teken pijl ([%cal])'],
+          ],
+        },
+      },
+      {
+        heading: 'Lokale Opslagarchitectuur & Updater-diagnose',
+        audience: 'technical',
+        table: {
+          headers: ['Gegeven / Logboek', 'Locatie / Sleutel'],
+          rows: [
+            ['SHDB v3 Databasebibliotheek', '~/.shamata-databases (manifest.json + *.shdb)'],
+            ['Repertoire & FSRS-6 Status', '<userData>/repertoire-state.json'],
+            ['Eenmalige SM-2 Backup', '<userData>/repertoire_srs_sm2_backup_v1.json'],
+            ['Spelersprofiel & Defaults', 'localStorage: shamata.userProfile.v1'],
+            ['Auto-Updater Diagnostisch Log', '%TEMP%\\shamata-update-last.log'],
+          ],
+        },
+        technicalNote: 'De Auto-Updater onderscheidt automatisch NSIS-installaties (stil /S /D=... met SHA-512) van portable ZIP-builds (.NET ZipFile + robocopy) en logt zowel PowerShell- als Node-fouten naar %TEMP%\\shamata-update-last.log.',
+      },
+    ],
+  },
+];

@@ -8,10 +8,12 @@
  */
 
 export {
+  FAN_SYMBOL_DEFS_SVG,
   SHAMATA_LOGO_PLACEHOLDER,
   SHAMATA_VERSION_PLACEHOLDER,
   WARM_ATELIER_PRINT_CSS,
   escHtml,
+  formatSanToFanHtml,
   getInlineFallbackLogoDataUri,
   getInlineFallbackLogoSvg,
   renderBrandHeaderHtml,
@@ -33,6 +35,7 @@ export {
 } from './pdfDiagrams';
 
 export {
+  buildEditorialGamePdfHtml,
   buildGameAnalysisPdfHtml,
   buildRepertoirePdfHtml,
   truncateAtWordBoundary,

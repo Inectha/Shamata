@@ -16,6 +16,8 @@ interface ContrastViolation {
 interface ContrastAuditResult {
   minPrimaryRatio: number;
   minUiRatio: number;
+  minPrimaryApcaLc: number;
+  minUiApcaLc: number;
   checkedPrimaryCount: number;
   checkedUiCount: number;
   violations: ContrastViolation[];
@@ -41,6 +43,8 @@ interface CellReport {
   moveTreeHorizontalOverflow: number;
   minPrimaryRatio: number;
   minUiRatio: number;
+  minPrimaryApcaLc: number;
+  minUiApcaLc: number;
   evalBarPolarityRatio: number;
   evalBarTextRatio: number;
   violations: ContrastViolation[];
@@ -105,6 +109,34 @@ async function runContrastAudit(page: ShamataTestSession['page']): Promise<Contr
       return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
     };
 
+    const apcaLc = (
+      fg: { r: number; g: number; b: number },
+      bg: { r: number; g: number; b: number }
+    ) => {
+      const yOf = (c: { r: number; g: number; b: number }) =>
+        0.2126729 * Math.pow(c.r / 255, 2.4) +
+        0.7151522 * Math.pow(c.g / 255, 2.4) +
+        0.072175 * Math.pow(c.b / 255, 2.4);
+      let txtY = yOf(fg);
+      let bgY = yOf(bg);
+      if (txtY < 0.022) txtY += Math.pow(0.022 - txtY, 1.414);
+      if (bgY < 0.022) bgY += Math.pow(0.022 - bgY, 1.414);
+      if (Math.abs(bgY - txtY) < 0.0005) return 0;
+      const sapc =
+        bgY > txtY
+          ? (Math.pow(bgY, 0.56) - Math.pow(txtY, 0.57)) * 1.14
+          : (Math.pow(bgY, 0.65) - Math.pow(txtY, 0.62)) * 1.14;
+      const out =
+        bgY > txtY
+          ? sapc < 0.1
+            ? 0
+            : sapc - 0.027
+          : sapc > -0.1
+            ? 0
+            : sapc + 0.027;
+      return Number((Math.abs(out) * 100).toFixed(1));
+    };
+
     const fmtRgb = (c: { r: number; g: number; b: number }) =>
       `rgb(${Math.round(c.r)}, ${Math.round(c.g)}, ${Math.round(c.b)})`;
 
@@ -146,6 +178,8 @@ async function runContrastAudit(page: ShamataTestSession['page']): Promise<Contr
     const violations: ContrastViolation[] = [];
     let minPrimaryRatio = 99;
     let minUiRatio = 99;
+    let minPrimaryApcaLc = 108;
+    let minUiApcaLc = 108;
     let checkedPrimaryCount = 0;
     let checkedUiCount = 0;
 
@@ -158,13 +192,18 @@ async function runContrastAudit(page: ShamataTestSession['page']): Promise<Contr
       const bg = getEffectiveBg(el);
       const fg = fgRaw.a < 0.99 ? blend(fgRaw, bg) : fgRaw;
       const ratio = contrastRatio(fg, bg);
+      const lc = apcaLc(fg, bg);
 
       if (tier === 'primary-4.5') {
         checkedPrimaryCount += 1;
         if (ratio < minPrimaryRatio) minPrimaryRatio = ratio;
+        if (lc < minPrimaryApcaLc) minPrimaryApcaLc = lc;
       } else {
         checkedUiCount += 1;
         if (ratio < minUiRatio) minUiRatio = ratio;
+        if (Number(getComputedStyle(el).opacity) >= 0.6 && lc < minUiApcaLc) {
+          minUiApcaLc = lc;
+        }
       }
 
       if (ratio < minRequired) {
@@ -242,6 +281,8 @@ async function runContrastAudit(page: ShamataTestSession['page']): Promise<Contr
     return {
       minPrimaryRatio,
       minUiRatio,
+      minPrimaryApcaLc,
+      minUiApcaLc,
       checkedPrimaryCount,
       checkedUiCount,
       violations,
@@ -343,6 +384,8 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
             moveTreeHorizontalOverflow,
             minPrimaryRatio: contrast.minPrimaryRatio,
             minUiRatio: contrast.minUiRatio,
+            minPrimaryApcaLc: contrast.minPrimaryApcaLc,
+            minUiApcaLc: contrast.minUiApcaLc,
             evalBarPolarityRatio: contrast.evalBar.polarityRatio,
             evalBarTextRatio: contrast.evalBar.textRatio,
             violations: contrast.violations,
@@ -351,6 +394,7 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
 
           expect(overflowIssues, `Overflow in ${meta.id}:${lang}`).toEqual([]);
           expect(moveTreeHorizontalOverflow, `MoveTree overflow in ${meta.id}:${lang}`).toBeLessThanOrEqual(2);
+          expect(contrast.minPrimaryApcaLc, `APCA primary |Lc| in ${meta.id}:${lang}`).toBeGreaterThanOrEqual(60);
           expect(contrast.evalBar.present, `Eval bar missing in ${meta.id}:${lang}`).toBe(true);
           expect(contrast.evalBar.polarityRatio, `Eval bar polarity in ${meta.id}:${lang}`).toBeGreaterThanOrEqual(7.0);
           expect(contrast.evalBar.textRatio, `Eval bar text contrast in ${meta.id}:${lang}`).toBeGreaterThanOrEqual(4.5);
@@ -432,6 +476,8 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
           moveTreeHorizontalOverflow: 0,
           minPrimaryRatio: contrast.minPrimaryRatio,
           minUiRatio: contrast.minUiRatio,
+          minPrimaryApcaLc: contrast.minPrimaryApcaLc,
+          minUiApcaLc: contrast.minUiApcaLc,
           evalBarPolarityRatio: contrast.evalBar.polarityRatio,
           evalBarTextRatio: contrast.evalBar.textRatio,
           violations: contrast.violations,

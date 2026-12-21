@@ -185,16 +185,16 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
   );
 
   return (
-    <div className="relative flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
+    <div className="relative flex h-full w-full flex-col bg-sh-panel text-sh-primary">
       {/* Studio Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-sh-border-subtle bg-[#1A1917] px-3 py-2">
         <div className="flex items-center gap-1.5">
           <button
             onClick={onToggleAnalysis}
             className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
               isAnalyzing
                 ? 'bg-[#C99A5B] text-[#161514] shadow-sm'
-                : 'border border-[#38332E] bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+                : 'border border-sh-border-strong bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
             }`}
           >
             {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
@@ -204,19 +204,24 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
           <button
             onClick={onRunHorizonExplore}
             disabled={engineConfigs.length === 0}
-            className="flex items-center gap-1 rounded border border-[#C99A5B]/55 bg-[#262018] px-2.5 py-1 text-[11px] font-medium text-[#EBC288] transition hover:border-[#C99A5B] hover:bg-[#31281D] disabled:opacity-45"
+            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)] disabled:opacity-45"
           >
             {horizonRunning ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--sh-accent-text)]" />
             ) : (
-              <Network className="h-3.5 w-3.5" />
+              <Network className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
             )}
             <span>Horizon Minimax</span>
           </button>
 
           {isThreatMode && (
-            <span className="rounded bg-[#C85A53]/20 px-2 py-0.5 text-[11px] font-medium text-[#F09A94] ring-1 ring-[#C85A53]/40">
-              {t(lang, 'threatBadge')}
+            <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)]">
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: 'var(--sh-status-danger)' }}
+              />
+              <span>{t(lang, 'threatBadge')}</span>
             </span>
           )}
         </div>
@@ -225,23 +230,21 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
           {!blindCalcMode && primaryLines.length > 0 && (
             <div
               title={sharpness.summary}
-              className={`flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] ${
-                sharpness.isOnlyMove || sharpness.score >= 70
-                  ? 'border-[#C99A5B]/55 bg-[#2A231A] text-[#E7BE84]'
-                  : 'border-[#2E2B28] bg-[#22201E] text-[#B5AEA4]'
-              }`}
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)]"
             >
-              <Zap className="h-3 w-3 text-[#C99A5B]" />
+              <Zap className="h-3 w-3 text-[var(--sh-accent-text)]" />
               <span>{sharpness.label}</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-75">{sharpness.score}</span>
+              <span className="font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]">
+                {sharpness.score}
+              </span>
             </div>
           )}
 
           <button
             onClick={onOpenEngineManager}
-            className="flex items-center gap-1 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1 text-[11px] font-medium text-[#E5DDD0] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+            className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
           >
-            <Settings2 className="h-3.5 w-3.5 text-[#C99A5B]" />
+            <Settings2 className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
             <span>
               {t(lang, 'manageBtn')} ({enabledCount})
             </span>
@@ -251,8 +254,8 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
       {/* Horizon Progress Banner */}
       {horizonRunning && horizonStatus && (
-        <div className="flex items-center gap-2 border-b border-[#C99A5B]/35 bg-[#262018] px-3 py-1.5 text-[11.5px] text-[#EBC48D]">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+        <div className="flex items-center gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-1.5 text-[11.5px] text-[var(--sh-text-secondary)]">
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--sh-accent-text)]" />
           <span>{horizonStatus}</span>
         </div>
       )}
@@ -261,15 +264,17 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
       {!blindCalcMode && disagreement.hasDisagreement && (
         <div
           data-testid="engine-disagreement-banner"
-          className="border-b border-[#C99A5B]/30 bg-[#272119] px-3 py-2 text-[11.5px] text-[#E8C594]"
+          className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2 text-[11.5px] text-[var(--sh-text-primary)]"
         >
           <div className="flex items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
-            <span className="font-medium">{t(lang, 'disagreementLabel')}</span>
-            <span className="text-[#D8CFC2]">{disagreement.summary}</span>
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text)]" />
+            <span className="font-medium text-[var(--sh-accent-text)]">
+              {t(lang, 'disagreementLabel')}
+            </span>
+            <span className="text-[var(--sh-text-secondary)]">{disagreement.summary}</span>
           </div>
           {disagreement.reasoning && (
-            <p className="mt-1 pl-5.5 text-[11px] leading-snug text-[#CFC6B8]">
+            <p className="mt-1 pl-5.5 text-[11px] leading-snug text-[var(--sh-text-muted)]">
               {disagreement.reasoning}
             </p>
           )}
@@ -312,17 +317,19 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
         )}
 
         {!blindCalcMode && horizonBranches.length > 0 && (
-          <div className="rounded-lg border border-[#C99A5B]/45 bg-[#211C16] p-2.5 text-xs">
+          <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5 text-xs">
             <div className="mb-1.5 flex items-center justify-between">
               <button
                 onClick={onRunHorizonExplore}
-                className="flex items-center gap-1.5 font-semibold text-[#ECC48B] hover:underline"
+                className="flex items-center gap-1.5 font-semibold text-[var(--sh-accent-text)] hover:underline"
               >
                 <Network className="h-3.5 w-3.5" />
                 <span>{t(lang, 'horizonSummaryTitle')}</span>
               </button>
               {horizonAutoInserted && (
-                <span className="text-[10px] text-[#A99B89]">{t(lang, 'addedToTree')}</span>
+                <span className="text-[10px] text-[var(--sh-text-muted)]">
+                  {t(lang, 'addedToTree')}
+                </span>
               )}
             </div>
             <div className="space-y-1">
@@ -330,17 +337,17 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                 <div
                   key={br.candidateUci}
                   onClick={onRunHorizonExplore}
-                  className="flex cursor-pointer items-center justify-between rounded bg-[#181512] px-2 py-1 font-mono text-[11px] tabular-nums hover:bg-[#221D18]"
+                  className="flex cursor-pointer items-center justify-between rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2 py-1 font-mono text-[11px] tabular-nums transition hover:border-[var(--sh-border-strong)] hover:bg-[var(--sh-bg-elevated)]"
                 >
-                  <span className="truncate pr-2 text-[#F2ECE1]">
+                  <span className="truncate pr-2 text-[var(--sh-text-primary)]">
                     <strong>{br.candidateSan}</strong>
                     {br.bestReplySan && (
-                      <span className="ml-1.5 text-[#9A938A]">
+                      <span className="ml-1.5 text-[var(--sh-text-muted)]">
                         {t(lang, 'againstReply')} {br.bestReplySan}
                       </span>
                     )}
                   </span>
-                  <span className="shrink-0 font-semibold text-[#C99A5B]">
+                  <span className="shrink-0 font-semibold text-[var(--sh-accent-text)]">
                     {formatEval(br.minimaxCp, br.minimaxMate)}
                   </span>
                 </div>
@@ -350,26 +357,34 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
         )}
 
         {blindCalcMode ? (
-          <div className="flex h-52 flex-col items-center justify-center rounded-lg border border-dashed border-[#463C2F] bg-[#191715] p-6 text-center">
-            <EyeOff className="mb-2.5 h-7 w-7 text-[#C99A5B]" />
-            <div className="text-sm font-semibold text-[#F2ECE1]">{t(lang, 'blindCalcTitle')}</div>
-            <p className="mt-1 max-w-xs text-xs text-[#9A938A]">{t(lang, 'blindCalcDesc')}</p>
+          <div className="flex h-52 flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] p-6 text-center">
+            <EyeOff className="mb-2.5 h-7 w-7 text-[var(--sh-accent-text)]" />
+            <div className="text-sm font-semibold text-[var(--sh-text-primary)]">
+              {t(lang, 'blindCalcTitle')}
+            </div>
+            <p className="mt-1 max-w-xs text-xs text-[var(--sh-text-muted)]">
+              {t(lang, 'blindCalcDesc')}
+            </p>
             <button
               onClick={onToggleBlindCalc}
-              className="mt-3.5 flex items-center gap-1.5 rounded-md bg-[#C99A5B] px-3.5 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+              className="mt-3.5 flex items-center gap-1.5 rounded-md border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
             >
               <Eye className="h-3.5 w-3.5" />
               <span>{t(lang, 'revealEngineVerdict')}</span>
             </button>
           </div>
         ) : enrichedStates.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-[#332F2B] p-6 text-center">
-            <Cpu className="mb-2 h-7 w-7 text-[#7A736A]" />
-            <p className="text-sm font-medium text-[#D5CEC3]">{t(lang, 'noActiveEngineTitle')}</p>
-            <p className="mt-1 max-w-xs text-xs text-[#8E877E]">{t(lang, 'noActiveEngineDesc')}</p>
+          <div className="flex h-full flex-col items-center justify-center rounded-lg border border-dashed border-[var(--sh-border-strong)] p-6 text-center">
+            <Cpu className="mb-2 h-7 w-7 text-[var(--sh-text-muted)]" />
+            <p className="text-sm font-medium text-[var(--sh-text-primary)]">
+              {t(lang, 'noActiveEngineTitle')}
+            </p>
+            <p className="mt-1 max-w-xs text-xs text-[var(--sh-text-muted)]">
+              {t(lang, 'noActiveEngineDesc')}
+            </p>
             <button
               onClick={onOpenEngineManager}
-              className="mt-3 rounded bg-[#C99A5B] px-3 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"
+              className="mt-3 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
             >
               {t(lang, 'manageBtn')}
             </button>
@@ -382,9 +397,9 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
             return (
               <div
                 key={config.id}
-                className={`overflow-hidden rounded-lg border bg-[#181715] shadow-sm transition ${
+                className={`overflow-hidden rounded-lg border bg-sh-surface shadow-sm transition ${
                   config.enabled
-                    ? 'border-[#2E2B28]'
+                    ? 'border-sh-border-subtle'
                     : 'border-[#272421] opacity-75'
                 }`}
               >
@@ -397,7 +412,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                       }}
                     />
                     {config.isCloud && <Cloud className="h-3.5 w-3.5 shrink-0 text-[var(--sh-text-secondary)]" />}
-                    <span className="truncate text-[12.5px] font-semibold text-[#ECE7DF]">
+                    <span className="truncate text-[12.5px] font-semibold text-sh-primary">
                       {!config.isCloud && state.detectedName
                         ? state.detectedName
                         : config.name === 'shamata'
@@ -415,7 +430,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                     )}
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] tabular-nums text-[#9A938A]">
+                  <div className="flex shrink-0 items-center gap-2.5 font-mono text-[11px] tabular-nums text-sh-muted">
                     {config.enabled ? (
                       <>
                         <span>d{state.depth || 0}</span>
@@ -471,7 +486,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
 
                 {wdl && (
                   <div className="border-b border-[#25221F] px-3 py-1.5">
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-[#9A938A]">
+                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] tabular-nums text-sh-muted">
                       <span>
                         {t(lang, 'white')} {(wdl[0] / 10).toFixed(1)}%
                       </span>
@@ -525,8 +540,8 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                               isPositive
                                 ? 'bg-[#E5DDD0] text-[#191715]'
                                 : isNegative
-                                  ? 'border border-[#3D3731] bg-[#262320] text-[#E5DDD0]'
-                                  : 'bg-[#2C2925] text-[#CFC8BC]'
+                                  ? 'border border-[#3D3731] bg-sh-elevated text-[#E5DDD0]'
+                                  : 'bg-[#2C2925] text-sh-secondary'
                             }`}
                           >
                             {evalLabel}
@@ -557,8 +572,8 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                                 onMouseLeave={() => setHoverPreview(null)}
                                 className={`mr-1.5 inline-block rounded px-0.5 transition hover:bg-[#C99A5B]/25 hover:text-[#F5EFE6] ${
                                   tokIdx === 0
-                                    ? 'font-semibold text-[#F2ECE1]'
-                                    : 'text-[#B5AEA4]'
+                                    ? 'font-semibold text-sh-primary'
+                                    : 'text-sh-secondary'
                                 }`}
                               >
                                 {tok}
@@ -571,7 +586,7 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
                               onInsertPvLine(line.uciMoves.slice(0, 8), config.name, evalLabel)
                             }
                             title={t(lang, 'insertVariationTooltip')}
-                            className="mt-0.5 shrink-0 rounded p-1 text-[#7E776E] opacity-0 transition group-hover:opacity-100 hover:bg-[#2E2A25] hover:text-[#C99A5B]"
+                            className="mt-0.5 shrink-0 rounded p-1 text-[#7E776E] opacity-0 transition group-hover:opacity-100 hover:bg-[#2E2A25] hover:text-sh-accent-text"
                           >
                             <GitBranchPlus className="h-3.5 w-3.5" />
                           </button>
@@ -588,8 +603,8 @@ export const MultiEnginePanel: React.FC<MultiEnginePanelProps> = ({
         )}
 
         {!blindCalcMode && primaryLines.length > 0 && (
-          <div className="rounded border border-[#282522] bg-[#191816] px-3 py-1.5 text-[11px] text-[#9A938A]">
-            <span className="font-medium text-[#C99A5B]">{t(lang, 'practicalAssessment')}</span>
+          <div className="rounded border border-[#282522] bg-[#191816] px-3 py-1.5 text-[11px] text-sh-muted">
+            <span className="font-medium text-sh-accent-text">{t(lang, 'practicalAssessment')}</span>
             {sharpness.summary}
           </div>
         )}

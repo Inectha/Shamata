@@ -452,6 +452,69 @@ export function getWcagContrastRatio(hexA: string, hexB: string): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/**
+ * Exact APCA-W3 0.0.98G-4g perceptual lightness contrast (`Lc`).
+ * Returns signed `Lc` (positive = dark text on light bg, negative = light text on dark bg).
+ * Use `Math.abs(getApcaContrastLc(fg, bg))` against thresholds: `>= 75` body/notation, `>= 60` UI/status.
+ */
+export function getApcaContrastLc(textHex: string, bgHex: string): number {
+  const parseRgb = (hex: string): [number, number, number] => {
+    const safe = normalizeHex(hex, '#888888');
+    return [
+      parseInt(safe.slice(1, 3), 16),
+      parseInt(safe.slice(3, 5), 16),
+      parseInt(safe.slice(5, 7), 16),
+    ];
+  };
+  const [tr, tg, tb] = parseRgb(textHex);
+  const [br, bg, bb] = parseRgb(bgHex);
+
+  const sRco = 0.2126729;
+  const sGco = 0.7151522;
+  const sBco = 0.072175;
+  const mainTRC = 2.4;
+
+  const yFromRgb = (r: number, g: number, b: number) =>
+    sRco * Math.pow(r / 255, mainTRC) +
+    sGco * Math.pow(g / 255, mainTRC) +
+    sBco * Math.pow(b / 255, mainTRC);
+
+  let txtY = yFromRgb(tr, tg, tb);
+  let bgY = yFromRgb(br, bg, bb);
+
+  // Soft clamp black levels
+  const blkThrs = 0.022;
+  const blkClmp = 1.414;
+  if (txtY < blkThrs) txtY += Math.pow(blkThrs - txtY, blkClmp);
+  if (bgY < blkThrs) bgY += Math.pow(blkThrs - bgY, blkClmp);
+
+  const deltaYmin = 0.0005;
+  if (Math.abs(bgY - txtY) < deltaYmin) return 0;
+
+  const normBG = 0.56;
+  const normTXT = 0.57;
+  const revTXT = 0.62;
+  const revBG = 0.65;
+  const scaleBoW = 1.14;
+  const scaleWoB = 1.14;
+  const loBoWoffset = 0.027;
+  const loWoBoffset = 0.027;
+  const loClip = 0.1;
+
+  let outputContrast = 0;
+  if (bgY > txtY) {
+    // Dark text on light background (BoW)
+    const sapc = (Math.pow(bgY, normBG) - Math.pow(txtY, normTXT)) * scaleBoW;
+    outputContrast = sapc < loClip ? 0 : sapc - loBoWoffset;
+  } else {
+    // Light text on dark background (WoB)
+    const sapc = (Math.pow(bgY, revBG) - Math.pow(txtY, revTXT)) * scaleWoB;
+    outputContrast = sapc > -loClip ? 0 : sapc + loWoBoffset;
+  }
+
+  return Math.round(outputContrast * 1000) / 10;
+}
+
 export function isLightTheme(uiTheme: UiThemeId): boolean {
   return getUiThemeMeta(uiTheme).isLight;
 }

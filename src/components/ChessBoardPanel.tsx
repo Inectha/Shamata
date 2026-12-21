@@ -6,6 +6,7 @@ import {
   Crosshair,
   Eye,
   EyeOff,
+  Lock,
   Palette,
   Pause,
   Play,
@@ -29,7 +30,11 @@ import {
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
-import { deriveRefutationSanMoves } from '../core/refutationArrows';
+import {
+  deriveRefutationSanMoves,
+  formatRefutationPlyLabel,
+  formatRefutationSanPreview,
+} from '../core/refutationArrows';
 import type {
   BoardArrow,
   BoardBarModeId,
@@ -111,6 +116,10 @@ interface ChessBoardPanelProps {
   onToggleBoardTransportBar?: () => void;
   focusActive?: boolean;
   onExitFocus?: () => void;
+  evalSpoilerLocked?: boolean;
+  evalSpoilerBadgeText?: string | null;
+  extraBottomBar?: React.ReactNode;
+  extraBottomBarHeight?: number;
   canInteractMove?: boolean;
   boardLockReason?: string | null;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
@@ -231,6 +240,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   onToggleBoardTransportBar,
   focusActive = false,
   onExitFocus,
+  evalSpoilerLocked = false,
+  evalSpoilerBadgeText = null,
+  extraBottomBar = null,
+  extraBottomBarHeight = 0,
   canInteractMove = true,
   boardLockReason = null,
   onPlayMove,
@@ -301,7 +314,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const material = useMemo(() => getMaterialSummary(fen), [fen]);
 
   const effectiveShowEvalBar = showEvalBar && !blindCalcMode;
-  const effectiveShowEngineArrows = showEngineArrows && !blindCalcMode;
+  const effectiveShowEngineArrows = showEngineArrows && !blindCalcMode && !evalSpoilerLocked;
 
   useEffect(() => {
     setSelectedSquare(null);
@@ -348,6 +361,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         prevSideRailActive: sideRailActiveRef.current,
         showPlayerStrips: showBoardPlayerStrips,
         showTransportBar: showBoardTransportBar,
+        extraBottomBarHeight: extraBottomBar ? extraBottomBarHeight : 0,
       });
       sideRailActiveRef.current = allowLatchSideRail ? next.nextSideRailActive : false;
       setLayout((prev) =>
@@ -371,6 +385,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       boardBarMode,
       showBoardPlayerStrips,
       showBoardTransportBar,
+      extraBottomBar,
+      extraBottomBarHeight,
     ]
   );
 
@@ -792,6 +808,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         ...ra,
         dashed: true,
         label: ra.label ?? String(idx + 1),
+        displayLabel: ra.displayLabel ?? ra.label ?? formatRefutationPlyLabel(idx),
+        isOpponentReply: ra.isOpponentReply ?? idx % 2 === 1,
         offsetPx: seen === 0 ? 0 : seen % 2 === 1 ? 6 : -6,
       });
     }
@@ -804,13 +822,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       refutationSanMoves && refutationSanMoves.length > 0
         ? refutationSanMoves.slice(0, 4)
         : deriveRefutationSanMoves(fen, refutationArrows);
-    return sans.join(' ');
+    return formatRefutationSanPreview(sans);
   }, [hasActiveRefutation, refutationSanMoves, fen, refutationArrows]);
 
-  const renderSvgArrow = (
-    arrow: BoardArrow & { offsetPx?: number; kind?: string },
-    key: string,
-    forceDashed = false
+  const computeArrowGeometry = (
+    arrow: BoardArrow & { offsetPx?: number; kind?: string }
   ) => {
     const fromCoord = squareToVisualCoords(arrow.from, flipped);
     const toCoord = squareToVisualCoords(arrow.to, flipped);
@@ -832,10 +848,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     const py = ux * (arrow.offsetPx ?? 0);
 
     const strokeW = arrow.width ?? 14;
-    const headLen = strokeW * 2.35;
-    const headWidth = strokeW * 2.0;
-    const startInset = 20;
-    const endInset = 14;
+    const isShortMove = len <= 115;
+    const headLen = strokeW * (isShortMove ? 1.9 : 2.35);
+    const headWidth = strokeW * (isShortMove ? 1.85 : 2.0);
+    const startInset = isShortMove ? 16 : 20;
+    const endInset = isShortMove ? 12 : 14;
 
     const sx = x1 + ux * startInset + px;
     const sy = y1 + uy * startInset + py;
@@ -848,6 +865,55 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     const leftY = shaftEndY + ux * (headWidth / 2);
     const rightX = shaftEndX + uy * (headWidth / 2);
     const rightY = shaftEndY - ux * (headWidth / 2);
+
+    return {
+      len,
+      ux,
+      uy,
+      strokeW,
+      isShortMove,
+      sx,
+      sy,
+      tipX,
+      tipY,
+      shaftEndX,
+      shaftEndY,
+      leftX,
+      leftY,
+      rightX,
+      rightY,
+    };
+  };
+
+  const renderSvgArrow = (
+    arrow: BoardArrow & { offsetPx?: number; kind?: string },
+    key: string,
+    forceDashed = false,
+    omitBadge = false
+  ) => {
+    const geom = computeArrowGeometry(arrow);
+    if (!geom) return null;
+    const {
+      ux,
+      uy,
+      strokeW,
+      isShortMove,
+      sx,
+      sy,
+      tipX,
+      tipY,
+      shaftEndX,
+      shaftEndY,
+      leftX,
+      leftY,
+      rightX,
+      rightY,
+    } = geom;
+    const badgeText = arrow.displayLabel ?? arrow.label;
+    const badgeH = isShortMove ? 18 : 22;
+    const badgeW = Math.max(badgeH, (badgeText?.length ?? 1) * (isShortMove ? 7.2 : 8.4) + 10);
+    const bx = sx + ux * (isShortMove ? 14 : 18);
+    const by = sy + uy * (isShortMove ? 14 : 18);
 
     return (
       <g
@@ -869,32 +935,96 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
           fill={arrow.color}
         />
-        {arrow.label && (
+        {!omitBadge && badgeText && (
           <g>
-            <circle
-              cx={sx + ux * 18}
-              cy={sy + uy * 18}
-              r={12}
+            <rect
+              x={bx - badgeW / 2}
+              y={by - badgeH / 2}
+              width={badgeW}
+              height={badgeH}
+              rx={badgeH / 2}
               fill="var(--sh-bg-panel)"
               stroke={arrow.color}
-              strokeWidth={2}
+              strokeWidth={arrow.isOpponentReply ? 1.5 : 2}
+              strokeDasharray={arrow.isOpponentReply ? '3 2' : undefined}
             />
             <text
-              x={sx + ux * 18}
-              y={sy + uy * 18 + 4.5}
+              x={bx}
+              y={by + (isShortMove ? 3.8 : 4.5)}
               textAnchor="middle"
               fill="var(--sh-text-primary)"
-              fontSize={14}
+              fontSize={isShortMove ? 11 : 12.5}
               fontWeight={700}
               fontFamily="JetBrains Mono, Consolas, monospace"
             >
-              {arrow.label}
+              {badgeText}
             </text>
           </g>
         )}
       </g>
     );
   };
+
+  const refutationBadgesToRender = useMemo(() => {
+    if (!hasActiveRefutation) return [];
+    const placed: Array<{ x: number; y: number }> = [];
+    const items: Array<{
+      key: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      text: string;
+      color: string;
+      isOpponentReply: boolean;
+      isShortMove: boolean;
+      opacity: number;
+    }> = [];
+
+    for (let idx = 0; idx < refutationArrowsToRender.length; idx++) {
+      const arrow = refutationArrowsToRender[idx];
+      const geom = computeArrowGeometry(arrow);
+      if (!geom) continue;
+      const text = arrow.displayLabel ?? arrow.label ?? formatRefutationPlyLabel(idx);
+      const isShortMove = geom.isShortMove;
+      const h = isShortMove ? 18 : 22;
+      const w = Math.max(h, text.length * (isShortMove ? 7.2 : 8.4) + 10);
+
+      const minDist = 12;
+      const maxDist = Math.max(
+        minDist,
+        Math.hypot(geom.shaftEndX - geom.sx, geom.shaftEndY - geom.sy) - h / 2 - 4
+      );
+      let dist = Math.min(maxDist, isShortMove ? 14 : 18);
+      let x = geom.sx + geom.ux * dist;
+      let y = geom.sy + geom.uy * dist;
+
+      // Slide forward along own shaft if colliding with an earlier badge
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const collides = placed.some((p) => Math.hypot(p.x - x, p.y - y) < 24);
+        if (!collides || dist >= maxDist) break;
+        dist = Math.min(maxDist, dist + 22);
+        x = geom.sx + geom.ux * dist;
+        y = geom.sy + geom.uy * dist;
+      }
+
+      placed.push({ x, y });
+      items.push({
+        key: `ref-badge-${arrow.from}-${arrow.to}-${idx}`,
+        x,
+        y,
+        w,
+        h,
+        text,
+        color: arrow.color,
+        isOpponentReply: Boolean(arrow.isOpponentReply),
+        isShortMove,
+        opacity: Math.max(0.92, arrow.opacity ?? 0.92),
+      });
+    }
+
+    return items;
+  }, [hasActiveRefutation, refutationArrowsToRender, flipped]);
 
   const { boardSize, effectiveBarLayout, sideRailWidth, isNarrowFooter } = layout;
   const whiteBarPct = evalToWhiteBarPercent(evalCp, evalMate);
@@ -1151,20 +1281,31 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         type="button"
         data-testid="clear-refutation-arrows"
         onClick={onClearRefutationArrows}
-        title={t(lang, 'broadcastClearRefutation')}
+        title={
+          refutationSanPreview
+            ? `${t(lang, 'whyNotXClear')} — ${refutationSanPreview}`
+            : t(lang, 'whyNotXClear')
+        }
         aria-label={t(lang, 'broadcastClearRefutation')}
-        className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[var(--sh-status-danger)] transition hover:brightness-110 broadcast-alert-critical"
+        className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10.5px] font-medium whitespace-nowrap text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]"
       >
-        <X className="h-3 w-3 shrink-0" />
-        <span className="hidden sm:inline">{t(lang, 'broadcastRefutationLabel')}</span>
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: 'var(--sh-status-danger)' }}
+        />
+        <span className="hidden shrink-0 text-[var(--sh-text-secondary)] sm:inline">
+          {t(lang, 'broadcastRefutationLabel')}
+        </span>
         {refutationSanPreview && (
           <span
             data-testid="refutation-san-preview"
-            className="max-w-[140px] truncate font-mono text-[10px] tabular-nums"
+            className="min-w-0 max-w-[220px] truncate font-mono text-[10px] tabular-nums text-[var(--sh-text-primary)]"
           >
             {refutationSanPreview}
           </span>
         )}
+        <X className="h-3 w-3 shrink-0 text-[var(--sh-text-muted)]" />
       </button>
     ) : null;
 
@@ -1174,8 +1315,9 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         effectiveBarLayout === 'stacked' && !isNarrowFooter ? 'pr-2' : ''
       }`}
     >
-      {clearRefutationPill}
-      {boardLockReason ? (
+      {clearRefutationPill ? (
+        clearRefutationPill
+      ) : boardLockReason ? (
         <span
           data-testid="board-lock-pill"
           aria-live="polite"
@@ -1300,7 +1442,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         title={lang === 'nl' ? 'Dreigingsanalyse / Null-move (T)' : 'Threat analysis / Null-move (T)'}
         className={`rounded ${footerIconBtnPad} transition ${
           isThreatMode
-            ? 'bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)] ring-1 ring-[var(--sh-status-danger-border)]'
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)] ring-1 ring-[var(--sh-border-strong)]'
             : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
         }`}
       >
@@ -1317,7 +1459,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
         }
         className={`rounded ${footerIconBtnPad} transition ${
           showXRay
-            ? 'bg-[var(--sh-status-info-bg)] text-[var(--sh-status-info)] ring-1 ring-[var(--sh-status-info-border)]'
+            ? 'bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)] ring-1 ring-[var(--sh-border-strong)]'
             : 'text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
         }`}
       >
@@ -1398,41 +1540,63 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       {effectiveShowEvalBar && (
         <div
           data-eval-bar="true"
-          className="relative flex w-[26px] flex-col overflow-hidden rounded-[4px] border border-[#2E2B28] bg-[#23201D] shadow-inner"
+          data-spoiler-locked={evalSpoilerLocked ? 'true' : undefined}
+          aria-hidden={evalSpoilerLocked ? 'true' : undefined}
+          className="relative flex w-[26px] flex-col overflow-hidden rounded-[4px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] shadow-inner"
           style={{ height: boardSize }}
-          title={`Evaluatie: ${evalText}${
-            wdl
-              ? ` | W ${(wdl[0] / 10).toFixed(0)}% · D ${(wdl[1] / 10).toFixed(0)}% · L ${(wdl[2] / 10).toFixed(0)}%`
-              : ''
-          }`}
+          title={
+            evalSpoilerLocked
+              ? evalSpoilerBadgeText ?? t(lang, 'firstPlanSpoilerBadge')
+              : `Evaluatie: ${evalText}${
+                  wdl
+                    ? ` | W ${(wdl[0] / 10).toFixed(0)}% · D ${(wdl[1] / 10).toFixed(0)}% · L ${(wdl[2] / 10).toFixed(0)}%`
+                    : ''
+                }`
+          }
         >
-          <div
-            className="w-full transition-all duration-300 ease-out"
-            style={{
-              height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
-              backgroundColor: flipped ? '#E5DDD0' : '#23201D',
-            }}
-          />
-          <div
-            className="w-full flex-1 transition-all duration-300 ease-out"
-            style={{
-              backgroundColor: flipped ? '#23201D' : '#E5DDD0',
-            }}
-          />
-          <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-[1px] bg-[#C99A5B]/50" />
-          <div
-            className={`pointer-events-none absolute left-0 right-0 text-center font-mono text-[9px] font-semibold tracking-tighter ${
-              (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)
-                ? flipped
-                  ? 'top-1 text-[#1E1B18]'
-                  : 'bottom-1 text-[#1E1B18]'
-                : flipped
-                  ? 'bottom-1 text-[#E5DDD0]'
-                  : 'top-1 text-[#E5DDD0]'
-            }`}
-          >
-            {evalText.replace(/^\+/, '')}
-          </div>
+          {evalSpoilerLocked ? (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[var(--sh-bg-subtle)] opacity-75">
+              <Lock className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
+              {evalSpoilerBadgeText && (
+                <span
+                  style={{ writingMode: 'vertical-rl' }}
+                  className="rotate-180 font-mono text-[9px] font-medium tracking-wider whitespace-nowrap text-[var(--sh-text-muted)]"
+                >
+                  {evalSpoilerBadgeText}
+                </span>
+              )}
+            </div>
+          ) : (
+            <>
+              <div
+                className="w-full transition-all duration-300 ease-out"
+                style={{
+                  height: `${flipped ? whiteBarPct : 100 - whiteBarPct}%`,
+                  backgroundColor: flipped ? '#E5DDD0' : '#23201D',
+                }}
+              />
+              <div
+                className="w-full flex-1 transition-all duration-300 ease-out"
+                style={{
+                  backgroundColor: flipped ? '#23201D' : '#E5DDD0',
+                }}
+              />
+              <div className="pointer-events-none absolute top-1/2 left-0 right-0 h-[1px] bg-[var(--shamata-accent,#C99A5B)]/50" />
+              <div
+                className={`pointer-events-none absolute left-0 right-0 text-center font-mono text-[9px] font-semibold tracking-tighter ${
+                  (evalCp ?? 0) >= 0 && (evalMate === null || evalMate > 0)
+                    ? flipped
+                      ? 'top-1 text-[#1E1B18]'
+                      : 'bottom-1 text-[#1E1B18]'
+                    : flipped
+                      ? 'bottom-1 text-[#E5DDD0]'
+                      : 'top-1 text-[#E5DDD0]'
+                }`}
+              >
+                {evalText.replace(/^\+/, '')}
+              </div>
+            </>
+          )}
         </div>
       )}
 
@@ -1670,16 +1834,60 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             )}
           </svg>
 
-          {/* Exclusive "Why not X?" Refutation Overlay Layer */}
+          {/* Exclusive "Why not X?" Refutation Overlay Layer (shafts below, pill badges above, reverse draw order so ply 1 stays on top) */}
           {hasActiveRefutation && (
             <svg
               data-testid="refutation-arrows-layer"
               viewBox="0 0 800 800"
               className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             >
-              {refutationArrowsToRender.map((arrow, idx) =>
-                renderSvgArrow(arrow, `ref-${arrow.from}-${arrow.to}-${idx}`, true)
-              )}
+              <g data-layer="shafts">
+                {[...refutationArrowsToRender].reverse().map((arrow, revIdx) => {
+                  const origIdx = refutationArrowsToRender.length - 1 - revIdx;
+                  return renderSvgArrow(
+                    arrow,
+                    `ref-${arrow.from}-${arrow.to}-${origIdx}`,
+                    true,
+                    true
+                  );
+                })}
+              </g>
+              <g data-layer="badges">
+                {[...refutationBadgesToRender].reverse().map((badge) => (
+                  <g
+                    key={badge.key}
+                    opacity={badge.opacity}
+                    data-reply={badge.isOpponentReply ? 'true' : 'false'}
+                  >
+                    <rect
+                      x={badge.x - badge.w / 2}
+                      y={badge.y - badge.h / 2}
+                      width={badge.w}
+                      height={badge.h}
+                      rx={badge.h / 2}
+                      fill={
+                        badge.isOpponentReply
+                          ? 'var(--sh-bg-panel)'
+                          : `color-mix(in srgb, ${badge.color} 18%, var(--sh-bg-panel))`
+                      }
+                      stroke={badge.color}
+                      strokeWidth={badge.isOpponentReply ? 1.5 : 2}
+                      strokeDasharray={badge.isOpponentReply ? '3 2' : undefined}
+                    />
+                    <text
+                      x={badge.x}
+                      y={badge.y + (badge.isShortMove ? 3.8 : 4.5)}
+                      textAnchor="middle"
+                      fill="var(--sh-text-primary)"
+                      fontSize={badge.isShortMove ? 11 : 12.5}
+                      fontWeight={700}
+                      fontFamily="JetBrains Mono, Consolas, monospace"
+                    >
+                      {badge.text}
+                    </text>
+                  </g>
+                ))}
+              </g>
             </svg>
           )}
 
@@ -1882,10 +2090,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
           <div className="my-auto flex items-center justify-center">{centerStage}</div>
 
-          {/* Bottom Player Strip + Compact Studio Transport Bar */}
-          {(effectiveShowPlayerStrips || effectiveShowTransportBar || (broadcastPresentationActive && clearRefutationPill)) && (
+          {/* Bottom Player Strip + Optional Inline Action Bar (40px Eerst Jouw Plan / FSRS) + Transport Bar */}
+          {(effectiveShowPlayerStrips || effectiveShowTransportBar || extraBottomBar || (broadcastPresentationActive && clearRefutationPill)) && (
             <div className="flex w-full flex-col items-center gap-1">
               {effectiveShowPlayerStrips && renderPlayerStrip(bottomColor, false)}
+              {extraBottomBar && (
+                <div className="flex w-full justify-center" style={{ maxWidth: stripWidth }}>
+                  {extraBottomBar}
+                </div>
+              )}
 
               {broadcastPresentationActive ? (
                 clearRefutationPill ? (
@@ -1925,7 +2138,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
 
       {effectiveBarLayout === 'side_rail' && (
         <>
-          <div className="my-auto flex items-center justify-center">{centerStage}</div>
+          <div className="my-auto flex flex-col items-center justify-center gap-1.5">
+            {centerStage}
+            {extraBottomBar && (
+              <div className="flex w-full justify-center" style={{ maxWidth: stripWidth }}>
+                {extraBottomBar}
+              </div>
+            )}
+          </div>
           <aside
             data-testid="board-side-rail"
             style={{ width: sideRailWidth, maxHeight: boardSize }}
@@ -2034,7 +2254,14 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             </div>
           )}
 
-          <div className="my-auto flex items-center justify-center">{centerStage}</div>
+          <div className="my-auto flex flex-col items-center justify-center gap-1.5">
+            {centerStage}
+            {extraBottomBar && (
+              <div className="flex w-full justify-center" style={{ maxWidth: stripWidth }}>
+                {extraBottomBar}
+              </div>
+            )}
+          </div>
         </>
       )}
 

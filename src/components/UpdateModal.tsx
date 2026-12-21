@@ -120,7 +120,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
       <div className="flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-primary)] shadow-2xl">
         <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-[#C99A5B]" />
+            <Sparkles className="h-4 w-4 text-sh-accent-text" />
             <h2 className="text-sm font-semibold tracking-wide">
               {isNl ? 'Shamata Software-update' : 'Shamata Software Update'}
             </h2>
@@ -138,7 +138,7 @@ export const UpdateModal: React.FC<UpdateModalProps> = ({
         <div className="space-y-4 p-5 text-xs">
           {checking && !info ? (
             <div className="flex items-center gap-2.5 py-6 text-[var(--sh-text-secondary)]">
-              <RefreshCw className="h-4 w-4 animate-spin text-[#C99A5B]" />
+              <RefreshCw className="h-4 w-4 animate-spin text-sh-accent-text" />
               <span>
                 {isNl ? 'Controleren op nieuwe versies op GitHub...' : 'Checking GitHub for updates...'}
               </span>

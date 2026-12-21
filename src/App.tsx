@@ -1,6 +1,7 @@
 import { DockviewReact } from 'dockview';
-import { CheckCircle2, Info } from 'lucide-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button } from './components/ui/Button';
+import { Toast } from './components/ui/Toast';
 import {
   applyCustomThemeCssVars,
   BOARD_THEMES,
@@ -82,6 +83,7 @@ import { useRepertoireWorkflow } from './hooks/useRepertoireWorkflow';
 import { useSparringAndMatch } from './hooks/useSparringAndMatch';
 import { useStudioCommands } from './hooks/useStudioCommands';
 import { useStudioKeyboardShortcuts } from './hooks/useStudioKeyboardShortcuts';
+import { useTrainingSession } from './hooks/useTrainingSession';
 import type {
   BoardArrow,
   BoardBarModeId,
@@ -336,29 +338,14 @@ export const App: React.FC = () => {
   });
 
   const {
-    repertoire,
-    srsStore,
-    activeDrill,
-    setActiveDrill,
-    handleSaveCurrentTreeToRepertoire,
-    handleQuickAddCurrentLineToRepertoire,
-    handleSavePgnToRepertoire,
-    handleExportRepertoireChapterPgn,
-    handleExportRepertoireChapterPdf,
-    handleUpdateRepertoireChapterMeta,
-    handleUpdateChapterFromCurrentTree,
-    handleImportPgnToRepertoire,
-    handleResetChapterSrs,
-    handleMergePgnIntoChapter,
-    handleDeleteRepertoireChapter,
-    handleAddDeviationToRepertoireChapter,
-    handleLoadRepertoireChapter,
-    handleOpenChapterTreeAtNode,
-    handleStartRepertoireDrill,
-    handleStartRepertoireLineDrill,
-    handleScanRepertoireNovelties,
-    handleStopRepertoireDrill,
-    handleDrillBoardMove,
+    repertoire, srsStore, activeDrill, setActiveDrill,
+    handleSaveCurrentTreeToRepertoire, handleQuickAddCurrentLineToRepertoire, handleSavePgnToRepertoire,
+    handleExportRepertoireChapterPgn, handleExportRepertoireChapterPdf, handleUpdateRepertoireChapterMeta,
+    handleUpdateChapterFromCurrentTree, handleImportPgnToRepertoire, handleResetChapterSrs,
+    handleMergePgnIntoChapter, handleDeleteRepertoireChapter, handleAddDeviationToRepertoireChapter,
+    handleLoadRepertoireChapter, handleOpenChapterTreeAtNode, handleStartRepertoireDrill,
+    handleStartRepertoireLineDrill, handleScanRepertoireNovelties, handleStopRepertoireDrill,
+    handleDrillBoardMove, handleRequestDrillHint, handleOverrideLastFsrsRating,
   } = repertoireWorkflow;
 
   // Placeholder values populated after dock/lichess hooks initialize via refs/state below
@@ -394,65 +381,21 @@ export const App: React.FC = () => {
   });
 
   const {
-    engineConfigs,
-    setEngineConfigs,
-    engineConfigsRef,
-    discoveredEngines,
-    engineStates,
-    cloudEngines,
-    setCloudEngines,
-    cloudEngineStates,
-    isAnalyzing,
-    setIsAnalyzing,
-    isThreatMode,
-    setIsThreatMode,
-    analysisFen,
-    primaryActiveState,
-    engineArrows,
-    threatArrow,
-    primaryEvalCp,
-    primaryEvalMate,
-    primaryWdl,
-    bestSecondBestGapCp,
-    horizonConfig,
-    horizonRunning,
-    horizonStatus,
-    horizonProgress,
-    horizonNodesEvaluated,
-    horizonBranches,
-    setHorizonBranches,
-    horizonRootFen,
-    setHorizonRootFen,
-    isReviewRunning,
-    reviewProgress,
-    reviewSummary,
-    setReviewSummary,
-    broadcastReport,
-    showBroadcastModal,
-    setShowBroadcastModal,
-    handleProbeEngine,
-    handleAddEngineExe,
-    handleAddDiscoveredEngine,
-    handleScanEngineDir,
-    handleSelectSyzygyDir,
-    handleToggleEngineEnabled,
-    handleUpdateEngineConfig,
-    handleRunBroadcastAnalysis,
-    handleRunBatchReview,
-    handleCancelBatchReview,
-    handleChangeHorizonConfig,
-    handleStopHorizonExplore,
-    handleStartHorizonExplore,
-    handleUpdateHorizonBranchMeta,
-    handleSaveHorizonProject,
-    handleExportHorizonPdf,
-    handleOpenHorizonProject,
-    handleRunHorizonExplore,
-    handleExploreHorizonFromNode,
-    handleJumpToHorizonBranch,
-    handleInsertHorizonBranch,
-    stopTasksForModeTransition,
-    resetAnalysisOverlays,
+    engineConfigs, setEngineConfigs, engineConfigsRef, discoveredEngines, engineStates,
+    cloudEngines, setCloudEngines, cloudEngineStates, isAnalyzing, setIsAnalyzing,
+    isThreatMode, setIsThreatMode, analysisFen, primaryActiveState, engineArrows, threatArrow,
+    primaryEvalCp, primaryEvalMate, primaryWdl, bestSecondBestGapCp,
+    horizonConfig, horizonRunning, horizonStatus, horizonProgress, horizonNodesEvaluated,
+    horizonBranches, setHorizonBranches, horizonRootFen, setHorizonRootFen,
+    isReviewRunning, reviewProgress, reviewSummary, setReviewSummary, broadcastReport,
+    showBroadcastModal, setShowBroadcastModal,
+    handleProbeEngine, handleAddEngineExe, handleAddDiscoveredEngine, handleScanEngineDir,
+    handleSelectSyzygyDir, handleToggleEngineEnabled, handleUpdateEngineConfig,
+    handleRunBroadcastAnalysis, handleRunBatchReview, handleCancelBatchReview,
+    handleChangeHorizonConfig, handleStopHorizonExplore, handleStartHorizonExplore,
+    handleUpdateHorizonBranchMeta, handleSaveHorizonProject, handleExportHorizonPdf,
+    handleOpenHorizonProject, handleRunHorizonExplore, handleExploreHorizonFromNode,
+    handleJumpToHorizonBranch, handleInsertHorizonBranch, stopTasksForModeTransition, resetAnalysisOverlays,
   } = engineOrchestrator;
 
   const dockWorkspace = useDockviewWorkspace({
@@ -560,29 +503,33 @@ export const App: React.FC = () => {
   });
 
   const {
-    multiPgnList,
-    setMultiPgnList,
-    activeMultiPgnIndex,
-    savedGames,
-    isDragOverPgn,
-    loadSinglePgnIntoTree,
-    handleImportPgnOrFenText,
-    handleSelectMultiPgnIndex,
-    handleOpenPgnFile,
-    handleSetDefaultPgnApp,
-    handleRootDragOver,
-    handleRootDragLeave,
-    handleRootDrop,
-    handleSavePgnFile,
-    handleExportGamePdf,
-    handleSaveCurrentToLibrary,
-    handleDeleteLibraryGame,
-    handleExportLibraryGamePgn,
-    handleNewGame,
-    handleCopyPgn,
-    handleCopyFen,
-    handleLoadDbGameAtPly,
+    multiPgnList, setMultiPgnList, activeMultiPgnIndex, savedGames, isDragOverPgn,
+    loadSinglePgnIntoTree, handleImportPgnOrFenText, handleSelectMultiPgnIndex,
+    handleOpenPgnFile, handleSetDefaultPgnApp, handleRootDragOver, handleRootDragLeave, handleRootDrop,
+    handleSavePgnFile, handleExportGamePdf, handleSaveCurrentToLibrary,
+    handleDeleteLibraryGame, handleExportLibraryGamePgn, handleNewGame,
+    handleCopyPgn, handleCopyFen, handleLoadDbGameAtPly,
   } = pgnLifecycle;
+
+  const trainingSession = useTrainingSession({
+    lang,
+    tree,
+    setTree,
+    broadcastReport,
+    savedGames,
+    soundEnabled,
+    setFlipped,
+    showToast,
+    onOpenPanel: handleOpenPanel,
+    transitionStudioModeRef,
+  });
+  const {
+    firstPlanSession, activeFirstPlanItem, canStartFirstYourPlan, drill360Session,
+    handleStartFirstYourPlan, handleFirstPlanSelectTag, handleFirstPlanReveal,
+    handleFirstPlanNext, handleStopFirstYourPlan, handleAddActivePlanTo360,
+    handleStart360Drill, handleSubmit360Attempt, handleNext360Card, handleStop360Drill,
+    handleTrainingBoardMove,
+  } = trainingSession;
 
   const sparringAndMatch = useSparringAndMatch({
     lang,
@@ -978,6 +925,12 @@ export const App: React.FC = () => {
       if (targetMode !== 'drill' && activeDrill) {
         setActiveDrill(null);
       }
+      if (targetMode !== 'drill' && drill360Session) {
+        handleStop360Drill();
+      }
+      if (targetMode !== 'analysis' && firstPlanSession) {
+        handleStopFirstYourPlan();
+      }
 
       onProceed();
     },
@@ -987,6 +940,10 @@ export const App: React.FC = () => {
       stopTasksForModeTransition,
       activeDrill,
       setActiveDrill,
+      drill360Session,
+      handleStop360Drill,
+      firstPlanSession,
+      handleStopFirstYourPlan,
     ]
   );
   transitionStudioModeRef.current = transitionStudioMode;
@@ -995,6 +952,10 @@ export const App: React.FC = () => {
   const handleBoardMove = useCallback(
     (from: string, to: string, promotion?: PieceRole) => {
       setIsAutoPlaying(false);
+
+      if (handleTrainingBoardMove(from, to, promotion)) {
+        return;
+      }
 
       if (handleDrillBoardMove(from, to, promotion)) {
         return;
@@ -1009,7 +970,7 @@ export const App: React.FC = () => {
       setTree(nextTree);
       applySparringPlayerMoveIncrement();
     },
-    [handleDrillBoardMove, tree, soundEnabled, applySparringPlayerMoveIncrement]
+    [handleTrainingBoardMove, handleDrillBoardMove, tree, soundEnabled, applySparringPlayerMoveIncrement]
   );
 
   /* Language, Appearance & Database Handlers */
@@ -1298,6 +1259,7 @@ export const App: React.FC = () => {
     hasRefutationOverlay: Boolean(refutationOverlay && refutationOverlay.fen === currentFen),
     onClearRefutationOverlay: clearRefutationOverlay,
     onToggleRefutationShortcut: handleToggleRefutation,
+    onJumpToLiveTip: liveBroadcast.shadowSyncStatus ? liveBroadcast.jumpToLiveTip : undefined,
     onOpenPanel: handleOpenPanel,
     onSwitchPillar: (pillar) => {
       const targetMode =
@@ -1418,6 +1380,11 @@ export const App: React.FC = () => {
       liveBroadcast.activeGameId && liveBroadcast.autoSyncMainBoard
         ? liveBroadcast.liveClocks
         : null,
+    liveShadowSync:
+      liveBroadcast.activeGameId && liveBroadcast.autoSyncMainBoard
+        ? liveBroadcast.shadowSyncStatus
+        : null,
+    onJumpToLiveTip: liveBroadcast.jumpToLiveTip,
     focusActive,
     onExitFocus: () => toggleFocusMode(false),
     boardBarMode,
@@ -1617,6 +1584,22 @@ export const App: React.FC = () => {
     handleScanRepertoireNovelties,
     handleAddDeviationToRepertoireChapter,
     handleStopRepertoireDrill,
+    handleRequestDrillHint,
+    handleOverrideLastFsrsRating,
+    firstPlanSession,
+    activeFirstPlanItem,
+    canStartFirstYourPlan,
+    drill360Session,
+    handleStartFirstYourPlan,
+    handleFirstPlanSelectTag,
+    handleFirstPlanReveal,
+    handleFirstPlanNext,
+    handleStopFirstYourPlan,
+    handleAddActivePlanTo360,
+    handleStart360Drill,
+    handleSubmit360Attempt,
+    handleNext360Card,
+    handleStop360Drill,
     handleStartPlaySession,
     handleRematch,
     handleExitPlayToSetup,
@@ -1782,6 +1765,8 @@ export const App: React.FC = () => {
     handleResetRatingHistory,
     handleRunBroadcastAnalysis,
     handleCancelBatchReview,
+    handleStartFirstYourPlan,
+    handleStart360Drill,
   };
 
   return (
@@ -1834,13 +1819,8 @@ export const App: React.FC = () => {
             onChangeLanguage={handleChangeLanguage}
             onChangeUiTheme={handleChangeUiTheme}
             onApplyPreset={(preset) => {
-              const targetMode =
-                preset === 'live'
-                  ? 'lichess_bot'
-                  : preset === 'arena'
-                    ? 'sparring'
-                    : 'analysis';
-              transitionStudioMode(targetMode, () => applyWorkspacePreset(preset));
+              const mode = preset === 'live' ? 'lichess_bot' : preset === 'arena' ? 'sparring' : 'analysis';
+              transitionStudioMode(mode, () => applyWorkspacePreset(preset));
             }}
             onToggleFocus={() => toggleFocusMode()}
             onToggleBroadcastPresentation={() => toggleBroadcastPresentation()}
@@ -1858,18 +1838,12 @@ export const App: React.FC = () => {
             onTogglePanel={togglePanelInWorkspace}
             onOpenCommandPalette={() => setShowCommandPalette(true)}
             onOpenBoardSetup={() => setShowBoardSetupModal(true)}
-            onOpenDatabaseBrowser={() => {
-              setDbBrowserScope('all');
-              handleOpenPanel('database');
-            }}
+            onOpenDatabaseBrowser={() => { setDbBrowserScope('all'); handleOpenPanel('database'); }}
             onOpenDownloadHub={() => setShowDownloadHubModal(true)}
             onOpenLiveBroadcasts={() => setShowLiveBroadcastsModal(true)}
             onOpenThemeStudio={() => setShowThemeStudioModal(true)}
             onOpenEngineManager={() => setShowEngineManagerModal(true)}
-            onOpenOpponentPrep={() => {
-              setOpponentPrepInitialPlayer(undefined);
-              handleOpenPanel('opponentPrep');
-            }}
+            onOpenOpponentPrep={() => { setOpponentPrepInitialPlayer(undefined); handleOpenPanel('opponentPrep'); }}
             onOpenHelpManual={() => setShowHelpManualModal(true)}
             onOpenWelcomeModal={() => setShowWelcomeModal(true)}
             onOpenUpdateModal={() => setShowUpdateModal(true)}
@@ -1888,10 +1862,7 @@ export const App: React.FC = () => {
             onToggleXRay={() => setShowXRay((v) => !v)}
             onToggleBlindCalc={() => setBlindCalcMode((v) => !v)}
             onToggleAnalysis={() => setIsAnalyzing((v) => !v)}
-            onToggleThreat={() => {
-              setIsThreatMode((v) => !v);
-              setIsAnalyzing(true);
-            }}
+            onToggleThreat={() => { setIsThreatMode((v) => !v); setIsAnalyzing(true); }}
             onToggleEngineArrows={() => setShowEngineArrows((v) => !v)}
             onRunHorizonExplore={handleRunHorizonExplore}
             onRunBatchReview={handleRunBatchReview}
@@ -1899,32 +1870,44 @@ export const App: React.FC = () => {
             onChangeBoardTheme={handleChangeBoardTheme}
           />
 
-          <LiveBroadcastStrip
-            lang={lang}
-            liveBroadcast={liveBroadcast}
-            pieceSet={pieceSet}
-            boardTheme={boardTheme}
-            isCollapsed={liveBroadcastStripCollapsed}
-            onToggleCollapsed={() => setLiveBroadcastStripCollapsed((v) => !v)}
-            onOpenModal={() => setShowLiveBroadcastsModal(true)}
-            onAnalyzeInStudio={liveBroadcast.analyzeGameInStudio}
-            onAddToRepertoire={(game) => liveBroadcast.sendGameToRepertoire(game)}
-          />
-
-          <main
-            data-focus-active={focusActive ? 'true' : 'false'}
-            className="relative flex-1 min-h-0 overflow-hidden p-1.5"
+          <div
+            className={`flex min-h-0 flex-1 overflow-hidden ${
+              liveBroadcast.stripEdge === 'bottom'
+                ? 'flex-col-reverse'
+                : liveBroadcast.stripEdge === 'right'
+                  ? 'flex-row-reverse'
+                  : liveBroadcast.stripEdge === 'left'
+                    ? 'flex-row'
+                    : 'flex-col'
+            }`}
           >
-            <DockviewReact
-              theme={SHAMATA_DOCK_THEME}
-              components={DOCK_COMPONENTS}
-              tabComponents={DOCK_TAB_COMPONENTS}
-              defaultTabComponent={ClosableDockTab}
-              watermarkComponent={EmptyWorkspaceWatermark}
-              onReady={handleDockReady}
+            <LiveBroadcastStrip
+              lang={lang}
+              liveBroadcast={liveBroadcast}
+              pieceSet={pieceSet}
+              boardTheme={boardTheme}
+              isCollapsed={liveBroadcastStripCollapsed}
+              onToggleCollapsed={() => setLiveBroadcastStripCollapsed((v) => !v)}
+              onOpenModal={() => setShowLiveBroadcastsModal(true)}
+              onAnalyzeInStudio={liveBroadcast.analyzeGameInStudio}
+              onAddToRepertoire={(game) => liveBroadcast.sendGameToRepertoire(game)}
             />
-            <FocusExitFallbackPill />
-          </main>
+
+            <main
+              data-focus-active={focusActive ? 'true' : 'false'}
+              className="relative min-h-0 min-w-0 flex-1 overflow-hidden p-1.5"
+            >
+              <DockviewReact
+                theme={SHAMATA_DOCK_THEME}
+                components={DOCK_COMPONENTS}
+                tabComponents={DOCK_TAB_COMPONENTS}
+                defaultTabComponent={ClosableDockTab}
+                watermarkComponent={EmptyWorkspaceWatermark}
+                onReady={handleDockReady}
+              />
+              <FocusExitFallbackPill />
+            </main>
+          </div>
 
           <StudioModals {...modalsProps} />
 
@@ -1943,44 +1926,26 @@ export const App: React.FC = () => {
                   {pendingModeTransition.message}
                 </p>
                 <div className="mt-4 flex justify-end gap-2">
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="sm"
                     onClick={() => setPendingModeTransition(null)}
-                    className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-3 py-1.5 text-xs text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text,#C99A5B)]"
                   >
                     {lang === 'nl' ? 'Annuleren' : 'Cancel'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={pendingModeTransition.onConfirm}
-                    className="rounded bg-[var(--sh-accent-text,#C99A5B)] px-3.5 py-1.5 text-xs font-semibold text-[var(--sh-bg-app)] hover:opacity-90"
                   >
                     {lang === 'nl' ? 'Stop sessie & ga door' : 'Stop session & continue'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Warm Studio Toast Notification */}
-          {toast && (
-            <div
-              role="status"
-              data-testid="studio-toast"
-              className={`fixed right-4 bottom-4 z-50 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-medium shadow-2xl transition-all ${
-                toast.tone === 'success'
-                  ? 'border-[var(--sh-status-success-border,#C99A5B)] bg-[var(--sh-status-success-bg,#221E18)] text-[var(--sh-status-success,#F3E2C7)]'
-                  : toast.tone === 'error'
-                    ? 'border-[var(--sh-status-danger-border,#C85A53)] bg-[var(--sh-status-danger-bg,#2B1918)] text-[var(--sh-status-danger,#F5B0AB)]'
-                    : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]'
-              }`}
-            >
-              {toast.tone === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 text-[var(--sh-status-success,#C99A5B)]" />
-              ) : (
-                <Info className="h-4 w-4 text-[var(--sh-status-info,#C99A5B)]" />
-              )}
-              <span>{toast.text}</span>
-            </div>
-          )}
+          <Toast toast={toast} />
         </div>
       </EmbeddedDockContext.Provider>
     </StudioContext.Provider>

@@ -7,12 +7,20 @@ import type {
 } from '../types/chess';
 import { getCheckedKingSquare, playUciOnFen } from './chessRules';
 import {
+  appendUciLineToTree,
   classifyGameEvaluations,
   extractPgnCommentMeta,
   getMainlineNodes,
   setNodeComment,
 } from './gameTree';
 import { parseClockToSeconds } from './liveBroadcasts';
+import {
+  buildPositionFactBundle,
+  detectTacticalMotifs,
+  type MotifEvidence,
+  type ShamataArchetypeId,
+} from './motifTagger';
+import { SecondantCommentaryTracker } from './secondantCommentary';
 
 export type BroadcastPresetId = 'fast' | 'standard' | 'deep' | 'custom';
 export type BroadcastSideFilter = 'both' | 'w' | 'b';
@@ -65,17 +73,24 @@ export interface BroadcastRefutationPreview {
 export interface BroadcastTurningPoint {
   nodeId: string;
   beforeNodeId?: string;
+  ply?: number;
+  beforeFen?: string;
+  playedUci?: string;
+  bestMoveUci?: string;
   moveNumber: number;
   color: 'w' | 'b';
   san: string;
   evalBeforeCp: number;
   evalAfterCp: number;
   lossCp: number;
+  winLossPct?: number;
   classification: 'inaccuracy' | 'mistake' | 'blunder';
   headline: string;
   betterMoveSan?: string;
   refutation?: BroadcastRefutationPreview;
   betterLine?: BroadcastRefutationPreview;
+  primaryMotifs?: MotifEvidence[];
+  archetype?: ShamataArchetypeId | null;
 }
 
 export type TimeTroubleRiskLevel = 'low' | 'moderate' | 'high' | 'critical';
@@ -118,9 +133,10 @@ export interface BroadcastAnalysisReport {
 }
 
 const ARROW_STYLES: Array<{ color: string; opacity: number; width: number; dashed: boolean }> = [
-  { color: '#D15B5B', opacity: 0.9, width: 15, dashed: false },
-  { color: '#D4A253', opacity: 0.85, width: 13, dashed: true },
-  { color: '#D15B5B', opacity: 0.8, width: 12, dashed: true },
+  { color: '#C96B65', opacity: 0.9, width: 15, dashed: false },
+  { color: '#C99A5B', opacity: 0.85, width: 13, dashed: true },
+  { color: '#C96B65', opacity: 0.82, width: 12, dashed: true },
+  { color: '#C99A5B', opacity: 0.78, width: 11, dashed: true },
 ];
 
 export function buildRefutationBoardArrows(
@@ -455,6 +471,7 @@ export function buildBroadcastAnalysisReport(
 
   const turningCandidates: BroadcastTurningPoint[] = [];
   const allRiskItems: TimeTroubleRiskItem[] = [];
+  const commentaryTracker = new SecondantCommentaryTracker();
   let hasClockData = false;
   let peakTimeTroubleRisk: TimeTroubleRiskItem | null = null;
 
@@ -521,22 +538,40 @@ export function buildBroadcastAnalysisReport(
     const beforeLabel = formatEvalDisplay(beforeEval.scoreCp, beforeEval.scoreMate);
     const afterLabel = formatEvalDisplay(afterEval.scoreCp, afterEval.scoreMate);
 
-    if (classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder') {
-      const headline = isNl
-        ? `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}: ${
-            classification === 'blunder'
-              ? 'beslissende blunder'
-              : classification === 'mistake'
-                ? 'serieuze fout'
-                : 'onnauwkeurigheid'
-          } (${beforeLabel} → ${afterLabel})`
-        : `${moveNum}.${isWhiteMove ? '' : '..'} ${node.san}: ${
-            classification === 'blunder'
-              ? 'decisive blunder'
-              : classification === 'mistake'
-                ? 'serious mistake'
-                : 'inaccuracy'
-          } (${beforeLabel} → ${afterLabel})`;
+    const secondantEval =
+      classification === 'inaccuracy' || classification === 'mistake' || classification === 'blunder'
+        ? commentaryTracker.evaluateMove(
+            {
+              ply: node.ply,
+              moveNumber: moveNum,
+              isWhiteMove,
+              san: node.san,
+              uci: node.uci,
+              classification,
+              beforeFen: beforeEval.fen,
+              afterFen: afterEval.fen,
+              beforeCpWhite: beforeCp,
+              afterCpWhite: afterCp,
+              beforeMateWhite: beforeEval.scoreMate ?? null,
+              afterMateWhite: afterEval.scoreMate ?? null,
+              beforeLabel,
+              afterLabel,
+              lossCp,
+              bestMoveUci: beforeEval.bestMoveUci ?? undefined,
+              beforePvUci: beforeEval.pvUci,
+              afterPvUci: afterEval.pvUci,
+            },
+            lang
+          )
+        : null;
+
+    if (
+      (classification === 'inaccuracy' ||
+        classification === 'mistake' ||
+        classification === 'blunder') &&
+      secondantEval
+    ) {
+      const headline = secondantEval.headline;
 
       const bestUci = beforeEval.bestMoveUci?.trim();
       const betterMoveSan = bestUci
@@ -578,20 +613,51 @@ export function buildBroadcastAnalysisReport(
         }
       }
 
+      const tpSharpness = computeBatchPositionSharpness({
+        fen: beforeEval.fen,
+        wdl: beforeEval.wdl ?? afterEval.wdl,
+        prevCp: beforeCp,
+        currCp: afterEval.scoreCp ?? null,
+        currMate: afterEval.scoreMate ?? null,
+        san: node.san,
+      });
+      const punishMotifs =
+        afterEval.pvUci && afterEval.pvUci.length > 0
+          ? detectTacticalMotifs(afterEval.fen, afterEval.pvUci)
+          : [];
+      const factBundle = buildPositionFactBundle({
+        beforeFen: beforeEval.fen,
+        moveUci: node.uci,
+        beforeCpWhite: beforeCp,
+        afterCpWhite: afterCp,
+        beforeMateWhite: beforeEval.scoreMate ?? null,
+        afterMateWhite: afterEval.scoreMate ?? null,
+        pvUciAfterMove: afterEval.pvUci,
+        sharpness: tpSharpness,
+      });
+      const resolvedMotifs = punishMotifs.length > 0 ? punishMotifs : factBundle.primaryMotifs;
+
       turningCandidates.push({
         nodeId: node.id,
         beforeNodeId: prevNodeId,
+        ply: node.ply,
+        beforeFen: beforeEval.fen,
+        playedUci: node.uci,
+        ...(bestUci ? { bestMoveUci: bestUci } : {}),
         moveNumber: moveNum,
         color: moveColor,
         san: node.san,
         evalBeforeCp: beforeCp,
         evalAfterCp: afterCp,
         lossCp,
+        winLossPct: secondantEval.winLossPct,
         classification,
         headline,
         ...(betterMoveSan ? { betterMoveSan } : {}),
         ...(refutation ? { refutation } : {}),
         ...(betterLine ? { betterLine } : {}),
+        ...(resolvedMotifs.length > 0 ? { primaryMotifs: resolvedMotifs } : {}),
+        archetype: factBundle.archetype,
       });
     }
 
@@ -642,31 +708,13 @@ export function buildBroadcastAnalysisReport(
       }
     }
 
-    // Build optional Shamata Broadcast commentary & standard PGN [%eval] tag
+    // Build optional Shamata GM-Secondant commentary & standard PGN [%eval] tag
     const parts: string[] = [];
     if (config.addEvalTags) {
       parts.push(formatPgnEvalTag(afterEval.scoreCp, afterEval.scoreMate));
     }
-    if (config.addBroadcastComments) {
-      if (classification === 'blunder') {
-        parts.push(
-          isNl
-            ? `Keerpunt: ${node.san} geeft de stelling weg (${beforeLabel} → ${afterLabel}).`
-            : `Turning point: ${node.san} gives away the position (${beforeLabel} → ${afterLabel}).`
-        );
-      } else if (classification === 'mistake') {
-        parts.push(
-          isNl
-            ? `Fout: ${node.san} verliest terrein (${beforeLabel} → ${afterLabel}).`
-            : `Mistake: ${node.san} concedes significant ground (${beforeLabel} → ${afterLabel}).`
-        );
-      } else if (classification === 'inaccuracy' && lossCp >= 65) {
-        parts.push(
-          isNl
-            ? `Onnauwkeurigheid: een scherpere voortzetting had het voordeel beter vastgehouden.`
-            : `Inaccuracy: a sharper continuation would have kept tighter control.`
-        );
-      }
+    if (config.addBroadcastComments && secondantEval?.broadcastComment) {
+      parts.push(secondantEval.broadcastComment);
     }
     const thresholdRank = REFUTATION_THRESHOLD_RANK[config.refutationThreshold] ?? 2;
     const classificationRank =
@@ -680,15 +728,9 @@ export function buildBroadcastAnalysisReport(
     if (
       config.insertRefutations &&
       classificationRank >= thresholdRank &&
-      beforeEval.bestMoveUci
+      secondantEval?.refutationClause
     ) {
-      const bestUci = beforeEval.bestMoveUci.trim().toLowerCase();
-      const playedUci = (node.uci ?? '').trim().toLowerCase();
-      if (bestUci && bestUci !== playedUci) {
-        const bestMoveLabel =
-          playUciOnFen(beforeEval.fen, bestUci)?.san ?? beforeEval.bestMoveUci.trim();
-        parts.push(isNl ? `Beter was ${bestMoveLabel}.` : `Better was ${bestMoveLabel}.`);
-      }
+      parts.push(secondantEval.refutationClause);
     }
 
     if (parts.length > 0) {
@@ -696,9 +738,48 @@ export function buildBroadcastAnalysisReport(
       const merged = mergeComment(existing, parts.join(' '), config.preserveExistingComments);
       workingTree = setNodeComment(workingTree, node.id, merged);
     }
+
+    // Insert clickable 3-5 ply PGN variations into GameTree (never altering the mainline)
+    if (config.insertRefutations && classificationRank >= thresholdRank) {
+      const savedCurrentNodeId = workingTree.currentNodeId;
+
+      const betterUciLine =
+        beforeEval.pvUci && beforeEval.pvUci.length > 0
+          ? beforeEval.pvUci.slice(0, 5)
+          : beforeEval.bestMoveUci?.trim()
+            ? [beforeEval.bestMoveUci.trim()]
+            : [];
+      if (
+        betterUciLine.length > 0 &&
+        betterUciLine[0].toLowerCase() !== node.uci.toLowerCase() &&
+        (workingTree.nodes[prevNodeId]?.children.length ?? 0) > 0
+      ) {
+        const betterVarNote = isNl ? 'Sterkere lijn' : 'Stronger line';
+        workingTree = appendUciLineToTree(workingTree, prevNodeId, betterUciLine, betterVarNote);
+      }
+
+      const refUciLine =
+        afterEval.pvUci && afterEval.pvUci.length > 0 ? afterEval.pvUci.slice(0, 5) : [];
+      const playedReplyId = workingTree.nodes[node.id]?.children[0];
+      const playedReplyUci = playedReplyId ? workingTree.nodes[playedReplyId]?.uci : undefined;
+      if (
+        refUciLine.length > 0 &&
+        playedReplyUci &&
+        refUciLine[0].toLowerCase() !== playedReplyUci.toLowerCase()
+      ) {
+        const refVarNote = isNl ? 'Weerlegging' : 'Refutation';
+        workingTree = appendUciLineToTree(workingTree, node.id, refUciLine, refVarNote);
+      }
+
+      if (workingTree.currentNodeId !== savedCurrentNodeId) {
+        workingTree = { ...workingTree, currentNodeId: savedCurrentNodeId };
+      }
+    }
   }
 
-  turningCandidates.sort((a, b) => b.lossCp - a.lossCp);
+  turningCandidates.sort(
+    (a, b) => (b.winLossPct ?? 0) - (a.winLossPct ?? 0) || b.lossCp - a.lossCp
+  );
   const turningPoints = turningCandidates.slice(0, 3);
 
   allRiskItems.sort(

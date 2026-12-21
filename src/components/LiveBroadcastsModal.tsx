@@ -211,8 +211,8 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-4 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#8A6A3E] bg-[#262018]">
-              <Radio className="h-4 w-4 text-[#C99A5B]" />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#8A6A3E] bg-sh-elevated">
+              <Radio className="h-4 w-4 text-sh-accent-text" />
             </div>
             <div className="min-w-0">
               <h2 className="truncate text-sm font-semibold text-[var(--sh-text-primary)]">
@@ -292,8 +292,8 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 onClick={() => setSourceKind(tab.id)}
                 className={`inline-flex items-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[11px] font-medium transition ${
                   active
-                    ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
-                    : 'border-transparent bg-transparent text-[#9A938A] hover:bg-[#24211E] hover:text-[#ECE7DF]'
+                    ? 'border-sh-accent bg-[#29231B] text-sh-primary'
+                    : 'border-transparent bg-transparent text-sh-muted hover:bg-[#24211E] hover:text-sh-primary'
                 }`}
               >
                 {tab.icon}
@@ -307,8 +307,8 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
         <div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[290px_1fr]">
           {/* Left Column: Depends on sourceKind */}
           {sourceKind === 'lichess' && (
-            <div className="flex min-h-0 min-w-0 flex-col border-r border-[#2E2B28] bg-[#161514]">
-              <div className="shrink-0 space-y-1.5 border-b border-[#2E2B28] p-2">
+            <div className="flex min-h-0 min-w-0 flex-col border-r border-sh-border-subtle bg-sh-subtle">
+              <div className="shrink-0 space-y-1.5 border-b border-sh-border-subtle p-2">
                 <form onSubmit={handleRemoteSearch} className="flex items-center gap-1">
                   <div className="relative min-w-0 flex-1">
                     <input
@@ -327,7 +327,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                           ? 'Zoek toernooi (Enter = Lichess)...'
                           : 'Search tournament (Enter = Lichess)...'
                       }
-                      className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 text-[11px] text-sh-primary placeholder-[#756E65] focus:border-sh-accent focus:outline-none"
                     />
                   </div>
                   <button
@@ -336,10 +336,10 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                     disabled={searchingRemote || !tourQuery.trim()}
                     title={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
                     aria-label={isNl ? 'Zoek online op Lichess' : 'Search online on Lichess'}
-                    className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border border-[#2E2B28] bg-[#1E1D1B] text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F4EFE6] disabled:opacity-45"
+                    className="flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border border-sh-border-subtle bg-sh-panel text-sh-secondary transition hover:border-sh-accent hover:text-sh-primary disabled:opacity-45"
                   >
                     {searchingRemote ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-sh-accent-text" />
                     ) : (
                       <Search className="h-3.5 w-3.5" />
                     )}
@@ -354,20 +354,20 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                       setTourStatus(e.target.value as 'all' | BroadcastTournamentStatus)
                     }
                     aria-label={isNl ? 'Toernooistatus filter' : 'Tournament status filter'}
-                    className="min-w-0 flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-[4px] border border-sh-border-subtle bg-sh-app px-2 py-1 text-[11px] text-sh-primary focus:border-sh-accent focus:outline-none"
                   >
                     <option value="all">{isNl ? 'Alle statussen' : 'All statuses'}</option>
                     <option value="live">{isNl ? 'Nu live' : 'Live now'}</option>
                     <option value="upcoming">{isNl ? 'Aankomend' : 'Upcoming'}</option>
                     <option value="finished">{isNl ? 'Afgelopen' : 'Finished'}</option>
                   </select>
-                  <span className="shrink-0 font-mono text-[10px] text-[#8E877E]">
+                  <span className="shrink-0 font-mono text-[10px] text-sh-muted">
                     {filteredTournaments.length}
                   </span>
                 </div>
 
                 {remoteTours !== null && (
-                  <div className="flex items-center justify-between rounded-[4px] border border-[#2E2B28] bg-[#1B1A18] px-2 py-1 text-[10px] text-[#B5AEA4]">
+                  <div className="flex items-center justify-between rounded-[4px] border border-sh-border-subtle bg-[#1B1A18] px-2 py-1 text-[10px] text-sh-secondary">
                     <span className="truncate">
                       {isNl
                         ? `Lichess zoekresultaten (${remoteTours.length})`
@@ -376,7 +376,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                     <button
                       type="button"
                       onClick={clearRemoteSearch}
-                      className="shrink-0 font-medium text-[#C99A5B] hover:text-[#F4EFE6]"
+                      className="shrink-0 font-medium text-sh-accent-text hover:text-sh-primary"
                     >
                       {isNl ? 'Wis' : 'Clear'}
                     </button>
@@ -387,12 +387,12 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               {/* IMPORTANT: Keep this div.overflow-y-auto as the FIRST .overflow-y-auto inside [role="dialog"] for E2E parity */}
               <div className="min-h-0 min-w-0 flex-1 space-y-1 overflow-y-auto p-2">
                 {loadingList && tournaments.length === 0 ? (
-                  <div className="flex items-center gap-2 p-3 text-xs text-[#8E877E]">
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                  <div className="flex items-center gap-2 p-3 text-xs text-sh-muted">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-sh-accent-text" />
                     <span>{isNl ? 'Toernooien laden...' : 'Loading tournaments...'}</span>
                   </div>
                 ) : filteredTournaments.length === 0 ? (
-                  <div className="p-3 text-xs text-[#8E877E]">
+                  <div className="p-3 text-xs text-sh-muted">
                     {isNl
                       ? 'Geen toernooien gevonden voor deze filter.'
                       : 'No tournaments match this filter.'}
@@ -408,24 +408,25 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                         onClick={() => handleSelectTournament(tour)}
                         className={`w-full rounded-[4px] border px-2.5 py-2 text-left transition ${
                           active
-                            ? 'border-[#C99A5B] bg-[#29231B] text-[#F4EFE6]'
+                            ? 'border-sh-accent bg-[#29231B] text-sh-primary'
                             : 'border-transparent bg-transparent text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-center justify-between gap-2">
                           <span className="truncate text-xs font-semibold">{tour.name}</span>
                           {status === 'live' && (
-                            <span className="shrink-0 rounded bg-[#1D2D22] px-1.5 py-0.5 text-[9px] font-bold text-[#7BD39A]">
-                              LIVE
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-[var(--sh-accent-text)]">
+                              <span className="h-1.5 w-1.5 rounded-full bg-[var(--sh-accent-text)]" />
+                              <span>LIVE</span>
                             </span>
                           )}
                           {status === 'upcoming' && (
-                            <span className="shrink-0 rounded bg-[#262018] px-1.5 py-0.5 text-[9px] font-semibold text-[#C99A5B]">
+                            <span className="shrink-0 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--sh-text-secondary)]">
                               {isNl ? 'BINNENKORT' : 'UPCOMING'}
                             </span>
                           )}
                           {status === 'finished' && (
-                            <span className="shrink-0 rounded bg-[#211E1B] px-1.5 py-0.5 text-[9px] font-medium text-[#8E877E]">
+                            <span className="shrink-0 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--sh-text-muted)]">
                               {isNl ? 'KLAAR' : 'DONE'}
                             </span>
                           )}
@@ -442,12 +443,12 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
           )}
 
           {sourceKind === 'custom-url' && (
-            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-[#2E2B28] bg-[#161514] p-3">
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-sh-border-subtle bg-sh-subtle p-3">
               <div>
-                <h3 className="text-xs font-semibold text-[#F4EFE6]">
+                <h3 className="text-xs font-semibold text-sh-primary">
                   {isNl ? 'Live PGN-URL Verbinden' : 'Connect Live PGN URL'}
                 </h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-[#8E877E]">
+                <p className="mt-1 text-[11px] leading-relaxed text-sh-muted">
                   {isNl
                     ? 'Voer een directe http(s) URL naar een live round.pgn of games.pgn in. Shamata pollt elke 10s met ETag/hash-deduplicatie.'
                     : 'Enter a direct http(s) URL to a live round.pgn or games.pgn feed. Shamata polls every 10s with ETag & hash deduplication.'}
@@ -461,32 +462,32 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                   onChange={(e) => setUrlInput(e.target.value)}
                   placeholder="https://example.org/broadcast/round-1.pgn"
                   aria-label={isNl ? 'Live PGN-URL' : 'Live PGN URL'}
-                  className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 text-[11px] text-sh-primary placeholder-[#756E65] focus:border-sh-accent focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!urlInput.trim() || loadingGames}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-[#262018] px-3 py-1.5 text-[11px] font-semibold text-[#ECE7DF] transition hover:bg-[#29231B] disabled:opacity-45"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-sh-elevated px-3 py-1.5 text-[11px] font-semibold text-sh-primary transition hover:bg-[#29231B] disabled:opacity-45"
                 >
                   {loadingGames ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C99A5B]" />
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-sh-accent-text" />
                   ) : (
-                    <Globe className="h-3.5 w-3.5 text-[#C99A5B]" />
+                    <Globe className="h-3.5 w-3.5 text-sh-accent-text" />
                   )}
                   <span>{isNl ? 'Verbinden & Volgen' : 'Connect & Poll'}</span>
                 </button>
               </form>
 
               {customPgnUrl && (
-                <div className="space-y-1 rounded-[4px] border border-[#2E2B28] bg-[#1B1A18] p-2.5 text-[10.5px]">
-                  <div className="font-semibold text-[#7BD39A]">
+                <div className="space-y-1 rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] p-2.5 text-[10.5px]">
+                  <div className="font-semibold text-[var(--sh-accent-text)]">
                     {isNl ? 'Actieve feed' : 'Active feed'}
                   </div>
-                  <div className="break-all font-mono text-[10px] text-[#B5AEA4]">
+                  <div className="break-all font-mono text-[10px] text-[var(--sh-text-secondary)]">
                     {customPgnUrl}
                   </div>
                   {customUrlMeta.etag && (
-                    <div className="font-mono text-[9.5px] text-[#8E877E]">
+                    <div className="font-mono text-[9.5px] text-[var(--sh-text-muted)]">
                       ETag: {customUrlMeta.etag}
                     </div>
                   )}
@@ -496,12 +497,12 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
           )}
 
           {sourceKind === 'dgt-file' && (
-            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-[#2E2B28] bg-[#161514] p-3">
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-sh-border-subtle bg-sh-subtle p-3">
               <div>
-                <h3 className="text-xs font-semibold text-[#F4EFE6]">
+                <h3 className="text-xs font-semibold text-sh-primary">
                   {isNl ? 'DGT LiveChess (games.pgn)' : 'DGT LiveChess (games.pgn)'}
                 </h3>
-                <p className="mt-1 text-[11px] leading-relaxed text-[#8E877E]">
+                <p className="mt-1 text-[11px] leading-relaxed text-sh-muted">
                   {isNl
                     ? 'Selecteer een lokaal games.pgn-bestand van DGT LiveChess of een toernooi-exportmap voor directe live synchronisatie.'
                     : 'Select a local games.pgn file exported by DGT LiveChess or tournament software for instant real-time board sync.'}
@@ -511,9 +512,9 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               <button
                 type="button"
                 onClick={() => void selectAndWatchDgtFile()}
-                className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-[#262018] px-3 py-1.5 text-[11px] font-semibold text-[#ECE7DF] transition hover:bg-[#29231B]"
+                className="flex w-full items-center justify-center gap-1.5 rounded-[4px] border border-[#8A6A3E] bg-sh-elevated px-3 py-1.5 text-[11px] font-semibold text-sh-primary transition hover:bg-[#29231B]"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <FolderOpen className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>{isNl ? 'Kies games.pgn...' : 'Select games.pgn...'}</span>
               </button>
 
@@ -524,13 +525,13 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                   onChange={(e) => setDgtPathInput(e.target.value)}
                   placeholder="C:\LiveChess\games.pgn"
                   aria-label={isNl ? 'Pad naar games.pgn' : 'Path to games.pgn'}
-                  className="w-full rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1.5 font-mono text-[10.5px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 font-mono text-[10.5px] text-sh-primary placeholder-[#756E65] focus:border-sh-accent focus:outline-none"
                 />
                 <div className="flex items-center gap-1.5">
                   <button
                     type="submit"
                     disabled={!dgtPathInput.trim()}
-                    className="flex flex-1 items-center justify-center gap-1 rounded-[4px] border border-[#5F9E75] bg-[#1D2D22] px-2.5 py-1 text-[11px] font-medium text-[#9EE2B2] transition hover:brightness-110 disabled:opacity-45"
+                    className="flex flex-1 items-center justify-center gap-1 rounded-[4px] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-primary-bg-hover)] disabled:opacity-45"
                   >
                     <Play className="h-3 w-3" />
                     <span>{isNl ? 'Bewaak bestand' : 'Watch File'}</span>
@@ -539,7 +540,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => void stopWatchingDgtFile()}
-                      className="flex items-center justify-center gap-1 rounded-[4px] border border-[#743832] bg-[#2E1A19] px-2.5 py-1 text-[11px] font-medium text-[#F4B0AA] transition hover:brightness-110"
+                      className="flex items-center justify-center gap-1 rounded-[4px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
                     >
                       <Square className="h-3 w-3" />
                       <span>{isNl ? 'Stop' : 'Stop'}</span>
@@ -549,11 +550,11 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
               </form>
 
               {watchedFilePath && (
-                <div className="space-y-1 rounded-[4px] border border-[#5F9E75] bg-[#1D2D22] p-2.5 text-[10.5px]">
-                  <div className="font-semibold text-[#7BD39A]">
+                <div className="space-y-1 rounded-[4px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-2.5 text-[10.5px]">
+                  <div className="font-semibold text-[var(--sh-accent-text)]">
                     {isNl ? 'Actieve bestandsbewaking' : 'Watching local file'}
                   </div>
-                  <div className="break-all font-mono text-[10px] text-[#9EE2B2]">
+                  <div className="break-all font-mono text-[10px] text-[var(--sh-text-secondary)]">
                     {watchedFilePath}
                   </div>
                 </div>
@@ -564,7 +565,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
           {/* Right: Rounds & Boards */}
           <div className="flex min-h-0 min-w-0 flex-col">
             {sourceKind === 'lichess' && activeTour && activeTour.rounds.length > 0 && (
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#161514] px-3 py-2">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-sh-border-subtle bg-sh-subtle px-3 py-2">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <button
                     type="button"
@@ -575,7 +576,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                       }
                     }}
                     aria-label={isNl ? 'Vorige ronde' : 'Previous round'}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#2E2B28] bg-[#1C1B19] text-[#B5AEA4] transition hover:border-[#C99A5B] hover:text-[#ECE7DF] disabled:opacity-40"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-sh-border-subtle bg-[#1C1B19] text-sh-secondary transition hover:border-sh-accent hover:text-sh-primary disabled:opacity-40"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                   </button>
@@ -585,7 +586,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                     value={selectedRoundId ?? ''}
                     onChange={(e) => setSelectedRoundId(e.target.value || null)}
                     aria-label={isNl ? 'Selecteer ronde' : 'Select round'}
-                    className="min-w-[160px] max-w-[280px] rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-[11.5px] font-medium text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                    className="min-w-[160px] max-w-[280px] rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-[11.5px] font-medium text-sh-primary focus:border-sh-accent focus:outline-none"
                   >
                     {activeTour.rounds.map((r) => (
                       <option key={r.id} value={r.id}>
@@ -609,13 +610,13 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                       }
                     }}
                     aria-label={isNl ? 'Volgende ronde' : 'Next round'}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#2E2B28] bg-[#1C1B19] text-[#B5AEA4] transition hover:border-[#C99A5B] hover:text-[#ECE7DF] disabled:opacity-40"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-sh-border-subtle bg-[#1C1B19] text-sh-secondary transition hover:border-sh-accent hover:text-sh-primary disabled:opacity-40"
                   >
                     <ChevronRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div className="flex min-w-0 items-center gap-2 text-[11px] text-[#8E877E]">
+                <div className="flex min-w-0 items-center gap-2 text-[11px] text-sh-muted">
                   <span className="hidden truncate sm:inline">{activeTour.name}</span>
                   <span className="shrink-0 font-mono text-[10px]">
                     {Math.max(1, currentRoundIndex + 1)}/{activeTour.rounds.length}
@@ -625,7 +626,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
             )}
 
             {/* Games Filter, Alert Chip & Sort Bar */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-[#2E2B28] bg-[#181715] px-3 py-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-sh-border-subtle bg-sh-surface px-3 py-2">
               <input
                 type="text"
                 data-testid="broadcast-game-search"
@@ -634,7 +635,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 placeholder={
                   isNl ? 'Filter speler, opening, ECO...' : 'Filter player, opening, ECO...'
                 }
-                className="min-w-[140px] flex-1 rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-[11px] text-[#ECE7DF] placeholder-[#756E65] focus:border-[#C99A5B] focus:outline-none"
+                className="min-w-[140px] flex-1 rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-[11px] text-sh-primary placeholder-[#756E65] focus:border-sh-accent focus:outline-none"
               />
               <select
                 data-testid="broadcast-game-result"
@@ -643,7 +644,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                   setGameResultFilter(e.target.value as BroadcastGameResultFilter)
                 }
                 aria-label={isNl ? 'Filter uitslag' : 'Filter result'}
-                className="rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded-[4px] border border-sh-border-subtle bg-sh-app px-2 py-1 text-[11px] text-sh-primary focus:border-sh-accent focus:outline-none"
               >
                 <option value="all">{isNl ? 'Alle uitslagen' : 'All results'}</option>
                 <option value="ongoing">{isNl ? 'Bezig (*)' : 'Ongoing (*)'}</option>
@@ -654,7 +655,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 value={gameSortBy}
                 onChange={(e) => setGameSortBy(e.target.value as BroadcastGameSortBy)}
                 aria-label={isNl ? 'Sorteer partijen' : 'Sort games'}
-                className="rounded-[4px] border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                className="rounded-[4px] border border-sh-border-subtle bg-sh-app px-2 py-1 text-[11px] text-sh-primary focus:border-sh-accent focus:outline-none"
               >
                 <option value="default">{isNl ? 'Bordvolgorde' : 'Board order'}</option>
                 <option value="elo-desc">{isNl ? 'Hoogste gem. Elo' : 'Highest Avg Elo'}</option>
@@ -671,26 +672,35 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                 }
                 className={`inline-flex shrink-0 items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-semibold transition ${
                   alertsOnly
-                    ? hasCriticalAlert
-                      ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                      : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
+                    ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
                     : alerts.length > 0
-                      ? 'border-[#8C6B34] bg-[#262018] text-[#E8BF84] hover:bg-[#2B2316]'
-                      : 'border-[#2E2B28] bg-[#141312] text-[#8E877E]'
+                      ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]'
+                      : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
                 }`}
               >
-                <AlertTriangle className="h-3 w-3" />
+                {alerts.length > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                    style={{
+                      backgroundColor: hasCriticalAlert
+                        ? 'var(--sh-status-danger)'
+                        : 'var(--sh-accent-text)',
+                    }}
+                  />
+                )}
+                <AlertTriangle className="h-3 w-3 text-[var(--sh-text-secondary)]" />
                 <span>{isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}</span>
               </button>
-              <span className="shrink-0 font-mono text-[10px] text-[#8E877E]">
+              <span className="shrink-0 font-mono text-[10px] text-[var(--sh-text-muted)]">
                 {filteredGames.length}/{games.length}
               </span>
             </div>
 
             {/* Alert Summary Jump Bar */}
             {alerts.length > 0 && (
-              <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[#2E2B28] bg-[#161514] px-3 py-1.5">
-                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[#9A938A]">
+              <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-1.5">
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-[var(--sh-text-muted)]">
                   {isNl ? 'Direct springen:' : 'Jump to alert:'}
                 </span>
                 {alerts.slice(0, 6).map((alert) => {
@@ -707,13 +717,17 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                         }
                       }}
                       title={alert.detail}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-2 py-0.5 text-[10px] font-medium transition hover:brightness-110 ${
-                        isCritical
-                          ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                          : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-                      }`}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[10px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
                     >
-                      <AlertTriangle className="h-2.5 w-2.5" />
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: isCritical
+                            ? 'var(--sh-status-danger)'
+                            : 'var(--sh-accent-text)',
+                        }}
+                      />
                       <span>
                         {alert.white.split(',')[0]}: {alert.headline}
                       </span>
@@ -725,18 +739,18 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
 
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3">
               {error && (
-                <div className="mb-3 rounded-[4px] border border-[#743832] bg-[#2E1A19] px-3 py-2 text-xs text-[#F4B0AA]">
+                <div className="mb-3 rounded-[4px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-3 py-2 text-xs text-[var(--sh-status-danger)]">
                   {error}
                 </div>
               )}
 
               {loadingGames && games.length === 0 ? (
-                <div className="flex items-center gap-2 p-4 text-xs text-[#8E877E]">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#C99A5B]" />
+                <div className="flex items-center gap-2 p-4 text-xs text-sh-muted">
+                  <Loader2 className="h-4 w-4 animate-spin text-sh-accent-text" />
                   <span>{isNl ? 'Partijen ophalen...' : 'Fetching games...'}</span>
                 </div>
               ) : games.length === 0 ? (
-                <div className="p-4 text-xs text-[#8E877E]">
+                <div className="p-4 text-xs text-sh-muted">
                   {sourceKind === 'custom-url'
                     ? isNl
                       ? 'Voer links een geldige live PGN-URL in en klik op Verbinden.'
@@ -750,7 +764,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                         : 'No games available in this round yet.'}
                 </div>
               ) : filteredGames.length === 0 ? (
-                <div className="p-4 text-xs text-[#8E877E]">
+                <div className="p-4 text-xs text-sh-muted">
                   {isNl
                     ? 'Geen partijen komen overeen met de actieve filters.'
                     : 'No games match the active filters.'}
@@ -770,10 +784,10 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                     return (
                       <div
                         key={g.id}
-                        className={`flex min-w-0 flex-col overflow-hidden rounded-[4px] border bg-[#161514] transition ${
+                        className={`flex min-w-0 flex-col overflow-hidden rounded-[4px] border bg-sh-subtle transition ${
                           isSelected
-                            ? 'border-[#C99A5B] bg-[#29231B]'
-                            : 'border-[#2E2B28] hover:border-[#8A6A3E]'
+                            ? 'border-sh-accent bg-[#29231B]'
+                            : 'border-sh-border-subtle hover:border-[#8A6A3E]'
                         }`}
                       >
                         {/* Primary card button MUST remain the first <button> inside div.sm:grid-cols-2 card wrapper for E2E compatibility */}
@@ -783,51 +797,54 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                             selectBroadcastGame(g);
                             onClose();
                           }}
-                          className="flex min-w-0 w-full flex-col gap-1 overflow-hidden p-3 text-left transition hover:bg-[#1E1D1B] focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C99A5B]"
+                          className="flex min-w-0 w-full flex-col gap-1 overflow-hidden p-3 text-left transition hover:bg-sh-panel focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C99A5B]"
                         >
                           <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
-                            <span className="truncate font-semibold text-[#F4EFE6]">{g.white}</span>
+                            <span className="truncate font-semibold text-sh-primary">{g.white}</span>
                             <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
                               {snap.whiteClock && (
-                                <span className="text-[#E8BF84]">{snap.whiteClock}</span>
+                                <span className="text-sh-accent-text">{snap.whiteClock}</span>
                               )}
-                              <span className="text-[#9A938A]">{g.whiteElo ?? ''}</span>
+                              <span className="text-sh-muted">{g.whiteElo ?? ''}</span>
                             </div>
                           </div>
                           <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
                             <span className="truncate font-semibold text-[#D5CEC3]">{g.black}</span>
                             <div className="flex shrink-0 items-center gap-1.5 font-mono text-[10.5px]">
                               {snap.blackClock && (
-                                <span className="text-[#E8BF84]">{snap.blackClock}</span>
+                                <span className="text-sh-accent-text">{snap.blackClock}</span>
                               )}
-                              <span className="text-[#9A938A]">{g.blackElo ?? ''}</span>
+                              <span className="text-sh-muted">{g.blackElo ?? ''}</span>
                             </div>
                           </div>
                           <div className="mt-1 flex min-w-0 items-center justify-between gap-2 text-[10.5px]">
                             <div className="flex min-w-0 items-center gap-1.5">
                               {topAlert && (
-                                <span
-                                  className={`inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[9px] font-semibold ${
-                                    topAlert.severity === 'critical'
-                                      ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                                      : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-                                  }`}
-                                >
-                                  <AlertTriangle className="h-2.5 w-2.5" />
-                                  {topAlert.kind === 'eval-swing' ? 'Eval' : 'Clk'}
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0 text-[9px] font-semibold text-[var(--sh-text-secondary)]">
+                                  <span
+                                    aria-hidden="true"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                    style={{
+                                      backgroundColor:
+                                        topAlert.severity === 'critical'
+                                          ? 'var(--sh-status-danger)'
+                                          : 'var(--sh-accent-text)',
+                                    }}
+                                  />
+                                  <span>{topAlert.kind === 'eval-swing' ? 'Eval' : 'Clk'}</span>
                                 </span>
                               )}
                               <span className="truncate text-[#7D766D]">{openingLabel}</span>
                             </div>
-                            <span className="shrink-0 font-mono font-semibold text-[#C99A5B]">
+                            <span className="shrink-0 font-mono font-semibold text-sh-accent-text">
                               {g.result}
                             </span>
                           </div>
                         </button>
 
                         {/* Sibling footer row for 1-click cross-pillar actions */}
-                        <div className="flex min-w-0 items-center justify-between gap-1.5 border-t border-[#2E2B28] bg-[#181715] px-2.5 py-1.5">
-                          <span className="truncate font-mono text-[9.5px] text-[#8E877E]">
+                        <div className="flex min-w-0 items-center justify-between gap-1.5 border-t border-sh-border-subtle bg-sh-surface px-2.5 py-1.5">
+                          <span className="truncate font-mono text-[9.5px] text-sh-muted">
                             {Math.ceil(snap.plyCount / 2)} {isNl ? 'zetten' : 'moves'}
                           </span>
                           <div className="flex shrink-0 items-center gap-1">
@@ -840,7 +857,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                                   : `Save to Repertoire: ${g.white} – ${g.black}`
                               }
                               title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
-                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#5F9E75] hover:bg-[#24211E] hover:text-[#7BD39A]"
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-sh-border-subtle bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-sh-secondary transition hover:border-[#5F9E75] hover:bg-[#24211E] hover:text-[#7BD39A]"
                             >
                               <BookOpen className="h-2.5 w-2.5" />
                               <span>{isNl ? 'Repertoire' : 'Repertoire'}</span>
@@ -857,7 +874,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                                   : `Explore in Horizon Minimax: ${g.white} – ${g.black}`
                               }
                               title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
-                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#8A6A3E] hover:bg-[#24211E] hover:text-[#C99A5B]"
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-sh-border-subtle bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-sh-secondary transition hover:border-[#8A6A3E] hover:bg-[#24211E] hover:text-sh-accent-text"
                             >
                               <Compass className="h-2.5 w-2.5" />
                               <span>Horizon</span>
@@ -871,7 +888,7 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                                   : `Save to Database: ${g.white} – ${g.black}`
                               }
                               title={isNl ? 'Opslaan in Database' : 'Save to Database'}
-                              className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-[#B5AEA4] transition hover:border-[#C99A5B] hover:bg-[#24211E] hover:text-[#ECE7DF]"
+                              className="inline-flex items-center gap-1 rounded-[3px] border border-sh-border-subtle bg-[#1B1A18] px-1.5 py-0.5 text-[10px] font-medium text-sh-secondary transition hover:border-sh-accent hover:bg-[#24211E] hover:text-sh-primary"
                             >
                               <Database className="h-2.5 w-2.5" />
                               <span>DB</span>

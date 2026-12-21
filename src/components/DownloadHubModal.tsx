@@ -616,8 +616,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-[#262018]">
-              <Download className="h-4.5 w-4.5 text-[#C99A5B]" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#C99A5B]/45 bg-sh-elevated">
+              <Download className="h-4.5 w-4.5 text-sh-accent-text" />
             </div>
             <div>
               <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
@@ -626,7 +626,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                   : 'Open-Source & Free Chess Resource Hub'}
               </h2>
               <p className="flex items-center gap-1.5 text-[11px] text-[var(--sh-text-muted)]">
-                <Heart className="h-3 w-3 text-[#C99A5B]" />
+                <Heart className="h-3 w-3 text-sh-accent-text" />
                 <span>
                   {isNl
                     ? 'Haal met één klik gratis PGN-databases, openingsboeken (.bin) en UCI-engines binnen.'
@@ -641,9 +641,9 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               <button
                 onClick={() => void handleOpenFolder()}
                 title={hubStatus.rootDir}
-                className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+                className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] text-[var(--sh-text-secondary)] hover:border-sh-accent"
               >
-                <HardDrive className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <HardDrive className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span className="font-mono">{formatMb(hubStatus.totalBytes)}</span>
                 <FolderOpen className="h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
               </button>
@@ -651,7 +651,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             <button
               onClick={() => void loadCatalog()}
               disabled={loadingCatalog || Boolean(busyId)}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B] disabled:opacity-45"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-xs text-[var(--sh-text-secondary)] hover:border-sh-accent disabled:opacity-45"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingCatalog ? 'animate-spin' : ''}`} />
               <span>{isNl ? 'Vernieuw' : 'Refresh'}</span>
@@ -723,16 +723,16 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
           {tab !== 'syzygy' && (
             <div className="flex items-center gap-2">
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8E877E]" />
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-sh-muted" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isNl ? 'Zoeken in catalogus...' : 'Search catalog...'}
-                  className="w-44 rounded-md border border-[#2E2B28] bg-[#141312] py-1 pr-2.5 pl-8 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                  className="w-44 rounded-md border border-sh-border-subtle bg-sh-app py-1 pr-2.5 pl-8 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                 />
               </div>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[#B5AEA4] select-none">
+              <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-sh-secondary select-none">
                 <input
                   type="checkbox"
                   checked={onlyMissing}
@@ -747,25 +747,25 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
         {/* Live Progress / Cancel Banner */}
         {busyId && progressText && (
-          <div className="border-b border-[#C99A5B]/40 bg-[#231E17] px-5 py-2 text-xs">
-            <div className="mb-1 flex items-center justify-between gap-2 text-[#F2DFC2]">
+          <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-2 text-xs">
+            <div className="mb-1 flex items-center justify-between gap-2 text-[var(--sh-text-primary)]">
               <span className="flex min-w-0 items-center gap-2">
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[#C99A5B]" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--sh-accent-text)]" />
                 <span className="truncate">{progressText}</span>
               </span>
               <div className="flex shrink-0 items-center gap-3">
-                <span className="font-mono">{progressPct}%</span>
+                <span className="font-mono text-[var(--sh-accent-text)]">{progressPct}%</span>
                 <button
                   onClick={() => void handleCancelDownload()}
-                  className="rounded border border-[#7A443E] bg-[#361E1C] px-2 py-0.5 text-[11px] font-medium text-[#F4B4AE] hover:bg-[#492724]"
+                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
                 >
                   {isNl ? 'Annuleren' : 'Cancel'}
                 </button>
               </div>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#161514]">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
               <div
-                className="h-full bg-[#C99A5B] transition-all duration-150"
+                className="h-full bg-[var(--shamata-accent,#C99A5B)] transition-all duration-150"
                 style={{ width: `${Math.max(5, progressPct)}%` }}
               />
             </div>
@@ -774,9 +774,9 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
         {/* Post-download quick action bar */}
         {lastInstalledAction && !busyId && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#34543F] bg-[#18261D] px-5 py-2 text-xs text-[#BEEAC9]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-5 py-2 text-xs text-[var(--sh-text-primary)]">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#7AD696]" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" />
               <span>
                 {isNl
                   ? `"${lastInstalledAction.label}" is klaar voor gebruik.`
@@ -790,7 +790,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onClose();
                     onOpenDatabaseBrowser();
                   }}
-                  className="flex items-center gap-1 rounded bg-[#2F593D] px-2.5 py-1 text-[11px] font-semibold text-[#EAF9EE] hover:bg-[#3A6D4B]"
+                  className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
                 >
                   <span>{isNl ? 'Open Database' : 'Open Database'}</span>
                   <ArrowRight className="h-3 w-3" />
@@ -802,7 +802,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onClose();
                     onActivateBook();
                   }}
-                  className="flex items-center gap-1 rounded bg-[#2F593D] px-2.5 py-1 text-[11px] font-semibold text-[#EAF9EE] hover:bg-[#3A6D4B]"
+                  className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
                 >
                   <span>{isNl ? 'Activeer Boek' : 'Open Book'}</span>
                   <ArrowRight className="h-3 w-3" />
@@ -814,7 +814,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onUseEngine(lastInstalledAction.engine!);
                     onClose();
                   }}
-                  className="flex items-center gap-1 rounded bg-[#2F593D] px-2.5 py-1 text-[11px] font-semibold text-[#EAF9EE] hover:bg-[#3A6D4B]"
+                  className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
                 >
                   <span>{isNl ? 'Gebruik in Studio' : 'Use in Studio'}</span>
                   <ArrowRight className="h-3 w-3" />
@@ -822,7 +822,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               )}
               <button
                 onClick={() => setLastInstalledAction(null)}
-                className="rounded p-0.5 text-[#8AB898] hover:text-white"
+                className="rounded p-0.5 text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -831,14 +831,14 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         )}
 
         {warningMsg && (
-          <div className="flex items-center gap-2 border-b border-[#6E5629] bg-[#2D2314] px-5 py-2 text-xs text-[#F3D291]">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <div className="flex items-center gap-2 border-b border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-5 py-2 text-xs text-[var(--sh-text-secondary)]">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--sh-accent-text)]" />
             <span>{warningMsg}</span>
           </div>
         )}
 
         {errorMsg && (
-          <div className="border-b border-[#5A302D] bg-[#2E1A19] px-5 py-2 text-xs text-[#F4A6A1]">
+          <div className="border-b border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-5 py-2 text-xs text-[var(--sh-status-danger)]">
             {errorMsg}
           </div>
         )}
@@ -846,12 +846,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         {/* Body */}
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
           {loadingCatalog && !catalog ? (
-            <div className="flex h-44 items-center justify-center gap-2 text-xs text-[#E8BF84]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#C99A5B]" />
+            <div className="flex h-44 items-center justify-center gap-2 text-xs text-sh-accent-text">
+              <Loader2 className="h-4 w-4 animate-spin text-sh-accent-text" />
               <span>{isNl ? 'Gratis bronnen ophalen...' : 'Fetching free sources...'}</span>
             </div>
           ) : !catalog ? (
-            <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-4 text-xs text-[#9A938A]">
+            <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-4 text-xs text-sh-muted">
               {isNl
                 ? 'Download Hub vereist de desktopversie en een internetverbinding.'
                 : 'Download Hub requires the desktop app and an internet connection.'}
@@ -859,12 +859,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
           ) : tab === 'pgn' ? (
             <div className="space-y-5">
               {/* PGN Source Filter + Custom PGN/ZIP URL */}
-              <div className="flex flex-col gap-2.5 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+              <div className="flex flex-col gap-2.5 rounded-lg border border-sh-border-subtle bg-sh-surface p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <label
                       htmlFor="hub-pgn-source-select"
-                      className="text-[11px] font-medium text-[#9A938A]"
+                      className="text-[11px] font-medium text-sh-muted"
                     >
                       {isNl ? 'Bron:' : 'Source:'}
                     </label>
@@ -873,7 +873,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                       data-testid="hub-pgn-source-select"
                       value={pgnSourceFilter}
                       onChange={(e) => setPgnSourceFilter(e.target.value as PgnSourceFilter)}
-                      className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                      className="rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
                     >
                       <option value="all">{isNl ? 'Alle bronnen' : 'All sources'}</option>
                       <option value="twic">
@@ -901,7 +901,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                       </option>
                     </select>
                   </div>
-                  <span className="text-[11px] text-[#8E877E]">
+                  <span className="text-[11px] text-sh-muted">
                     {catalog.pgnMentorIsFallback
                       ? isNl
                         ? 'PGN Mentor offline — klassieke selectie actief'
@@ -915,7 +915,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 <form
                   data-testid="hub-custom-pgn-form"
                   onSubmit={(e) => void handleCustomPgnSubmit(e)}
-                  className="flex flex-wrap items-center gap-2 border-t border-[#2C2925] pt-2.5"
+                  className="flex flex-wrap items-center gap-2 border-t border-sh-border-subtle pt-2.5"
                 >
                   <input
                     type="text"
@@ -927,7 +927,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         ? 'Aangepaste PGN/ZIP URL (https://.../partijen.pgn)'
                         : 'Custom PGN/ZIP URL (https://.../games.pgn)'
                     }
-                    className="min-w-[220px] flex-1 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                    className="min-w-[220px] flex-1 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                   />
                   <input
                     type="text"
@@ -935,12 +935,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onChange={(e) => setCustomPgnTitle(e.target.value)}
                     aria-label={isNl ? 'Optionele titel' : 'Optional title'}
                     placeholder={isNl ? 'Titel (optioneel)' : 'Title (optional)'}
-                    className="w-40 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                    className="w-40 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                   />
                   <button
                     type="submit"
                     disabled={Boolean(busyId) || !customPgnUrl.trim()}
-                    className="rounded border border-[#3B352F] bg-[#24211D] px-3 py-1 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-40"
+                    className="rounded border border-sh-border-strong bg-[#24211D] px-3 py-1 text-xs font-medium text-sh-primary hover:border-sh-accent disabled:opacity-40"
                   >
                     {isNl ? 'Importeer URL' : 'Import URL'}
                   </button>
@@ -951,15 +951,15 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               {(pgnSourceFilter === 'all' || pgnSourceFilter === 'twic') && (
                 <div>
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                      <Database className="h-3.5 w-3.5 text-[#C99A5B]" />
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-sh-muted uppercase">
+                      <Database className="h-3.5 w-3.5 text-sh-accent-text" />
                       <span>
                         {isNl
                           ? 'This Week in Chess (TWIC — Gratis Weekedities)'
                           : 'This Week in Chess (TWIC — Free Weekly Issues)'}
                       </span>
                       {catalog.twicIssues.some((t) => t.isFallback) && (
-                        <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-[#E8BF84]">
+                        <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-sh-accent-text">
                           {isNl ? 'Offline schatting' : 'Offline estimate'}
                         </span>
                       )}
@@ -972,12 +972,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                           value={manualTwic}
                           onChange={(e) => setManualTwic(e.target.value)}
                           placeholder={isNl ? 'TWIC # (bijv. 1620)' : 'TWIC # (e.g. 1620)'}
-                          className="w-32 rounded border border-[#2E2B28] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                          className="w-32 rounded border border-sh-border-subtle bg-sh-app px-2 py-1 text-[11px] text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                         />
                         <button
                           type="submit"
                           disabled={Boolean(busyId) || !manualTwic.trim()}
-                          className="rounded border border-[#3B352F] bg-[#24211D] px-2 py-1 text-[11px] text-[#E5DEC9] hover:border-[#C99A5B] disabled:opacity-40"
+                          className="rounded border border-sh-border-strong bg-[#24211D] px-2 py-1 text-[11px] text-[#E5DEC9] hover:border-sh-accent disabled:opacity-40"
                         >
                           {isNl ? 'Haal op' : 'Fetch'}
                         </button>
@@ -1007,13 +1007,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                       return (
                         <div
                           key={tw.issue}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
+                          className="flex items-center justify-between gap-3 rounded-lg border border-sh-border-subtle bg-sh-surface p-3"
                         >
                           <div className="min-w-0">
-                            <div className="truncate text-xs font-semibold text-[#F2ECE1]">
+                            <div className="truncate text-xs font-semibold text-sh-primary">
                               {tw.title}
                             </div>
-                            <div className="text-[11px] text-[#8E877E]">{tw.dateHint}</div>
+                            <div className="text-[11px] text-sh-muted">{tw.dateHint}</div>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
                             {inManifest && (
@@ -1092,13 +1092,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 return (
                   <div key={sec.key}>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                        <BookOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-sh-muted uppercase">
+                        <BookOpen className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>
                           {sec.heading} ({sec.items.length})
                         </span>
                         {sec.key === 'players' && catalog.pgnMentorIsFallback && (
-                          <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-[#E8BF84]">
+                          <span className="rounded bg-[#362819] px-1.5 py-0.5 text-[10px] font-normal normal-case text-sh-accent-text">
                             {isNl ? 'Offline selectie' : 'Curated fallback'}
                           </span>
                         )}
@@ -1118,13 +1118,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         return (
                           <div
                             key={col.id}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-sh-border-subtle bg-sh-surface p-3"
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-[#F2ECE1]">
+                              <div className="truncate text-xs font-semibold text-sh-primary">
                                 {col.title}
                               </div>
-                              <div className="truncate text-[11px] text-[#8E877E]">
+                              <div className="truncate text-[11px] text-sh-muted">
                                 {col.sizeLabel} · {col.description}
                               </div>
                             </div>
@@ -1175,7 +1175,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                               [sec.key]: prev[sec.key] + PGN_SECTION_PAGE_SIZE,
                             }))
                           }
-                          className="rounded border border-[#35302B] bg-[#211E1B] px-3 py-1 text-[11px] font-medium text-[#CFC8BC] hover:border-[#C99A5B]"
+                          className="rounded border border-sh-border-strong bg-sh-elevated px-3 py-1 text-[11px] font-medium text-sh-secondary hover:border-sh-accent"
                         >
                           {isNl
                             ? `Toon ${Math.min(PGN_SECTION_PAGE_SIZE, remaining)} meer`
@@ -1189,7 +1189,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                               [sec.key]: sec.items.length,
                             }))
                           }
-                          className="rounded border border-[#35302B] bg-[#211E1B] px-3 py-1 text-[11px] font-medium text-[#E8BF84] hover:border-[#C99A5B]"
+                          className="rounded border border-sh-border-strong bg-sh-elevated px-3 py-1 text-[11px] font-medium text-sh-accent-text hover:border-sh-accent"
                         >
                           {isNl
                             ? `Toon alles (${sec.items.length})`
@@ -1204,8 +1204,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               {(pgnSourceFilter === 'all' || pgnSourceFilter === 'broadcasts') &&
                 filteredBroadcasts.length > 0 && (
                   <div>
-                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-[#9A938A] uppercase">
-                      <Globe2 className="h-3.5 w-3.5 text-[#C99A5B]" />
+                    <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-sh-muted uppercase">
+                      <Globe2 className="h-3.5 w-3.5 text-sh-accent-text" />
                       <span>
                         {isNl
                           ? 'Lichess Top-Toernooien (Gratis Live/Recente GM-Broadcasts)'
@@ -1226,13 +1226,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         return (
                           <div
                             key={bc.id}
-                            className="flex items-center justify-between gap-3 rounded-lg border border-[#2C2925] bg-[#181715] p-3"
+                            className="flex items-center justify-between gap-3 rounded-lg border border-sh-border-subtle bg-sh-surface p-3"
                           >
                             <div className="min-w-0">
-                              <div className="truncate text-xs font-semibold text-[#F2ECE1]">
+                              <div className="truncate text-xs font-semibold text-sh-primary">
                                 {bc.name}
                               </div>
-                              <div className="text-[11px] text-[#8E877E]">Lichess Official PGN</div>
+                              <div className="text-[11px] text-sh-muted">Lichess Official PGN</div>
                             </div>
                             <div className="flex shrink-0 items-center gap-1.5">
                               {inManifest && (
@@ -1286,7 +1286,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                   filteredMentorOpenings.length === 0 &&
                   filteredMentorTournaments.length === 0 &&
                   filteredBroadcasts.length === 0)) && (
-                <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-6 text-center text-xs text-[#8E877E]">
+                <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-6 text-center text-xs text-sh-muted">
                   {isNl
                     ? 'Geen PGN-bronnen gevonden voor dit filter.'
                     : 'No PGN sources match the current filter.'}
@@ -1295,11 +1295,11 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             </div>
           ) : tab === 'books' ? (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sh-border-subtle bg-sh-surface p-3">
                 <div className="flex items-center gap-2">
                   <label
                     htmlFor="hub-book-category-select"
-                    className="text-[11px] font-medium text-[#9A938A]"
+                    className="text-[11px] font-medium text-sh-muted"
                   >
                     {isNl ? 'Categorie:' : 'Category:'}
                   </label>
@@ -1310,7 +1310,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     onChange={(e) =>
                       setBookCategoryFilter(e.target.value as HubBookCategoryFilter)
                     }
-                    className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                    className="rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
                   >
                     <option value="all">{isNl ? 'Alle categorieën' : 'All categories'}</option>
                     <option value="gm-theory">{isNl ? 'GM Theorie' : 'GM Theory'}</option>
@@ -1319,7 +1319,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     <option value="variety">{isNl ? 'Sparring / Variatie' : 'Sparring / Variety'}</option>
                   </select>
                 </div>
-                <span className="text-[11px] text-[#8E877E]">
+                <span className="text-[11px] text-sh-muted">
                   {catalog.booksSource === 'github'
                     ? isNl
                       ? `${filteredBooks.length} Polyglot-boeken (incl. GitHub)`
@@ -1344,19 +1344,19 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 return (
                   <div
                     key={bk.id}
-                    className="flex items-center justify-between gap-4 rounded-lg border border-[#2C2925] bg-[#181715] p-3.5"
+                    className="flex items-center justify-between gap-4 rounded-lg border border-sh-border-subtle bg-sh-surface p-3.5"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-[#F2ECE1]">{bk.name}</span>
-                        <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-[#E8BF84]">
+                        <span className="text-xs font-semibold text-sh-primary">{bk.name}</span>
+                        <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-sh-accent-text">
                           {bk.sizeLabel}
                         </span>
-                        <span className="rounded border border-[#3B352F] bg-[#211E1A] px-1.5 py-0.5 text-[10px] text-[#CFC8BC]">
+                        <span className="rounded border border-sh-border-strong bg-[#211E1A] px-1.5 py-0.5 text-[10px] text-sh-secondary">
                           {bookCategoryLabel(bk.category)}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#8E877E]">{bk.description}</p>
+                      <p className="mt-0.5 text-[11px] text-sh-muted">{bk.description}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {inManifest && (
@@ -1395,7 +1395,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 );
               })}
               {filteredBooks.length === 0 && (
-                <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-6 text-center text-xs text-[#8E877E]">
+                <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-6 text-center text-xs text-sh-muted">
                   {isNl
                     ? 'Geen openingsboeken gevonden voor dit filter.'
                     : 'No opening books match the current filter.'}
@@ -1404,27 +1404,27 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             </div>
           ) : tab === 'syzygy' ? (
             <div className="space-y-3 text-xs">
-              <div className="rounded-lg border border-[#2D2A26] bg-[#181715] p-3.5">
+              <div className="rounded-lg border border-[#2D2A26] bg-sh-surface p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="font-semibold text-[#F2ECE1]">
+                    <div className="font-semibold text-sh-primary">
                       {isNl ? 'Syzygy Eindspel-tablebases (WDL + DTZ)' : 'Syzygy Endgame Tablebases (WDL + DTZ)'}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-[#9A938A]">
+                    <div className="mt-0.5 text-[11px] text-sh-muted">
                       {isNl
                         ? 'Perfecte eindspelanalyse en exacte 50-zettenregel-afstand (DTZ) voor Shamata-NNUE en andere UCI-engines.'
                         : 'Exact endgame evaluation and 50-move distance (DTZ) for Shamata-NNUE and compatible UCI engines.'}
                     </div>
                   </div>
                   {syzygyStatus && (
-                    <div className="rounded border border-[#322E2A] bg-[#141312] px-2.5 py-1 font-mono text-[10.5px] text-[#CFC8BC]">
+                    <div className="rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 font-mono text-[10.5px] text-sh-secondary">
                       {isNl ? 'Vrij:' : 'Free:'} {(syzygyStatus.freeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB ·{' '}
                       {syzygyStatus.rtbwCount} WDL / {syzygyStatus.rtbzCount} DTZ ({formatMb(syzygyStatus.installedBytes)})
                     </div>
                   )}
                 </div>
                 {syzygyStatus?.targetDir && (
-                  <div className="mt-2 truncate font-mono text-[10.5px] text-[#8E877E]" title={syzygyStatus.targetDir}>
+                  <div className="mt-2 truncate font-mono text-[10.5px] text-sh-muted" title={syzygyStatus.targetDir}>
                     {isNl ? 'Doelmap:' : 'Folder:'} {syzygyStatus.targetDir}
                   </div>
                 )}
@@ -1434,14 +1434,14 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 <div className="flex flex-col justify-between rounded-lg border border-[#2D2A26] bg-[#1A1917] p-3.5">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#F2ECE1]">
+                      <span className="font-semibold text-sh-primary">
                         {isNl ? '3-4 Stukken (Snel)' : '3-4 Pieces (Fast)'}
                       </span>
-                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-[#C99A5B]">
+                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-sh-accent-text">
                         ~7 MB · 70 files
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-[#9A938A]">
+                    <p className="mt-1 text-[11px] text-sh-muted">
                       {isNl
                         ? 'Alle 3- en 4-stukken eindspelen (incl. K+Q vs K, K+R vs K, K+P vs K). Direct klaar.'
                         : 'All 3- and 4-piece endgames. Quick download and minimal disk footprint.'}
@@ -1472,14 +1472,14 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 <div className="flex flex-col justify-between rounded-lg border border-[#3E352B] bg-[#1A1917] p-3.5">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#F2ECE1]">
+                      <span className="font-semibold text-sh-primary">
                         {isNl ? '3-4-5 Stukken (Volledig GM)' : '3-4-5 Pieces (Full GM)'}
                       </span>
-                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-[#E8BF84]">
+                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-sh-accent-text">
                         ~940 MB · 290 files
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-[#9A938A]">
+                    <p className="mt-1 text-[11px] text-sh-muted">
                       {isNl
                         ? 'Volledige 5-stukken eindspeldatabase (WDL+DTZ). Vereist minimaal 1.3 GB vrije schijfruimte.'
                         : 'Complete 5-man WDL+DTZ tables. Requires at least 1.3 GB free disk space.'}
@@ -1514,8 +1514,8 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               </div>
 
               {onLinkSyzygyPath && syzygyStatus && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2D2A26] bg-[#181715] px-3.5 py-2.5">
-                  <div className="text-[11px] text-[#CFC8BC]">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#2D2A26] bg-sh-surface px-3.5 py-2.5">
+                  <div className="text-[11px] text-sh-secondary">
                     {engines.length > 0
                       ? isNl
                         ? `${engines.length} geconfigureerde engine(s) beschikbaar voor automatische SyzygyPath-koppeling.`
@@ -1535,7 +1535,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                       const count = onLinkSyzygyPath(syzygyStatus.targetDir);
                       setSyzygyLinkedCount(count);
                     }}
-                    className="rounded border border-[#C99A5B]/60 bg-[#2A231B] px-3 py-1 text-[11px] font-semibold text-[#E8BF84] hover:bg-[#352C22] disabled:opacity-40"
+                    className="rounded border border-[#C99A5B]/60 bg-[#2A231B] px-3 py-1 text-[11px] font-semibold text-sh-accent-text hover:bg-[#352C22] disabled:opacity-40"
                   >
                     {isNl ? 'Koppel aan alle ondersteunde engines' : 'Link to all supported engines'}
                   </button>
@@ -1544,13 +1544,13 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             </div>
           ) : (
             <div className="space-y-3">
-              <div className="flex flex-col gap-2.5 rounded-lg border border-[#2C2925] bg-[#181715] p-3">
+              <div className="flex flex-col gap-2.5 rounded-lg border border-sh-border-subtle bg-sh-surface p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-1.5">
                       <label
                         htmlFor="hub-engine-style-select"
-                        className="text-[11px] font-medium text-[#9A938A]"
+                        className="text-[11px] font-medium text-sh-muted"
                       >
                         {isNl ? 'Type:' : 'Style:'}
                       </label>
@@ -1561,7 +1561,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         onChange={(e) =>
                           setEngineStyleFilter(e.target.value as HubEngineStyleFilter)
                         }
-                        className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                        className="rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
                       >
                         <option value="all">{isNl ? 'Alle stijlen' : 'All styles'}</option>
                         <option value="nnue">NNUE</option>
@@ -1577,7 +1577,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     <div className="flex items-center gap-1.5">
                       <label
                         htmlFor="hub-engine-cpu-select"
-                        className="text-[11px] font-medium text-[#9A938A]"
+                        className="text-[11px] font-medium text-sh-muted"
                       >
                         CPU:
                       </label>
@@ -1588,7 +1588,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         onChange={(e) =>
                           setEngineCpuFilter(e.target.value as HubEngineCpuFilter)
                         }
-                        className="rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] outline-none focus:border-[#C99A5B]"
+                        className="rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
                       >
                         <option value="all">{isNl ? "Alle CPU's" : 'All CPUs'}</option>
                         <option value="avx2">AVX2</option>
@@ -1597,7 +1597,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                       </select>
                     </div>
                   </div>
-                  <span className="text-[11px] text-[#8E877E]">
+                  <span className="text-[11px] text-sh-muted">
                     {filteredEngines.length} {isNl ? 'engines' : 'engines'}
                   </span>
                 </div>
@@ -1605,7 +1605,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 <form
                   data-testid="hub-custom-engine-form"
                   onSubmit={(e) => void handleCustomEngineSubmit(e)}
-                  className="flex flex-wrap items-center gap-2 border-t border-[#2C2925] pt-2.5"
+                  className="flex flex-wrap items-center gap-2 border-t border-sh-border-subtle pt-2.5"
                 >
                   <input
                     type="text"
@@ -1617,7 +1617,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                         ? 'GitHub repo (bijv. official-stockfish/Stockfish)'
                         : 'GitHub repo (e.g. official-stockfish/Stockfish)'
                     }
-                    className="min-w-[220px] flex-1 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                    className="min-w-[220px] flex-1 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                   />
                   <input
                     type="text"
@@ -1627,12 +1627,12 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                     placeholder={
                       isNl ? 'Asset trefwoord (bijv. avx2)' : 'Asset keyword (e.g. avx2)'
                     }
-                    className="w-44 rounded border border-[#2E2B28] bg-[#141312] px-2.5 py-1 text-xs text-[#ECE7DF] placeholder-[#736D65] outline-none focus:border-[#C99A5B]"
+                    className="w-44 rounded border border-sh-border-subtle bg-sh-app px-2.5 py-1 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
                   />
                   <button
                     type="submit"
                     disabled={Boolean(busyId) || !customEngineRepo.trim()}
-                    className="rounded border border-[#3B352F] bg-[#24211D] px-3 py-1 text-xs font-medium text-[#ECE7DF] hover:border-[#C99A5B] disabled:opacity-40"
+                    className="rounded border border-sh-border-strong bg-[#24211D] px-3 py-1 text-xs font-medium text-sh-primary hover:border-sh-accent disabled:opacity-40"
                   >
                     {isNl ? 'Installeer Repo' : 'Install Repo'}
                   </button>
@@ -1651,16 +1651,16 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 return (
                   <div
                     key={eng.id}
-                    className="flex items-center justify-between gap-4 rounded-lg border border-[#2C2925] bg-[#181715] p-3.5"
+                    className="flex items-center justify-between gap-4 rounded-lg border border-sh-border-subtle bg-sh-surface p-3.5"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold text-[#F2ECE1]">{eng.name}</span>
+                        <span className="text-xs font-semibold text-sh-primary">{eng.name}</span>
                         <span className="rounded bg-[#26231F] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]">
                           github.com/{eng.repo}
                         </span>
                         {eng.style && (
-                          <span className="rounded border border-[#35302B] bg-[#211E1B] px-1.5 py-0.5 text-[10px] text-[#E8BF84]">
+                          <span className="rounded border border-sh-border-strong bg-sh-elevated px-1.5 py-0.5 text-[10px] text-sh-accent-text">
                             {eng.style === 'gpu-neural'
                               ? isNl
                                 ? 'GPU / Neuraal'
@@ -1673,22 +1673,22 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                           </span>
                         )}
                         {eng.cpuHint && (
-                          <span className="rounded border border-[#35302B] bg-[#211E1B] px-1.5 py-0.5 font-mono text-[10px] text-[#CFC8BC]">
+                          <span className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-text-secondary)]">
                             {eng.cpuHint}
                           </span>
                         )}
                         {status.versionTag && (
-                          <span className="rounded border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--shamata-accent,#C99A5B)]">
+                          <span className="rounded border border-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_40%,transparent)] bg-[color-mix(in_srgb,var(--shamata-accent,#C99A5B)_12%,transparent)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sh-accent-text)]">
                             {status.versionTag}
                           </span>
                         )}
                         {eng.requiresWeights && (
-                          <span className="rounded border border-[#6E5629] bg-[#2D2314] px-1.5 py-0.5 text-[10px] text-[#F3D291]">
+                          <span className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] text-[var(--sh-text-secondary)]">
                             {isNl ? 'Weights (.pb.gz) vereist' : 'Weights (.pb.gz) required'}
                           </span>
                         )}
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#8E877E]">{eng.description}</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--sh-text-muted)]">{eng.description}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {inManifest && (
@@ -1696,7 +1696,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                           disabled={Boolean(busyId)}
                           onClick={() => void handleRemoveItem(eng.id)}
                           title={isNl ? 'Verwijder download' : 'Remove download'}
-                          className="rounded border border-[#3B2B29] bg-[#211918] p-1.5 text-[#D89A94] hover:border-[#8F4B43] disabled:opacity-40"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-1.5 text-[var(--sh-text-muted)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)] disabled:opacity-40"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -1727,7 +1727,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                 );
               })}
               {filteredEngines.length === 0 && (
-                <div className="rounded-lg border border-[#2C2925] bg-[#181715] p-6 text-center text-xs text-[#8E877E]">
+                <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-6 text-center text-xs text-sh-muted">
                   {isNl
                     ? 'Geen engines gevonden voor dit filter.'
                     : 'No engines match the current filter.'}

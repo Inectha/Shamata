@@ -9,6 +9,16 @@ import {
   importPgnToTree,
 } from './gameTree';
 import type { GameTree, PieceColor, PieceRole, RepertoireChapter } from '../types/chess';
+import {
+  computeFsrsRetrievability,
+  createEmptyFsrsCard,
+  FSRS_DEFAULT_RETENTION,
+  migrateSm2CardToFsrs,
+  sanitizeTargetRetention,
+  scheduleFsrsReview,
+  type FsrsCardState,
+  type FsrsRating,
+} from './repertoireFsrs';
 
 export function extractPromotionFromUci(uci?: string): PieceRole | undefined {
   if (!uci || uci.length !== 5) return undefined;
@@ -34,6 +44,7 @@ export interface SrsCardProgress {
   lapses: number;
   dueAt: number;
   lastReviewedAt?: number;
+  fsrs?: FsrsCardState;
 }
 
 export type SrsProgressStore = Record<string, SrsCardProgress>;
@@ -237,58 +248,110 @@ export function extractNoveltyScanPositions(
 }
 
 /**
- * SM-2 inspired Spaced Repetition scheduler for chess repertoire positions.
+ * Ensures an SrsCardProgress entry has an FSRS-6 v2 state migrated cleanly from SM-2 without altering dueAt.
  */
-export function recordSrsReview(
-  store: SrsProgressStore,
+export function ensureFsrsCardState(
   cardKey: string,
-  wasCorrect: boolean,
+  entry: SrsCardProgress | undefined,
   nowMs = Date.now()
-): SrsProgressStore {
-  const prev = store[cardKey] ?? {
-    cardKey,
-    intervalDays: 0,
-    easeFactor: 2.3,
-    repetitions: 0,
-    lapses: 0,
-    dueAt: 0,
-  };
+): FsrsCardState {
+  if (entry?.fsrs && entry.fsrs.schemaVersion === 2) {
+    return entry.fsrs;
+  }
+  if (!entry) {
+    return createEmptyFsrsCard(cardKey, nowMs);
+  }
+  return migrateSm2CardToFsrs(entry, nowMs);
+}
 
-  let next: SrsCardProgress;
-  if (wasCorrect) {
-    const repetitions = prev.repetitions + 1;
-    const intervalDays =
-      repetitions === 1
-        ? 1
-        : repetitions === 2
-          ? 3
-          : Math.max(4, Math.round(prev.intervalDays * prev.easeFactor));
-    const easeFactor = Math.min(2.8, Number((prev.easeFactor + 0.08).toFixed(2)));
-    next = {
-      cardKey,
-      intervalDays,
-      easeFactor,
-      repetitions,
-      lapses: prev.lapses,
-      dueAt: nowMs + intervalDays * DAY_MS,
-      lastReviewedAt: nowMs,
-    };
-  } else {
-    next = {
-      cardKey,
-      intervalDays: 0,
-      easeFactor: Math.max(1.3, Number((prev.easeFactor - 0.25).toFixed(2))),
-      repetitions: 0,
-      lapses: prev.lapses + 1,
-      dueAt: nowMs,
-      lastReviewedAt: nowMs,
+/**
+ * Non-destructively migrates an entire SrsProgressStore from SM-2 to FSRS-6,
+ * keeping every card's dueAt and tx::side::epd key untouched.
+ */
+export function migrateSrsStoreToFsrs6(
+  store: SrsProgressStore,
+  nowMs = Date.now()
+): { store: SrsProgressStore; migratedCount: number; hadLegacySm2Cards: boolean } {
+  let migratedCount = 0;
+  let hadLegacySm2Cards = false;
+  const nextStore: SrsProgressStore = {};
+
+  for (const [key, entry] of Object.entries(store)) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (entry.fsrs && entry.fsrs.schemaVersion === 2) {
+      nextStore[key] = entry;
+      continue;
+    }
+    hadLegacySm2Cards = true;
+    migratedCount += 1;
+    const fsrs = migrateSm2CardToFsrs({ ...entry, cardKey: entry.cardKey || key }, nowMs);
+    nextStore[key] = {
+      ...entry,
+      cardKey: entry.cardKey || key,
+      dueAt: fsrs.dueAt,
+      fsrs,
     };
   }
+
+  return { store: nextStore, migratedCount, hadLegacySm2Cards };
+}
+
+/**
+ * Records an FSRS-6 graded review (Again=1, Hard=2, Good=3, Easy=4) while keeping SrsCardProgress fields synced.
+ */
+export function recordFsrsSrsReview(
+  store: SrsProgressStore,
+  cardKey: string,
+  rating: FsrsRating,
+  options?: {
+    requestRetention?: number;
+    nowMs?: number;
+    previousEntrySnapshot?: SrsCardProgress;
+  }
+): SrsProgressStore {
+  const nowMs = options?.nowMs ?? Date.now();
+  const baseEntry = options?.previousEntrySnapshot !== undefined
+    ? options.previousEntrySnapshot
+    : store[cardKey];
+  const prevFsrs = ensureFsrsCardState(cardKey, baseEntry, nowMs);
+  const nextFsrs = scheduleFsrsReview(prevFsrs, rating, {
+    requestRetention: sanitizeTargetRetention(options?.requestRetention).retention,
+    nowMs,
+  });
+
+  // Synthesize a legacy-compatible easeFactor approximation from difficulty [1..10] -> [2.8..1.3]
+  const approxEase = Number((2.8 - ((nextFsrs.difficulty - 1) / 9) * 1.5).toFixed(2));
+  const next: SrsCardProgress = {
+    cardKey,
+    intervalDays: nextFsrs.scheduledDays,
+    easeFactor: Math.max(1.3, Math.min(3.0, approxEase)),
+    repetitions: rating === 1 ? 0 : nextFsrs.reps,
+    lapses: nextFsrs.lapses,
+    dueAt: nextFsrs.dueAt,
+    lastReviewedAt: nowMs,
+    fsrs: nextFsrs,
+  };
 
   return {
     ...store,
     [cardKey]: next,
   };
+}
+
+/**
+ * FSRS-6 backed Spaced Repetition scheduler (backward-compatible boolean wrapper: true -> Good(3), false -> Again(1)).
+ */
+export function recordSrsReview(
+  store: SrsProgressStore,
+  cardKey: string,
+  wasCorrect: boolean,
+  nowMs = Date.now(),
+  requestRetention = FSRS_DEFAULT_RETENTION
+): SrsProgressStore {
+  return recordFsrsSrsReview(store, cardKey, wasCorrect ? 3 : 1, {
+    nowMs,
+    requestRetention,
+  });
 }
 
 export interface RepertoireLineSummary {
@@ -371,13 +434,22 @@ export function buildPrefixTreeToNode(
 }
 
 export function resetChapterSrsProgress(
-  chapter: Pick<RepertoireChapter, 'id'>,
-  store: SrsProgressStore
+  chapter: { id: string; side?: PieceColor },
+  store: SrsProgressStore,
+  tree?: GameTree
 ): SrsProgressStore {
   const prefix = `${chapter.id}|`;
+  const txKeys = new Set<string>();
+  if (tree && chapter.side) {
+    for (const n of extractRepertoireDecisionNodes({ id: chapter.id, side: chapter.side }, tree, {
+      useTranspositionKeys: true,
+    })) {
+      txKeys.add(n.cardKey);
+    }
+  }
   const next: SrsProgressStore = {};
   for (const [k, v] of Object.entries(store)) {
-    if (!k.startsWith(prefix)) {
+    if (!k.startsWith(prefix) && !txKeys.has(k)) {
       next[k] = v;
     }
   }
@@ -388,22 +460,28 @@ export function computeChapterSrsSummary(
   chapter: Pick<RepertoireChapter, 'id' | 'side'>,
   tree: GameTree,
   store: SrsProgressStore,
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  opts?: { useTranspositionKeys?: boolean }
 ): ChapterSrsSummary {
-  const nodes = extractRepertoireDecisionNodes(chapter, tree);
+  const nodes = extractRepertoireDecisionNodes(chapter, tree, opts);
   let dueCount = 0;
   let masteredCount = 0;
   let lapsedCount = 0;
 
   for (const n of nodes) {
-    const prog = store[n.cardKey];
+    const prog = store[n.cardKey] ?? resolveSrsCardProgress(store, chapter.id, chapter.side, n.fen);
     if (!prog || prog.dueAt <= nowMs) {
       dueCount += 1;
     }
-    if (prog && prog.repetitions >= 2 && prog.intervalDays >= 3) {
+    const stability = prog?.fsrs?.stability ?? prog?.intervalDays ?? 0;
+    const isReviewState = prog?.fsrs ? prog.fsrs.state === 'review' : (prog?.repetitions ?? 0) >= 2;
+    if (prog && isReviewState && stability >= 3) {
       masteredCount += 1;
     }
-    if (prog && prog.lapses > 0 && prog.repetitions === 0) {
+    const isLapsed = prog?.fsrs
+      ? prog.fsrs.lapses > 0 && (prog.fsrs.state === 'relearning' || prog.fsrs.state === 'learning')
+      : Boolean(prog && prog.lapses > 0 && prog.repetitions === 0);
+    if (isLapsed) {
       lapsedCount += 1;
     }
   }
@@ -421,9 +499,10 @@ export function buildSrsDrillQueue(
   tree: GameTree,
   store: SrsProgressStore,
   mode: 'srs' | 'random',
-  nowMs = Date.now()
+  nowMs = Date.now(),
+  opts?: { useTranspositionKeys?: boolean }
 ): RepertoireDecisionNode[] {
-  const all = extractRepertoireDecisionNodes(chapter, tree);
+  const all = extractRepertoireDecisionNodes(chapter, tree, opts);
   if (all.length <= 1) return all;
 
   if (mode === 'random') {
@@ -435,18 +514,27 @@ export function buildSrsDrillQueue(
     return copy;
   }
 
-  // SRS priority: (1) lapsed/due cards first, (2) unseen cards, (3) earliest dueAt
+  // FSRS-6 priority: (1) due or unseen cards, ordered by highest lapses / lowest retrievability R(t,S) / earliest dueAt
   const due = all.filter((n) => {
-    const p = store[n.cardKey];
+    const p = store[n.cardKey] ?? resolveSrsCardProgress(store, chapter.id, chapter.side, n.fen);
     return !p || p.dueAt <= nowMs;
   });
 
   const pool = due.length > 0 ? due : all;
   return [...pool].sort((a, b) => {
-    const pa = store[a.cardKey];
-    const pb = store[b.cardKey];
+    const pa = store[a.cardKey] ?? resolveSrsCardProgress(store, chapter.id, chapter.side, a.fen);
+    const pb = store[b.cardKey] ?? resolveSrsCardProgress(store, chapter.id, chapter.side, b.fen);
     const lapseDiff = (pb?.lapses ?? 0) - (pa?.lapses ?? 0);
     if (lapseDiff !== 0) return lapseDiff;
+    const ra =
+      pa?.fsrs && pa.fsrs.stability > 0 && pa.fsrs.lastReviewAt !== null
+        ? computeFsrsRetrievability((nowMs - pa.fsrs.lastReviewAt) / DAY_MS, pa.fsrs.stability)
+        : 0;
+    const rb =
+      pb?.fsrs && pb.fsrs.stability > 0 && pb.fsrs.lastReviewAt !== null
+        ? computeFsrsRetrievability((nowMs - pb.fsrs.lastReviewAt) / DAY_MS, pb.fsrs.stability)
+        : 0;
+    if (Math.abs(ra - rb) > 1e-4) return ra - rb;
     return (pa?.dueAt ?? 0) - (pb?.dueAt ?? 0);
   });
 }

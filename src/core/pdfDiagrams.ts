@@ -73,6 +73,11 @@ export interface MiniBoardPdfArrow {
   from: string;
   to: string;
   color?: string;
+  /** Distinguishes mainline plan arrows (solid, filled triangle) from refutation/threat arrows (dashed, open V). */
+  kind?: 'plan' | 'refutation';
+  dashed?: boolean;
+  /** Optional 1..4 circular badge printed with a 1.5px white halo near the arrow origin. */
+  badgeNumber?: number;
 }
 
 export interface MiniBoardPdfOptions {
@@ -83,6 +88,10 @@ export interface MiniBoardPdfOptions {
   arrows?: MiniBoardPdfArrow[];
   showTurnIndicator?: boolean;
   lang?: LanguageId;
+  /** B&W laser-safe editorial palette (`#FFFFFF` / `#D9D4CC`). */
+  editorialBwPalette?: boolean;
+  /** Optional CSS class applied to the root `<svg>` element (e.g. `diagram-svg`). */
+  svgClassName?: string;
 }
 
 function squareToCenter(
@@ -155,13 +164,22 @@ export function renderMiniBoardSvgHtml(
       const isLight = (fileIdx + rankIdx) % 2 === 1;
       const isHighlighted = highlightSet.has(sqName);
 
+      const isBw = Boolean(options?.editorialBwPalette);
       const fill = isHighlighted
-        ? isLight
-          ? '#F2D88F'
-          : '#D4AC58'
-        : isLight
-          ? '#F1EADF'
-          : '#B89D7E';
+        ? isBw
+          ? isLight
+            ? '#EAE6DE'
+            : '#C4BEB3'
+          : isLight
+            ? '#F2D88F'
+            : '#D4AC58'
+        : isBw
+          ? isLight
+            ? '#FFFFFF'
+            : '#D9D4CC'
+          : isLight
+            ? '#F1EADF'
+            : '#B89D7E';
 
       const x = margin + col * sq;
       const y = row * sq;
@@ -201,11 +219,12 @@ export function renderMiniBoardSvgHtml(
 
   const arrowDefs: string[] = [];
   const arrowEls: string[] = [];
+  const badgeEls: string[] = [];
   const arrows = options?.arrows ?? [];
   if (arrows.length > 0) {
     const uid = nextDiagramUid('mb');
-    const markerByColor = new Map<string, string>();
-    const strokeW = Math.max(2.2, sq * 0.14);
+    const markerByKey = new Map<string, string>();
+    const isBw = Boolean(options?.editorialBwPalette);
 
     for (let i = 0; i < arrows.length; i++) {
       const a = arrows[i];
@@ -217,27 +236,59 @@ export function renderMiniBoardSvgHtml(
       const dist = Math.hypot(dx, dy);
       if (dist < 1) continue;
 
-      const rawColor = (a.color || '#1F6E4A').trim();
-      const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#1F6E4A';
-      let markerId = markerByColor.get(color);
+      const isRefutation = a.kind === 'refutation' || Boolean(a.dashed);
+      const defaultColor = isBw
+        ? isRefutation
+          ? '#5A5A5A'
+          : '#1F1F1F'
+        : isRefutation
+          ? '#9E2A22'
+          : '#1F6E4A';
+      const rawColor = (a.color || defaultColor).trim();
+      const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : defaultColor;
+      const effectiveColor = isBw
+        ? isRefutation
+          ? '#5A5A5A'
+          : '#1F1F1F'
+        : color;
+
+      const markerKey = `${isRefutation ? 'ref' : 'plan'}:${effectiveColor}`;
+      let markerId = markerByKey.get(markerKey);
       if (!markerId) {
-        markerId = `${uid}-arr-${markerByColor.size}`;
-        markerByColor.set(color, markerId);
-        arrowDefs.push(
-          `<marker id="${markerId}" markerWidth="4.2" markerHeight="4.2" refX="2.8" refY="2.1" orient="auto" markerUnits="strokeWidth"><path d="M 0,0.3 L 3.8,2.1 L 0,3.9 z" fill="${color}" fill-opacity="0.86"/></marker>`
-        );
+        markerId = `${uid}-${isRefutation ? 'ref' : 'plan'}-${markerByKey.size}`;
+        markerByKey.set(markerKey, markerId);
+        if (isRefutation) {
+          arrowDefs.push(
+            `<marker id="${markerId}" markerWidth="4.6" markerHeight="4.6" refX="3.1" refY="2.3" orient="auto" markerUnits="strokeWidth"><path d="M 0.5,0.5 L 3.9,2.3 L 0.5,4.1" fill="none" stroke="${effectiveColor}" stroke-width="0.95" stroke-linecap="round" stroke-linejoin="round"/></marker>`
+          );
+        } else {
+          arrowDefs.push(
+            `<marker id="${markerId}" markerWidth="4.2" markerHeight="4.2" refX="2.8" refY="2.1" orient="auto" markerUnits="strokeWidth"><path d="M 0,0.3 L 3.8,2.1 L 0,3.9 z" fill="${effectiveColor}" fill-opacity="0.9"/></marker>`
+          );
+        }
       }
 
+      const strokeW = isRefutation ? Math.max(2.2, sq * 0.115) : Math.max(2.6, sq * 0.135);
       const ux = dx / dist;
       const uy = dy / dist;
       const sx = p1.x + ux * (sq * 0.14);
       const sy = p1.y + uy * (sq * 0.14);
       const ex = p2.x - ux * (sq * 0.24);
       const ey = p2.y - uy * (sq * 0.24);
+      const dashAttr = isRefutation ? ' stroke-dasharray="5 3"' : '';
 
       arrowEls.push(
-        `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${color}" stroke-width="${strokeW.toFixed(2)}" stroke-opacity="0.82" stroke-linecap="round" marker-end="url(#${markerId})" />`
+        `<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${effectiveColor}" stroke-width="${strokeW.toFixed(2)}" stroke-opacity="0.9" stroke-linecap="round"${dashAttr} marker-end="url(#${markerId})" />`
       );
+
+      if (typeof a.badgeNumber === 'number' && a.badgeNumber >= 1 && a.badgeNumber <= 4) {
+        const bx = sx + ux * (sq * 0.22);
+        const by = sy + uy * (sq * 0.22);
+        const r = Math.max(6.2, sq * 0.24);
+        badgeEls.push(
+          `<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${r.toFixed(1)}" fill="${effectiveColor}" stroke="#FFFFFF" stroke-width="1.5" /><text x="${bx.toFixed(1)}" y="${(by + r * 0.36).toFixed(1)}" font-family="Inter, Segoe UI, sans-serif" font-size="${(r * 1.12).toFixed(1)}" font-weight="700" text-anchor="middle" fill="#FFFFFF">${a.badgeNumber}</text>`
+        );
+      }
     }
   }
 
@@ -268,13 +319,18 @@ export function renderMiniBoardSvgHtml(
 
   const totalH = sizePx + extraFooterH;
   const defsBlock = arrowDefs.length > 0 ? `<defs>${arrowDefs.join('')}</defs>` : '';
+  const classAttr = options?.svgClassName ? ` class="${escHtml(options.svgClassName)}"` : '';
+  const borderColor = options?.editorialBwPalette ? '#6B665E' : '#967D5E';
+  const frameStroke = options?.editorialBwPalette ? '#3D3A35' : '#7A6347';
+  const svgBg = options?.editorialBwPalette ? '#FFFFFF' : '#FAF6F0';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${sizePx}" height="${totalH}" viewBox="0 0 ${sizePx} ${totalH}" style="background:#FAF6F0;border:1.5px solid #967D5E;border-radius:6px;display:block;">
+  return `<svg xmlns="http://www.w3.org/2000/svg"${classAttr} width="${sizePx}" height="${totalH}" viewBox="0 0 ${sizePx} ${totalH}" style="background:${svgBg};border:1.5px solid ${borderColor};border-radius:4px;display:block;">
     ${defsBlock}
     ${rects.join('')}
-    <rect x="${margin}" y="0" width="${boardPx}" height="${boardPx}" fill="none" stroke="#7A6347" stroke-width="1"/>
+    <rect x="${margin}" y="0" width="${boardPx}" height="${boardPx}" fill="none" stroke="${frameStroke}" stroke-width="1"/>
     ${pieceSvgs.join('')}
     ${arrowEls.join('')}
+    ${badgeEls.join('')}
     ${coordSvgs.join('')}
     ${turnSvg}
   </svg>`;

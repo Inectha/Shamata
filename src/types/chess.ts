@@ -169,6 +169,8 @@ export interface BoardArrow {
   width?: number;
   dashed?: boolean;
   label?: string;
+  displayLabel?: string;
+  isOpponentReply?: boolean;
 }
 
 export interface EngineConfig {
@@ -381,6 +383,7 @@ export interface RepertoireChapter {
   side: PieceColor;
   eco?: string;
   folderPath?: string;
+  targetRetention?: number;
   pgn: string;
   notes: string;
   updatedAt: number;
@@ -1152,6 +1155,23 @@ export interface ShamataElectronAPI {
     color: 'all' | 'w' | 'b';
     currentFen?: string;
   }) => Promise<OpponentProfileResponse>;
+  dbGetPlayerDiagnosticGames?: (req: {
+    playerName: string;
+    color: 'all' | 'w' | 'b';
+    limit?: number;
+  }) => Promise<
+    Array<{
+      id: string;
+      white: string;
+      black: string;
+      whiteElo?: string;
+      blackElo?: string;
+      result: string;
+      date?: string;
+      eco?: string;
+      pgn: string;
+    }>
+  >;
   dbListPlayers: (query: string) => Promise<Array<{ name: string; games: number; maxElo: number }>>;
   dbScanRepertoireNovelties: (req: {
     positions: Array<{

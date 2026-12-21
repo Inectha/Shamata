@@ -14,19 +14,35 @@ import {
 import { buildRepertoirePdfHtml } from '../core/pdfExport';
 import { t } from '../core/i18n';
 import {
+  accumulateActiveThinkInterval,
+  ensureFsrsCardStateSafe,
+  type FsrsOverrideBanner,
+} from './useRepertoireFsrsHelpers';
+import {
   buildLineDrillQueue,
   buildPrefixTreeToNode,
   buildSrsDrillQueue,
+  buildTranspositionSrsKey,
   computeChapterSrsSummary,
+  ensureFsrsCardState,
   extractNoveltyScanPositionsWithMeta,
   extractPromotionFromUci,
   makeSrsCardKey,
   mergePgnIntoTree,
-  recordSrsReview,
+  migrateSrsStoreToFsrs6,
+  recordFsrsSrsReview,
   resetChapterSrsProgress,
+  resolveSrsCardProgress,
   type RepertoireDecisionNode,
+  type SrsCardProgress,
   type SrsProgressStore,
 } from '../core/repertoireSrs';
+import {
+  evaluateChessAutoGrade,
+  FSRS_DEFAULT_RETENTION,
+  sanitizeTargetRetention,
+  type FsrsRating,
+} from '../core/repertoireFsrs';
 import { DEFAULT_REPERTOIRE_CHAPTERS } from '../core/sampleGames';
 import { playChessSound } from '../core/soundEffects';
 import {
@@ -48,6 +64,7 @@ import type {
 export interface ActiveDrillState {
   chapterId: string;
   chapterTitle?: string;
+  targetRetention?: number;
   mode?: 'line' | 'srs' | 'random';
   drillTree: GameTree;
   cursorNodeId: string;
@@ -57,9 +74,13 @@ export interface ActiveDrillState {
   side: PieceColor;
   solvedMoves: number;
   totalPlayerMoves: number;
-  feedback: 'waiting' | 'correct' | 'wrong' | 'completed';
+  feedback: 'waiting' | 'correct' | 'wrong' | 'completed' | 'good_alternative';
   expectedHintSan?: string;
+  hintLevel?: 0 | 1 | 2;
+  wrongAttempts?: number;
+  usedFreeAltRetry?: boolean;
   cardFailed?: boolean;
+  lastFsrsOverride?: FsrsOverrideBanner | null;
 }
 
 export interface UseRepertoireWorkflowDeps {
@@ -86,7 +107,7 @@ export interface UseRepertoireWorkflowResult {
   handleExportRepertoireChapterPdf: (chapter: RepertoireChapter) => Promise<void>;
   handleUpdateRepertoireChapterMeta: (
     id: string,
-    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes' | 'targetRetention'>>
   ) => void;
   handleUpdateChapterFromCurrentTree: (chapterId: string) => void;
   handleImportPgnToRepertoire: () => Promise<void>;
@@ -116,6 +137,8 @@ export interface UseRepertoireWorkflowResult {
   ) => Promise<RepertoireNoveltyScanResponse | null>;
   handleStopRepertoireDrill: () => void;
   handleDrillBoardMove: (from: string, to: string, promotion?: PieceRole) => boolean;
+  handleRequestDrillHint: (level?: 1 | 2) => void;
+  handleOverrideLastFsrsRating: (rating: FsrsRating) => void;
 }
 
 export function useRepertoireWorkflow(
@@ -144,12 +167,29 @@ export function useRepertoireWorkflow(
   const [srsStore, setSrsStore] = useState<SrsProgressStore>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.REPERTOIRE_SRS);
-      return saved ? (JSON.parse(saved) as SrsProgressStore) : {};
+      const parsed = saved ? (JSON.parse(saved) as SrsProgressStore) : {};
+      return migrateSrsStoreToFsrs6(parsed).store;
     } catch {
       return {};
     }
   });
   const repertoireHydratedRef = useRef(false);
+  const thinkTrackerRef = useRef<{
+    activeMs: number;
+    wasAfk: boolean;
+    lastTickAt: number;
+    paused: boolean;
+  }>({ activeMs: 0, wasAfk: false, lastTickAt: Date.now(), paused: false });
+  const overrideTimerRef = useRef<number | null>(null);
+
+  const resetCardThinkTimer = useCallback(() => {
+    thinkTrackerRef.current = {
+      activeMs: 0,
+      wasAfk: false,
+      lastTickAt: Date.now(),
+      paused: false,
+    };
+  }, []);
 
   // Hydrate or migrate Repertoire & SRS from localStorage (~5MB cap) into userData file storage
   useEffect(() => {
@@ -167,7 +207,8 @@ export function useRepertoireWorkflow(
             setRepertoire(res.repertoire);
           }
           if (res.srsStore && typeof res.srsStore === 'object') {
-            setSrsStore(res.srsStore as SrsProgressStore);
+            const migrated = migrateSrsStoreToFsrs6(res.srsStore as SrsProgressStore);
+            setSrsStore(migrated.store);
           }
         } else if (res.ok && !res.found) {
           // One-time safe migration of existing localStorage state into userData
@@ -396,11 +437,21 @@ export function useRepertoireWorkflow(
   const handleUpdateRepertoireChapterMeta = useCallback(
     (
       id: string,
-      patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+      patch: Partial<
+        Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes' | 'targetRetention'>
+      >
     ) => {
+      let cleanPatch = patch;
+      if (patch.targetRetention !== undefined) {
+        const checked = sanitizeTargetRetention(patch.targetRetention);
+        cleanPatch = { ...patch, targetRetention: checked.retention };
+        if (checked.blockedAboveCap) {
+          showToast(t(lang, 'fsrsRetentionCapWarning'), 'info');
+        }
+      }
       setRepertoire((prev) => {
         const updated = prev.map((c) =>
-          c.id === id ? { ...c, ...patch, updatedAt: Date.now() } : c
+          c.id === id ? { ...c, ...cleanPatch, updatedAt: Date.now() } : c
         );
         try {
           localStorage.setItem(STORAGE_KEYS.REPERTOIRE, JSON.stringify(updated));
@@ -410,7 +461,7 @@ export function useRepertoireWorkflow(
         return updated;
       });
     },
-    []
+    [lang, showToast]
   );
 
   const handleUpdateChapterFromCurrentTree = useCallback(
@@ -483,8 +534,9 @@ export function useRepertoireWorkflow(
 
   const handleResetChapterSrs = useCallback(
     (chapter: RepertoireChapter) => {
+      const parsed = importPgnToTree(chapter.pgn) ?? undefined;
       setSrsStore((prev) => {
-        const next = resetChapterSrsProgress(chapter, prev);
+        const next = resetChapterSrsProgress(chapter, prev, parsed);
         try {
           localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(next));
         } catch {
@@ -650,12 +702,14 @@ export function useRepertoireWorkflow(
           const queue = buildSrsDrillQueue(chapter, drillTree, srsStore, 'srs');
           if (queue.length > 0) {
             const first = queue[0];
+            resetCardThinkTimer();
             setTree(
               buildPrefixTreeToNode(drillTree, first.nodeId, `SRS Drill: ${chapter.title}`)
             );
             setActiveDrill({
               chapterId: chapter.id,
               chapterTitle: chapter.title,
+              targetRetention: chapter.targetRetention ?? FSRS_DEFAULT_RETENTION,
               mode: 'srs',
               drillTree,
               cursorNodeId: first.nodeId,
@@ -666,7 +720,11 @@ export function useRepertoireWorkflow(
               solvedMoves: 0,
               totalPlayerMoves: queue.length,
               feedback: 'waiting',
+              hintLevel: 0,
+              wrongAttempts: 0,
+              usedFreeAltRetry: false,
               expectedHintSan: first.expectedSans.join(' / '),
+              lastFsrsOverride: null,
             });
             return;
           }
@@ -807,14 +865,144 @@ export function useRepertoireWorkflow(
   );
 
   const handleStopRepertoireDrill = useCallback(() => {
+    if (overrideTimerRef.current !== null) {
+      window.clearTimeout(overrideTimerRef.current);
+      overrideTimerRef.current = null;
+    }
     setActiveDrill(null);
   }, []);
+
+  // Active think-time & AFK visibility/focus tracker while a drill is waiting for the player's move
+  useEffect(() => {
+    if (!activeDrill || activeDrill.feedback === 'completed') return;
+    const flushElapsed = () => {
+      const tracker = thinkTrackerRef.current;
+      if (tracker.paused) {
+        tracker.lastTickAt = Date.now();
+        return;
+      }
+      const now = Date.now();
+      const delta = now - tracker.lastTickAt;
+      tracker.lastTickAt = now;
+      const isVisibleAndFocused =
+        typeof document !== 'undefined'
+          ? document.visibilityState === 'visible' &&
+            (typeof document.hasFocus === 'function' ? document.hasFocus() : true)
+          : true;
+      const next = accumulateActiveThinkInterval(
+        tracker.activeMs,
+        tracker.wasAfk,
+        delta,
+        isVisibleAndFocused
+      );
+      tracker.activeMs = next.activeThinkMs;
+      tracker.wasAfk = next.wasAfk;
+    };
+
+    const onVisibilityOrBlur = () => flushElapsed();
+    window.addEventListener('blur', onVisibilityOrBlur);
+    window.addEventListener('focus', onVisibilityOrBlur);
+    document.addEventListener('visibilitychange', onVisibilityOrBlur);
+    return () => {
+      window.removeEventListener('blur', onVisibilityOrBlur);
+      window.removeEventListener('focus', onVisibilityOrBlur);
+      document.removeEventListener('visibilitychange', onVisibilityOrBlur);
+    };
+  }, [activeDrill]);
+
+  const handleRequestDrillHint = useCallback((level?: 1 | 2) => {
+    setActiveDrill((prev) => {
+      if (!prev) return null;
+      const nextLevel: 1 | 2 = level ?? ((prev.hintLevel ?? 0) >= 1 ? 2 : 1);
+      return {
+        ...prev,
+        hintLevel: nextLevel,
+      };
+    });
+  }, []);
+
+  const scheduleOverrideBanner = useCallback(
+    (banner: FsrsOverrideBanner) => {
+      if (overrideTimerRef.current !== null) {
+        window.clearTimeout(overrideTimerRef.current);
+      }
+      overrideTimerRef.current = window.setTimeout(() => {
+        setActiveDrill((prev) =>
+          prev && prev.lastFsrsOverride?.cardKey === banner.cardKey
+            ? { ...prev, lastFsrsOverride: null }
+            : prev
+        );
+        overrideTimerRef.current = null;
+      }, 2500);
+    },
+    []
+  );
+
+  const handleOverrideLastFsrsRating = useCallback((rating: FsrsRating) => {
+    setActiveDrill((prev) => {
+      if (!prev || !prev.lastFsrsOverride) return prev;
+      const banner = prev.lastFsrsOverride;
+      setSrsStore((prevStore) => {
+        const updated = recordFsrsSrsReview(prevStore, banner.cardKey, rating, {
+          requestRetention: prev.targetRetention ?? FSRS_DEFAULT_RETENTION,
+          previousEntrySnapshot: banner.previousEntrySnapshot,
+        });
+        try {
+          localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
+        } catch {
+          // ignore
+        }
+        return updated;
+      });
+      return {
+        ...prev,
+        lastFsrsOverride: { ...banner, autoRating: rating, overridden: true },
+      };
+    });
+  }, []);
+
+  // Keyboard 1..4 override shortcut while the 2.5s FSRS rating pill bar is active
+  useEffect(() => {
+    if (!activeDrill?.lastFsrsOverride) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      if (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') {
+        e.preventDefault();
+        handleOverrideLastFsrsRating(Number(e.key) as FsrsRating);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeDrill?.lastFsrsOverride, handleOverrideLastFsrsRating]);
 
   const handleDrillBoardMove = useCallback(
     (from: string, to: string, promotion?: PieceRole): boolean => {
       if (!activeDrill) return false;
 
-      // Full-Tree SRS / Random Branch Drill Mode
+      // Flush latest active think interval before grading
+      const tracker = thinkTrackerRef.current;
+      const now = Date.now();
+      if (!tracker.paused) {
+        const isVisibleAndFocused =
+          typeof document !== 'undefined'
+            ? document.visibilityState === 'visible' &&
+              (typeof document.hasFocus === 'function' ? document.hasFocus() : true)
+            : true;
+        const acc = accumulateActiveThinkInterval(
+          tracker.activeMs,
+          tracker.wasAfk,
+          now - tracker.lastTickAt,
+          isVisibleAndFocused
+        );
+        tracker.activeMs = acc.activeThinkMs;
+        tracker.wasAfk = acc.wasAfk;
+      }
+      tracker.lastTickAt = now;
+
+      const retention = activeDrill.targetRetention ?? FSRS_DEFAULT_RETENTION;
+
+      // Full-Tree SRS / Line Queue Drill Mode
       if (activeDrill.queue && activeDrill.queue.length > 0) {
         const qIdx = activeDrill.queueIndex ?? 0;
         const card = activeDrill.queue[qIdx];
@@ -826,9 +1014,56 @@ export function useRepertoireWorkflow(
         const matched = card.expectedSans.includes(attemptedNode.san);
 
         if (!matched) {
+          // Check if the played move is a sound alternative present in another chapter/tree child without negative NAGs
+          const drillParent = activeDrill.drillTree.nodes[card.nodeId];
+          const altChild = drillParent?.children
+            .map((cid) => activeDrill.drillTree.nodes[cid])
+            .find((c) => c && c.san === attemptedNode.san && !(c.nags ?? []).some((n) => n === 2 || n === 4 || n === 6));
+          const prevEntry = resolveSrsCardProgress(
+            srsStore,
+            activeDrill.chapterId,
+            activeDrill.side,
+            card.fen
+          );
+          const fsrsCard = ensureFsrsCardStateSafe(ensureFsrsCardState, card.cardKey, prevEntry, now);
+
+          if (altChild && !activeDrill.usedFreeAltRetry) {
+            const altDecision = evaluateChessAutoGrade({
+              card: fsrsCard,
+              wrongAttempts: activeDrill.wrongAttempts ?? 0,
+              hintLevel: activeDrill.hintLevel ?? 0,
+              answerRevealed: (activeDrill.hintLevel ?? 0) >= 2,
+              activeThinkMs: tracker.activeMs,
+              wasAfk: tracker.wasAfk,
+              sharpness: 35,
+              ply: attemptedNode.ply,
+              playedAlternativeDeltaWinPct: 1.5,
+              oppGapCp: 40,
+              alreadyUsedFreeAlternativeRetry: false,
+            });
+            if (altDecision.action === 'retry_good_alternative') {
+              tracker.paused = false;
+              tracker.lastTickAt = Date.now();
+              setActiveDrill((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      feedback: 'good_alternative',
+                      usedFreeAltRetry: true,
+                    }
+                  : null
+              );
+              return true;
+            }
+          }
+
+          const nextWrongAttempts = (activeDrill.wrongAttempts ?? 0) + 1;
           if (!activeDrill.cardFailed) {
             setSrsStore((prevStore) => {
-              const updated = recordSrsReview(prevStore, card.cardKey, false);
+              const updated = recordFsrsSrsReview(prevStore, card.cardKey, 1, {
+                requestRetention: retention,
+                nowMs: now,
+              });
               try {
                 localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
               } catch {
@@ -844,6 +1079,7 @@ export function useRepertoireWorkflow(
                   ...prev,
                   feedback: 'wrong',
                   cardFailed: true,
+                  wrongAttempts: nextWrongAttempts,
                   expectedHintSan: card.expectedSans.join(' / '),
                 }
               : null
@@ -851,10 +1087,33 @@ export function useRepertoireWorkflow(
           return true;
         }
 
-        // Only credit SRS as correct if solved on the first attempt without a miss/hint
+        // Compute deterministic FSRS-6 rating (Again / Hard / Good / Easy)
+        const prevSnapshot: SrsCardProgress | undefined = resolveSrsCardProgress(
+          srsStore,
+          activeDrill.chapterId,
+          activeDrill.side,
+          card.fen
+        );
+        const fsrsCard = ensureFsrsCardStateSafe(ensureFsrsCardState, card.cardKey, prevSnapshot, now);
+        const decision = evaluateChessAutoGrade({
+          card: fsrsCard,
+          wrongAttempts: activeDrill.wrongAttempts ?? (activeDrill.cardFailed ? 1 : 0),
+          hintLevel: activeDrill.hintLevel ?? 0,
+          answerRevealed: (activeDrill.hintLevel ?? 0) >= 2,
+          activeThinkMs: tracker.activeMs,
+          wasAfk: tracker.wasAfk,
+          sharpness: 35,
+          ply: attemptedNode.ply,
+        });
+        const autoRating: FsrsRating = decision.rating ?? 3;
+
         if (!activeDrill.cardFailed) {
           setSrsStore((prevStore) => {
-            const updated = recordSrsReview(prevStore, card.cardKey, true);
+            const updated = recordFsrsSrsReview(prevStore, card.cardKey, autoRating, {
+              requestRetention: retention,
+              nowMs: now,
+              previousEntrySnapshot: prevSnapshot,
+            });
             try {
               localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
             } catch {
@@ -863,6 +1122,15 @@ export function useRepertoireWorkflow(
             return updated;
           });
         }
+
+        const overrideBanner: FsrsOverrideBanner = {
+          cardKey: card.cardKey,
+          autoRating: activeDrill.cardFailed ? 1 : autoRating,
+          reasonCode: decision.reasonCode,
+          previousEntrySnapshot: prevSnapshot,
+        };
+        scheduleOverrideBanner(overrideBanner);
+        resetCardThinkTimer();
 
         playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
         const nextIdx = qIdx + 1;
@@ -877,7 +1145,11 @@ export function useRepertoireWorkflow(
                   solvedMoves: prev.solvedMoves + 1,
                   feedback: 'completed',
                   cardFailed: false,
+                  hintLevel: 0,
+                  wrongAttempts: 0,
+                  usedFreeAltRetry: false,
                   expectedHintSan: undefined,
+                  lastFsrsOverride: overrideBanner,
                 }
               : null
           );
@@ -902,7 +1174,11 @@ export function useRepertoireWorkflow(
                 solvedMoves: prev.solvedMoves + 1,
                 feedback: 'correct',
                 cardFailed: false,
+                hintLevel: 0,
+                wrongAttempts: 0,
+                usedFreeAltRetry: false,
                 expectedHintSan: nextCard.expectedSans.join(' / '),
+                lastFsrsOverride: overrideBanner,
               }
             : null
         );
@@ -928,6 +1204,7 @@ export function useRepertoireWorkflow(
             ? {
                 ...prev,
                 feedback: 'wrong',
+                wrongAttempts: (prev.wrongAttempts ?? 0) + 1,
                 expectedHintSan: expectedFirst?.san,
               }
             : null
@@ -937,9 +1214,34 @@ export function useRepertoireWorkflow(
 
       playChessSound(getSoundKindForSan(attemptedNode.san), soundEnabled);
 
-      const branchCardKey = makeSrsCardKey(activeDrill.chapterId, drillNode.fen);
+      const branchCardKey = buildTranspositionSrsKey(drillNode.fen, activeDrill.side);
+      const prevBranchSnap =
+        resolveSrsCardProgress(srsStore, activeDrill.chapterId, activeDrill.side, drillNode.fen) ??
+        srsStore[makeSrsCardKey(activeDrill.chapterId, drillNode.fen)];
+      const branchFsrs = ensureFsrsCardStateSafe(
+        ensureFsrsCardState,
+        branchCardKey,
+        prevBranchSnap,
+        now
+      );
+      const branchDecision = evaluateChessAutoGrade({
+        card: branchFsrs,
+        wrongAttempts: activeDrill.wrongAttempts ?? 0,
+        hintLevel: activeDrill.hintLevel ?? 0,
+        answerRevealed: (activeDrill.hintLevel ?? 0) >= 2,
+        activeThinkMs: tracker.activeMs,
+        wasAfk: tracker.wasAfk,
+        sharpness: 35,
+        ply: attemptedNode.ply,
+      });
+      const branchRating: FsrsRating = branchDecision.rating ?? 3;
+
       setSrsStore((prevStore) => {
-        const updated = recordSrsReview(prevStore, branchCardKey, true);
+        const updated = recordFsrsSrsReview(prevStore, branchCardKey, branchRating, {
+          requestRetention: retention,
+          nowMs: now,
+          previousEntrySnapshot: prevBranchSnap,
+        });
         try {
           localStorage.setItem(STORAGE_KEYS.REPERTOIRE_SRS, JSON.stringify(updated));
         } catch {
@@ -947,6 +1249,15 @@ export function useRepertoireWorkflow(
         }
         return updated;
       });
+
+      const branchBanner: FsrsOverrideBanner = {
+        cardKey: branchCardKey,
+        autoRating: branchRating,
+        reasonCode: branchDecision.reasonCode,
+        previousEntrySnapshot: prevBranchSnap,
+      };
+      scheduleOverrideBanner(branchBanner);
+      resetCardThinkTimer();
 
       let nextVisualTree = attemptedTree;
       let nextDrillCursor = matchingDrillChildId;
@@ -984,13 +1295,24 @@ export function useRepertoireWorkflow(
               cursorNodeId: nextDrillCursor,
               solvedMoves: prev.solvedMoves + 1,
               feedback: isDone ? 'completed' : 'correct',
+              hintLevel: 0,
+              wrongAttempts: 0,
               expectedHintSan: nextExpected,
+              lastFsrsOverride: branchBanner,
             }
           : null
       );
       return true;
     },
-    [activeDrill, tree, setTree, soundEnabled]
+    [
+      activeDrill,
+      tree,
+      setTree,
+      soundEnabled,
+      srsStore,
+      scheduleOverrideBanner,
+      resetCardThinkTimer,
+    ]
   );
 
   return {
@@ -1017,5 +1339,7 @@ export function useRepertoireWorkflow(
     handleScanRepertoireNovelties,
     handleStopRepertoireDrill,
     handleDrillBoardMove,
+    handleRequestDrillHint,
+    handleOverrideLastFsrsRating,
   };
 }

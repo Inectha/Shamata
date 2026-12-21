@@ -59,23 +59,26 @@ function formatWdlPct(wdl: [number, number, number]): [string, string, string] {
 }
 
 function sharpnessColor(sharpness: number): string {
-  if (sharpness >= 75) return '#D96B63';
-  if (sharpness >= 55) return '#E0A24F';
-  if (sharpness >= 30) return '#C99A5B';
-  return '#6BA884';
+  if (sharpness >= 75) return 'var(--sh-status-danger)';
+  if (sharpness >= 45) return 'var(--sh-accent-text, var(--shamata-accent, #C99A5B))';
+  return 'var(--sh-text-muted)';
 }
 
 function sharpnessBadgeStyle(sharpness: number): string {
-  if (sharpness >= 75) return 'border-[#8C3F3A] bg-[#2D1A19] text-[#F2A49E]';
-  if (sharpness >= 55) return 'border-[#8C6B34] bg-[#2B2316] text-[#F0C886]';
-  if (sharpness >= 30) return 'border-[#C99A5B]/55 bg-[#262018] text-[#EBC288]';
-  return 'border-[#3B6B4F] bg-[#192A20] text-[#9BE0B6]';
+  if (sharpness >= 75) {
+    return 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]';
+  }
+  return 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)]';
 }
 
 function riskBadgeStyle(risk: number): string {
-  if (risk >= 65) return 'border-[#8C3F3A] bg-[#2D1A19] text-[#F2A49E]';
-  if (risk >= 35) return 'border-[#8C6B34] bg-[#2B2316] text-[#F0C886]';
-  return 'border-[#3B6B4F] bg-[#192A20] text-[#9BE0B6]';
+  if (risk >= 65) {
+    return 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-status-danger)]';
+  }
+  if (risk >= 35) {
+    return 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]';
+  }
+  return 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]';
 }
 
 export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
@@ -141,9 +144,9 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
   if (!shamataConfig) {
     return (
-      <div className="flex h-full flex-col items-center justify-center bg-[#1E1D1B] p-6 text-center text-xs text-[#9A938A]">
-        <Sparkles className="mb-2 h-6 w-6 text-[#C99A5B]" />
-        <p className="font-medium text-[#ECE7DF]">
+      <div className="flex h-full flex-col items-center justify-center bg-[var(--sh-bg-panel)] p-6 text-center text-xs text-[var(--sh-text-muted)]">
+        <Sparkles className="mb-2 h-6 w-6 text-[var(--sh-accent-text)]" />
+        <p className="font-medium text-[var(--sh-text-primary)]">
           {isNl ? 'Shamata Engine niet gevonden' : 'Shamata Engine not found'}
         </p>
         <p className="mt-1 max-w-xs text-[11px]">
@@ -166,30 +169,30 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
   const timePressureVal = Number(opts.TimePressure ?? 0);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[#1E1D1B] text-[#ECE7DF]">
+    <div className="flex h-full flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-2.5 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
         <div className="flex items-center gap-2">
           <button
             onClick={handleStartPause}
-            className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
+            className={`flex items-center gap-1.5 rounded-[var(--sh-radius-btn,3px)] border px-2.5 py-1 text-xs font-medium transition ${
               isAnalyzing
-                ? 'bg-[#C99A5B] text-[#161514]'
-                : 'border border-[#38332E] bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+                ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] shadow-[inset_0_0_0_1px_var(--sh-accent-text)]'
+                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-primary)]'
             }`}
           >
-            {isAnalyzing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            {isAnalyzing ? <Pause className="h-3.5 w-3.5 text-[var(--sh-accent-text)]" /> : <Play className="h-3.5 w-3.5" />}
             <span>{isAnalyzing ? (isNl ? 'Pauze' : 'Pause') : 'Start'}</span>
           </button>
 
-          <span className="text-[11px] font-medium text-[#9A938A]">
+          <span className="text-[11px] font-medium text-[var(--sh-text-muted)]">
             {shamataConfig.name}
           </span>
           {report && (
-            <span className="flex items-center gap-1.5 rounded border border-[#2E2B28] bg-[#161514] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[#CFC8BC]">
+            <span className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-[var(--sh-text-secondary)]">
               {report.live && (
-                <span className="inline-flex items-center gap-1 rounded bg-[#6BA884]/20 px-1 py-0.2 font-sans text-[9px] font-bold tracking-wider text-[#8ED6AA] uppercase">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#6BA884]" />
+                <span className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1 py-0.2 font-sans text-[9px] font-bold tracking-wider text-[var(--sh-accent-text)] uppercase">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--sh-accent-text)]" />
                   LIVE
                 </span>
               )}
@@ -203,10 +206,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
         <button
           onClick={() => setShowOptions((v) => !v)}
-          className={`flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-medium transition ${
+          className={`flex items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border px-2 py-1 text-[11px] font-medium transition ${
             showOptions
-              ? 'border-[#C99A5B] bg-[#262018] text-[#EBC288]'
-              : 'border-[#38332E] bg-[#252320] text-[#D8D1C7] hover:border-[#C99A5B]/60'
+              ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text)]'
+              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
           }`}
         >
           <SlidersHorizontal className="h-3 w-3" />
@@ -216,9 +219,9 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
       {/* Collapsible Shamata UCI Options Drawer */}
       {showOptions && (
-        <div className="space-y-2.5 border-b border-[#2E2B28] bg-[#171615] px-3 py-2.5 text-[11px]">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262320] pb-2">
-            <span className="text-[10.5px] font-medium text-[#9A938A]">
+        <div className="space-y-2.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-3 py-2.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] pb-2">
+            <span className="text-[10.5px] font-medium text-[var(--sh-text-muted)]">
               {isNl ? 'Snelle UCI-presets:' : 'Quick UCI Presets:'}
             </span>
             <div className="flex items-center gap-1">
@@ -227,7 +230,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                   key={prof.id}
                   onClick={() => handleProfile(prof.id)}
                   title={isNl ? prof.descriptionNl : prof.descriptionEn}
-                  className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-0.5 text-[10.5px] text-[#D8D1C7] transition hover:border-[#C99A5B]/60 hover:text-[#F4EFE6]"
+                  className="rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-0.5 text-[10.5px] text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-border-strong)] hover:text-[var(--sh-text-primary)]"
                 >
                   {isNl ? prof.labelNl : prof.labelEn}
                 </button>
@@ -236,7 +239,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <label className="flex flex-col gap-1">
-              <span className="text-[#9A938A]">Threads (1-64)</span>
+              <span className="text-sh-muted">Threads (1-64)</span>
               <input
                 type="number"
                 min={1}
@@ -248,11 +251,11 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     threads: Math.max(1, Math.min(64, Number(e.target.value) || 1)),
                   })
                 }
-                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[#ECE7DF]"
+                className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1 font-mono text-sh-primary"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[#9A938A]">Hash (MB)</span>
+              <span className="text-sh-muted">Hash (MB)</span>
               <input
                 type="number"
                 min={1}
@@ -264,15 +267,15 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     hash: Math.max(1, Math.min(2048, Number(e.target.value) || 64)),
                   })
                 }
-                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[#ECE7DF]"
+                className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1 font-mono text-sh-primary"
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[#9A938A]">Style</span>
+              <span className="text-sh-muted">Style</span>
               <select
                 value={styleVal}
                 onChange={(e) => setOpt('Style', e.target.value)}
-                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 text-[#ECE7DF]"
+                className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1 text-sh-primary"
               >
                 {SHAMATA_STYLE_OPTIONS.map((s) => (
                   <option key={s} value={s}>
@@ -282,11 +285,11 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               </select>
             </label>
             <label className="flex flex-col gap-1">
-              <span className="text-[#9A938A]">SparringFocus</span>
+              <span className="text-sh-muted">SparringFocus</span>
               <select
                 value={sparringFocusVal}
                 onChange={(e) => setOpt('SparringFocus', e.target.value)}
-                className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 text-[#ECE7DF]"
+                className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1 text-sh-primary"
               >
                 {SHAMATA_SPARRING_FOCUS_OPTIONS.map((f) => (
                   <option key={f} value={f}>
@@ -299,7 +302,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex flex-col gap-1">
-              <span className="flex justify-between text-[#9A938A]">
+              <span className="flex justify-between text-sh-muted">
                 <span>UCI_Elo (800-3000)</span>
                 <span className="font-mono text-[#EBC288]">{uciElo}</span>
               </span>
@@ -314,7 +317,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               />
             </label>
             <label className="flex flex-col gap-1">
-              <span className="flex justify-between text-[#9A938A]">
+              <span className="flex justify-between text-sh-muted">
                 <span>TimePressure (0-100%)</span>
                 <span className="font-mono text-[#EBC288]">{timePressureVal}%</span>
               </span>
@@ -331,7 +334,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
           </div>
 
           <label className="flex flex-col gap-1">
-            <span className="text-[#9A938A]">SyzygyPath</span>
+            <span className="text-sh-muted">SyzygyPath</span>
             <input
               type="text"
               value={shamataConfig.syzygyPath ?? ''}
@@ -339,7 +342,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               onChange={(e) =>
                 onUpdateEngineConfig({ ...shamataConfig, syzygyPath: e.target.value })
               }
-              className="rounded border border-[#34302B] bg-[#1E1D1B] px-2 py-1 font-mono text-[10.5px] text-[#ECE7DF]"
+              className="rounded border border-sh-border-strong bg-sh-panel px-2 py-1 font-mono text-[10.5px] text-sh-primary"
             />
           </label>
 
@@ -370,7 +373,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
       {/* Main Live Studio Body */}
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-2.5">
         {!shamataConfig.enabled && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C99A5B]/45 bg-[#262018] px-3 py-2 text-[11px] text-[#EBC288]">
+          <div className="flex items-center justify-between gap-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2 text-[11px] text-[var(--sh-text-secondary)]">
             <span>
               {isNl
                 ? `${shamataConfig.name} staat momenteel uit in Multi-Engine UCI.`
@@ -378,7 +381,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             </span>
             <button
               onClick={() => onUpdateEngineConfig({ ...shamataConfig, enabled: true })}
-              className="shrink-0 rounded bg-[#C99A5B] px-2 py-0.5 font-semibold text-[#161514]"
+              className="shrink-0 rounded-[var(--sh-radius-btn,3px)] bg-[var(--shamata-accent,#C99A5B)] px-2 py-0.5 font-semibold text-[var(--sh-bg-app)]"
             >
               {isNl ? 'Inschakelen' : 'Enable Engine'}
             </button>
@@ -386,13 +389,13 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
         )}
 
         {shamataState?.status === 'error' && shamataState.error && (
-          <div className="rounded-lg border border-[#8C3F3A] bg-[#2D1A19] px-3 py-2 text-[11px] text-[#F2A49E]">
+          <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-3 py-2 text-[11px] text-[var(--sh-status-danger)]">
             {shamataState.error}
           </div>
         )}
 
         {(!humanModeOn || !broadcastJsonOn) && (
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C99A5B]/40 bg-[#262018] px-3 py-2 text-[11px] text-[#EBC288]">
+          <div className="flex items-center justify-between gap-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2 text-[11px] text-[var(--sh-text-secondary)]">
             <span>
               {isNl
                 ? 'Zet HumanMode & BroadcastJson aan (of kies "Studio Analyse") voor live JSON-commentaar.'
@@ -400,7 +403,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             </span>
             <button
               onClick={() => handleProfile('studio')}
-              className="shrink-0 rounded bg-[#C99A5B] px-2 py-0.5 font-semibold text-[#161514]"
+              className="shrink-0 rounded-[var(--sh-radius-btn,3px)] bg-[var(--shamata-accent,#C99A5B)] px-2 py-0.5 font-semibold text-[var(--sh-bg-app)]"
             >
               {isNl ? 'Activeren' : 'Enable'}
             </button>
@@ -409,8 +412,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
 
         {!report ? (
           <div className="rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-4 text-center text-xs text-[var(--sh-text-muted)]">
-            <Activity className="mx-auto mb-1.5 h-5 w-5 text-[#C99A5B]" />
-            <p className="text-[#ECE7DF]">
+            <Activity className="mx-auto mb-1.5 h-5 w-5 text-sh-accent-text" />
+            <p className="text-sh-primary">
               {isAnalyzing
                 ? isNl
                   ? 'Wachten op live SHAMATA_JSON-update van Shamata Engine...'
@@ -426,8 +429,8 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="min-w-0 overflow-hidden rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                  <span className="flex shrink-0 items-center gap-1 font-semibold text-[#9A938A] uppercase">
-                    <Flame className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                  <span className="flex shrink-0 items-center gap-1 font-semibold text-sh-muted uppercase">
+                    <Flame className="h-3.5 w-3.5 shrink-0 text-sh-accent-text" />
                     <span>Sharpness</span>
                   </span>
                   <span
@@ -439,7 +442,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     {report.sharpness_label} ({report.sharpness}/100)
                   </span>
                 </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[#262320]">
+                <div className="h-2 w-full overflow-hidden rounded-full bg-sh-elevated">
                   <div
                     className="h-full rounded-full transition-all duration-300"
                     style={{
@@ -448,14 +451,14 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                     }}
                   />
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-[#8E877E]">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-1 text-[10px] text-sh-muted">
                   <span>
                     Style: <strong className="text-[#D8D1C7]">{report.style ?? styleVal}</strong>
                   </span>
                   {report.eval_net && (
                     <span
                       title={isNl ? 'Actief NNUE-netwerk' : 'Active NNUE network'}
-                      className="rounded border border-[#322E2A] bg-[#1F1D1B] px-1.5 py-0.2 font-mono text-[9.5px] text-[#C99A5B]"
+                      className="rounded border border-sh-border-subtle bg-sh-panel px-1.5 py-0.2 font-mono text-[9.5px] text-sh-accent-text"
                     >
                       {report.eval_net}
                     </span>
@@ -481,23 +484,23 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.engine_move && onPlayUciMove?.(report.engine_move)}
-                        className="flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-[#2C2824] bg-[#181715] p-2 text-left transition hover:border-[#C99A5B]/60"
+                        className="flex min-w-0 flex-col justify-between overflow-hidden rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2 text-left transition hover:border-[var(--sh-border-strong)]"
                       >
                         <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
-                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#9A938A] uppercase">
-                            <Cpu className="h-3 w-3 shrink-0 text-[#C99A5B]" />
+                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[var(--sh-text-muted)] uppercase">
+                            <Cpu className="h-3 w-3 shrink-0 text-[var(--sh-accent-text)]" />
                             <span className="truncate">{isNl ? 'Objectief' : 'Engine Move'}</span>
                           </span>
                           {engineCand?.computer_move && (
-                            <span className="shrink-0 whitespace-nowrap rounded border border-[#C99A5B]/50 bg-[#262018] px-1 py-0.5 text-[9px] font-semibold text-[#EBC288]">
+                            <span className="shrink-0 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1 py-0.5 text-[9px] font-semibold text-[var(--sh-accent-text)]">
                               Computer
                             </span>
                           )}
                         </div>
-                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[#F4EFE6]">
+                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[var(--sh-text-primary)]">
                           {uciToSan(report.engine_move)}
                         </span>
-                        <span className="max-w-full truncate font-mono text-[10px] text-[#8E877E]">
+                        <span className="max-w-full truncate font-mono text-[10px] text-[var(--sh-text-muted)]">
                           {report.engine_move}
                         </span>
                       </button>
@@ -505,52 +508,52 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <button
                         type="button"
                         onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
-                        className={`flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border p-2 text-left transition hover:border-[#C99A5B] ${
+                        className={`flex min-w-0 flex-col justify-between overflow-hidden rounded-[var(--sh-radius-card,4px)] border p-2 text-left transition hover:border-[var(--sh-border-strong)] ${
                           movesDiverge
-                            ? 'border-[#C99A5B] bg-[#282016] shadow-[0_0_0_1px_rgba(201,154,91,0.25)]'
-                            : 'border-[#2C2824] bg-[#181715]'
+                            ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]'
                         }`}
                       >
                         <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1">
-                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[#EBC288] uppercase">
+                          <span className="flex min-w-0 items-center gap-1 text-[10px] font-semibold text-[var(--sh-accent-text)] uppercase">
                             <User className="h-3 w-3 shrink-0" />
                             <span className="truncate">{isNl ? 'Praktisch' : 'Human Move'}</span>
                           </span>
                           {movesDiverge && (
-                            <span className="shrink-0 whitespace-nowrap rounded bg-[#C99A5B] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[#161514] uppercase">
+                            <span className="shrink-0 whitespace-nowrap rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[var(--sh-accent-text)] uppercase">
                               {isNl ? 'Afwijkend' : 'Diverges'}
                             </span>
                           )}
                         </div>
-                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[#F4EFE6]">
+                        <span className="mt-1 max-w-full truncate font-mono text-base font-bold text-[var(--sh-text-primary)]">
                           {uciToSan(report.human_move)}
                         </span>
-                        <span className="max-w-full truncate font-mono text-[10px] text-[#8E877E]">
+                        <span className="max-w-full truncate font-mono text-[10px] text-[var(--sh-text-muted)]">
                           {report.human_move}
                         </span>
                       </button>
                     </div>
 
                     {movesDiverge && (
-                      <div className="rounded-lg border border-[#C99A5B]/55 bg-[#241D15] px-2.5 py-2 text-[11px] text-[#EBC288]">
-                        <div className="flex flex-wrap items-center gap-1.5 font-semibold">
-                          <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                      <div className="rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-2 text-[11px] text-[var(--sh-text-primary)]">
+                        <div className="flex flex-wrap items-center gap-1.5 font-semibold text-[var(--sh-accent-text)]">
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                           <span>
                             {isNl
                               ? `Menselijke voorkeur (${uciToSan(report.human_move)}) wijkt af van computerzet (${uciToSan(report.engine_move)})`
                               : `Human preference (${uciToSan(report.human_move)}) diverges from engine move (${uciToSan(report.engine_move)})`}
                           </span>
                           {engineCand?.computer_move && (
-                            <span className="ml-auto rounded border border-[#C99A5B]/60 bg-[#1B1712] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#F0C886]">
+                            <span className="ml-auto rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-accent-text)]">
                               Computer Move
                             </span>
                           )}
                         </div>
                         {(humanCand?.reason || engineCand?.reason) && (
-                          <div className="mt-1 space-y-0.5 text-[10.5px] text-[#D8D1C7]">
+                          <div className="mt-1 space-y-0.5 text-[10.5px] text-[var(--sh-text-secondary)]">
                             {humanCand?.reason && (
                               <div>
-                                <span className="font-mono font-semibold text-[#EBC288]">
+                                <span className="font-mono font-semibold text-[var(--sh-accent-text)]">
                                   {uciToSan(report.human_move)}:
                                 </span>{' '}
                                 {humanCand.reason}
@@ -558,7 +561,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                             )}
                             {engineCand?.reason && (
                               <div>
-                                <span className="font-mono font-semibold text-[#9A938A]">
+                                <span className="font-mono font-semibold text-[var(--sh-text-muted)]">
                                   {uciToSan(report.engine_move)}:
                                 </span>{' '}
                                 {engineCand.reason}
@@ -574,7 +577,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             </div>
 
             {/* ObjWDL vs HumanWDL */}
-            <div className="space-y-1.5 rounded-lg border border-[#2C2824] bg-[#181715] p-2">
+            <div className="space-y-1.5 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2">
               {(() => {
                 const objPct = formatWdlPct(report.obj_wdl);
                 const humPct = formatWdlPct(report.human_wdl);
@@ -593,20 +596,20 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                       <div key={label} className="space-y-1">
                         <div className="flex items-center justify-between text-[10.5px]">
                           <span className="font-medium text-[#D8D1C7]">{label}</span>
-                          <span className="font-mono tabular-nums text-[#9A938A]">
+                          <span className="font-mono tabular-nums text-sh-muted">
                             W {wPct}% · D {dPct}% · L {lPct}%
                           </span>
                         </div>
-                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#5C554C]/55 bg-[#262320]">
+                        <div className="flex h-2 w-full overflow-hidden rounded-full border border-[#5C554C]/55 bg-sh-elevated">
                           <div style={{ width: `${wPct}%` }} className="border-r border-[#8E877E]/60 bg-[#F5F2EC]" />
                           <div style={{ width: `${dPct}%` }} className="bg-[#8E877E]" />
                           <div style={{ width: `${lPct}%` }} className="bg-[#2F2B26]" />
                         </div>
                       </div>
                     ))}
-                    <div className="flex items-center justify-between border-t border-[#2C2824] pt-1.5 text-[10px] text-[#8E877E]">
+                    <div className="flex items-center justify-between border-t border-sh-border-subtle pt-1.5 text-[10px] text-sh-muted">
                       <span>{isNl ? 'Praktische verschuiving (Human − Obj)' : 'Practical shift (Human − Obj)'}</span>
-                      <span className="font-mono tabular-nums text-[#C99A5B]">
+                      <span className="font-mono tabular-nums text-sh-accent-text">
                         ΔW {fmtDelta(deltaW)} · ΔD {fmtDelta(deltaD)} · ΔL {fmtDelta(deltaL)}
                       </span>
                     </div>
@@ -618,21 +621,21 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             {/* Top 3 Candidates */}
             {report.candidates.length > 0 && (
               <div className="space-y-1.5">
-                <div className="text-[10.5px] font-semibold tracking-wider text-[#9A938A] uppercase">
+                <div className="text-[10.5px] font-semibold tracking-wider text-sh-muted uppercase">
                   {isNl ? 'Top-3 Kandidaat-zetten' : 'Top 3 Candidate Moves'}
                 </div>
                 {report.candidates.slice(0, 3).map((cand, idx) => (
                   <div
                     key={`${cand.move}-${idx}`}
                     onClick={() => cand.move && onPlayUciMove?.(cand.move)}
-                    className="cursor-pointer rounded-lg border border-[#2C2824] bg-[#181715] px-2.5 py-1.5 transition hover:border-[#C99A5B]/55"
+                    className="cursor-pointer rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 transition hover:border-[var(--sh-border-strong)] hover:bg-[var(--sh-bg-elevated)]"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold tabular-nums text-[#F4EFE6]">
+                        <span className="font-mono text-xs font-bold tabular-nums text-[var(--sh-text-primary)]">
                           {idx + 1}. {uciToSan(cand.move)}
                         </span>
-                        <span className="font-mono text-[10.5px] tabular-nums text-[#9A938A]">
+                        <span className="font-mono text-[10.5px] tabular-nums text-[var(--sh-text-muted)]">
                           Obj {formatStudioCp(cand.obj_cp)} · Prac {formatStudioCp(cand.practical_cp)}
                         </span>
                       </div>
@@ -642,17 +645,17 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
                             cand.risk
                           )}`}
                         >
-                          Risk {cand.risk}
+                          {isNl ? 'Risico' : 'Risk'} {cand.risk}
                         </span>
                         {cand.computer_move && (
-                          <span className="flex items-center gap-1 rounded border border-[#C99A5B]/60 bg-[#262018] px-1.5 py-0.5 text-[10px] font-semibold text-[#EBC288]">
+                          <span className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--sh-accent-text)]">
                             <AlertTriangle className="h-3 w-3" />
-                            <span>Computer Move</span>
+                            <span>{isNl ? 'Computerzet' : 'Computer Move'}</span>
                           </span>
                         )}
                       </div>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[#9A938A]">
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-sh-muted">
                       <span className="leading-snug">{cand.reason || '—'}</span>
                       <span className="shrink-0 font-mono text-[10px] tabular-nums">
                         ΔDepth {cand.depth_jump >= 0 ? '+' : ''}
@@ -674,10 +677,10 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
             <button
               type="button"
               onClick={() => setShowRawLog((v) => !v)}
-              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-medium text-[#8E877E] transition hover:text-[#D8D1C7]"
+              className="flex w-full items-center justify-between px-2.5 py-1.5 text-[10.5px] font-medium text-sh-muted transition hover:text-[#D8D1C7]"
             >
               <span className="flex items-center gap-1.5">
-                <MessageSquareText className="h-3 w-3 text-[#C99A5B]" />
+                <MessageSquareText className="h-3 w-3 text-sh-accent-text" />
                 <span>
                   {isNl
                     ? `Ruwe engine-log (${infoStrings.length})`
@@ -691,7 +694,7 @@ export const ShamataStudioPanel: React.FC<ShamataStudioPanelProps> = ({
               )}
             </button>
             {showRawLog && (
-              <div className="max-h-28 space-y-1 overflow-y-auto border-t border-[#262320] px-2.5 py-2 font-mono text-[10px] text-[#9A938A]">
+              <div className="max-h-28 space-y-1 overflow-y-auto border-t border-[#262320] px-2.5 py-2 font-mono text-[10px] text-sh-muted">
                 {infoStrings.map((line, i) => (
                   <div key={i} className="leading-snug">
                     {line}

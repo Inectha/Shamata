@@ -27,6 +27,7 @@ import {
   setHubStorageRootOverride,
 } from './downloadHub';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
+import { buildShamataA4PdfOptions } from './pdfOptions';
 import { createWindowRevealCoordinator, revealMainWindowOnSecondInstance } from './windowVisibility';
 import {
   LichessBotService,
@@ -189,12 +190,12 @@ let cachedLogoDataUri: string | null = null;
 function getShamataLogoDataUri(): string {
   if (cachedLogoDataUri !== null) return cachedLogoDataUri;
   const candidate = [
+    path.join(app.getAppPath(), 'dist', 'shamata-logo.png'),
+    path.join(process.cwd(), 'public', 'shamata-logo.png'),
     path.join(process.resourcesPath || '', 'resources', 'icon.png'),
     path.join(process.resourcesPath || '', 'icon.png'),
     path.join(app.getAppPath(), 'resources', 'icon.png'),
     path.join(process.cwd(), 'resources', 'icon.png'),
-    path.join(app.getAppPath(), 'dist', 'shamata-logo.png'),
-    path.join(process.cwd(), 'public', 'shamata-logo.png'),
   ].find((p) => fs.existsSync(p));
   if (!candidate) {
     cachedLogoDataUri = '';
@@ -742,7 +743,7 @@ function registerIpcHandlers(): void {
 
         const appVersion = app.getVersion();
         const fallbackLogoSvg =
-          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="8" fill="#1E1A15" stroke="#C99A5B" stroke-width="1.8"/><path d="M11 30L8.5 16L16 21L22 12L28 21L35.5 16L33 30H11ZM11 32.5H33V35H11V32.5Z" fill="#C99A5B"/></svg>';
+          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="44" viewBox="0 0 44 44"><rect width="44" height="44" rx="12" fill="#F5F0E6" stroke="#B69973" stroke-width="1.5"/><rect x="3.5" y="3.5" width="37" height="37" rx="9" fill="none" stroke="#7A5218" stroke-width="1.35"/><path d="M13 27.5L10.5 17.5L17.2 21.5L22 13.5L26.8 21.5L33.5 17.5L31 27.5H13Z" fill="none" stroke="#6B4718" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/><line x1="14" y1="31" x2="30" y2="31" stroke="#6B4718" stroke-width="2.3" stroke-linecap="round"/></svg>';
         const logoUri =
           getShamataLogoDataUri() ||
           `data:image/svg+xml;utf8,${encodeURIComponent(fallbackLogoSvg)}`;
@@ -768,20 +769,9 @@ function registerIpcHandlers(): void {
           },
         });
         await pdfWin.loadFile(tmpHtmlPath);
-        const pageLabel = lang === 'nl' ? 'Pagina' : 'Page';
-        const pdfBuffer = await pdfWin.webContents.printToPDF({
-          printBackground: true,
-          pageSize: 'A4',
-          displayHeaderFooter: true,
-          headerTemplate: '<div></div>',
-          footerTemplate: `<div style="width:100%;font-family:'Inter','Segoe UI',Arial,sans-serif;font-size:8.5px;color:#746A5E;padding:0 13mm;display:flex;justify-content:space-between;align-items:center;"><span>Shamata Chess Studio v${appVersion}</span><span>${pageLabel} <span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`,
-          margins: {
-            top: 0.51,
-            bottom: 0.63,
-            left: 0.51,
-            right: 0.51,
-          },
-        });
+        const pdfBuffer = await pdfWin.webContents.printToPDF(
+          buildShamataA4PdfOptions(appVersion, lang)
+        );
         fs.writeFileSync(res.filePath, pdfBuffer);
         return { saved: true, filePath: res.filePath };
       } catch (err) {
@@ -1188,6 +1178,13 @@ function registerIpcHandlers(): void {
     }
   );
 
+  ipcMain.handle(
+    'db:getPlayerDiagnosticGames',
+    (_evt, req: { playerName: string; color: 'all' | 'w' | 'b'; limit?: number }) => {
+      return getOrCreateDbEngine().getPlayerDiagnosticGames(req);
+    }
+  );
+
   ipcMain.handle('db:listPlayers', (_evt, query: string) => {
     return getOrCreateDbEngine().listPlayers(query);
   });
@@ -1550,6 +1547,35 @@ function registerIpcHandlers(): void {
     }
   };
 
+  const getSm2BackupPath = () => {
+    return path.join(path.dirname(getRepertoireStatePath()), 'repertoire_srs_sm2_backup_v1.json');
+  };
+
+  const writeSm2BackupIfLegacyPresent = (srsStore: Record<string, unknown> | undefined) => {
+    if (!srsStore || typeof srsStore !== 'object') return;
+    const entries = Object.values(srsStore);
+    if (entries.length === 0) return;
+    const hasLegacySm2 = entries.some((entry) => {
+      if (!entry || typeof entry !== 'object') return false;
+      const fsrs = (entry as { fsrs?: { schemaVersion?: unknown } }).fsrs;
+      return !fsrs || fsrs.schemaVersion !== 2;
+    });
+    if (!hasLegacySm2) return;
+    try {
+      const backupPath = getSm2BackupPath();
+      if (!fs.existsSync(backupPath)) {
+        fs.mkdirSync(path.dirname(backupPath), { recursive: true });
+        fs.writeFileSync(
+          backupPath,
+          JSON.stringify({ backupVersion: 1, backedUpAt: Date.now(), srsStore }, null, 2),
+          'utf-8'
+        );
+      }
+    } catch {
+      // non-fatal best-effort backup guard
+    }
+  };
+
   ipcMain.handle('repertoire:loadState', () => {
     const p = getRepertoireStatePath();
     try {
@@ -1558,12 +1584,14 @@ function registerIpcHandlers(): void {
         repertoire?: unknown[];
         srsStore?: Record<string, unknown>;
       };
+      const rawSrs =
+        parsed.srsStore && typeof parsed.srsStore === 'object' ? parsed.srsStore : undefined;
+      writeSm2BackupIfLegacyPresent(rawSrs);
       return {
         ok: true,
         found: true,
         repertoire: Array.isArray(parsed.repertoire) ? parsed.repertoire : undefined,
-        srsStore:
-          parsed.srsStore && typeof parsed.srsStore === 'object' ? parsed.srsStore : undefined,
+        srsStore: rawSrs,
       };
     } catch (err) {
       // Preserve corrupt file as a timestamped backup so UI never silently overwrites it
@@ -1588,6 +1616,7 @@ function registerIpcHandlers(): void {
         if (fs.existsSync(p)) {
           try {
             existing = JSON.parse(fs.readFileSync(p, 'utf-8')) as typeof existing;
+            writeSm2BackupIfLegacyPresent(existing.srsStore);
           } catch {
             existing = {};
           }

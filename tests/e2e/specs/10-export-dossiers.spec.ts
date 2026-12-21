@@ -37,7 +37,7 @@ function buildDossierSampleHtml(lang: 'en' | 'nl'): string {
   <div class="banner">
     <img src="__SHAMATA_LOGO_DATA_URI__" alt="Shamata" />
     <div>
-      <div>Shamata Chess Studio v__SHAMATA_APP_VERSION__</div>
+      <div>Shamata v__SHAMATA_APP_VERSION__</div>
       <h1>${title}</h1>
     </div>
   </div>

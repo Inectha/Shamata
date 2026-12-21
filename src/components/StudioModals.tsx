@@ -12,6 +12,7 @@ import {
 } from '../core/gameTree';
 import type { MultiPgnEntry } from './MoveTreePanel';
 import type { HorizonBranchResult, HorizonBranchTag, HorizonConfig } from '../core/horizonExplorer';
+import type { DiagnosticDimensionId } from '../core/playerDiagnosticReport';
 import type { SrsProgressStore } from '../core/repertoireSrs';
 import { playChessSound } from '../core/soundEffects';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
@@ -198,7 +199,7 @@ export interface StudioModalsProps {
   handleImportPgnToRepertoire: () => Promise<void>;
   handleUpdateRepertoireChapterMeta: (
     id: string,
-    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes'>>
+    patch: Partial<Pick<RepertoireChapter, 'title' | 'side' | 'eco' | 'notes' | 'targetRetention'>>
   ) => void;
   handleUpdateChapterFromCurrentTree: (chapterId: string) => void;
   handleMergePgnIntoChapter: (
@@ -236,6 +237,11 @@ export interface StudioModalsProps {
   handleResetRatingHistory: (startingElo: number) => void;
   handleRunBroadcastAnalysis: (config: BroadcastAnalysisConfig) => void;
   handleCancelBatchReview: () => void;
+  handleStartFirstYourPlan: (sourceReport?: BroadcastAnalysisReport | null) => void;
+  handleStart360Drill: (
+    count?: number,
+    focusDimension?: DiagnosticDimensionId | null
+  ) => void;
 }
 
 export function buildEmbeddedDockRenderers(
@@ -321,6 +327,9 @@ export function buildEmbeddedDockRenderers(
             }
           }}
           onOpenHorizonCounterPrep={() => props.handleOpenPanel('horizon')}
+          onStart360Drill={(focusDim) => props.handleStart360Drill?.(10, focusDim)}
+          onImportMoreGames={() => void props.handleImportDatabasePgnFile()}
+          onOpenBroadcastAnalysis={() => props.setShowBroadcastModal(true)}
         />
       </Suspense>
     ),
@@ -348,6 +357,7 @@ export function buildEmbeddedDockRenderers(
           onLoadDatabaseGameById={(gid) => void props.handleLoadDbGameByIdAtPly(gid, 0)}
           onExportPgn={(chap) => void props.handleExportRepertoireChapterPgn(chap)}
           onExportPdf={(chap) => void props.handleExportRepertoireChapterPdf(chap)}
+          onStart360Drill={() => props.handleStart360Drill()}
         />
       </Suspense>
     ),
@@ -620,6 +630,7 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
               setTree((t) => navigateToNode(t, payload.nodeId));
               props.setRefutationOverlay({ fen: payload.fen, arrows: payload.arrows });
             }}
+            onStartFirstYourPlan={(rep) => props.handleStartFirstYourPlan(rep)}
             onClose={() => props.setShowBroadcastModal(false)}
           />
         </Suspense>

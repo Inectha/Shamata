@@ -5,6 +5,7 @@ import { getInlineFallbackLogoSvg, WARM_ATELIER_PRINT_CSS } from '../pdfPrintThe
 import {
   applyCustomThemeCssVars,
   DEFAULT_CUSTOM_THEME,
+  getApcaContrastLc,
   getWcagContrastRatio,
   UI_THEMES,
   validateAndClampAccent,
@@ -45,8 +46,28 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
       expect(block).not.toContain('--shamata-accent');
 
       const panelHex = extractCssVarHex(block, '--sh-bg-panel');
+      const surfaceHex = extractCssVarHex(block, '--sh-bg-surface');
       const elevatedHex = extractCssVarHex(block, '--sh-bg-elevated');
+      const textPrimaryHex = extractCssVarHex(block, '--sh-text-primary');
+      const textSecondaryHex = extractCssVarHex(block, '--sh-text-secondary');
       const accentTextHex = extractCssVarHex(block, '--sh-accent-text');
+
+      expect(
+        Math.abs(getApcaContrastLc(textPrimaryHex, panelHex)),
+        `${selector} APCA |Lc| --sh-text-primary on --sh-bg-panel`
+      ).toBeGreaterThanOrEqual(75);
+      expect(
+        Math.abs(getApcaContrastLc(textPrimaryHex, surfaceHex)),
+        `${selector} APCA |Lc| --sh-text-primary on --sh-bg-surface`
+      ).toBeGreaterThanOrEqual(75);
+      expect(
+        Math.abs(getApcaContrastLc(textSecondaryHex, panelHex)),
+        `${selector} APCA |Lc| --sh-text-secondary on --sh-bg-panel`
+      ).toBeGreaterThanOrEqual(60);
+      expect(
+        Math.abs(getApcaContrastLc(accentTextHex, panelHex)),
+        `${selector} APCA |Lc| --sh-accent-text on --sh-bg-panel`
+      ).toBeGreaterThanOrEqual(60);
 
       expect(
         getWcagContrastRatio(accentTextHex, panelHex),
@@ -71,6 +92,10 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
           getWcagContrastRatio(fgHex, panelHex),
           `${selector} --sh-status-${kind} on --sh-bg-panel`
         ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          Math.abs(getApcaContrastLc(fgHex, panelHex)),
+          `${selector} APCA |Lc| --sh-status-${kind} on --sh-bg-panel`
+        ).toBeGreaterThanOrEqual(60);
       }
     }
   });
@@ -251,5 +276,59 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
 
     // Warm Light text & ring parity
     expect(lightCss).toContain('html[data-theme="light"] .text-\\[\\#E8BE82\\]');
+  });
+
+  it('v2.0.3 Fase 1: enforces 100% offline fonts, zero-flash pre-paint boot script, @theme inline tokens, and zero-hex-leak ratchet', () => {
+    const rootDir = path.resolve(ROOT_SRC, '..');
+    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
+    const prepaintJs = fs.readFileSync(path.join(rootDir, 'public', 'prepaint-theme.js'), 'utf8');
+    const indexCss = fs.readFileSync(path.join(ROOT_SRC, 'index.css'), 'utf8');
+    const fontsCss = fs.readFileSync(path.join(ROOT_SRC, 'fonts.css'), 'utf8');
+
+    // 1. Offline-first fonts & CSP hygiene
+    expect(indexHtml).not.toContain('fonts.googleapis.com');
+    expect(indexHtml).not.toContain('fonts.gstatic.com');
+    expect(indexHtml).toContain('./prepaint-theme.js');
+    expect(indexHtml).not.toContain('bg-[#161514]');
+    expect(prepaintJs).toContain('shamata.uiTheme.v1');
+    expect(prepaintJs).toContain('data-theme');
+    expect(prepaintJs).toContain('data-tone');
+    expect(indexCss).toContain('@import "./fonts.css";');
+    expect(fontsCss).toContain("font-family: 'Inter'");
+    expect(fontsCss).toContain("font-family: 'JetBrains Mono'");
+    expect(fontsCss).toContain("font-family: 'Cormorant Garamond'");
+
+    const fontFiles = fs.readdirSync(path.join(ROOT_SRC, 'assets', 'fonts')).filter((f) => f.endsWith('.woff2'));
+    expect(fontFiles.length).toBeGreaterThanOrEqual(10);
+
+    // 2. Tailwind v4 @theme inline semantic tokens
+    expect(indexCss).toContain('@theme inline');
+    expect(indexCss).toContain('--color-sh-panel: var(--sh-bg-panel);');
+    expect(indexCss).toContain('--color-sh-elevated: var(--sh-bg-elevated);');
+    expect(indexCss).toContain('--color-sh-primary: var(--sh-text-primary);');
+    expect(indexCss).toContain('--color-sh-accent-text: var(--sh-accent-text);');
+
+    // 3. Zero-hex-leak & zero raw traffic-light Tailwind palette guard on src/components/*.tsx
+    const componentsDir = path.join(ROOT_SRC, 'components');
+    const excluded = new Set(['ChessBoardPanel.tsx', 'ChessPieces.tsx', 'MiniPreviewBoard.tsx']);
+    const tsxFiles = fs
+      .readdirSync(componentsDir)
+      .filter((f) => f.endsWith('.tsx') && !excluded.has(f));
+
+    const forbiddenBrownLeaks = /#(?:241F18|181512|2B2216|231D15|1D2D22|2E1A19|2D2314)\b/i;
+    const rawTrafficLight = /\b(?:bg|text|border)-(?:green|red|emerald|orange|yellow)-(?:400|500|600|700)\b/;
+    const hexClassRegex = /(?:bg|text|border)-\[#[0-9a-fA-F]{3,8}\](?:\/\d+)?/g;
+    let totalRemainingHex = 0;
+
+    for (const file of tsxFiles) {
+      const content = fs.readFileSync(path.join(componentsDir, file), 'utf8');
+      expect(content, `Forbidden Cool Midnight brown-leak hex in ${file}`).not.toMatch(forbiddenBrownLeaks);
+      expect(content, `Raw Tailwind traffic-light class in ${file}`).not.toMatch(rawTrafficLight);
+      const matches = content.match(hexClassRegex);
+      if (matches) totalRemainingHex += matches.length;
+    }
+
+    // Strict ratchet ceiling after v2.0.3 neutral token migration (down from >1000)
+    expect(totalRemainingHex).toBeLessThanOrEqual(650);
   });
 });

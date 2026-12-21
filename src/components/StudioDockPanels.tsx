@@ -22,8 +22,16 @@ import type { StrategicTelemetry } from '../core/positionTelemetry';
 import type { SrsProgressStore } from '../core/repertoireSrs';
 import { isShamataEngineConfig } from '../core/shamataProfiles';
 import { computeBoardInteractionState } from '../core/studioModeGuards';
-import type { LiveClocksState } from '../hooks/useLiveBroadcast';
+import type { FirstYourPlanItem, ThinkingSkipTag } from '../core/drill360';
+import type { FsrsRating } from '../core/repertoireFsrs';
+import type { DiagnosticDimensionId } from '../core/playerDiagnosticReport';
+import type { LiveClocksState, LiveShadowSyncStatus } from '../hooks/useLiveBroadcast';
 import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
+import type {
+  Drill360SessionState,
+  FirstYourPlanSession,
+} from '../hooks/useTrainingSession';
+import { FirstYourPlanBar, FsrsOverrideBar } from './TrainingCards';
 import type {
   BoardArrow,
   BoardBarModeId,
@@ -141,6 +149,8 @@ export interface StudioContextValue {
   onOpenPanel: (id: PanelId) => void;
   onResetActiveWorkspace: () => void;
   liveClocks: LiveClocksState | null;
+  liveShadowSync?: LiveShadowSyncStatus | null;
+  onJumpToLiveTip?: () => void;
   focusActive: boolean;
   onExitFocus: () => void;
   boardBarMode: BoardBarModeId;
@@ -245,6 +255,25 @@ export interface StudioContextValue {
     latestDate: string
   ) => boolean;
   handleStopRepertoireDrill: () => void;
+  handleRequestDrillHint: (level?: 1 | 2) => void;
+  handleOverrideLastFsrsRating: (rating: FsrsRating) => void;
+  firstPlanSession: FirstYourPlanSession | null;
+  activeFirstPlanItem: FirstYourPlanItem | null;
+  canStartFirstYourPlan: boolean;
+  drill360Session: Drill360SessionState | null;
+  handleStartFirstYourPlan: (sourceReport?: BroadcastAnalysisReport | null) => void;
+  handleFirstPlanSelectTag: (tag: ThinkingSkipTag) => void;
+  handleFirstPlanReveal: () => void;
+  handleFirstPlanNext: () => void;
+  handleStopFirstYourPlan: () => void;
+  handleAddActivePlanTo360: () => void;
+  handleStart360Drill: (
+    count?: number,
+    focusDimension?: DiagnosticDimensionId | null
+  ) => void;
+  handleSubmit360Attempt: (moveUciOrQuietAction: string) => void;
+  handleNext360Card: () => void;
+  handleStop360Drill: () => void;
   handleStartPlaySession: (config: PlayConfig) => void;
   handleRematch: (swapColors: boolean) => void;
   handleExitPlayToSetup: () => void;
@@ -387,6 +416,37 @@ const DockBoardPanel: React.FC = () => {
     return { white, black, activeTurn: turn };
   }, [isActivelyPlaying, s.liveClocks, s.tree, turn]);
 
+  const isSpoilerLocked = Boolean(s.activeFirstPlanItem?.evalSpoilerLocked);
+  const spoilerBadgeText =
+    isSpoilerLocked && s.firstPlanSession
+      ? `${t(s.lang, 'firstPlanSpoilerBadge')} · ${s.firstPlanSession.index + 1}/${s.firstPlanSession.items.length}`
+      : null;
+
+  const extraBottomBar =
+    s.firstPlanSession && s.activeFirstPlanItem ? (
+      <FirstYourPlanBar
+        lang={s.lang}
+        item={s.activeFirstPlanItem}
+        index={s.firstPlanSession.index}
+        total={s.firstPlanSession.items.length}
+        onSelectTag={s.handleFirstPlanSelectTag}
+        onReveal={s.handleFirstPlanReveal}
+        onNext={s.handleFirstPlanNext}
+        onClose={s.handleStopFirstYourPlan}
+      />
+    ) : s.activeDrill?.lastFsrsOverride ? (
+      <FsrsOverrideBar
+        lang={s.lang}
+        banner={s.activeDrill.lastFsrsOverride}
+        onOverride={s.handleOverrideLastFsrsRating}
+      />
+    ) : null;
+  const extraBottomBarHeight = s.firstPlanSession
+    ? 44
+    : s.activeDrill?.lastFsrsOverride
+      ? 36
+      : 0;
+
   return (
     <ChessBoardPanel
       lang={s.lang}
@@ -405,10 +465,14 @@ const DockBoardPanel: React.FC = () => {
       checkColor={s.checkColor}
       uiTheme={s.uiTheme}
       showEngineArrows={s.showEngineArrows}
-      showXRay={s.showXRay && !isActivelyPlaying}
+      showXRay={s.showXRay && !isActivelyPlaying && !isSpoilerLocked}
       blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
       telemetry={s.telemetry}
       showEvalBar={!isActivelyPlaying}
+      evalSpoilerLocked={isSpoilerLocked}
+      evalSpoilerBadgeText={spoilerBadgeText}
+      extraBottomBar={extraBottomBar}
+      extraBottomBarHeight={extraBottomBarHeight}
       lastMove={{ from: curNode?.from, to: curNode?.to }}
       engineArrows={isActivelyPlaying ? [] : s.engineArrows}
       threatArrow={isActivelyPlaying ? null : s.threatArrow}
@@ -548,6 +612,8 @@ function makeUnifiedInsightDock(initialRouteAlias: UnifiedInsightRouteAlias): Re
       !isActivelyPlaying &&
       (s.refutationArrows.length > 0 || Boolean(matchingTp) || hasLivePv);
 
+    const parentNode = curNode?.parentId ? s.tree.nodes[curNode.parentId] : undefined;
+
     return (
       <UnifiedInsightPanel
         lang={s.lang}
@@ -583,6 +649,17 @@ function makeUnifiedInsightDock(initialRouteAlias: UnifiedInsightRouteAlias): Re
         onRunHorizonExplore={s.handleRunHorizonExplore}
         onOpenEngineManager={s.handleOpenEngineManager}
         onInsertPvLine={s.handleInsertPvLine}
+        previousFen={parentNode?.fen ?? null}
+        lastPlayedUci={curNode?.uci ?? null}
+        prevEvalCpWhite={parentNode?.evalCp ?? null}
+        firstPlanSession={s.firstPlanSession}
+        activeFirstPlanItem={s.activeFirstPlanItem}
+        onFirstPlanAdd360={s.handleAddActivePlanTo360}
+        onFirstPlanNext={s.handleFirstPlanNext}
+        drill360Session={s.drill360Session}
+        onSubmit360Choice={s.handleSubmit360Attempt}
+        onNext360Card={s.handleNext360Card}
+        onStop360Drill={s.handleStop360Drill}
       />
     );
   };
@@ -624,6 +701,8 @@ const DockTreePanel: React.FC = () => {
       onImportPgnOrFenText={s.handleImportPgnOrFenText}
       onCopyPgn={s.handleCopyPgn}
       onCopyFen={s.handleCopyFen}
+      liveShadowSync={s.liveShadowSync}
+      onJumpToLiveTip={s.onJumpToLiveTip}
     />
   );
 };
@@ -642,6 +721,12 @@ const DockGraphPanel: React.FC = () => {
       onSelectNode={s.handleSelectNode}
       onRunBatchReview={s.handleRunBatchReview}
       onCancelBatchReview={s.handleCancelBatchReview}
+      canStartFirstYourPlan={s.canStartFirstYourPlan}
+      onStartFirstYourPlan={() => s.handleStartFirstYourPlan()}
+      evalSpoilerLocked={Boolean(
+        s.activeFirstPlanItem?.evalSpoilerLocked ||
+          (s.drill360Session && !s.drill360Session.revealed)
+      )}
     />
   );
 };
@@ -687,6 +772,13 @@ const DockPreparationPanel: React.FC = () => {
       onStartRepertoireDrill={s.handleStartRepertoireDrill}
       onScanRepertoireNovelties={s.handleScanRepertoireNovelties}
       onStopRepertoireDrill={s.handleStopRepertoireDrill}
+      onRequestDrillHint={s.handleRequestDrillHint}
+      onOverrideLastFsrsRating={s.handleOverrideLastFsrsRating}
+      drill360Session={s.drill360Session}
+      onStart360Drill={() => s.handleStart360Drill()}
+      onSubmit360Choice={s.handleSubmit360Attempt}
+      onNext360Card={s.handleNext360Card}
+      onStop360Drill={s.handleStop360Drill}
     />
   );
 };

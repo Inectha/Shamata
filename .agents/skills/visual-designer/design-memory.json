@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-20T12:45:00+01:00",
+  "lastUpdated": "2026-12-21T21:35:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -53,7 +53,7 @@
     },
     "03-theme-studio-and-8-environments": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/components/ThemeStudioModal.tsx",
         "src/index.css",
@@ -66,11 +66,11 @@
         "html[data-custom-accent=\"true\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: 12 --sh-status-* tokens (>= 4.5:1), expliciete --sh-accent-text per thema (geen donkere #E8BF84-fallback lekkage meer in Light-thema's bij useCustomAccent=false), @media (prefers-reduced-motion: reduce), en validateAndClampAccent() contrast-clamp + waarschuwing in ThemeStudioModal geverifieerd over 8/8 thema's x EN/NL + Custom Accent."
+      "lastSummary": "v2.2.0 L3-audit: offline-first .woff2 fonts (v2.0.3), APCA-W3 0.0.98G-4g dual contrast gate (dark_cool --sh-accent-text #8CC0F0), shared <Button>/<Badge>/<Toast> primitives, App.tsx pendingModeTransition migrated to <Button>, and zero hardcoded hexes in OpponentPrepModal."
     },
     "04-dockview-and-chrome": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/App.tsx",
         "src/components/StudioTopBar.tsx",
@@ -95,11 +95,11 @@
         "[data-testid=\"board-lock-pill\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: 4-pijler topbar (Analysis, Prep, Arena, Live & Bot) + orthogonale Focus (F11/Esc) + Broadcast Presentation Mode, sluitbare handmatige tabs (x), Named Custom Workspace Presets (CUSTOM_LAYOUT_SCHEMA_VERSION = 4), base chrome var(--sh-*) migratie en prep/live multi-tab width budget fixes voor 1080x700 & 1280x720 geverifieerd met 0px overflow."
+      "lastSummary": "v2.2.0 L3-audit: Prep tab opponentPrep shortened to 'Scout' (EN/NL) preventing 1280x720 Opp/Oppo truncation alongside overflow menu; LiveBroadcastStrip drag-handle keyboard/cleanup hardened."
     },
     "05-studio-analysis-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/components/UnifiedInsightPanel.tsx",
         "src/components/ShamataStudioPanel.tsx",
@@ -120,11 +120,11 @@
         ".eval-axis-tick"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: UnifiedInsightPanel 2-view shell (Insight/Story <-> Multi-Engine PV, Laag 3 standaard ingeklapt, tabular-nums), Time-Trouble Risk pill (strict [%clk]+TimeControl gate), Why-not-X knop, + Add to Repertoire CTA, en EvalGraphPanel Last Book Move marker + Sharpness-band toggle geverifieerd."
+      "lastSummary": "v2.2.0 L3-audit: EvalGraphPanel now supports component-level evalSpoilerLocked / data-spoiler-locked=\"true\" mask during First Your Plan and unrevealed 360 Decision Drill; motifTagger en-passant SEE and 1-ply trappedPiece guards verified."
     },
     "06-modals-and-dialogs": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/components/LiveBroadcastsModal.tsx",
         "src/components/DownloadHubModal.tsx",
@@ -140,11 +140,11 @@
         "[role=\"dialog\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: dubbele modal-state voor DatabaseBrowser, RepertoireStudio, OpponentPrep en HorizonMinimax gesaneerd naar pure Dockview-panelen; EngineManagerModal toont Shamata-NNUE hero badge + netwerk-pill; DownloadHubModal, BroadcastAnalysisModal en ThemeStudioModal contrasteisen over 8 thema's groen."
+      "lastSummary": "v2.2.0 L3-audit: OpponentPrepModal compact 1280x720 embedded toolbar, collapsed DB chips drawer, eliminated duplicate PDF CTA, token-clean surfaces, and wired weakestAxis to 360 Drill."
     },
     "07-sparring-match-and-bot-panels": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/components/PlaySparPanel.tsx",
         "src/components/EngineMatchPanel.tsx",
@@ -164,11 +164,11 @@
         "[data-testid=\"engine-match-sprt\"]"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: OpeningExplorerStrip in Prep (N, W/D/L%, Perf, Avg Elo, Last Year, N < 10 dimming, actieve filterchip), EngineMatchPanel verhuisd naar Arena, Cross-Pillar CTAs in PlaySpar/LiveBroadcastStrip, en per-bot .bin + Syzygy pickers in LichessBotPanel geverifieerd op 1080x700, 1280x720 en 1400x900."
+      "lastSummary": "v2.2.0 L3-audit: StyleErrorReportPanel (HTML/CSS bullet tracks, non-stretched 11x11 Okabe-Ito diamond, aria-expanded, high-contrast insufficient rows, recovery strip), TrainingCards (aria-live, unclipped focus rings), and LiveBroadcastStrip (pointercancel/blur cleanup, keyboard cycle, collapsed dock-cycle)."
     },
     "08-pdf-export-and-print": {
       "depth": "L3",
-      "lastAuditedAt": "2026-12-20T12:45:00+01:00",
+      "lastAuditedAt": "2026-12-21T21:35:00+01:00",
       "files": [
         "src/core/pdfExport.ts",
         "src/core/pdfPrintTheme.ts",
@@ -181,7 +181,7 @@
         ".diagram-card"
       ],
       "nextLeads": [],
-      "lastSummary": "v2.0.0 L3-audit: getInlineFallbackLogoSvg() en .brand-logo-slot in pdfPrintTheme.ts geharmoniseerd naar rx=\"12\" / border-radius: 12px (~27% squircle passend bij WelcomeModal) met 0px overflow."
+      "lastSummary": "v2.2.0 L3-audit: Editorial 2-column FAN A4-PDF (Chromium 136 Route B, 16 suppressed @page margin-boxes, 78mm B&W diagrams) + formatSanToFanHtml regex fix for promotions without check (e8=Q, exd8=N!)."
     }
   }
 }

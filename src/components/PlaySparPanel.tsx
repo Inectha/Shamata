@@ -436,16 +436,16 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
       <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Swords className="h-4 w-4 text-[#C99A5B]" />
+            <Swords className="h-4 w-4 text-sh-accent-text" />
             <span className="text-xs font-semibold text-[var(--sh-text-primary)]">{t(lang, 'playSparTitle')}</span>
           </div>
 
           {panelTab === 'sparring' && playSession && playSession.active && (
             <button
               onClick={onExitToSetup}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
             >
-              <Settings2 className="h-3 w-3 text-[#C99A5B]" />
+              <Settings2 className="h-3 w-3 text-sh-accent-text" />
               <span>{t(lang, 'newGameShort')}</span>
             </button>
           )}
@@ -453,9 +453,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
           {panelTab === 'match' && engineMatch && engineMatch.status !== 'running' && (
             <button
               onClick={onExitEngineMatchToSetup}
-              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+              className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
             >
-              <Settings2 className="h-3 w-3 text-[#C99A5B]" />
+              <Settings2 className="h-3 w-3 text-sh-accent-text" />
               <span>{isNl ? 'Nieuwe Match' : 'New Match'}</span>
             </button>
           )}
@@ -472,7 +472,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
               }`}
             >
-              <Swords className="h-3 w-3 text-[#C99A5B]" />
+              <Swords className="h-3 w-3 text-sh-accent-text" />
               <span>{isNl ? 'Mens vs. Engine' : 'Human vs. Engine'}</span>
             </button>
             <button
@@ -483,7 +483,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   : 'text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
               }`}
             >
-              <Bot className="h-3 w-3 text-[#C99A5B]" />
+              <Bot className="h-3 w-3 text-sh-accent-text" />
               <span>Engine Match</span>
             </button>
           </div>
@@ -498,11 +498,11 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
             <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5">
-                  <Award className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                  <Award className="h-3.5 w-3.5 shrink-0 text-sh-accent-text" />
                   <span className="text-[11px] text-[var(--sh-text-muted)]">
                     {isNl ? 'Jouw Spelers-Elo:' : 'Your Player Elo:'}
                   </span>
-                  <span className="font-mono text-sm font-bold text-[#ECC48B]">
+                  <span className="font-mono text-sm font-bold text-sh-accent-text">
                     {ratingLedger.currentElo}
                   </span>
                   {lastHistoryEntry && (
@@ -533,7 +533,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
               </div>
               <button
                 onClick={onOpenRatingModal}
-                className="shrink-0 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                className="shrink-0 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
               >
                 {isNl ? 'Dossier' : 'Dossier'}
               </button>
@@ -593,7 +593,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     </div>
 
                     {isGameOver ? (
-                      <span className="rounded-md border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2.5 py-1 font-mono text-sm font-bold text-[#ECC48B]">
+                      <span className="rounded-md border border-[#8A6A3E] bg-[var(--sh-bg-elevated)] px-2.5 py-1 font-mono text-sm font-bold text-sh-accent-text">
                         {resultScoreBadge}
                       </span>
                     ) : (
@@ -618,14 +618,14 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                   {/* Blunder Coach Intercept Banner */}
                   {!isGameOver && playSession.pendingCoachAlert && (
-                    <div className="space-y-2 rounded-lg border border-[#8E622E] bg-[var(--sh-bg-elevated)] p-3">
+                    <div className="space-y-2 rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] p-3">
                       <div className="flex items-start gap-2">
-                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#ECC48B]" />
+                        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--sh-accent-text)]" />
                         <div className="min-w-0 flex-1">
                           <div className="text-[11.5px] font-semibold text-[var(--sh-text-primary)]">
                             {isNl ? 'Blunder-Coach' : 'Blunder Coach'}
                           </div>
-                          <p className="mt-0.5 text-[11px] text-[#E3D5C1]">
+                          <p className="mt-0.5 text-[11px] text-[var(--sh-text-secondary)]">
                             {isNl
                               ? `Jouw zet ${playSession.pendingCoachAlert.playerMoveSan} verliest ca. ${(playSession.pendingCoachAlert.dropCp / 100).toFixed(1)} pionnen waarde.`
                               : `Your move ${playSession.pendingCoachAlert.playerMoveSan} drops ~${(playSession.pendingCoachAlert.dropCp / 100).toFixed(1)} pawns in evaluation.`}
@@ -635,14 +635,14 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <div className="flex flex-wrap gap-1.5">
                         <button
                           onClick={onCoachTakeback}
-                          className="flex items-center gap-1 rounded bg-[#C99A5B] px-2.5 py-1 text-[11px] font-semibold text-[#161514] transition hover:bg-[#D8AA6B]"
+                          className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-primary-bg-hover)]"
                         >
                           <Undo2 className="h-3 w-3" />
                           <span>{isNl ? 'Neem zet terug' : 'Take Back Move'}</span>
                         </button>
                         <button
                           onClick={onCoachPlayAnyway}
-                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2.5 py-1 text-[11px] text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                          className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] px-2.5 py-1 text-[11px] text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
                         >
                           {isNl ? 'Toch spelen' : 'Play Anyway'}
                         </button>
@@ -657,9 +657,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                   )}
 
                   {isGameOver && playSession.reason && (
-                    <div className="space-y-1.5 rounded-md border border-[#6E5432] bg-[var(--sh-bg-elevated)] px-3 py-2.5 text-xs text-[#F2DFC2]">
+                    <div className="space-y-1.5 rounded-md border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2.5 text-xs text-[var(--sh-text-primary)]">
                       <div className="flex items-center gap-2">
-                        <Trophy className="h-4 w-4 shrink-0 text-[#C99A5B]" />
+                        <Trophy className="h-4 w-4 shrink-0 text-[var(--sh-accent-text)]" />
                         <span>{playSession.reason}</span>
                       </div>
                       {playSession.ratingChange && (
@@ -669,7 +669,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                           </span>
                           <span>
                             {playSession.ratingChange.before} →{' '}
-                            <strong className="text-[#ECC48B]">
+                            <strong className="text-[var(--sh-accent-text)]">
                               {playSession.ratingChange.after}
                             </strong>{' '}
                             (
@@ -740,7 +740,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                                 : 'Note: Takeback converts game to Unrated'
                               : undefined
                           }
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-secondary)] transition hover:border-sh-accent disabled:opacity-40"
                         >
                           <Undo2 className="h-3.5 w-3.5" />
                           <span>{t(lang, 'takebackBtn')}</span>
@@ -748,7 +748,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
 
                         <button
                           onClick={onOfferDraw}
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B]"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-secondary)] transition hover:border-sh-accent"
                         >
                           <Handshake className="h-3.5 w-3.5" />
                           <span>{t(lang, 'drawBtn')}</span>
@@ -766,18 +766,18 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <div className="flex flex-wrap gap-1.5 border-t border-[var(--sh-border-subtle)] pt-2">
                         <button
                           onClick={onSaveGamePgn}
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] text-[var(--sh-text-secondary)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] text-[var(--sh-text-secondary)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
                         >
-                          <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <Save className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>{t(lang, 'saveAsPgnBtn')}</span>
                         </button>
                         <button
                           type="button"
                           data-testid="spar-next-step-analyze"
                           onClick={onAnalyzeInStudio ?? onSwitchToPostMortem}
-                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                          className="flex items-center gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                         >
-                          <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <Microscope className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>{t(lang, 'nextStepAnalyzeInStudio')}</span>
                         </button>
                       </div>
@@ -804,16 +804,16 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           onClick={onSaveGamePgn}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                         >
-                          <Save className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <Save className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>{t(lang, 'saveAsPgnBtn')}</span>
                         </button>
                         <button
                           onClick={onSaveGameToLibrary}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                         >
-                          <BookmarkPlus className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <BookmarkPlus className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>{t(lang, 'saveToLibraryBtn')}</span>
                         </button>
                       </div>
@@ -822,9 +822,9 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         type="button"
                         data-testid="spar-next-step-analyze"
                         onClick={onAnalyzeInStudio ?? onSwitchToPostMortem}
-                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/60 bg-[var(--sh-bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] hover:bg-[var(--sh-bg-elevated)]"
+                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[#C99A5B]/60 bg-[var(--sh-bg-elevated)] px-3 py-2 text-xs font-semibold text-[var(--sh-text-primary)] transition hover:border-sh-accent hover:bg-[var(--sh-bg-elevated)]"
                       >
-                        <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <Microscope className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>{t(lang, 'nextStepAnalyzeInStudio')}</span>
                       </button>
 
@@ -858,7 +858,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <select
                         value={effectiveEngineId}
                         onChange={(e) => setSelectedEngineId(e.target.value)}
-                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                       >
                         {engines.length > 0 && (
                           <optgroup label={isNl ? 'Lokale UCI Engines' : 'Local UCI Engines'}>
@@ -886,8 +886,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         )}
                       </select>
                       {effectiveCloud && (
-                        <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[#2F3E4F] bg-[#182028] px-2.5 py-1.5 text-[10.5px] text-[#B8D4F5]">
-                          <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[var(--sh-text-secondary)]" />
+                        <div className="mt-1.5 flex items-start gap-1.5 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-2.5 py-1.5 text-[10.5px] text-[var(--sh-text-secondary)]">
+                          <Cloud className="mt-0.5 h-3 w-3 shrink-0 text-[var(--sh-accent-text)]" />
                           <span>
                             {effectiveCloud.provider === 'custom'
                               ? effectiveCloud.endpointUrl
@@ -914,7 +914,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       {isNl ? 'Speelsterkte Engine' : 'Engine Playing Strength'}
                     </span>
                     {resolvedEloLimit && (
-                      <span className="font-mono text-[11px] font-bold text-[#C99A5B]">
+                      <span className="font-mono text-[11px] font-bold text-sh-accent-text">
                         ~{resolvedEloLimit} Elo
                       </span>
                     )}
@@ -942,7 +942,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         onClick={() => setEloMode(m.id)}
                         className={`rounded border py-1 text-[11px] font-medium transition ${
                           eloMode === m.id
-                            ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
@@ -971,7 +971,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             onClick={() => setAdaptiveOffset(opt.offset)}
                             className={`rounded border py-1 text-[10.5px] font-medium transition ${
                               adaptiveOffset === opt.offset
-                                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                                ? 'border-[#8A6A3E] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
@@ -1012,7 +1012,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         onClick={() => setWantRated(false)}
                         className={`rounded border px-2 py-1.5 text-[11px] font-medium transition ${
                           !effectiveRated
-                            ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
@@ -1027,7 +1027,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         onClick={() => setWantRated(true)}
                         className={`rounded border px-2 py-1.5 text-[11px] font-medium transition disabled:opacity-40 ${
                           effectiveRated
-                            ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
@@ -1073,7 +1073,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                             onClick={() => setCoachSensitivity(c.id)}
                             className={`rounded border py-1 text-[10.5px] font-medium transition ${
                               coachSensitivity === c.id
-                                ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                                ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                                 : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                             }`}
                           >
@@ -1101,7 +1101,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         onClick={() => setColorChoice(opt.id)}
                         className={`rounded border py-1 font-medium transition ${
                           colorChoice === opt.id
-                            ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                             : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
                         }`}
                       >
@@ -1119,7 +1119,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     <select
                       value={timeId}
                       onChange={(e) => setTimeId(e.target.value)}
-                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     >
                       {timeControls.map((tc) => (
                         <option key={tc.id} value={tc.id}>
@@ -1135,7 +1135,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     <select
                       value={enginePace}
                       onChange={(e) => setEnginePace(e.target.value as EnginePaceId)}
-                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                      className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                     >
                       {enginePaces.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1170,7 +1170,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-[var(--sh-text-secondary)]">
                       <span>{t(lang, 'playFromCurrentPos')}</span>
                       {isProgressedPosition && (
-                        <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-[#E8BF84]">
+                        <span className="rounded bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[10px] font-medium text-sh-accent-text">
                           {currentTurn === 'w'
                             ? t(lang, 'whiteToMoveLabel')
                             : t(lang, 'blackToMoveLabel')}
@@ -1201,7 +1201,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                 {/* Live Match Scoreboard */}
                 <div className="space-y-2.5 rounded-lg border border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] p-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#C99A5B]">
+                    <span className="text-[11px] font-semibold text-sh-accent-text">
                       {engineMatch.status === 'running'
                         ? isNl
                           ? `Partij ${engineMatch.currentGameNumber} / ${engineMatch.config.totalGames}`
@@ -1231,7 +1231,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <span className="truncate font-semibold text-[var(--sh-text-primary)]">
                         A: {formatContenderDisplayLabel(engineMatch.config.contenderA)}
                       </span>
-                      <span className="shrink-0 font-mono text-sm font-bold text-[#ECC48B]">
+                      <span className="shrink-0 font-mono text-sm font-bold text-sh-accent-text">
                         {matchStats.pointsA}
                       </span>
                     </div>
@@ -1239,7 +1239,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <span className="truncate font-semibold text-[var(--sh-text-primary)]">
                         B: {formatContenderDisplayLabel(engineMatch.config.contenderB)}
                       </span>
-                      <span className="shrink-0 font-mono text-sm font-bold text-[#ECC48B]">
+                      <span className="shrink-0 font-mono text-sm font-bold text-sh-accent-text">
                         {matchStats.pointsB}
                       </span>
                     </div>
@@ -1257,7 +1257,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                           </span>
                         </span>
                         {matchStats.eloDiffA !== null && (
-                          <span className="font-mono tabular-nums text-[#C99A5B]">
+                          <span className="font-mono tabular-nums text-sh-accent-text">
                             ΔElo {matchStats.eloDiffA >= 0 ? `+${matchStats.eloDiffA}` : matchStats.eloDiffA}
                             {matchStats.eloErrorMargin !== null
                               ? ` ±${matchStats.eloErrorMargin}`
@@ -1398,8 +1398,8 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         onClick={onTogglePauseMatchAfterGame}
                         className={`flex items-center justify-center gap-1.5 rounded border px-2.5 py-1.5 text-[11px] font-medium transition ${
                           engineMatch.pauseAfterCurrentGame
-                            ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
-                            : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[#C99A5B]'
+                            ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                            : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-sh-accent'
                         }`}
                       >
                         <Pause className="h-3.5 w-3.5" />
@@ -1415,7 +1415,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       </button>
                       <button
                         onClick={onStopEngineMatch}
-                        className="flex items-center justify-center gap-1.5 rounded border border-[#5A302D] bg-[#2B1B1A] px-2.5 py-1.5 text-[11px] font-medium text-[#F09A94] transition hover:bg-[#3A2220]"
+                        className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
                       >
                         <Square className="h-3 w-3" />
                         <span>{isNl ? 'Breek direct af' : 'Abort Now'}</span>
@@ -1427,25 +1427,25 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                         <button
                           onClick={onExportMatchPgn}
                           disabled={engineMatch.games.length === 0}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-sh-accent disabled:opacity-40"
                         >
-                          <Download className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <Download className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>Export .PGN</span>
                         </button>
                         <button
                           onClick={onExportMatchPdf}
                           disabled={engineMatch.games.length === 0}
-                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-[#C99A5B] disabled:opacity-40"
+                          className="flex items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1.5 text-[11px] text-[var(--sh-text-primary)] transition hover:border-sh-accent disabled:opacity-40"
                         >
-                          <FileText className="h-3.5 w-3.5 text-[#C99A5B]" />
+                          <FileText className="h-3.5 w-3.5 text-sh-accent-text" />
                           <span>{isNl ? 'Match PDF' : 'Match PDF'}</span>
                         </button>
                       </div>
                       <button
                         onClick={onSwitchToPostMortem}
-                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                        className="flex w-full items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-1.5 text-[11.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                       >
-                        <Microscope className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <Microscope className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>
                           {isNl
                             ? 'Open huidige matchpartij in Analyse'
@@ -1482,7 +1482,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                               {g.plies} plies · {g.terminationReason}
                             </div>
                           </div>
-                          <span className="shrink-0 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-[#ECC48B]">
+                          <span className="shrink-0 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-mono text-[10.5px] font-bold text-sh-accent-text">
                             {g.result}
                           </span>
                         </button>
@@ -1503,7 +1503,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                     {/* Contender A */}
                     <div className="space-y-1.5 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#ECC48B]">
+                        <span className="text-[11px] font-semibold text-sh-accent-text">
                           Contender A
                         </span>
                         <span className="text-[10px] text-[var(--sh-text-muted)]">Slot A</span>
@@ -1511,7 +1511,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <select
                         value={contenderAEngineId}
                         onChange={(e) => setContenderAEngineId(e.target.value)}
-                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                       >
                         {engines.map((eng) => (
                           <option key={eng.id} value={eng.id}>
@@ -1567,7 +1567,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                       <select
                         value={contenderBEngineId}
                         onChange={(e) => setContenderBEngineId(e.target.value)}
-                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-2 py-1.5 text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                       >
                         {engines.map((eng) => (
                           <option key={eng.id} value={eng.id}>
@@ -1723,7 +1723,7 @@ export const PlaySparPanel: React.FC<PlaySparPanelProps> = ({
                                   onClick={() => setMatchBookPlies(pl)}
                                   className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
                                     matchBookPlies === pl
-                                      ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[#ECC48B]'
+                                      ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-sh-accent-text'
                                       : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)]'
                                   }`}
                                 >

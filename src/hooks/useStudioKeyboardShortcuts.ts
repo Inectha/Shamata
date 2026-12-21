@@ -78,6 +78,7 @@ export interface UseStudioKeyboardShortcutsDeps {
   hasRefutationOverlay?: boolean;
   onClearRefutationOverlay?: () => void;
   onToggleRefutationShortcut?: () => void;
+  onJumpToLiveTip?: () => void;
   onOpenPanel?: (panelId: PanelId) => void;
   onSwitchPillar?: (pillar: WorkspacePresetId) => void;
   setIsAutoPlaying: React.Dispatch<React.SetStateAction<boolean>>;
@@ -141,6 +142,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     hasRefutationOverlay,
     onClearRefutationOverlay,
     onToggleRefutationShortcut,
+    onJumpToLiveTip,
     onOpenPanel,
     onSwitchPillar,
     setIsAutoPlaying,
@@ -607,6 +609,13 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
             onToggleRefutationShortcut();
           }
           break;
+        case 'g':
+        case 'G':
+          if (!e.ctrlKey && !e.metaKey && !e.altKey && onJumpToLiveTip) {
+            e.preventDefault();
+            onJumpToLiveTip();
+          }
+          break;
         default:
           break;
       }
@@ -647,6 +656,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     hasRefutationOverlay,
     onClearRefutationOverlay,
     onToggleRefutationShortcut,
+    onJumpToLiveTip,
     onOpenPanel,
     onSwitchPillar,
     soundEnabled,

@@ -1188,6 +1188,72 @@ export class PersistentDatabaseEngine {
   }
 
   /**
+   * Loads up to `limit` most recent games (with full PGN text from disk) for a player
+   * to feed the offline SHDB v3 Style & Error Report.
+   */
+  getPlayerDiagnosticGames(req: {
+    playerName: string;
+    color: 'all' | 'w' | 'b';
+    limit?: number;
+  }): Array<{
+    id: string;
+    white: string;
+    black: string;
+    whiteElo?: string;
+    blackElo?: string;
+    result: string;
+    date?: string;
+    eco?: string;
+    pgn: string;
+  }> {
+    const target = (req.playerName || '').trim().toLowerCase();
+    const limit = Math.max(1, Math.min(300, req.limit ?? 150));
+    const matches: IndexedCompactGame[] = [];
+
+    for (let i = 0; i < this.games.length; i++) {
+      const g = this.games[i];
+      const matchesWhite = !target || g.white.toLowerCase().includes(target);
+      const matchesBlack = !target || g.black.toLowerCase().includes(target);
+      if (!matchesWhite && !matchesBlack) continue;
+      if (req.color === 'w' && !matchesWhite) continue;
+      if (req.color === 'b' && !matchesBlack) continue;
+      matches.push(g);
+    }
+
+    matches.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    const out: Array<{
+      id: string;
+      white: string;
+      black: string;
+      whiteElo?: string;
+      blackElo?: string;
+      result: string;
+      date?: string;
+      eco?: string;
+      pgn: string;
+    }> = [];
+
+    for (const g of matches) {
+      if (out.length >= limit) break;
+      const pgn = this.getGamePgn(g.id);
+      if (!pgn) continue;
+      out.push({
+        id: g.id,
+        white: g.white,
+        black: g.black,
+        whiteElo: g.whiteElo ? String(g.whiteElo) : undefined,
+        blackElo: g.blackElo ? String(g.blackElo) : undefined,
+        result: g.result,
+        date: g.date || undefined,
+        eco: g.eco || undefined,
+        pgn,
+      });
+    }
+
+    return out;
+  }
+
+  /**
    * Scans a repertoire chapter's nodes against the entire persistent database library
    * to detect (1) Novelty points (first repertoire move with 0 DB games) and
    * (2) Fresh uncovered opponent deviations played in the database.

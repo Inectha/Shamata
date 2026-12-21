@@ -220,9 +220,9 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   setTurn('w');
                   setCastling({ K: true, Q: true, k: true, q: true });
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-sh-accent"
               >
-                <RotateCcw className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <RotateCcw className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>{t(lang, 'startPosBtn')}</span>
               </button>
               <button
@@ -234,7 +234,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   });
                   setCastling({ K: false, Q: false, k: false, q: false });
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-[#C99A5B]"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] py-1.5 text-xs text-[var(--sh-text-secondary)] hover:border-sh-accent"
               >
                 <Trash2 className="h-3.5 w-3.5 text-[var(--sh-text-muted)]" />
                 <span>{t(lang, 'kingsOnlyBtn')}</span>
@@ -247,7 +247,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
             <div className="space-y-3">
               {/* Piece Picker */}
               <div>
-                <div className="mb-1.5 text-[11px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                <div className="mb-1.5 text-[11px] font-semibold tracking-wider text-sh-accent-text uppercase">
                   {t(lang, 'piecePalette')}
                 </div>
                 {(['w', 'b'] as PieceColor[]).map((color) => (
@@ -261,7 +261,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                           onClick={() => setBrush({ kind: 'piece', color, role })}
                           className={`flex h-11 items-center justify-center rounded-md border transition ${
                             active
-                              ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] ring-1 ring-[#C99A5B]/50'
+                              ? 'border-sh-accent bg-[var(--sh-bg-elevated)] ring-1 ring-[#C99A5B]/50'
                               : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] hover:border-[var(--sh-border-strong)]'
                           }`}
                         >
@@ -281,7 +281,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   onClick={() => setBrush({ kind: 'erase' })}
                   className={`mt-1 flex w-full items-center justify-center gap-1.5 rounded border py-1.5 text-xs transition ${
                     brush.kind === 'erase'
-                      ? 'border-[#C99A5B] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                      ? 'border-sh-accent bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
                       : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-border-strong)]'
                   }`}
                 >
@@ -365,7 +365,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   type="text"
                   value={activeFen}
                   onChange={(e) => handleLoadFenString(e.target.value)}
-                  className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-full rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
                 {validation.valid ? (
                   <div className="mt-1 flex items-center gap-1 text-[11px] text-[#84BE92]">
@@ -397,7 +397,7 @@ export const BoardSetupModal: React.FC<BoardSetupModalProps> = ({
                   onApplyToSparring(activeFen.trim());
                   onClose();
                 }}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/60 bg-[#2A231A] px-3 py-2 text-xs font-medium text-[#ECC48B] transition hover:bg-[#352C20] disabled:opacity-40"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md border border-[#C99A5B]/60 bg-sh-elevated px-3 py-2 text-xs font-medium text-sh-accent-text transition hover:bg-[#352C20] disabled:opacity-40"
               >
                 <Swords className="h-3.5 w-3.5" />
                 <span>{t(lang, 'playFromSetupBtn')}</span>

@@ -1,25 +1,31 @@
 import {
-  AlertTriangle,
   BookOpen,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Compass,
   Database,
   ExternalLink,
+  GripVertical,
   Microscope,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
+  PanelTop,
   Pause,
   Play,
   Radio,
   X,
 } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../core/i18n';
 import {
   extractBroadcastGameSnapshot,
   type BroadcastAlert,
   type BroadcastBoardGame,
 } from '../core/liveBroadcasts';
-import type { UseLiveBroadcastResult } from '../hooks/useLiveBroadcast';
+import type { BroadcastStripEdge, UseLiveBroadcastResult } from '../hooks/useLiveBroadcast';
 import type { BoardThemeId, LanguageId, PieceSetId } from '../types/chess';
 import { MiniPreviewBoard } from './MiniPreviewBoard';
 
@@ -35,6 +41,29 @@ export interface LiveBroadcastStripProps {
   onOpenModal: () => void;
   onAnalyzeInStudio?: (game: LiveBroadcastGame) => void;
   onAddToRepertoire?: (game: LiveBroadcastGame) => void;
+  dockEdge?: BroadcastStripEdge;
+  onChangeDockEdge?: (edge: BroadcastStripEdge) => void;
+}
+
+const EDGE_CYCLE: BroadcastStripEdge[] = ['top', 'right', 'bottom', 'left'];
+
+export function computeNearestStripEdge(
+  clientX: number,
+  clientY: number,
+  viewportW: number,
+  viewportH: number
+): BroadcastStripEdge {
+  const safeW = Math.max(1, viewportW);
+  const safeH = Math.max(1, viewportH);
+  const distTop = Math.max(0, clientY) / safeH;
+  const distBottom = Math.max(0, safeH - clientY) / safeH;
+  const distLeft = Math.max(0, clientX) / safeW;
+  const distRight = Math.max(0, safeW - clientX) / safeW;
+  const min = Math.min(distTop, distRight, distBottom, distLeft);
+  if (min === distRight) return 'right';
+  if (min === distBottom) return 'bottom';
+  if (min === distLeft) return 'left';
+  return 'top';
 }
 
 function getSourceBadgeText(
@@ -47,6 +76,32 @@ function getSourceBadgeText(
   return 'LIVE';
 }
 
+function getEdgeLabel(edge: BroadcastStripEdge, isNl: boolean): string {
+  switch (edge) {
+    case 'right':
+      return isNl ? 'Rechts' : 'Right';
+    case 'bottom':
+      return isNl ? 'Onder' : 'Bottom';
+    case 'left':
+      return isNl ? 'Links' : 'Left';
+    default:
+      return isNl ? 'Boven' : 'Top';
+  }
+}
+
+function renderEdgeIcon(edge: BroadcastStripEdge) {
+  switch (edge) {
+    case 'right':
+      return <PanelRight className="h-3 w-3" />;
+    case 'bottom':
+      return <PanelBottom className="h-3 w-3" />;
+    case 'left':
+      return <PanelLeft className="h-3 w-3" />;
+    default:
+      return <PanelTop className="h-3 w-3" />;
+  }
+}
+
 export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
   lang,
   liveBroadcast,
@@ -57,9 +112,111 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
   onOpenModal,
   onAnalyzeInStudio,
   onAddToRepertoire,
+  dockEdge: propDockEdge,
+  onChangeDockEdge,
 }) => {
   const isNl = lang === 'nl';
   const [alertsOnly, setAlertsOnly] = useState(false);
+  const [dramaTriageSort, setDramaTriageSort] = useState(false);
+  const [localEdge, setLocalEdge] = useState<BroadcastStripEdge>('top');
+  const [dragPreviewEdge, setDragPreviewEdge] = useState<BroadcastStripEdge | null>(null);
+  const dragActiveRef = useRef(false);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  const edge: BroadcastStripEdge = propDockEdge ?? liveBroadcast.stripEdge ?? localEdge;
+  const isVertical = edge === 'right' || edge === 'left';
+
+  const applyDockEdge = (next: BroadcastStripEdge) => {
+    setLocalEdge(next);
+    if (onChangeDockEdge) {
+      onChangeDockEdge(next);
+    } else if (liveBroadcast.setStripEdge) {
+      liveBroadcast.setStripEdge(next);
+    }
+  };
+
+  const handleCycleDockEdge = () => {
+    const idx = EDGE_CYCLE.indexOf(edge);
+    const next = EDGE_CYCLE[(idx + 1) % EDGE_CYCLE.length];
+    applyDockEdge(next);
+  };
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragActiveRef.current = false;
+    };
+  }, []);
+
+  const handleDragHandleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleCycleDockEdge();
+    }
+  };
+
+  const handleDragStartPointer = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    dragCleanupRef.current?.();
+    dragActiveRef.current = true;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let moved = false;
+
+    const detach = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('blur', onCancel);
+      dragCleanupRef.current = null;
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!dragActiveRef.current) return;
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) < 10) {
+        return;
+      }
+      moved = true;
+      const targetEdge = computeNearestStripEdge(
+        ev.clientX,
+        ev.clientY,
+        window.innerWidth,
+        window.innerHeight
+      );
+      setDragPreviewEdge(targetEdge);
+    };
+
+    const onCancel = () => {
+      detach();
+      dragActiveRef.current = false;
+      setDragPreviewEdge(null);
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      detach();
+      if (!dragActiveRef.current) return;
+      dragActiveRef.current = false;
+      setDragPreviewEdge(null);
+      if (moved) {
+        const targetEdge = computeNearestStripEdge(
+          ev.clientX,
+          ev.clientY,
+          window.innerWidth,
+          window.innerHeight
+        );
+        applyDockEdge(targetEdge);
+      } else {
+        handleCycleDockEdge();
+      }
+    };
+
+    dragCleanupRef.current = detach;
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('blur', onCancel);
+  };
 
   const {
     sourceKind,
@@ -96,10 +253,23 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
     return map;
   }, [alerts]);
 
+  const maxDramaByGameId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const alert of alerts) {
+      const prev = map.get(alert.gameId) ?? 0;
+      const score = alert.dramaScore ?? 0;
+      if (score > prev) map.set(alert.gameId, score);
+    }
+    return map;
+  }, [alerts]);
+
   const displayedGames = useMemo(() => {
-    if (!alertsOnly) return games;
-    return games.filter((g) => alertsByGameId.has(g.id));
-  }, [alertsByGameId, alertsOnly, games]);
+    const base = alertsOnly ? games.filter((g) => alertsByGameId.has(g.id)) : games;
+    if (!dramaTriageSort) return base;
+    return [...base].sort(
+      (a, b) => (maxDramaByGameId.get(b.id) ?? 0) - (maxDramaByGameId.get(a.id) ?? 0)
+    );
+  }, [alertsByGameId, alertsOnly, dramaTriageSort, games, maxDramaByGameId]);
 
   const gameById = useMemo(() => {
     const map = new Map<string, BroadcastBoardGame>();
@@ -123,403 +293,694 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
     ? activeGameId
     : displayedGames[0]?.id ?? null;
 
+  const edgeBorderClass =
+    edge === 'bottom'
+      ? 'border-t border-[var(--sh-border-subtle)]'
+      : edge === 'right'
+        ? 'border-l border-[var(--sh-border-subtle)]'
+        : edge === 'left'
+          ? 'border-r border-[var(--sh-border-subtle)]'
+          : 'border-b border-[var(--sh-border-subtle)]';
+
+  const dockButtonTitle = isNl
+    ? `Positie: ${getEdgeLabel(edge, true)} — klik of sleep om te verplaatsen (Boven / Rechts / Onder / Links)`
+    : `Dock: ${getEdgeLabel(edge, false)} — click or drag to move (Top / Right / Bottom / Left)`;
+
+  const dragPreviewOverlay = dragPreviewEdge ? (
+    <div
+      aria-hidden="true"
+      data-testid="live-broadcast-drop-preview"
+      className={`pointer-events-none fixed z-50 border-2 border-dashed border-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))] bg-[var(--sh-primary-bg)] transition-all ${
+        dragPreviewEdge === 'top'
+          ? 'inset-x-2 top-10 h-20'
+          : dragPreviewEdge === 'bottom'
+            ? 'inset-x-2 bottom-2 h-20'
+            : dragPreviewEdge === 'right'
+              ? 'inset-y-10 right-2 w-64'
+              : 'inset-y-10 left-2 w-64'
+      }`}
+    />
+  ) : null;
+
   if (isCollapsed) {
+    if (isVertical) {
+      return (
+        <>
+          {dragPreviewOverlay}
+          <section
+            aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
+            data-testid="live-broadcast-strip"
+            data-dock-edge={edge}
+            className={`broadcast-strip flex h-full w-[36px] shrink-0 flex-col items-center justify-between gap-2 overflow-hidden bg-[var(--sh-bg-subtle)] py-2 text-[11px] text-[var(--sh-text-primary)] ${edgeBorderClass}`}
+          >
+            <div className="flex flex-col items-center gap-1.5">
+              <button
+                type="button"
+                data-testid="live-broadcast-drag-handle"
+                onPointerDown={handleDragStartPointer}
+                onKeyDown={handleDragHandleKeyDown}
+                title={dockButtonTitle}
+                aria-label={dockButtonTitle}
+                className="flex h-6 w-6 cursor-grab items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-muted)] hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)] active:cursor-grabbing"
+              >
+                <GripVertical className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                data-testid="live-broadcast-dock-cycle"
+                onClick={handleCycleDockEdge}
+                title={dockButtonTitle}
+                aria-label={dockButtonTitle}
+                className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]"
+              >
+                {renderEdgeIcon(edge)}
+              </button>
+              <button
+                type="button"
+                onClick={onToggleCollapsed}
+                aria-expanded={false}
+                aria-label={isNl ? 'Broadcast-strook uitklappen' : 'Expand broadcast strip'}
+                title={isNl ? 'Uitklappen' : 'Expand'}
+                className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+              >
+                {edge === 'right' ? (
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <span className="rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1 py-0.5 font-mono text-[9.5px] text-[var(--sh-accent-text)]">
+                {games.length}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              data-testid="live-broadcast-close-btn"
+              onClick={() => void stopBroadcastSession()}
+              aria-label={isNl ? 'Sluit live broadcast' : 'Close live broadcast'}
+              title={isNl ? 'Sluit broadcast' : 'Close broadcast'}
+              className="flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </section>
+        </>
+      );
+    }
+
     return (
-      <section
-        aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
-        data-testid="live-broadcast-strip"
-        className="broadcast-strip flex h-[32px] w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-[#2E2B28] bg-[#161514] px-2.5 text-[11px] text-[#ECE7DF]"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide ${
-              sourceKind === 'lichess'
-                ? 'border-[#5F9E75] bg-[#1D2D22] text-[#7BD39A]'
-                : 'border-[#8A6A3E] bg-[#262018] text-[#C99A5B]'
-            }`}
-          >
-            <Radio className="h-2.5 w-2.5" />
-            {sourceBadge}
-          </span>
-          <span className="truncate font-medium text-[#ECE7DF]">{sourceLabel}</span>
-          <span className="shrink-0 font-mono text-[10px] text-[#9A938A]">
-            ({games.length})
-          </span>
-          {alerts.length > 0 && (
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9.5px] font-semibold ${
-                hasCriticalAlert
-                  ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                  : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-              }`}
+      <>
+        {dragPreviewOverlay}
+        <section
+          aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
+          data-testid="live-broadcast-strip"
+          data-dock-edge={edge}
+          className={`broadcast-strip flex h-[34px] w-full min-w-0 shrink-0 items-center justify-between gap-2 overflow-hidden bg-[var(--sh-bg-subtle)] px-2.5 text-[11px] text-[var(--sh-text-primary)] ${edgeBorderClass}`}
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              data-testid="live-broadcast-drag-handle"
+              onPointerDown={handleDragStartPointer}
+              onKeyDown={handleDragHandleKeyDown}
+              title={dockButtonTitle}
+              aria-label={dockButtonTitle}
+              className="inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center rounded-[2px] text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] active:cursor-grabbing"
             >
-              <AlertTriangle className="h-2.5 w-2.5" />
-              {isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}
-            </span>
-          )}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onOpenModal}
-            aria-label={isNl ? 'Open Broadcast-browser' : 'Open Browser'}
-            className="inline-flex items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-2 py-0.5 text-[10.5px] font-medium text-[#ECE7DF] transition hover:bg-[#24211E] hover:text-[#F4EFE6]"
-          >
-            <ExternalLink className="h-2.5 w-2.5 text-[#C99A5B]" />
-            <span>{isNl ? 'Browser' : 'Open Browser'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onToggleCollapsed}
-            aria-expanded={false}
-            aria-label={isNl ? 'Broadcast-strook uitklappen' : 'Expand broadcast strip'}
-            className="rounded-[3px] p-1 text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#F4EFE6]"
-          >
-            <ChevronDown className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  return (
-    <section
-      aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
-      data-testid="live-broadcast-strip"
-      className="broadcast-strip flex h-[90px] max-h-[96px] w-full min-w-0 shrink-0 items-center gap-2 overflow-hidden border-b border-[#2E2B28] bg-[#161514] px-2 py-1 text-[#ECE7DF]"
-    >
-      {/* Left: Source Badge, Controls & Alert Filter Pills */}
-      <div className="flex h-full w-[250px] shrink-0 flex-col justify-between overflow-hidden border-r border-[#2E2B28] pr-2">
-        <div className="flex min-w-0 items-center justify-between gap-1.5">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <span
-              className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide ${
-                sourceKind === 'lichess'
-                  ? 'border-[#5F9E75] bg-[#1D2D22] text-[#7BD39A]'
-                  : 'border-[#8A6A3E] bg-[#262018] text-[#C99A5B]'
-              }`}
-            >
+              <GripVertical className="h-3 w-3" />
+            </button>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-[var(--sh-accent-text)]">
               <Radio className="h-2.5 w-2.5" />
               {sourceBadge}
             </span>
-            <span
-              title={sourceLabel}
-              className="truncate text-[11px] font-semibold text-[#F4EFE6]"
-            >
-              {sourceLabel}
+            <span className="truncate font-medium text-[var(--sh-text-primary)]">{sourceLabel}</span>
+            <span className="shrink-0 font-mono text-[10px] text-[var(--sh-text-muted)]">
+              ({games.length})
             </span>
+            {alerts.length > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9.5px] font-semibold text-[var(--sh-text-secondary)]">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor: hasCriticalAlert
+                      ? 'var(--sh-status-danger)'
+                      : 'var(--sh-accent-text)',
+                  }}
+                />
+                <span>
+                  {isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}
+                </span>
+              </span>
+            )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-0.5">
+          <div className="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              onClick={() => setFollowLive((v) => !v)}
-              aria-pressed={followLive}
-              aria-label={
-                followLive
-                  ? isNl
-                    ? 'Pauzeer live volgen'
-                    : 'Pause live following'
-                  : isNl
-                    ? 'Hervat live volgen'
-                    : 'Resume live following'
-              }
-              title={
-                followLive
-                  ? isNl
-                    ? 'Volgt live (klik om te pauzeren)'
-                    : 'Following live (click to pause)'
-                  : isNl
-                    ? 'Gepauzeerd (klik om te volgen)'
-                    : 'Paused (click to follow)'
-              }
-              className={`inline-flex h-5 items-center gap-1 rounded-[3px] border px-1.5 text-[9.5px] font-medium transition ${
-                followLive
-                  ? 'border-[#5F9E75] bg-[#1D2D22] text-[#9EE2B2]'
-                  : 'border-[#35302B] bg-[#211E1B] text-[#B5AEA4]'
-              }`}
+              data-testid="live-broadcast-dock-cycle"
+              onClick={handleCycleDockEdge}
+              title={dockButtonTitle}
+              aria-label={dockButtonTitle}
+              className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-1.5 text-[10px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]"
             >
-              {followLive ? <Pause className="h-2.5 w-2.5" /> : <Play className="h-2.5 w-2.5" />}
-              <span>{followLive ? (isNl ? 'Live' : 'Live') : isNl ? 'Pauze' : 'Paused'}</span>
+              {renderEdgeIcon(edge)}
+              <span className="hidden sm:inline">{getEdgeLabel(edge, isNl)}</span>
             </button>
-
             <button
               type="button"
               onClick={onOpenModal}
               aria-label={isNl ? 'Open Broadcast-browser' : 'Open Browser'}
-              title={isNl ? 'Open Broadcast-browser' : 'Open Browser'}
-              className="inline-flex h-5 items-center gap-1 rounded-[3px] border border-[#2E2B28] bg-[#1B1A18] px-1.5 text-[9.5px] font-medium text-[#ECE7DF] transition hover:bg-[#24211E] hover:text-[#F4EFE6]"
+              className="inline-flex h-6 items-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 text-[10.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
             >
-              <ExternalLink className="h-2.5 w-2.5 text-[#C99A5B]" />
-              <span className="hidden sm:inline">{isNl ? 'Browser' : 'Browser'}</span>
+              <ExternalLink className="h-2.5 w-2.5 text-[var(--sh-accent-text)]" />
+              <span>{isNl ? 'Browser' : 'Open Browser'}</span>
             </button>
-
             <button
               type="button"
               onClick={onToggleCollapsed}
-              aria-expanded={true}
-              aria-label={isNl ? 'Broadcast-strook inklappen' : 'Collapse broadcast strip'}
-              title={isNl ? 'Inklappen' : 'Collapse'}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#F4EFE6]"
+              aria-expanded={false}
+              aria-label={isNl ? 'Broadcast-strook uitklappen' : 'Expand broadcast strip'}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
             >
-              <ChevronUp className="h-3 w-3" />
+              {edge === 'bottom' ? (
+                <ChevronUp className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" />
+              )}
             </button>
-
             <button
               type="button"
+              data-testid="live-broadcast-close-btn"
               onClick={() => void stopBroadcastSession()}
               aria-label={isNl ? 'Stop live broadcast-sessie' : 'Stop live broadcast session'}
-              title={isNl ? 'Stop broadcast' : 'Stop broadcast'}
-              className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#2A2724] hover:text-[#EA8D87]"
+              title={isNl ? 'Sluit broadcast' : 'Close broadcast'}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
             >
               <X className="h-3 w-3" />
             </button>
           </div>
-        </div>
+        </section>
+      </>
+    );
+  }
 
-        {/* Bottom row: Alerts filter chip + clickable alert jump pills */}
-        <div className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5">
+  const renderControlsCluster = () => (
+    <div className="flex shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => setFollowLive((v) => !v)}
+        aria-pressed={followLive}
+        aria-label={
+          followLive
+            ? isNl
+              ? 'Pauzeer live volgen'
+              : 'Pause live following'
+            : isNl
+              ? 'Hervat live volgen'
+              : 'Resume live following'
+        }
+        title={
+          followLive
+            ? isNl
+              ? 'Volgt live (klik om te pauzeren)'
+              : 'Following live (click to pause)'
+            : isNl
+              ? 'Gepauzeerd (klik om te volgen)'
+              : 'Paused (click to follow)'
+        }
+        className={`inline-flex h-5 items-center gap-1 rounded-[3px] border px-1.5 text-[9.5px] font-medium transition ${
+          followLive
+            ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
+            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        {followLive ? (
+          <Pause className="h-2.5 w-2.5 text-[var(--sh-accent-text)]" />
+        ) : (
+          <Play className="h-2.5 w-2.5" />
+        )}
+        <span>{followLive ? (isNl ? 'Live' : 'Live') : isNl ? 'Pauze' : 'Paused'}</span>
+      </button>
+
+      <button
+        type="button"
+        onClick={onOpenModal}
+        aria-label={isNl ? 'Open Broadcast-browser' : 'Open Browser'}
+        title={isNl ? 'Open Broadcast-browser' : 'Open Browser'}
+        className="inline-flex h-5 items-center gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-1.5 text-[9.5px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)] hover:bg-[var(--sh-bg-elevated)]"
+      >
+        <ExternalLink className="h-2.5 w-2.5 text-[var(--sh-accent-text)]" />
+        {!isVertical && <span className="hidden sm:inline">{isNl ? 'Browser' : 'Browser'}</span>}
+      </button>
+
+      <button
+        type="button"
+        data-testid="live-broadcast-dock-cycle"
+        onClick={handleCycleDockEdge}
+        aria-label={dockButtonTitle}
+        title={dockButtonTitle}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]"
+      >
+        {renderEdgeIcon(edge)}
+      </button>
+
+      <button
+        type="button"
+        onClick={onToggleCollapsed}
+        aria-expanded={true}
+        aria-label={isNl ? 'Broadcast-strook inklappen' : 'Collapse broadcast strip'}
+        title={isNl ? 'Inklappen' : 'Collapse'}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+      >
+        {edge === 'right' ? (
+          <ChevronRight className="h-3 w-3" />
+        ) : edge === 'left' ? (
+          <ChevronLeft className="h-3 w-3" />
+        ) : edge === 'bottom' ? (
+          <ChevronDown className="h-3 w-3" />
+        ) : (
+          <ChevronUp className="h-3 w-3" />
+        )}
+      </button>
+
+      <button
+        type="button"
+        data-testid="live-broadcast-close-btn"
+        onClick={() => void stopBroadcastSession()}
+        aria-label={isNl ? 'Stop live broadcast-sessie' : 'Stop live broadcast session'}
+        title={isNl ? 'Sluit broadcast' : 'Close broadcast'}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:bg-[var(--sh-status-danger-bg)] hover:text-[var(--sh-status-danger)]"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </div>
+  );
+
+  const renderAlertsRow = () => (
+    <div
+      aria-live="polite"
+      data-testid="broadcast-noc-triage-row"
+      className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5"
+    >
+      <button
+        type="button"
+        data-testid="broadcast-alerts-filter-btn"
+        onClick={() => setAlertsOnly((v) => !v)}
+        aria-pressed={alertsOnly}
+        aria-label={
+          isNl
+            ? `Filter op partijen met meldingen (${alerts.length})`
+            : `Filter games with alerts (${alerts.length})`
+        }
+        className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9.5px] font-semibold transition ${
+          alertsOnly
+            ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
+            : alerts.length > 0
+              ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--sh-accent-text)]'
+              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-muted)]'
+        }`}
+      >
+        {alerts.length > 0 && (
+          <span
+            aria-hidden="true"
+            className="h-1.5 w-1.5 shrink-0 rounded-full"
+            style={{
+              backgroundColor: hasCriticalAlert
+                ? 'var(--sh-status-danger)'
+                : 'var(--sh-accent-text)',
+            }}
+          />
+        )}
+        <span>{isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}</span>
+      </button>
+
+      <button
+        type="button"
+        data-testid="broadcast-drama-triage-btn"
+        onClick={() => setDramaTriageSort((v) => !v)}
+        aria-pressed={dramaTriageSort}
+        title={
+          isNl
+            ? 'NOC Drama-Triage: sorteer live borden op samengestelde Drama-score (ΔWin% × scherpte × tijdnood)'
+            : 'NOC Drama Triage: sort live boards by composite Drama score (ΔWin% × sharpness × time pressure)'
+        }
+        className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums transition ${
+          dramaTriageSort
+            ? 'border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] text-[var(--sh-text-primary)]'
+            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)] hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]'
+        }`}
+      >
+        <span>{isNl ? 'Drama-Triage' : 'Drama Triage'}</span>
+      </button>
+
+      {alerts.slice(0, 4).map((alert) => {
+        const targetGame = gameById.get(alert.gameId);
+        const isCritical = alert.severity === 'critical';
+        const shortKind =
+          alert.kind === 'eval-swing'
+            ? isNl
+              ? 'Eval'
+              : 'Eval Swing'
+            : isNl
+              ? 'Tijdnood'
+              : 'Time Trouble';
+        const lastName = alert.white.split(',')[0].split(' ')[0];
+        return (
           <button
             type="button"
-            onClick={() => setAlertsOnly((v) => !v)}
-            aria-pressed={alertsOnly}
-            aria-label={
-              isNl
-                ? `Filter op partijen met meldingen (${alerts.length})`
-                : `Filter games with alerts (${alerts.length})`
-            }
-            className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9.5px] font-semibold transition ${
-              alertsOnly
-                ? hasCriticalAlert
-                  ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                  : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-                : alerts.length > 0
-                  ? 'border-[#8C6B34] bg-[#262018] text-[#E8BF84] hover:bg-[#2B2316]'
-                  : 'border-[#2E2B28] bg-[#1B1A18] text-[#9A938A]'
-            }`}
+            key={alert.id}
+            data-testid={`broadcast-drama-alert-${alert.gameId}`}
+            onClick={() => {
+              if (targetGame) selectBroadcastGame(targetGame);
+            }}
+            title={`${alert.headline} — ${alert.detail}`}
+            aria-label={`${shortKind}: ${alert.white} vs ${alert.black}`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-accent-text)] hover:text-[var(--sh-text-primary)]"
           >
-            <AlertTriangle className="h-2.5 w-2.5" />
-            <span>
-              {isNl ? `Meldingen (${alerts.length})` : `Alerts (${alerts.length})`}
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{
+                backgroundColor: isCritical ? 'var(--sh-status-danger)' : 'var(--sh-accent-text)',
+              }}
+            />
+            <span className="max-w-[92px] truncate">
+              {shortKind} · {lastName}
             </span>
+            {typeof alert.dramaScore === 'number' && alert.dramaScore > 0 && (
+              <span className="font-mono text-[8.5px] tabular-nums text-[var(--sh-text-muted)]">
+                D{alert.dramaScore}
+              </span>
+            )}
           </button>
+        );
+      })}
+    </div>
+  );
 
-          {alerts.slice(0, 4).map((alert) => {
-            const targetGame = gameById.get(alert.gameId);
-            const isCritical = alert.severity === 'critical';
-            const shortKind =
-              alert.kind === 'eval-swing'
-                ? isNl
-                  ? 'Eval'
-                  : 'Eval Swing'
-                : isNl
-                  ? 'Tijdnood'
-                  : 'Time Trouble';
-            const lastName = alert.white.split(',')[0].split(' ')[0];
-            return (
-              <button
-                type="button"
-                key={alert.id}
-                onClick={() => {
-                  if (targetGame) selectBroadcastGame(targetGame);
-                }}
-                title={`${alert.headline} — ${alert.detail}`}
-                aria-label={`${shortKind}: ${alert.white} vs ${alert.black}`}
-                className={`inline-flex shrink-0 items-center gap-1 rounded-[3px] border px-1.5 py-0.5 text-[9px] font-medium transition hover:brightness-110 ${
-                  isCritical
-                    ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                    : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-                }`}
-              >
-                <span className="truncate max-w-[92px]">
-                  {shortKind} · {lastName}
+  const renderGameCard = (game: BroadcastBoardGame) => {
+    const snap = extractBroadcastGameSnapshot(game);
+    const isSelected = game.id === activeGameId;
+    const gameAlerts = alertsByGameId.get(game.id) ?? [];
+    const topAlert = gameAlerts[0];
+
+    return (
+      <div
+        key={game.id}
+        className={`flex ${
+          isVertical ? 'w-full' : 'h-[78px]'
+        } shrink-0 items-center justify-between gap-1 rounded-[4px] border p-1 transition ${
+          isSelected
+            ? 'border-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))] bg-[var(--sh-bg-elevated)]'
+            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] hover:border-[var(--sh-border-strong)]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => selectBroadcastGame(game)}
+          aria-pressed={isSelected}
+          aria-label={
+            isNl
+              ? `Volg ${game.white} tegen ${game.black} (${game.result})`
+              : `Watch ${game.white} vs ${game.black} (${game.result})`
+          }
+          className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-hidden rounded-[3px] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-[var(--sh-accent-text)]"
+        >
+          <div className="shrink-0 origin-left scale-95">
+            <MiniPreviewBoard
+              fen={snap.fen}
+              pieceSet={pieceSet}
+              boardTheme={boardTheme}
+              size={52}
+            />
+          </div>
+
+          <div
+            className={`flex h-full ${
+              isVertical ? 'min-w-0 flex-1' : 'w-[142px]'
+            } min-w-0 flex-col justify-between py-0.5 pr-1`}
+          >
+            {/* White player row */}
+            <div className="flex min-w-0 items-center justify-between gap-1 text-[10.5px]">
+              <span className="truncate font-semibold text-[var(--sh-text-primary)]">
+                {game.white}
+                {game.whiteElo ? (
+                  <span className="ml-1 font-mono text-[9px] font-normal text-[var(--sh-text-muted)]">
+                    {game.whiteElo}
+                  </span>
+                ) : null}
+              </span>
+              {snap.whiteClock && (
+                <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--sh-accent-text)]">
+                  {snap.whiteClock}
                 </span>
-              </button>
-            );
-          })}
+              )}
+            </div>
+
+            {/* Black player row */}
+            <div className="flex min-w-0 items-center justify-between gap-1 text-[10.5px]">
+              <span className="truncate font-semibold text-[var(--sh-text-secondary)]">
+                {game.black}
+                {game.blackElo ? (
+                  <span className="ml-1 font-mono text-[9px] font-normal text-[var(--sh-text-muted)]">
+                    {game.blackElo}
+                  </span>
+                ) : null}
+              </span>
+              {snap.blackClock && (
+                <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--sh-accent-text)]">
+                  {snap.blackClock}
+                </span>
+              )}
+            </div>
+
+            {/* Bottom status row: ply/eval + alert + result */}
+            <div className="flex min-w-0 items-center justify-between gap-1 text-[9.5px]">
+              <div className="flex min-w-0 items-center gap-1">
+                {topAlert ? (
+                  <span
+                    title={topAlert.headline}
+                    data-testid={`broadcast-card-drama-badge-${game.id}`}
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] px-1 py-0 font-mono text-[8.5px] font-semibold tabular-nums text-[var(--sh-text-secondary)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor:
+                          topAlert.severity === 'critical'
+                            ? 'var(--sh-status-danger)'
+                            : 'var(--sh-accent-text)',
+                      }}
+                    />
+                    <span>
+                      {topAlert.kind === 'eval-swing' ? 'Eval' : 'Clk'}
+                      {typeof topAlert.dramaScore === 'number' && topAlert.dramaScore > 0
+                        ? ` · D${topAlert.dramaScore}`
+                        : ''}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="truncate font-mono text-[var(--sh-text-muted)]">
+                    {Math.ceil(snap.plyCount / 2)}m
+                  </span>
+                )}
+              </div>
+              <span className="shrink-0 font-mono font-bold text-[var(--sh-accent-text)]">
+                {game.result || '*'}
+              </span>
+            </div>
+          </div>
+        </button>
+
+        {/* Sibling 1-click cross-pillar CTA & icon buttons */}
+        <div className="flex h-full shrink-0 flex-col justify-between border-l border-[var(--sh-border-subtle)] pl-1.5">
+          <button
+            type="button"
+            data-testid={
+              game.id === primaryAnalyzeGameId
+                ? 'broadcast-next-step-analyze'
+                : `broadcast-next-step-analyze-${game.id}`
+            }
+            onClick={() =>
+              onAnalyzeInStudio ? onAnalyzeInStudio(game) : selectBroadcastGame(game)
+            }
+            aria-label={`${t(lang, 'nextStepAnalyzeStory')}: ${game.white} – ${game.black}`}
+            title={t(lang, 'nextStepAnalyzeStory')}
+            className="inline-flex h-[24px] items-center justify-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 text-[9.5px] font-semibold whitespace-nowrap text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)]"
+          >
+            <Microscope className="h-2.5 w-2.5 shrink-0 text-[var(--sh-accent-text)]" />
+            <span>{t(lang, 'nextStepAnalyzeStory')}</span>
+          </button>
+          <div className="flex items-center justify-between gap-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                onAddToRepertoire ? onAddToRepertoire(game) : sendGameToRepertoire(game)
+              }
+              aria-label={
+                isNl
+                  ? `Opslaan in Repertoire: ${game.white} – ${game.black}`
+                  : `Save to Repertoire: ${game.white} – ${game.black}`
+              }
+              title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
+              className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-accent-text)]"
+            >
+              <BookOpen className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => sendGameToHorizon(game, true)}
+              aria-label={
+                isNl
+                  ? `Open in Horizon Minimax: ${game.white} – ${game.black}`
+                  : `Open in Horizon Minimax: ${game.white} – ${game.black}`
+              }
+              title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
+              className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-accent-text)]"
+            >
+              <Compass className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void saveGameToDatabase(game)}
+              aria-label={
+                isNl
+                  ? `Opslaan in Database: ${game.white} – ${game.black}`
+                  : `Save to Database: ${game.white} – ${game.black}`
+              }
+              title={isNl ? 'Opslaan in Database' : 'Save to Database'}
+              className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[var(--sh-text-muted)] transition hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]"
+            >
+              <Database className="h-3 w-3" />
+            </button>
+          </div>
         </div>
       </div>
+    );
+  };
 
-      {/* Right: Horizontally scrollable mini-board cards */}
-      <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden">
-        {displayedGames.length === 0 ? (
-          <div className="px-2 text-[11px] text-[#9A938A]">
-            {alertsOnly
-              ? isNl
-                ? 'Geen actieve partijen met meldingen.'
-                : 'No games currently match active alerts.'
-              : isNl
-                ? 'Wachten op partijen van deze bron...'
-                : 'Waiting for games from this broadcast source...'}
-          </div>
-        ) : (
-          displayedGames.map((game) => {
-            const snap = extractBroadcastGameSnapshot(game);
-            const isSelected = game.id === activeGameId;
-            const gameAlerts = alertsByGameId.get(game.id) ?? [];
-            const topAlert = gameAlerts[0];
-
-            return (
-              <div
-                key={game.id}
-                className={`flex h-[78px] shrink-0 items-center gap-1 rounded-[5px] border bg-[#1B1A18] p-1 transition ${
-                  isSelected
-                    ? 'border-[#C99A5B] bg-[#29231B]'
-                    : 'border-[#2E2B28] hover:border-[#8A6A3E]'
-                }`}
-              >
+  if (isVertical) {
+    return (
+      <>
+        {dragPreviewOverlay}
+        <section
+          aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
+          data-testid="live-broadcast-strip"
+          data-dock-edge={edge}
+          className={`broadcast-strip flex h-full w-[288px] shrink-0 flex-col overflow-hidden bg-[var(--sh-bg-subtle)] text-[var(--sh-text-primary)] ${edgeBorderClass}`}
+        >
+          <div className="space-y-1.5 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-2">
+            <div className="flex min-w-0 items-center justify-between gap-1.5">
+              <div className="flex min-w-0 items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => selectBroadcastGame(game)}
-                  aria-pressed={isSelected}
-                  aria-label={
-                    isNl
-                      ? `Volg ${game.white} tegen ${game.black} (${game.result})`
-                      : `Watch ${game.white} vs ${game.black} (${game.result})`
-                  }
-                  className="flex h-full min-w-0 items-center gap-1.5 overflow-hidden rounded-[3px] text-left focus:outline-none focus-visible:ring-1 focus-visible:ring-[#C99A5B]"
+                  data-testid="live-broadcast-drag-handle"
+                  onPointerDown={handleDragStartPointer}
+                  onKeyDown={handleDragHandleKeyDown}
+                  title={dockButtonTitle}
+                  aria-label={dockButtonTitle}
+                  className="inline-flex h-5 w-5 shrink-0 cursor-grab items-center justify-center rounded-[2px] text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] active:cursor-grabbing"
                 >
-                  <div className="shrink-0 scale-95 origin-left">
-                    <MiniPreviewBoard
-                      fen={snap.fen}
-                      pieceSet={pieceSet}
-                      boardTheme={boardTheme}
-                      size={52}
-                    />
-                  </div>
-
-                  <div className="flex h-full w-[142px] min-w-0 flex-col justify-between py-0.5 pr-1">
-                    {/* White player row */}
-                    <div className="flex min-w-0 items-center justify-between gap-1 text-[10.5px]">
-                      <span className="truncate font-semibold text-[#F4EFE6]">
-                        {game.white}
-                        {game.whiteElo ? (
-                          <span className="ml-1 font-mono text-[9px] font-normal text-[#9A938A]">
-                            {game.whiteElo}
-                          </span>
-                        ) : null}
-                      </span>
-                      {snap.whiteClock && (
-                        <span className="shrink-0 font-mono text-[9.5px] text-[#E8BF84]">
-                          {snap.whiteClock}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Black player row */}
-                    <div className="flex min-w-0 items-center justify-between gap-1 text-[10.5px]">
-                      <span className="truncate font-semibold text-[#D5CEC3]">
-                        {game.black}
-                        {game.blackElo ? (
-                          <span className="ml-1 font-mono text-[9px] font-normal text-[#9A938A]">
-                            {game.blackElo}
-                          </span>
-                        ) : null}
-                      </span>
-                      {snap.blackClock && (
-                        <span className="shrink-0 font-mono text-[9.5px] text-[#E8BF84]">
-                          {snap.blackClock}
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Bottom status row: ply/eval + alert + result */}
-                    <div className="flex min-w-0 items-center justify-between gap-1 text-[9.5px]">
-                      <div className="flex min-w-0 items-center gap-1">
-                        {topAlert ? (
-                          <span
-                            title={topAlert.headline}
-                            className={`inline-flex items-center gap-0.5 rounded-[2px] border px-1 py-0 text-[8.5px] font-semibold ${
-                              topAlert.severity === 'critical'
-                                ? 'broadcast-alert-critical border-[#743832] bg-[#2E1A19] text-[#F4B0AA]'
-                                : 'broadcast-alert-warning border-[#8C6B34] bg-[#2B2316] text-[#F0C886]'
-                            }`}
-                          >
-                            <AlertTriangle className="h-2 w-2" />
-                            {topAlert.kind === 'eval-swing' ? 'Eval' : 'Clk'}
-                          </span>
-                        ) : (
-                          <span className="truncate font-mono text-[#9A938A]">
-                            {Math.ceil(snap.plyCount / 2)}m
-                          </span>
-                        )}
-                      </div>
-                      <span className="shrink-0 font-mono font-bold text-[#C99A5B]">
-                        {game.result || '*'}
-                      </span>
-                    </div>
-                  </div>
+                  <GripVertical className="h-3 w-3" />
                 </button>
-
-                {/* Sibling 1-click cross-pillar CTA & icon buttons */}
-                <div className="flex h-full shrink-0 flex-col justify-between border-l border-[#2E2B28] pl-1.5">
-                  <button
-                    type="button"
-                    data-testid={
-                      game.id === primaryAnalyzeGameId
-                        ? 'broadcast-next-step-analyze'
-                        : `broadcast-next-step-analyze-${game.id}`
-                    }
-                    onClick={() =>
-                      onAnalyzeInStudio ? onAnalyzeInStudio(game) : selectBroadcastGame(game)
-                    }
-                    aria-label={`${t(lang, 'nextStepAnalyzeStory')}: ${game.white} – ${game.black}`}
-                    title={t(lang, 'nextStepAnalyzeStory')}
-                    className="inline-flex h-[24px] items-center justify-center gap-1 rounded-[3px] border border-[#8A6A3E] bg-[#262018] px-1.5 text-[9.5px] font-semibold whitespace-nowrap text-[#E8BF84] transition hover:border-[#C99A5B] hover:bg-[#31281D] hover:text-[#F6D7A4]"
-                  >
-                    <Microscope className="h-2.5 w-2.5 shrink-0" />
-                    <span>{t(lang, 'nextStepAnalyzeStory')}</span>
-                  </button>
-                  <div className="flex items-center justify-between gap-0.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onAddToRepertoire ? onAddToRepertoire(game) : sendGameToRepertoire(game)
-                      }
-                      aria-label={
-                        isNl
-                          ? `Opslaan in Repertoire: ${game.white} – ${game.black}`
-                          : `Save to Repertoire: ${game.white} – ${game.black}`
-                      }
-                      title={isNl ? 'Opslaan in Repertoire' : 'Save to Repertoire'}
-                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#7BD39A]"
-                    >
-                      <BookOpen className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => sendGameToHorizon(game, true)}
-                      aria-label={
-                        isNl
-                          ? `Open in Horizon Minimax: ${game.white} – ${game.black}`
-                          : `Open in Horizon Minimax: ${game.white} – ${game.black}`
-                      }
-                      title={isNl ? 'Open in Horizon Minimax' : 'Open in Horizon Minimax'}
-                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#C99A5B]"
-                    >
-                      <Compass className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void saveGameToDatabase(game)}
-                      aria-label={
-                        isNl
-                          ? `Opslaan in Database: ${game.white} – ${game.black}`
-                          : `Save to Database: ${game.white} – ${game.black}`
-                      }
-                      title={isNl ? 'Opslaan in Database' : 'Save to Database'}
-                      className="flex h-[22px] w-[24px] items-center justify-center rounded-[3px] text-[#9A938A] transition hover:bg-[#24211E] hover:text-[#ECE7DF]"
-                    >
-                      <Database className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[var(--sh-accent-text)]">
+                  <Radio className="h-2.5 w-2.5" />
+                  {sourceBadge}
+                </span>
+                <span
+                  title={sourceLabel}
+                  className="truncate text-[11px] font-semibold text-[var(--sh-text-primary)]"
+                >
+                  {sourceLabel}
+                </span>
               </div>
-            );
-          })
-        )}
-      </div>
-    </section>
+              {renderControlsCluster()}
+            </div>
+            {renderAlertsRow()}
+          </div>
+
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto overflow-x-hidden p-2">
+            {displayedGames.length === 0 ? (
+              <div className="p-2 text-[11px] text-[var(--sh-text-muted)]">
+                {alertsOnly
+                  ? isNl
+                    ? 'Geen actieve partijen met meldingen.'
+                    : 'No games currently match active alerts.'
+                  : isNl
+                    ? 'Wachten op partijen van deze bron...'
+                    : 'Waiting for games from this broadcast source...'}
+              </div>
+            ) : (
+              displayedGames.map(renderGameCard)
+            )}
+          </div>
+        </section>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {dragPreviewOverlay}
+      <section
+        aria-label={isNl ? 'Live Broadcast Strook' : 'Live Broadcast Strip'}
+        data-testid="live-broadcast-strip"
+        data-dock-edge={edge}
+        className={`broadcast-strip flex h-[90px] max-h-[96px] w-full min-w-0 shrink-0 items-center gap-2 overflow-hidden bg-[var(--sh-bg-subtle)] px-2 py-1 text-[var(--sh-text-primary)] ${edgeBorderClass}`}
+      >
+        {/* Left: Drag Grip, Source Badge, Controls & Alert Filter Pills */}
+        <div className="flex h-full w-[268px] shrink-0 flex-col justify-between overflow-hidden border-r border-[var(--sh-border-subtle)] pr-2">
+          <div className="flex min-w-0 items-center justify-between gap-1">
+            <div className="flex min-w-0 items-center gap-1">
+              <button
+                type="button"
+                data-testid="live-broadcast-drag-handle"
+                onPointerDown={handleDragStartPointer}
+                onKeyDown={handleDragHandleKeyDown}
+                title={dockButtonTitle}
+                aria-label={dockButtonTitle}
+                className="inline-flex h-5 w-4 shrink-0 cursor-grab items-center justify-center rounded-[2px] text-[var(--sh-text-muted)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)] active:cursor-grabbing"
+              >
+                <GripVertical className="h-3 w-3" />
+              </button>
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-[3px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-[var(--sh-accent-text)]">
+                <Radio className="h-2.5 w-2.5" />
+                {sourceBadge}
+              </span>
+              <span
+                title={sourceLabel}
+                className="truncate text-[11px] font-semibold text-[var(--sh-text-primary)]"
+              >
+                {sourceLabel}
+              </span>
+            </div>
+
+            {renderControlsCluster()}
+          </div>
+
+          {renderAlertsRow()}
+        </div>
+
+        {/* Right: Horizontally scrollable mini-board cards */}
+        <div className="flex h-full min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overflow-y-hidden">
+          {displayedGames.length === 0 ? (
+            <div className="px-2 text-[11px] text-[var(--sh-text-muted)]">
+              {alertsOnly
+                ? isNl
+                  ? 'Geen actieve partijen met meldingen.'
+                  : 'No games currently match active alerts.'
+                : isNl
+                  ? 'Wachten op partijen van deze bron...'
+                  : 'Waiting for games from this broadcast source...'}
+            </div>
+          ) : (
+            displayedGames.map(renderGameCard)
+          )}
+        </div>
+      </section>
+    </>
   );
 };

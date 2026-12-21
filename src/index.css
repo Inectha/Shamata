@@ -1,6 +1,35 @@
 ﻿@import "tailwindcss";
 @import "dockview/dist/styles/dockview.css";
+@import "./fonts.css";
 @import "./lightTheme.css";
+
+@theme inline {
+  --color-sh-app: var(--sh-bg-app);
+  --color-sh-panel: var(--sh-bg-panel);
+  --color-sh-surface: var(--sh-bg-surface);
+  --color-sh-elevated: var(--sh-bg-elevated);
+  --color-sh-subtle: var(--sh-bg-subtle);
+  --color-sh-input: var(--sh-bg-input);
+  --color-sh-border-subtle: var(--sh-border-subtle);
+  --color-sh-border-strong: var(--sh-border-strong);
+  --color-sh-primary: var(--sh-text-primary);
+  --color-sh-secondary: var(--sh-text-secondary);
+  --color-sh-muted: var(--sh-text-muted);
+  --color-sh-accent: var(--shamata-accent);
+  --color-sh-accent-text: var(--sh-accent-text);
+  --color-sh-info: var(--sh-status-info);
+  --color-sh-info-bg: var(--sh-status-info-bg);
+  --color-sh-info-border: var(--sh-status-info-border);
+  --color-sh-success: var(--sh-status-success);
+  --color-sh-success-bg: var(--sh-status-success-bg);
+  --color-sh-success-border: var(--sh-status-success-border);
+  --color-sh-warning: var(--sh-status-warning);
+  --color-sh-warning-bg: var(--sh-status-warning-bg);
+  --color-sh-warning-border: var(--sh-status-warning-border);
+  --color-sh-danger: var(--sh-status-danger);
+  --color-sh-danger-bg: var(--sh-status-danger-bg);
+  --color-sh-danger-border: var(--sh-status-danger-border);
+}
 
 @layer base {
   :root {
@@ -36,24 +65,24 @@
     --sh-status-danger-bg: #2E1817;
     --sh-status-danger-border: #8B3B36;
 
-    /* Executive Desktop Workbench Geometry & Tactile Depth Tokens */
-    --sh-radius-btn: 2px;
-    --sh-radius-input: 2px;
-    --sh-radius-card: 3px;
-    --sh-radius-menu: 3px;
-    --sh-radius-modal: 4px;
+    /* Executive Desktop Workbench Geometry & Balanced Tactile Depth Tokens */
+    --sh-radius-btn: 3px;
+    --sh-radius-input: 3px;
+    --sh-radius-card: 4px;
+    --sh-radius-menu: 4px;
+    --sh-radius-modal: 5px;
 
     --sh-btn-radius: var(--sh-radius-btn);
-    --sh-btn-bevel: linear-gradient(180deg, rgba(255, 255, 255, 0.065) 0%, rgba(0, 0, 0, 0.08) 100%);
-    --sh-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 1px 2px rgba(0, 0, 0, 0.45);
-    --sh-btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 1px 3px rgba(0, 0, 0, 0.52);
-    --sh-btn-shadow-active: inset 0 1px 2px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.22);
-    --sh-btn-shadow-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
-    --sh-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.28);
-    --sh-primary-bg: rgba(201, 154, 91, 0.19);
-    --sh-primary-bg-hover: rgba(201, 154, 91, 0.28);
-    --sh-primary-border: rgba(201, 154, 91, 0.52);
-    --sh-pressed-bg: rgba(0, 0, 0, 0.24);
+    --sh-btn-bevel: linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(0, 0, 0, 0.045) 100%);
+    --sh-btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 1.5px rgba(0, 0, 0, 0.26);
+    --sh-btn-shadow-hover: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.34);
+    --sh-btn-shadow-active: inset 0 1px 1.5px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(0, 0, 0, 0.16);
+    --sh-btn-shadow-pressed: inset 0 1px 2px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+    --sh-input-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.22);
+    --sh-primary-bg: rgba(201, 154, 91, 0.17);
+    --sh-primary-bg-hover: rgba(201, 154, 91, 0.25);
+    --sh-primary-border: rgba(201, 154, 91, 0.48);
+    --sh-pressed-bg: rgba(0, 0, 0, 0.2);
   }
 
   html[data-theme="light"][data-tone] {
@@ -88,40 +117,43 @@
     rounded-md/lg/xl & shadow-sm utilities without !important sprawl.)
    ============================================================================ */
 
-/* Crisp button & tab corners (preserve circular status dots, switches & board squares) */
+/* Crisp button & tab corners (preserve circular status dots, switches, move-tree notation & board squares) */
 button:not(.rounded-full):not([data-board-square]):not([role="switch"]) {
   border-radius: var(--sh-radius-btn);
 }
 
-/* Machined tactile depth on bordered interactive buttons */
-button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]) {
+/* Shared <Button> primitive & bordered desktop controls: balanced machined depth */
+.sh-btn.border:not(:disabled),
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):not([data-testid^="move-node-"]) {
   border-radius: var(--sh-radius-btn);
   box-shadow: var(--sh-btn-shadow);
   background-image: var(--sh-btn-bevel);
 }
 
-button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):hover {
+.sh-btn.border:not(:disabled):hover,
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):not([data-testid^="move-node-"]):hover {
   box-shadow: var(--sh-btn-shadow-hover);
 }
 
-button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):active {
+.sh-btn.border:not(:disabled):active,
+button.border:not(:disabled):not([role="tab"]):not(.rounded-full):not([data-board-square]):not([data-testid^="move-node-"]):active {
   box-shadow: var(--sh-btn-shadow-active);
   transform: translateY(0.5px);
 }
 
-/* Calm, executive machined depth for all legacy solid-[#C99A5B] buttons (replaces loud flat orange) */
-button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]) {
+/* Calm, executive machined depth for legacy solid-[#C99A5B] buttons (excluding MoveTree notation nodes) */
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]) {
   background-color: var(--sh-primary-bg) !important;
   background-image: var(--sh-btn-bevel) !important;
   border: 1px solid var(--sh-primary-border) !important;
   color: var(--sh-text-primary) !important;
   box-shadow: var(--sh-btn-shadow) !important;
 }
-button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):hover {
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]):hover {
   background-color: var(--sh-primary-bg-hover) !important;
   box-shadow: var(--sh-btn-shadow-hover) !important;
 }
-button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):active {
+button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]):active {
   box-shadow: var(--sh-btn-shadow-pressed) !important;
   transform: translateY(0.5px);
 }
@@ -329,7 +361,7 @@ div.fixed.inset-0.z-50 > .rounded-2xl {
 }
 
 .dockview-theme-shamata .dv-tab {
-  padding: 0 9px;
+  padding: 0 7px;
   letter-spacing: 0.01em;
 }
 
@@ -462,16 +494,16 @@ html[data-theme="dark"][data-tone="cool"] {
   --sh-text-primary: #E3ECF5;
   --sh-text-secondary: #BDCBDD;
   --sh-text-muted: #8CA0B6;
-  --sh-accent-text: #7FB6EA;
+  --sh-accent-text: #8CC0F0;
   --sh-status-info: #93C5FD;
   --sh-status-info-bg: #172536;
   --sh-status-info-border: #3B6699;
   --sh-status-success: #86D9A0;
   --sh-status-success-bg: #142820;
   --sh-status-success-border: #326E4D;
-  --sh-status-warning: #F2C172;
-  --sh-status-warning-bg: #292014;
-  --sh-status-warning-border: #8A6228;
+  --sh-status-warning: #E8C784;
+  --sh-status-warning-bg: #182230;
+  --sh-status-warning-border: #4D6480;
   --sh-status-danger: #F5A39E;
   --sh-status-danger-bg: #2D191B;
   --sh-status-danger-border: #8B3B3E;
@@ -503,7 +535,13 @@ html[data-theme="dark"][data-tone="cool"] .dockview-theme-shamata .dv-groupview 
 
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#141312\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#151413\],
-html[data-theme="dark"][data-tone="cool"] .bg-\[\#161514\] {
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#161514\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#171614\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#171615\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#181512\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#191715\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1B1615\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#1B1712\] {
   background-color: #10161E !important;
 }
 
@@ -759,6 +797,8 @@ html[data-theme="dark"][data-tone="cool"] .bg-\[\#25201A\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#252018\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#262018\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#252019\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#272119\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#282016\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#282117\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#28231C\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#29231B\],
@@ -767,12 +807,19 @@ html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2218\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2319\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A231A\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A231B\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A241C\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A251F\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2B2620\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2C2419\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2C251D\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#2C261F\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#362819\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#3A2C1B\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#352C20\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#241F18\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#241E17\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#241D15\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#231D15\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#231E17\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#221E18\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#201C16\],
@@ -790,32 +837,64 @@ html[data-theme="dark"][data-tone="cool"] .bg-\[\#23211E\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#23201D\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#22201E\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#22201D\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#211F1C\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#26221F\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#262320\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#262421\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#27231E\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#272420\],
 html[data-theme="dark"][data-tone="cool"] .bg-\[\#272421\],
-html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2621\] {
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#28241F\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#282522\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2621\],
+html[data-theme="dark"][data-tone="cool"] .bg-\[\#2A2622\] {
   background-color: #1D2634 !important;
 }
 
+html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#221D18\]:hover,
+html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#27231E\]:hover,
 html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#2A2621\]:hover,
 html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#2A2724\]:hover,
 html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#272421\]:hover,
 html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#31281D\]:hover,
 html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#31281E\]:hover,
-html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#362B1E\]:hover {
+html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#362B1E\]:hover,
+html[data-theme="dark"][data-tone="cool"] .hover\:bg-\[\#362C20\]:hover {
   background-color: #233447 !important;
 }
 
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2E2B28\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#2E2B27\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#2E2A25\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#2F2B27\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#2D2925\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#2D2A26\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2C2824\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2C2925\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#2B2825\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#322E2A\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#332F2B\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#342F29\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#34302B\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#35302B\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#38332D\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#38332E\],
 html[data-theme="dark"][data-tone="cool"] .border-\[\#3A342E\],
-html[data-theme="dark"][data-tone="cool"] .border-\[\#3B352F\] {
+html[data-theme="dark"][data-tone="cool"] .border-\[\#3B352F\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#3D3731\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#3E352B\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#3E372D\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#463C2F\],
+html[data-theme="dark"][data-tone="cool"] .border-\[\#4A3B28\],
+html[data-theme="dark"][data-tone="cool"] .hover\:border-\[\#494137\]:hover {
   border-color: #283546 !important;
+}
+
+html[data-theme="dark"][data-tone="cool"] .text-\[\#A99B89\],
+html[data-theme="dark"][data-tone="cool"] .text-\[\#A39C92\],
+html[data-theme="dark"][data-tone="cool"] .text-\[\#9A938A\],
+html[data-theme="dark"][data-tone="cool"] .text-\[\#8E877E\] {
+  color: #8CA0B6 !important;
 }
 
 html[data-theme="light"][data-tone="cool"] .bg-\[\#262018\],
@@ -1524,18 +1603,18 @@ html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\][ro
 html[data-theme][data-tone][data-custom-accent="true"] .hover\:bg-\[\#C99A5B\]:hover:not(button) {
   background-color: var(--shamata-accent) !important;
 }
-html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]) {
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]) {
   background-color: color-mix(in srgb, var(--shamata-accent) 17%, transparent) !important;
   background-image: var(--sh-btn-bevel) !important;
   border: 1px solid color-mix(in srgb, var(--shamata-accent) 52%, transparent) !important;
   color: var(--sh-text-primary) !important;
   box-shadow: var(--sh-btn-shadow) !important;
 }
-html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):hover {
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]):hover {
   background-color: color-mix(in srgb, var(--shamata-accent) 26%, transparent) !important;
   box-shadow: var(--sh-btn-shadow-hover) !important;
 }
-html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):active {
+html[data-theme][data-tone][data-custom-accent="true"] button.bg-\[\#C99A5B\]:not(.rounded-full):not([role="switch"]):not([data-testid^="move-node-"]):active {
   box-shadow: var(--sh-btn-shadow-pressed) !important;
 }
 html[data-theme][data-tone][data-custom-accent="true"] .accent-\[\#C99A5B\] {

@@ -232,7 +232,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
             {activeTab === 'cloud' ? (
               <Cloud className="h-5 w-5 text-[var(--sh-accent-text)]" />
             ) : (
-              <Cpu className="h-5 w-5 text-[#C99A5B]" />
+              <Cpu className="h-5 w-5 text-sh-accent-text" />
             )}
             <div>
               <h2 className="text-sm font-semibold tracking-wide text-[var(--sh-text-primary)]">
@@ -283,7 +283,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
         {activeTab === 'cloud' ? (
           <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
-            <div className="rounded-lg border border-[#34302B] bg-[#181715] p-3.5 text-[11.5px] text-[#B5AEA4]">
+            <div className="rounded-lg border border-sh-border-strong bg-sh-surface p-3.5 text-[11.5px] text-sh-secondary">
               {lang === 'nl'
                 ? 'Combineer lokale Stockfish/Lc0 met gratis Cloud Engines (Lichess Cloud & ChessDB) of koppel je eigen Secondant Cloud-server via HTTP/HTTPS.'
                 : 'Combine local Stockfish/Lc0 with free Cloud Engines (Lichess Cloud & ChessDB) or connect your private Secondant Cloud Engine server over HTTP/HTTPS.'}
@@ -293,7 +293,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
               {cloudEngines.map((ce) => (
                 <div
                   key={ce.id}
-                  className="rounded-lg border border-[#2F2B27] bg-[#171615] p-3.5"
+                  className="rounded-lg border border-sh-border-subtle bg-[#171615] p-3.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <label className="flex cursor-pointer items-center gap-2.5">
@@ -313,8 +313,8 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         className="h-2.5 w-2.5 rounded-full"
                         style={{ backgroundColor: ce.color }}
                       />
-                      <span className="font-semibold text-[#F4EFE6]">{ce.name}</span>
-                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-[#9A938A] uppercase">
+                      <span className="font-semibold text-sh-primary">{ce.name}</span>
+                      <span className="rounded bg-[#25221E] px-1.5 py-0.5 font-mono text-[10px] text-sh-muted uppercase">
                         {ce.provider}
                       </span>
                     </label>
@@ -331,7 +331,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             )
                           )
                         }
-                        className="rounded border border-[#34302B] bg-[#141312] px-2 py-1 text-[11px] text-[#ECE7DF]"
+                        className="rounded border border-sh-border-strong bg-sh-app px-2 py-1 text-[11px] text-sh-primary"
                       >
                         {[1, 2, 3, 4, 5].map((n) => (
                           <option key={n} value={n}>
@@ -354,7 +354,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           }));
                         }}
                         disabled={testingCloudId === ce.id}
-                        className="flex items-center gap-1 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1 text-[11px] text-[#E6BC82] hover:border-[#C99A5B]"
+                        className="flex items-center gap-1 rounded border border-[#38332D] bg-[#24211E] px-2.5 py-1 text-[11px] text-sh-accent-text hover:border-sh-accent"
                       >
                         {testingCloudId === ce.id ? (
                           <Loader2 className="h-3 w-3 animate-spin" />
@@ -377,7 +377,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                   </div>
 
                   {ce.endpointUrl && (
-                    <div className="mt-1.5 font-mono text-[10.5px] text-[#8E877E]">
+                    <div className="mt-1.5 font-mono text-[10.5px] text-sh-muted">
                       {ce.endpointUrl}
                     </div>
                   )}
@@ -399,7 +399,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                       ];
                       onUpdateCloudEngines(restored);
                     }}
-                    className="flex items-center gap-1.5 rounded border border-[#38332E] bg-[#22201E] px-2.5 py-1 text-[11px] text-[#D8D1C7] hover:border-[#C99A5B]"
+                    className="flex items-center gap-1.5 rounded border border-sh-border-strong bg-[#22201E] px-2.5 py-1 text-[11px] text-[#D8D1C7] hover:border-sh-accent"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>
@@ -413,8 +413,8 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
             </div>
 
             {/* Add Custom Remote / Secondant Cloud Engine */}
-            <div className="rounded-lg border border-[#3B342B] bg-[#161514] p-4">
-              <div className="mb-2.5 font-semibold text-[#E8BF84]">
+            <div className="rounded-lg border border-[#3B342B] bg-sh-subtle p-4">
+              <div className="mb-2.5 font-semibold text-sh-accent-text">
                 {lang === 'nl'
                   ? '+ Koppel Eigen Cloud Engine / Secondant Server'
                   : '+ Connect Custom Cloud / Secondant Engine'}
@@ -425,21 +425,21 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                   value={newCloudName}
                   onChange={(e) => setNewCloudName(e.target.value)}
                   placeholder={lang === 'nl' ? 'Naam (bijv. Secondant 128-Core)' : 'Name (e.g. Secondant Server)'}
-                  className="rounded border border-[#34302B] bg-[#1E1D1B] px-2.5 py-1.5 text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                 />
                 <input
                   type="text"
                   value={newCloudUrl}
                   onChange={(e) => setNewCloudUrl(e.target.value)}
                   placeholder="https://server.example.com/uci-eval"
-                  className="rounded border border-[#34302B] bg-[#1E1D1B] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                 />
                 <input
                   type="password"
                   value={newCloudKey}
                   onChange={(e) => setNewCloudKey(e.target.value)}
                   placeholder={lang === 'nl' ? 'Optioneel Bearer API-token' : 'Optional Bearer API Key'}
-                  className="rounded border border-[#34302B] bg-[#1E1D1B] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                  className="rounded border border-sh-border-strong bg-sh-panel px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                 />
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-2">
@@ -480,7 +480,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
         /* Main 2-column layout */
         <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 md:grid-cols-[270px_minmax(0,1fr)]">
           {/* Left Sidebar: Installed & Discovered Engines */}
-          <div className="flex min-h-0 min-w-0 flex-col border-b border-[#2C2824] bg-[#171615] md:border-r md:border-b-0">
+          <div className="flex min-h-0 min-w-0 flex-col border-b border-sh-border-subtle bg-[#171615] md:border-r md:border-b-0">
             <div className="flex gap-1.5 border-b border-[#292622] p-2.5">
               <button
                 onClick={async () => {
@@ -495,9 +495,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
               <button
                 onClick={onScanEngineDir}
                 title={t(lang, 'scanFolder')}
-                className="flex items-center gap-1 rounded border border-[#38332E] bg-[#24211E] px-2.5 py-1.5 text-xs text-[#DDD6CA] transition hover:border-[#C99A5B]"
+                className="flex items-center gap-1 rounded border border-sh-border-strong bg-[#24211E] px-2.5 py-1.5 text-xs text-[#DDD6CA] transition hover:border-sh-accent"
               >
-                <FolderSearch className="h-3.5 w-3.5 text-[#C99A5B]" />
+                <FolderSearch className="h-3.5 w-3.5 text-sh-accent-text" />
                 <span>{t(lang, 'scanFolder')}</span>
               </button>
             </div>
@@ -505,7 +505,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
             <div className="flex-1 space-y-4 overflow-y-auto p-2.5">
               {/* Configured List */}
               <div>
-                <div className="mb-1.5 px-1 text-[10px] font-semibold tracking-wider text-[#8E877E] uppercase">
+                <div className="mb-1.5 px-1 text-[10px] font-semibold tracking-wider text-sh-muted uppercase">
                   {t(lang, 'configuredEngines')} ({engines.length})
                 </div>
                 <div className="space-y-1">
@@ -545,7 +545,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           />
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="truncate text-xs font-medium text-[#F2ECE1]">
+                              <span className="truncate text-xs font-medium text-sh-primary">
                                 {eng.name}
                               </span>
                               {isShamata && (
@@ -593,7 +593,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
               {/* Discovered Engines on PC */}
               {unaddedDiscovered.length > 0 && (
                 <div>
-                  <div className="mb-1.5 px-1 text-[10px] font-semibold tracking-wider text-[#8E877E] uppercase">
+                  <div className="mb-1.5 px-1 text-[10px] font-semibold tracking-wider text-sh-muted uppercase">
                     {t(lang, 'discoveredOnPc')}
                   </div>
                   <div className="space-y-1">
@@ -604,9 +604,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           const added = await onAddDiscoveredEngine(d);
                           if (added) setSelectedId(added.id);
                         }}
-                        className="flex w-full items-center gap-2 rounded-md border border-dashed border-[#34302B] bg-[#1A1917] px-2.5 py-1.5 text-left text-xs text-[#CFC8BC] transition hover:border-[#C99A5B] hover:text-[#F5EFE6]"
+                        className="flex w-full items-center gap-2 rounded-md border border-dashed border-sh-border-strong bg-[#1A1917] px-2.5 py-1.5 text-left text-xs text-sh-secondary transition hover:border-sh-accent hover:text-[#F5EFE6]"
                       >
-                        <Plus className="h-3.5 w-3.5 shrink-0 text-[#C99A5B]" />
+                        <Plus className="h-3.5 w-3.5 shrink-0 text-sh-accent-text" />
                         <span className="truncate">{d.name}</span>
                       </button>
                     ))}
@@ -617,26 +617,26 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
           </div>
 
           {/* Right Panel: Selected Engine Core & Full Dynamic UCI Options */}
-          <div className="flex min-h-0 min-w-0 flex-col bg-[#1E1D1B]">
+          <div className="flex min-h-0 min-w-0 flex-col bg-sh-panel">
             {!selected ? (
-              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-xs text-[#8E877E]">
+              <div className="flex flex-1 flex-col items-center justify-center p-8 text-center text-xs text-sh-muted">
                 <Cpu className="mb-2 h-8 w-8 text-[#6E6860]" />
                 <p>{t(lang, 'selectEnginePrompt')}</p>
               </div>
             ) : (
               <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-4 text-xs">
                 {/* Identity & Action Bar */}
-                <div className="rounded-lg border border-[#2E2B27] bg-[#181715] p-3.5">
+                <div className="rounded-lg border border-[#2E2B27] bg-sh-surface p-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 basis-[220px]">
-                      <label className="mb-1 block text-[10.5px] text-[#8E877E]">
+                      <label className="mb-1 block text-[10.5px] text-sh-muted">
                         {t(lang, 'displayName')}
                       </label>
                       <input
                         type="text"
                         value={selected.name}
                         onChange={(e) => updateSelected({ name: e.target.value })}
-                        className="w-full min-w-0 rounded border border-[#35302B] bg-[#141312] px-2.5 py-1.5 text-sm font-semibold text-[#F4EFE6] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full min-w-0 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 text-sm font-semibold text-sh-primary focus:border-sh-accent focus:outline-none"
                       />
                       <div
                         className="mt-1 truncate font-mono text-[10.5px] text-[#7E776E]"
@@ -660,7 +660,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10.5px] font-medium text-[#9A938A]">
+                            <span className="text-[10.5px] font-medium text-sh-muted">
                               {lang === 'nl' ? 'Shamata Profiel:' : 'Shamata Profile:'}
                             </span>
                             {SHAMATA_PROFILES.map((prof) => (
@@ -669,7 +669,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                                 type="button"
                                 onClick={() => updateSelected(applyShamataProfile(selected, prof.id))}
                                 title={lang === 'nl' ? prof.descriptionNl : prof.descriptionEn}
-                                className="rounded border border-[#C99A5B]/50 bg-[#262018] px-2 py-0.5 text-[10.5px] font-medium text-[#EBC288] transition hover:border-[#C99A5B] hover:bg-[#31281D]"
+                                className="rounded border border-[#C99A5B]/50 bg-sh-elevated px-2 py-0.5 text-[10.5px] font-medium text-[#EBC288] transition hover:border-sh-accent hover:bg-[#31281D]"
                               >
                                 {lang === 'nl' ? prof.labelNl : prof.labelEn}
                               </button>
@@ -690,7 +690,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           }
                         }}
                         disabled={probingId === selected.id}
-                        className="flex items-center gap-1.5 rounded border border-[#3C352E] bg-[#24211D] px-2.5 py-1.5 text-[11.5px] text-[#E6BC82] hover:border-[#C99A5B] disabled:opacity-50"
+                        className="flex items-center gap-1.5 rounded border border-[#3C352E] bg-[#24211D] px-2.5 py-1.5 text-[11.5px] text-sh-accent-text hover:border-sh-accent disabled:opacity-50"
                       >
                         {probingId === selected.id ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -706,7 +706,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
                       <button
                         onClick={handleResetDefaults}
-                        className="flex items-center gap-1 rounded border border-[#34302B] bg-[#211F1D] px-2.5 py-1.5 text-[11.5px] text-[#CFC8BC] hover:border-[#C99A5B]"
+                        className="flex items-center gap-1 rounded border border-sh-border-strong bg-sh-elevated px-2.5 py-1.5 text-[11.5px] text-sh-secondary hover:border-sh-accent"
                       >
                         <RotateCcw className="h-3.5 w-3.5" />
                         <span>{t(lang, 'resetDefaultsBtn')}</span>
@@ -735,7 +735,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                     </label>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-[#9A938A]">{t(lang, 'arrowColor')}:</span>
+                      <span className="text-[11px] text-sh-muted">{t(lang, 'arrowColor')}:</span>
                       <div className="flex items-center gap-1.5">
                         {ARROW_SWATCHES.map((hex) => (
                           <button
@@ -755,9 +755,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                 </div>
 
                 {/* Core Performance Settings */}
-                <div className="rounded-lg border border-[#2E2B27] bg-[#181715] p-3.5">
+                <div className="rounded-lg border border-[#2E2B27] bg-sh-surface p-3.5">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[10.5px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                    <div className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                       {t(lang, 'generalSettings')}
                     </div>
                     <button
@@ -769,7 +769,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                           ? 'Stel CPU Threads en Hash automatisch af op de architectuur van deze computer'
                           : 'Automatically tune CPU Threads and Hash for this computer’s architecture'
                       }
-                      className="flex items-center gap-1.5 rounded border border-[#8A6A3E] bg-[#2A2218] px-2.5 py-1 text-[10.5px] font-semibold text-[#ECC48B] transition hover:border-[#C99A5B] disabled:opacity-45"
+                      className="flex items-center gap-1.5 rounded border border-[#8A6A3E] bg-[#2A2218] px-2.5 py-1 text-[10.5px] font-semibold text-sh-accent-text transition hover:border-sh-accent disabled:opacity-45"
                     >
                       {autotuning ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -791,7 +791,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
                   <div className="grid grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] text-[#9A938A]">CPU Threads</label>
+                      <label className="block text-[11px] text-sh-muted">CPU Threads</label>
                       <input
                         type="number"
                         min={1}
@@ -802,11 +802,11 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             threads: Math.max(1, Math.min(64, Number(e.target.value) || 1)),
                           })
                         }
-                        className="mt-1 w-full rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                        className="mt-1 w-full rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#9A938A]">Hash Table (MB)</label>
+                      <label className="block text-[11px] text-sh-muted">Hash Table (MB)</label>
                       <input
                         type="number"
                         min={16}
@@ -818,15 +818,15 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                             hash: Math.max(16, Math.min(8192, Number(e.target.value) || 128)),
                           })
                         }
-                        className="mt-1 w-full rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                        className="mt-1 w-full rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] text-[#9A938A]">MultiPV Lines</label>
+                      <label className="block text-[11px] text-sh-muted">MultiPV Lines</label>
                       <select
                         value={selected.multiPv}
                         onChange={(e) => updateSelected({ multiPv: Number(e.target.value) })}
-                        className="mt-1 w-full rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-xs text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                        className="mt-1 w-full rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-xs text-sh-primary focus:border-sh-accent focus:outline-none"
                       >
                         {[1, 2, 3, 4, 5].map((pv) => (
                           <option key={pv} value={pv}>
@@ -839,7 +839,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
 
                   {/* Syzygy Path */}
                   <div className="mt-3">
-                    <label className="block text-[11px] text-[#9A938A]">
+                    <label className="block text-[11px] text-sh-muted">
                       {t(lang, 'syzygyTablebases')}
                     </label>
                     <div className="mt-1 flex min-w-0 gap-2">
@@ -848,13 +848,13 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         value={selected.syzygyPath ?? ''}
                         onChange={(e) => updateSelected({ syzygyPath: e.target.value })}
                         placeholder="C:\Syzygy\3-4-5-6"
-                        className="min-w-0 flex-1 rounded border border-[#34302B] bg-[#141312] px-2.5 py-1.5 font-mono text-[11.5px] text-[#ECE7DF] placeholder-[#5F5A53] focus:border-[#C99A5B] focus:outline-none"
+                        className="min-w-0 flex-1 rounded border border-sh-border-strong bg-sh-app px-2.5 py-1.5 font-mono text-[11.5px] text-sh-primary placeholder-[#5F5A53] focus:border-sh-accent focus:outline-none"
                       />
                       <button
                         onClick={() => onSelectSyzygyDir(selected.id)}
-                        className="flex shrink-0 items-center gap-1.5 rounded border border-[#38332E] bg-[#24211E] px-3 py-1.5 text-xs text-[#E5DDD0] hover:border-[#C99A5B]"
+                        className="flex shrink-0 items-center gap-1.5 rounded border border-sh-border-strong bg-[#24211E] px-3 py-1.5 text-xs text-[#E5DDD0] hover:border-sh-accent"
                       >
-                        <FolderOpen className="h-3.5 w-3.5 text-[#C99A5B]" />
+                        <FolderOpen className="h-3.5 w-3.5 text-sh-accent-text" />
                         <span>{t(lang, 'chooseFolder')}</span>
                       </button>
                     </div>
@@ -862,9 +862,9 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                 </div>
 
                 {/* All Probed Dynamic UCI Options */}
-                <div className="rounded-lg border border-[#2E2B27] bg-[#181715] p-3.5">
+                <div className="rounded-lg border border-[#2E2B27] bg-sh-surface p-3.5">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold tracking-wider text-[#C99A5B] uppercase">
+                    <span className="text-[10.5px] font-semibold tracking-wider text-sh-accent-text uppercase">
                       {t(lang, 'advancedUciOptions')} ({filteredAdvancedOptions.length})
                     </span>
                     <div className="relative w-full min-w-0 sm:w-64">
@@ -874,13 +874,13 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                         value={optionQuery}
                         onChange={(e) => setOptionQuery(e.target.value)}
                         placeholder={t(lang, 'filterOptionsPlaceholder')}
-                        className="w-full min-w-0 rounded border border-[#322E2A] bg-[#141312] py-1 pr-2.5 pl-8 text-[11px] text-[#ECE7DF] placeholder-[#6A645C] focus:border-[#C99A5B] focus:outline-none"
+                        className="w-full min-w-0 rounded border border-sh-border-subtle bg-sh-app py-1 pr-2.5 pl-8 text-[11px] text-sh-primary placeholder-[#6A645C] focus:border-sh-accent focus:outline-none"
                       />
                     </div>
                   </div>
 
                   {(!selected.probedOptions || selected.probedOptions.length === 0) ? (
-                    <div className="rounded border border-dashed border-[#332E29] p-4 text-center text-xs text-[#8E877E]">
+                    <div className="rounded border border-dashed border-[#332E29] p-4 text-center text-xs text-sh-muted">
                       {probingId === selected.id
                         ? t(lang, 'probingOptions')
                         : t(lang, 'noOptionsProbedYet')}
@@ -907,7 +907,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                                   {opt.name}
                                 </span>
                                 {hasCustom && (
-                                  <span className="shrink-0 rounded bg-[#2E261B] px-1.5 py-0.5 text-[9.5px] font-semibold text-[#E8BF84]">
+                                  <span className="shrink-0 rounded bg-[#2E261B] px-1.5 py-0.5 text-[9.5px] font-semibold text-sh-accent-text">
                                     {t(lang, 'modifiedBadge')}
                                   </span>
                                 )}
@@ -948,7 +948,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                                       opt.defaultValue
                                     )
                                   }
-                                  className="w-24 rounded border border-[#34302B] bg-[#141312] px-2 py-1 text-right font-mono text-[11.5px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                                  className="w-24 rounded border border-sh-border-strong bg-sh-app px-2 py-1 text-right font-mono text-[11.5px] text-sh-primary focus:border-sh-accent focus:outline-none"
                                 />
                               )}
 
@@ -958,7 +958,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                                   onChange={(e) =>
                                     setCustomOption(opt.name, e.target.value, opt.defaultValue)
                                   }
-                                  className="w-40 rounded border border-[#34302B] bg-[#141312] px-2 py-1 font-mono text-[11.5px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                                  className="w-40 rounded border border-sh-border-strong bg-sh-app px-2 py-1 font-mono text-[11.5px] text-sh-primary focus:border-sh-accent focus:outline-none"
                                 >
                                   {(opt.vars ?? []).map((v) => (
                                     <option key={v} value={v}>
@@ -976,13 +976,13 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
                                     onChange={(e) =>
                                       setCustomOption(opt.name, e.target.value, opt.defaultValue)
                                     }
-                                    className="w-40 rounded border border-[#34302B] bg-[#141312] px-2 py-1 font-mono text-[11px] text-[#ECE7DF] focus:border-[#C99A5B] focus:outline-none"
+                                    className="w-40 rounded border border-sh-border-strong bg-sh-app px-2 py-1 font-mono text-[11px] text-sh-primary focus:border-sh-accent focus:outline-none"
                                   />
                                   {looksLikePath && (
                                     <button
                                       onClick={() => handleBrowseOptionPath(opt)}
                                       title={t(lang, 'chooseFile')}
-                                      className="rounded border border-[#34302B] bg-[#23211E] p-1 text-[#C99A5B] hover:border-[#C99A5B]"
+                                      className="rounded border border-sh-border-strong bg-[#23211E] p-1 text-sh-accent-text hover:border-sh-accent"
                                     >
                                       <FileSearch className="h-3.5 w-3.5" />
                                     </button>
@@ -1003,7 +1003,7 @@ export const EngineManagerModal: React.FC<EngineManagerModalProps> = ({
         )}
 
         {/* Footer */}
-        <div className="flex items-center justify-end border-t border-[#2E2B28] bg-[#161514] px-5 py-2.5">
+        <div className="flex items-center justify-end border-t border-sh-border-subtle bg-sh-subtle px-5 py-2.5">
           <button
             onClick={onClose}
             className="rounded-md bg-[#C99A5B] px-4 py-1.5 text-xs font-semibold text-[#161514] hover:bg-[#D8AA6B]"

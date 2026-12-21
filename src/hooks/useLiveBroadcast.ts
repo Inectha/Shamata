@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PanelId } from '../components/StudioTopBar';
-import { stepToEnd, importPgnToTree, updateGameHeaders } from '../core/gameTree';
+import { navigateToNode, stepToEnd, importPgnToTree, updateGameHeaders } from '../core/gameTree';
 import {
   computeBroadcastAlerts,
   extractBroadcastGameLastFen,
@@ -20,7 +20,7 @@ import {
   type BroadcastTournamentStatus,
   type BroadcastTournamentSummary,
 } from '../core/liveBroadcasts';
-import type { TransitionStudioModeFn } from '../core/storageKeys';
+import { STORAGE_KEYS, type TransitionStudioModeFn } from '../core/storageKeys';
 import type {
   BroadcastSourceKind,
   DatabaseSourceInfo,
@@ -35,6 +35,32 @@ export interface LiveClocksState {
   activeTurn?: PieceColor;
 }
 
+export interface LiveShadowSyncStatus {
+  liveTipNodeId: string;
+  moveLabel: string;
+  pliesBehind: number;
+}
+
+export function computeLiveShadowSyncStatus(
+  tree: GameTree,
+  liveTipNodeId: string | null,
+  activeGameId: string | null
+): LiveShadowSyncStatus | null {
+  if (!activeGameId || !liveTipNodeId) return null;
+  if (tree.currentNodeId === liveTipNodeId) return null;
+  const tipNode = tree.nodes[liveTipNodeId];
+  if (!tipNode || !tipNode.san) return null;
+  const curNode = tree.nodes[tree.currentNodeId];
+  const mNum = tipNode.moveNumber ?? Math.ceil(tipNode.ply / 2);
+  const moveLabel = tipNode.turnBefore === 'w' ? `${mNum}.${tipNode.san}` : `${mNum}...${tipNode.san}`;
+  const pliesBehind = Math.max(0, tipNode.ply - (curNode?.ply ?? 0));
+  return {
+    liveTipNodeId,
+    moveLabel,
+    pliesBehind,
+  };
+}
+
 export type BroadcastStreamMode =
   | 'idle'
   | 'ndjson'
@@ -42,6 +68,15 @@ export type BroadcastStreamMode =
   | 'pgn-fallback'
   | 'custom-url'
   | 'dgt-file';
+
+export type BroadcastStripEdge = 'top' | 'right' | 'bottom' | 'left';
+
+export function normalizeBroadcastStripEdge(raw: unknown): BroadcastStripEdge {
+  if (raw === 'right' || raw === 'bottom' || raw === 'left' || raw === 'top') {
+    return raw;
+  }
+  return 'top';
+}
 
 export interface CustomUrlMeta {
   etag?: string;
@@ -143,6 +178,10 @@ export interface UseLiveBroadcastResult {
   sendGameToHorizon: (game: BroadcastBoardGame, useCurrentBoardPosition?: boolean) => void;
   saveGameToDatabase: (game: BroadcastBoardGame) => Promise<void>;
   stopBroadcastSession: () => Promise<void>;
+  stripEdge?: BroadcastStripEdge;
+  setStripEdge?: (edge: BroadcastStripEdge) => void;
+  shadowSyncStatus?: LiveShadowSyncStatus | null;
+  jumpToLiveTip?: () => void;
 }
 
 export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastResult {
@@ -167,6 +206,26 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   const isNl = lang === 'nl';
 
   const [sourceKind, setSourceKind] = useState<BroadcastSourceKind>('lichess');
+  const [stripEdge, setStripEdgeState] = useState<BroadcastStripEdge>(() => {
+    try {
+      return typeof localStorage !== 'undefined'
+        ? normalizeBroadcastStripEdge(localStorage.getItem(STORAGE_KEYS.BROADCAST_STRIP_EDGE))
+        : 'top';
+    } catch {
+      return 'top';
+    }
+  });
+  const setStripEdge = useCallback((next: BroadcastStripEdge) => {
+    const valid = normalizeBroadcastStripEdge(next);
+    setStripEdgeState(valid);
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(STORAGE_KEYS.BROADCAST_STRIP_EDGE, valid);
+      }
+    } catch {
+      // ignore storage write errors
+    }
+  }, []);
   const sourceKindRef = useRef<BroadcastSourceKind>(sourceKind);
   sourceKindRef.current = sourceKind;
   const prevSourceKindRef = useRef<BroadcastSourceKind>(sourceKind);
@@ -205,10 +264,15 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   const [loadingGames, setLoadingGames] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [liveClocks, setLiveClocks] = useState<LiveClocksState | null>(null);
+  const [liveTipNodeId, setLiveTipNodeId] = useState<string | null>(null);
 
   const treeRef = useRef<GameTree>(tree);
   treeRef.current = tree;
   const lastBroadcastTipNodeIdRef = useRef<string | null>(null);
+  const updateLiveTipNodeId = useCallback((nextId: string | null) => {
+    lastBroadcastTipNodeIdRef.current = nextId;
+    setLiveTipNodeId(nextId);
+  }, []);
   const selectedTourIdRef = useRef<string | null>(null);
   selectedTourIdRef.current = selectedTourId;
   const selectedRoundIdRef = useRef<string | null>(null);
@@ -859,7 +923,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     }
 
     if (res.ok) {
-      lastBroadcastTipNodeIdRef.current = res.liveTipNodeId;
+      updateLiveTipNodeId(res.liveTipNodeId);
       const clocks = extractLatestBroadcastClocks(res.tree);
       setLiveClocks(
         clocks.whiteClock || clocks.blackClock
@@ -895,7 +959,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
         allowReplaceDifferentGame: true,
       });
       if (res.ok) {
-        lastBroadcastTipNodeIdRef.current = res.liveTipNodeId;
+        updateLiveTipNodeId(res.liveTipNodeId);
         const nextTree =
           tcHeader && !res.tree.headers.TimeControl
             ? updateGameHeaders(res.tree, { TimeControl: tcHeader })
@@ -918,7 +982,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
           if (tcHeader && !tipped.headers.TimeControl) {
             tipped = updateGameHeaders(tipped, { TimeControl: tcHeader });
           }
-          lastBroadcastTipNodeIdRef.current = tipped.currentNodeId;
+          updateLiveTipNodeId(tipped.currentNodeId);
           const clocks = extractLatestBroadcastClocks(tipped);
           setLiveClocks(
             clocks.whiteClock || clocks.blackClock
@@ -1045,7 +1109,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       setWatchedFilePath(null);
     }
     prevRoundKeyRef.current = '';
-    lastBroadcastTipNodeIdRef.current = null;
+    updateLiveTipNodeId(null);
     customUrlMetaRef.current = {};
     sourceKindRef.current = 'lichess';
     prevSourceKindRef.current = 'lichess';
@@ -1060,6 +1124,17 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     setStreamMode('idle');
     setSourceKind('lichess');
   }, []);
+
+  const shadowSyncStatus = useMemo(
+    () => computeLiveShadowSyncStatus(tree, liveTipNodeId, activeGameId),
+    [tree, liveTipNodeId, activeGameId]
+  );
+
+  const jumpToLiveTip = useCallback(() => {
+    const targetId = lastBroadcastTipNodeIdRef.current;
+    if (!targetId) return;
+    setTree((prev) => (prev.nodes[targetId] ? navigateToNode(prev, targetId) : prev));
+  }, [setTree]);
 
   return {
     sourceKind,
@@ -1108,5 +1183,9 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     sendGameToHorizon,
     saveGameToDatabase,
     stopBroadcastSession,
+    stripEdge,
+    setStripEdge,
+    shadowSyncStatus,
+    jumpToLiveTip,
   };
 }

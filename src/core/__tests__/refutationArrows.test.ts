@@ -75,6 +75,8 @@ describe('refutationArrows (M4)', () => {
     expect(defaultBuilt.sanMoves).toEqual(['e4', 'e5', 'Nf3', 'Nc6']);
     expect(defaultBuilt.arrows).toHaveLength(4);
     expect(defaultBuilt.arrows.map((a) => a.label)).toEqual(['1', '2', '3', '4']);
+    expect(defaultBuilt.arrows.map((a) => a.displayLabel)).toEqual(['1.', '1…', '2.', '2…']);
+    expect(defaultBuilt.arrows.map((a) => a.isOpponentReply)).toEqual([false, true, false, true]);
     expect(defaultBuilt.arrows.every((a) => a.dashed === true)).toBe(true);
     expect(defaultBuilt.arrows.map((a) => `${a.from}${a.to}`)).toEqual([
       'e2e4',
@@ -143,15 +145,24 @@ describe('refutationArrows (M4)', () => {
     expect(standardLayer).not.toBeNull();
     expect(refutationLayer).not.toBeNull();
 
-    // Refutation SVG layer contains dashed strokes and numbered circular badges 1..4
+    // Refutation SVG layer splits shafts below badges (reverse order so ply 1 stays on top) and uses move-pair pill labels
     expect(refutationLayer).toContain('stroke-dasharray="18 12"');
-    expect(refutationLayer).toContain('>1</text>');
-    expect(refutationLayer).toContain('>2</text>');
-    expect(refutationLayer).toContain('>3</text>');
-    expect(refutationLayer).toContain('>4</text>');
+    const shaftsIdx = refutationLayer!.indexOf('data-layer="shafts"');
+    const badgesIdx = refutationLayer!.indexOf('data-layer="badges"');
+    expect(shaftsIdx).toBeGreaterThan(-1);
+    expect(badgesIdx).toBeGreaterThan(shaftsIdx);
+    expect(refutationLayer).toContain('<rect ');
+    expect(refutationLayer).toContain('>1.</text>');
+    expect(refutationLayer).toContain('>1…</text>');
+    expect(refutationLayer).toContain('>2.</text>');
+    expect(refutationLayer).toContain('>2…</text>');
+    // Ply 1. badge is rendered after ply 2… badge so it stays visually on top in SVG paint order
+    expect(refutationLayer!.indexOf('>1.</text>')).toBeGreaterThan(
+      refutationLayer!.indexOf('>2…</text>')
+    );
 
     // Standard SVG layer does NOT contain refutation badges, and userArrows remain untouched at 0.82
-    expect(standardLayer).not.toContain('>1</text>');
+    expect(standardLayer).not.toContain('>1.</text>');
     expect(standardLayer).toContain('data-arrow-kind="user"');
     expect(standardLayer).toContain('opacity="0.82"');
 
@@ -164,10 +175,10 @@ describe('refutationArrows (M4)', () => {
       expect(Number(match[1])).toBeLessThanOrEqual(0.15);
     }
 
-    // Clear pill shows refutation SAN preview and never mutates userArrows
+    // Clear pill shows refutation SAN preview with matching move-pair numbering and never mutates userArrows
     expect(htmlWithRefutation).toContain('data-testid="clear-refutation-arrows"');
     expect(htmlWithRefutation).toContain('data-testid="refutation-san-preview"');
-    expect(htmlWithRefutation).toContain('d5 exd5 Qxd5 Nc3');
+    expect(htmlWithRefutation).toContain('1. d5 1… exd5 2. Qxd5 2… Nc3');
     expect(baseProps.onUpdateUserShapes).not.toHaveBeenCalled();
 
     // Without refutationArrows, refutation layer disappears and engineArrows return to full opacity

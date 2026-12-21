@@ -1,5 +1,6 @@
 import { Activity, AlertCircle, BookOpen, Layers, Loader2, Sparkles, Square } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
+import { Button } from './ui/Button';
 import { normalizeEpd } from '../core/chessRules';
 import { getMainlineNodes, type GameReviewSummary } from '../core/gameTree';
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
@@ -56,6 +57,9 @@ interface EvalGraphPanelProps {
   onSelectNode: (nodeId: string) => void;
   onRunBatchReview: (movetimeMs: number) => void;
   onCancelBatchReview: () => void;
+  canStartFirstYourPlan?: boolean;
+  onStartFirstYourPlan?: () => void;
+  evalSpoilerLocked?: boolean;
 }
 
 const CLASS_LABEL: Record<LanguageId, Record<string, string>> = {
@@ -92,6 +96,9 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
   onSelectNode,
   onRunBatchReview,
   onCancelBatchReview,
+  canStartFirstYourPlan = false,
+  onStartFirstYourPlan,
+  evalSpoilerLocked = false,
 }) => {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [showSharpnessBand, setShowSharpnessBand] = useState(false);
@@ -201,83 +208,111 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#1E1D1B] text-[#ECE7DF]">
+    <div
+      data-testid="eval-graph-panel"
+      data-spoiler-locked={evalSpoilerLocked ? 'true' : undefined}
+      className="flex h-full w-full flex-col bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]"
+    >
       {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2E2B28] bg-[#1A1917] px-3 py-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-3 py-1.5">
         <div className="flex items-center gap-2">
-          <Activity className="h-3.5 w-3.5 text-[#C99A5B]" />
-          <span className="text-xs font-medium text-[#D8D1C7]">{t(lang, 'gameFlowReview')}</span>
-          {reviewSummary && (
+          <Activity className="h-3.5 w-3.5 text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]" />
+          <span className="text-xs font-medium text-[var(--sh-text-secondary)]">
+            {t(lang, 'gameFlowReview')}
+          </span>
+          {!evalSpoilerLocked && reviewSummary && (
             <div className="ml-1 flex items-center gap-1.5 font-mono text-[11px] tabular-nums">
-              <span className="rounded bg-[#E5DDD0] px-1.5 py-0.5 font-semibold text-[#181614]">
+              <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] px-1.5 py-0.5 font-semibold text-[var(--sh-text-primary)]">
                 {t(lang, 'white')} {reviewSummary.whiteAccuracy}%
               </span>
-              <span className="rounded border border-[#3B3630] bg-[#25221F] px-1.5 py-0.5 font-semibold text-[#E5DDD0]">
+              <span className="rounded-[2px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-1.5 py-0.5 font-semibold text-[var(--sh-text-secondary)]">
                 {t(lang, 'black')} {reviewSummary.blackAccuracy}%
               </span>
               {criticalNodes.length > 0 && (
-                <button
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  statusDot="danger"
                   onClick={handleJumpNextCritical}
-                  className="ml-1 flex items-center gap-1 rounded border border-[#C85A53]/45 bg-[#2A1D1C] px-2 py-0.5 font-sans text-[10.5px] text-[#F2A49E] hover:bg-[#382322]"
+                  className="ml-1 font-sans"
                 >
-                  <AlertCircle className="h-3 w-3" />
+                  <AlertCircle className="h-3 w-3 text-[var(--sh-text-secondary)]" />
                   <span>
                     {t(lang, 'criticalPoint')} ({criticalNodes.length})
                   </span>
-                </button>
+                </Button>
               )}
             </div>
           )}
         </div>
 
         <div className="flex items-center gap-1.5">
+          {canStartFirstYourPlan && onStartFirstYourPlan && !isReviewRunning && (
+            <Button
+              variant="secondary"
+              size="xs"
+              title={t(lang, 'firstPlanStartBtn')}
+              data-testid="eval-start-first-plan-btn"
+              onClick={onStartFirstYourPlan}
+            >
+              <span>{lang === 'nl' ? 'Eerst jouw plan' : 'First Your Plan'}</span>
+            </Button>
+          )}
           {points.length >= 2 && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              active={showSharpnessBand}
               data-testid="eval-sharpness-band-toggle"
               aria-pressed={showSharpnessBand}
               onClick={() => setShowSharpnessBand((v) => !v)}
-              className={`flex items-center gap-1 rounded-[4px] border px-2 py-1 text-[10.5px] font-medium transition ${
-                showSharpnessBand
-                  ? 'border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] text-[var(--sh-status-warning)]'
-                  : 'border-[#3A342E] bg-[#25221E] text-[#B5AEA4] hover:border-[#C99A5B] hover:text-[#ECE7DF]'
-              }`}
             >
               <Layers className="h-3 w-3" />
               <span>{t(lang, 'evalGraphSharpnessBand')}</span>
-            </button>
+            </Button>
           )}
           {isReviewRunning ? (
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
               onClick={onCancelBatchReview}
-              className="flex items-center gap-1.5 rounded border border-[#C85A53]/50 bg-[#2C1D1C] px-2.5 py-1 text-[11px] font-mono tabular-nums text-[#F2A39E] hover:bg-[#3A2322]"
+              className="font-mono tabular-nums"
             >
-              <Loader2 className="h-3 w-3 animate-spin" />
+              <Loader2 className="h-3 w-3 animate-spin text-[var(--sh-accent-text)]" />
               <span>
                 {t(lang, 'stopBtn')} ({reviewProgress?.completed ?? 0}/
                 {reviewProgress?.total ?? mainline.length})
               </span>
-              <Square className="h-2.5 w-2.5" />
-            </button>
+              <Square className="h-2.5 w-2.5 text-[var(--sh-text-muted)]" />
+            </Button>
           ) : (
-            <>
-              <button
-                disabled={!hasActiveEngine || mainline.length <= 1}
-                onClick={() => onRunBatchReview(600)}
-                className="flex items-center gap-1 rounded-[4px] border border-[#3A342E] bg-[#25221E] px-2.5 py-1 text-[11px] font-medium text-[#ECE7DF] transition hover:border-[#C99A5B] disabled:opacity-40"
-              >
-                <Sparkles className="h-3 w-3 text-[#C99A5B]" />
-                <span>{lang === 'nl' ? 'Analyseer partij' : 'Analyze Game'}</span>
-              </button>
-            </>
+            <Button
+              variant="secondary"
+              size="xs"
+              disabled={!hasActiveEngine || mainline.length <= 1}
+              onClick={() => onRunBatchReview(600)}
+            >
+              <Sparkles className="h-3 w-3 text-[var(--sh-accent-text,var(--shamata-accent,#C99A5B))]" />
+              <span>{lang === 'nl' ? 'Analyseer partij' : 'Analyze Game'}</span>
+            </Button>
           )}
         </div>
       </div>
 
       {/* Interactive SVG Evaluation Area Chart */}
       <div className="relative flex-1 p-2">
-        {points.length < 2 ? (
-          <div className="flex h-full items-center justify-center text-xs text-[#7E776E]">
+        {evalSpoilerLocked ? (
+          <div
+            data-testid="eval-graph-spoiler-mask"
+            aria-hidden="true"
+            className="flex h-full items-center justify-center rounded-[var(--sh-radius-btn,3px)] border border-dashed border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-xs text-[var(--sh-text-muted)]"
+          >
+            {lang === 'nl'
+              ? 'Evaluatiegrafiek verborgen tot je een plan kiest'
+              : 'Evaluation graph hidden until you commit to a plan'}
+          </div>
+        ) : points.length < 2 ? (
+          <div className="flex h-full items-center justify-center text-xs text-[var(--sh-text-muted)]">
             {t(lang, 'graphEmpty')}
           </div>
         ) : (
@@ -291,7 +326,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               }}
               onMouseMove={(e) => setHoveredIdx(getIndexFromEvent(e))}
               onMouseLeave={() => setHoveredIdx(null)}
-              className="h-full w-full cursor-pointer overflow-visible rounded border border-[#2B2824] bg-[#161514]"
+              className="h-full w-full cursor-pointer overflow-visible rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]"
             >
               <defs>
                 <clipPath id="shamata-white-half">
@@ -414,7 +449,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
               {yAxisTicks.map((tick) => (
                 <span
                   key={tick.label}
-                  className="eval-axis-tick absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none tabular-nums text-[#8E877E]"
+                  className="eval-axis-tick absolute left-1.5 -translate-y-1/2 font-mono text-[9.5px] leading-none tabular-nums text-sh-muted"
                   style={{ top: `${tick.topPct}%` }}
                 >
                   {tick.label}
@@ -481,7 +516,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             {/* Hover Tooltip Badge */}
             {hoveredPoint && (
               <div
-                className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-[#ECE7DF] shadow-lg"
+                className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-sh-primary shadow-lg"
                 style={{
                   left:
                     hoveredPoint.x > 750
@@ -493,8 +528,8 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                       : undefined,
                 }}
               >
-                <span className="font-semibold text-[#F4EFE6]">{hoveredPoint.moveLabel}</span>
-                <span className="ml-2 text-[#C99A5B]">{hoveredPoint.evalLabel}</span>
+                <span className="font-semibold text-sh-primary">{hoveredPoint.moveLabel}</span>
+                <span className="ml-2 text-sh-accent-text">{hoveredPoint.evalLabel}</span>
                 {hoveredPoint.node.classification && (
                   <span className="ml-2 font-sans text-[10px] text-[#A8A095]">
                     {CLASS_LABEL[lang][hoveredPoint.node.classification]}

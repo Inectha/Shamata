@@ -22,6 +22,7 @@ export interface ComputeBoardLayoutInput {
   prevSideRailActive: boolean;
   showPlayerStrips?: boolean;
   showTransportBar?: boolean;
+  extraBottomBarHeight?: number;
 }
 
 export interface ComputeBoardLayoutResult {
@@ -51,12 +52,13 @@ export function computeBoardLayout(
     prevSideRailActive,
     showPlayerStrips = true,
     showTransportBar = true,
+    extraBottomBarHeight = 0,
   } = input;
 
   // 1. Common Horizontal & Vertical Stack Budget
   const evalBarW = showEvalBar ? 36 : 0;
   const extraW = evalBarW + (coordsPlacement === 'outside' ? 14 : 0);
-  const extraCoordsH = coordsPlacement === 'outside' ? 12 : 0;
+  const extraCoordsH = (coordsPlacement === 'outside' ? 12 : 0) + Math.max(0, extraBottomBarHeight);
   const availW = Math.max(MIN_BOARD_SIZE, containerWidth - 28 - extraW);
 
   const effectiveShowStrips = broadcastPresentationActive || showPlayerStrips;

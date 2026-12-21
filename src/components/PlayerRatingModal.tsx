@@ -156,7 +156,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
         <div className="flex items-center justify-between border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-3.5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#4A3B28] bg-[#241E17]">
-              <Trophy className="h-4 w-4 text-[#C99A5B]" />
+              <Trophy className="h-4 w-4 text-sh-accent-text" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-[var(--sh-text-primary)]">
@@ -171,7 +171,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-1.5 text-[var(--sh-text-muted)] transition hover:border-[#C99A5B] hover:text-[var(--sh-text-primary)]"
+            className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] p-1.5 text-[var(--sh-text-muted)] transition hover:border-sh-accent hover:text-[var(--sh-text-primary)]"
             title={isNl ? 'Sluiten (Esc)' : 'Close (Esc)'}
           >
             <X className="h-4 w-4" />
@@ -201,7 +201,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                       : 'Established'}
                 </span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-[#C99A5B]">
+              <div className="mt-1 font-mono text-xl font-bold text-sh-accent-text">
                 {ledger.currentElo}
               </div>
               <div className="mt-0.5 text-[10px] text-[var(--sh-text-muted)]">
@@ -211,7 +211,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
 
             <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
               <div className="flex items-center gap-1 text-[10.5px] text-[var(--sh-text-muted)]">
-                <Award className="h-3 w-3 text-[#C99A5B]" />
+                <Award className="h-3 w-3 text-sh-accent-text" />
                 <span>{isNl ? 'Piek-Elo' : 'Peak Elo'}</span>
               </div>
               <div className="mt-1 font-mono text-xl font-bold text-[var(--sh-text-primary)]">
@@ -242,7 +242,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
 
             <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
               <div className="flex items-center gap-1 text-[10.5px] text-[var(--sh-text-muted)]">
-                <TrendingUp className="h-3 w-3 text-[#C99A5B]" />
+                <TrendingUp className="h-3 w-3 text-sh-accent-text" />
                 <span>{isNl ? 'Scorepercentage' : 'Score Percentage'}</span>
               </div>
               <div className="mt-1 font-mono text-xl font-bold text-[var(--sh-text-primary)]">
@@ -342,7 +342,7 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
             <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] p-3">
               <div>
                 <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--sh-text-primary)]">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#C99A5B]" />
+                  <ShieldCheck className="h-3.5 w-3.5 text-sh-accent-text" />
                   <span>
                     {isNl
                       ? 'Synchroniseer met Spelersprofiel (PGN)'
@@ -384,14 +384,14 @@ export const PlayerRatingModal: React.FC<PlayerRatingModalProps> = ({
                   step={25}
                   value={calibrateInput}
                   onChange={(e) => setCalibrateInput(e.target.value)}
-                  className="w-24 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1 font-mono text-xs text-[var(--sh-text-primary)] focus:border-[#C99A5B] focus:outline-none"
+                  className="w-24 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-input)] px-2.5 py-1 font-mono text-xs text-[var(--sh-text-primary)] focus:border-sh-accent focus:outline-none"
                 />
                 {!confirmReset ? (
                   <button
                     onClick={handleApplyCalibration}
-                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[#C99A5B]"
+                    className="flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-sh-accent"
                   >
-                    <RotateCcw className="h-3 w-3 text-[#C99A5B]" />
+                    <RotateCcw className="h-3 w-3 text-sh-accent-text" />
                     <span>
                       {ledger.ratedGamesCount === 0
                         ? isNl

@@ -179,7 +179,7 @@ jobs:
             $sectionBody
             ""
             "### Bundled Engine"
-            "- **Engine:** ``Shamata NNUE 0.2.0`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
+            "- **Engine:** ``Shamata NNUE 0.2.1`` ([Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE))"
             "- **NNUE Network:** ``$netFile`` (loaded automatically)"
             ""
             "### Which Download Should I Choose?"

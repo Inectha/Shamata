@@ -24,7 +24,7 @@ import {
   type EvalGraphPoint,
   type MiniBoardPdfArrow,
 } from './pdfDiagrams';
-import { escHtml, wrapDossierDocument, type PdfBrandContext } from './pdfPrintTheme';
+import { escHtml, formatSanToFanHtml, wrapDossierDocument, type PdfBrandContext } from './pdfPrintTheme';
 import { extractChapterLineSummariesWithMeta, type ChapterSrsSummary } from './repertoireSrs';
 
 const MAX_VARIATION_DEPTH = 4;
@@ -211,13 +211,27 @@ function extractArrowsForNode(node: MoveNode | undefined): MiniBoardPdfArrow[] {
   if (!node) return [];
   const arrows: MiniBoardPdfArrow[] = [];
   const seen = new Set<string>();
+  let refIdx = 0;
 
   for (const a of node.userArrows ?? []) {
     if (!a.from || !a.to) continue;
     const key = `${a.from.toLowerCase()}-${a.to.toLowerCase()}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    arrows.push({ from: a.from, to: a.to, color: a.color });
+    const isRed = /9e2a22|d15b5b|c85a53|e06c75|d2443c|ff0000/i.test(a.color ?? '');
+    if (isRed) {
+      refIdx += 1;
+      arrows.push({
+        from: a.from,
+        to: a.to,
+        color: a.color,
+        kind: 'refutation',
+        dashed: true,
+        badgeNumber: refIdx <= 4 ? refIdx : undefined,
+      });
+    } else {
+      arrows.push({ from: a.from, to: a.to, color: a.color, kind: 'plan' });
+    }
   }
 
   for (const raw of [node.startingComment, node.comment]) {
@@ -233,11 +247,24 @@ function extractArrowsForNode(node: MoveNode | undefined): MiniBoardPdfArrow[] {
         if (seen.has(key)) continue;
         seen.add(key);
         const code = (parsed[1] ?? 'Y').toUpperCase();
-        arrows.push({
-          from,
-          to,
-          color: PGN_SHAPE_COLOR_MAP[code] ?? PGN_SHAPE_COLOR_MAP.Y,
-        });
+        if (code === 'R') {
+          refIdx += 1;
+          arrows.push({
+            from,
+            to,
+            color: PGN_SHAPE_COLOR_MAP.R,
+            kind: 'refutation',
+            dashed: true,
+            badgeNumber: refIdx <= 4 ? refIdx : undefined,
+          });
+        } else {
+          arrows.push({
+            from,
+            to,
+            color: PGN_SHAPE_COLOR_MAP[code] ?? PGN_SHAPE_COLOR_MAP.Y,
+            kind: 'plan',
+          });
+        }
       }
     }
   }
@@ -843,12 +870,240 @@ function cleanHeaderValue(val: string | undefined): string {
   return trimmed;
 }
 
+function renderEditorialBranchHtml(
+  tree: GameTree,
+  startNodeId: string,
+  depth: number,
+  parentCode: string,
+  lang: LanguageId,
+  diagramNodes?: Map<string, { caption: string; evalShift: string }>
+): string {
+  const parts: string[] = [];
+  let cursor: MoveNode | undefined = tree.nodes[startNodeId];
+  let forceNum = true;
+  let lastDiagramPly = -100;
+
+  while (cursor) {
+    const mNum = cursor.moveNumber ?? Math.ceil(cursor.ply / 2);
+    const turn = cursor.turnBefore ?? (cursor.ply % 2 === 1 ? 'w' : 'b');
+    const showNum = turn === 'w' || forceNum;
+    const prefix = showNum ? (turn === 'w' ? `${mNum}. ` : `${mNum}... `) : '';
+
+    const startMeta = cursor.startingComment
+      ? extractPgnCommentMeta(cursor.startingComment)
+      : null;
+    const extracted = extractMoveCommentAndNags(cursor);
+    const evalInfo = extractNodeEval(cursor);
+
+    const startComHtml = startMeta?.cleanText
+      ? `<span class="editorial-comment">${escHtml(startMeta.cleanText)}</span> `
+      : '';
+    const nagHtml = renderNagBadgesHtml(extracted.effectiveNags);
+    const evalHtml =
+      evalInfo.display && depth <= 1
+        ? ` <span class="eval">${escHtml(evalInfo.display)}</span>`
+        : '';
+    const moveClass = depth === 0 ? 'move-main' : depth === 1 ? 'move-var1' : 'move-var2';
+    const tokenHtml = formatSanToFanHtml(`${prefix}${cursor.san}`);
+    const comHtml = extracted.proseComment
+      ? ` <span class="editorial-comment">${escHtml(extracted.proseComment)}</span>`
+      : '';
+
+    parts.push(
+      `${startComHtml}<span class="${moveClass}">${tokenHtml}</span>${nagHtml}${evalHtml}${comHtml}`
+    );
+    forceNum = Boolean(extracted.proseComment);
+
+    // Inline 78mm turning-point diagram inside the 2-column flow (max 1 per 16 plies)
+    const diagMeta = depth === 0 ? diagramNodes?.get(cursor.id) : undefined;
+    if (diagMeta && cursor.ply - lastDiagramPly >= 8) {
+      lastDiagramPly = cursor.ply;
+      const arrows = extractArrowsForNode(cursor);
+      const highlights = cursor.from && cursor.to ? [cursor.from, cursor.to] : undefined;
+      parts.push(
+        `<div class="diagram-block">${renderMiniBoardSvgHtml(cursor.fen, 220, {
+          editorialBwPalette: true,
+          svgClassName: 'diagram-svg',
+          highlightSquares: highlights,
+          arrows,
+          showTurnIndicator: true,
+          lang,
+        })}<div class="diagram-caption">${formatSanToFanHtml(diagMeta.caption)}${diagMeta.evalShift ? ` · <span class="mono">${escHtml(diagMeta.evalShift)}</span>` : ''}</div></div>`
+      );
+      forceNum = true;
+    }
+
+    const parent = cursor.parentId ? tree.nodes[cursor.parentId] : undefined;
+    if (parent && parent.children.length > 1 && parent.children[0] === cursor.id) {
+      const siblings = parent.children.slice(1);
+      if (depth >= MAX_VARIATION_DEPTH) {
+        parts.push('<span class="var-badge">[...]</span>');
+      } else {
+        const nextDepth = depth + 1;
+        const wrapClass = nextDepth === 1 ? 'editorial-var move-var1' : 'editorial-var-nested move-var2';
+        const varBlocks = siblings
+          .map((sibId, idx) => {
+            const code = formatVariationCode(parentCode, idx + 1);
+            const open = nextDepth === 1 ? `<span class="var-badge">${escHtml(code)}</span> ` : '(';
+            const close = nextDepth === 1 ? '' : ')';
+            return `<span class="${wrapClass}">${open}${renderEditorialBranchHtml(tree, sibId, nextDepth, code, lang)}${close}</span>`;
+          })
+          .join(' ');
+        parts.push(varBlocks);
+      }
+      forceNum = true;
+    }
+
+    const nextId: string | undefined = cursor.children[0];
+    cursor = nextId ? tree.nodes[nextId] : undefined;
+  }
+
+  return parts.join(' ');
+}
+
+/**
+ * Editorial 2-column Figurine Algebraic Notation (FAN) A4-PDF generator (*New In Chess* style).
+ * Uses inline `<symbol>`/`<use>` SVG chess figurines with hidden `.fan-copy` spans so PDF
+ * Ctrl+F and text selection still match plain SAN strings (`Nf3`), plus B&W-safe `[%cal]` arrows
+ * and inline `78 mm` turning-point diagrams inside Chromium 136 Route B multi-column pagination.
+ */
+export function buildEditorialGamePdfHtml(
+  tree: GameTree,
+  currentFen: string,
+  lang: LanguageId,
+  ctx?: PdfBrandContext
+): string {
+  const isNl = lang === 'nl';
+  const mainline = getMainlineNodes(tree);
+  const h = tree.headers;
+
+  const rawWhite = cleanHeaderValue(h.White) || (isNl ? 'Wit' : 'White');
+  const rawBlack = cleanHeaderValue(h.Black) || (isNl ? 'Zwart' : 'Black');
+  const whiteLabel = [cleanHeaderValue(h.WhiteTitle), rawWhite].filter(Boolean).join(' ');
+  const blackLabel = [cleanHeaderValue(h.BlackTitle), rawBlack].filter(Boolean).join(' ');
+  const title = `${whiteLabel} – ${blackLabel}`;
+
+  const whiteElo = cleanHeaderValue(h.WhiteElo);
+  const blackElo = cleanHeaderValue(h.BlackElo);
+  const eventStr = cleanHeaderValue(h.Event) || (isNl ? 'Partijanalyse' : 'Game Analysis Study');
+  const siteStr = cleanHeaderValue(h.Site);
+  const dateStr = cleanHeaderValue(h.Date);
+  const roundStr = cleanHeaderValue(h.Round) && h.Round !== '-' ? h.Round!.trim() : '';
+  const ecoOpening =
+    [cleanHeaderValue(h.ECO), cleanHeaderValue(h.Opening)].filter(Boolean).join(' · ') || '—';
+  const timeControlStr =
+    cleanHeaderValue(h.TimeControl) && h.TimeControl !== '-' ? h.TimeControl!.trim() : '';
+
+  const subtitleParts = [
+    eventStr,
+    siteStr,
+    dateStr,
+    roundStr ? `${isNl ? 'Ronde' : 'Round'} ${roundStr}` : '',
+    ecoOpening !== '—' ? ecoOpening : '',
+    timeControlStr ? `${isNl ? 'Tempo' : 'Time Control'}: ${timeControlStr}` : '',
+  ].filter(Boolean);
+
+  const analysis = analyzeGameMainline(tree, mainline);
+  const evalGraphSvg = renderEvalGraphSvg(analysis.evalGraphPoints, {
+    width: 540,
+    height: 108,
+    lang,
+  });
+
+  // Pick up to 4 chronologically spaced turning-point diagrams (min 8 plies apart)
+  const diagramMap = new Map<string, { caption: string; evalShift: string }>();
+  const sortedMoments = [...analysis.keyMoments].sort((a, b) => a.node.ply - b.node.ply);
+  for (const km of sortedMoments) {
+    if (diagramMap.size >= 4) break;
+    const prefix = km.mover === 'w' ? `${km.moveNumber}.` : `${km.moveNumber}...`;
+    const meta = getClassificationLabel(km.classification, lang);
+    const caption = `${prefix} ${km.node.san}${meta.glyph ? ` ${meta.glyph}` : ''}`;
+    const evalShift =
+      km.evalAfterDisplay !== '—'
+        ? km.evalBeforeDisplay !== '—'
+          ? `${km.evalBeforeDisplay} → ${km.evalAfterDisplay}`
+          : km.evalAfterDisplay
+        : '';
+    diagramMap.set(km.node.id, { caption, evalShift });
+  }
+
+  // Fallback: include at least 1 featured position diagram when game has no engine turning points
+  if (diagramMap.size === 0 && mainline.length > 1) {
+    const mid = mainline[Math.min(mainline.length - 1, Math.max(1, Math.floor(mainline.length / 2)))];
+    const mNum = mid.moveNumber ?? Math.ceil(mid.ply / 2);
+    const turn = mid.turnBefore ?? (mid.ply % 2 === 1 ? 'w' : 'b');
+    diagramMap.set(mid.id, {
+      caption: `${mNum}${turn === 'w' ? '.' : '...'} ${mid.san}`,
+      evalShift: '',
+    });
+  }
+
+  const rootComment = formatDisplayComment(tree.nodes[tree.rootId]?.comment);
+  const firstMoveId = tree.nodes[tree.rootId]?.children[0];
+  const editorialBodyHtml = firstMoveId
+    ? renderEditorialBranchHtml(tree, firstMoveId, 0, '', lang, diagramMap)
+    : `<div class="empty-state">${isNl ? 'Geen zetten geregistreerd.' : 'No moves recorded.'}</div>`;
+
+  const totalMainlinePlies = Math.max(0, mainline.length - 1);
+  const fmtAcc = (v: number | null) => (v !== null ? `${v.toFixed(1)}%` : '—');
+  const fmtAcpl = (v: number | null) => (v !== null ? `${v}` : '—');
+
+  const kpiStrip = `
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">${isNl ? 'Wit' : 'White'}</div>
+        <div class="stat-value-sans">${escHtml(whiteLabel)}${whiteElo ? ` <span class="mono">(${escHtml(whiteElo)})</span>` : ''}</div>
+        ${analysis.hasAccuracyData ? `<div class="stat-sub mono">${fmtAcc(analysis.whiteAccuracy)} · ACPL ${fmtAcpl(analysis.whiteAcpl)}</div>` : ''}
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">${isNl ? 'Zwart' : 'Black'}</div>
+        <div class="stat-value-sans">${escHtml(blackLabel)}${blackElo ? ` <span class="mono">(${escHtml(blackElo)})</span>` : ''}</div>
+        ${analysis.hasAccuracyData ? `<div class="stat-sub mono">${fmtAcc(analysis.blackAccuracy)} · ACPL ${fmtAcpl(analysis.blackAcpl)}</div>` : ''}
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ECO</div>
+        <div class="stat-value-sans">${escHtml(ecoOpening)}</div>
+        <div class="stat-sub mono">${escHtml(eventStr)}</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">${isNl ? 'Uitslag' : 'Result'}</div>
+        <div class="stat-value">${escHtml(h.Result || '*')}</div>
+        <div class="stat-sub mono">${totalMainlinePlies} ${isNl ? (totalMainlinePlies === 1 ? 'halve zet' : 'halve zetten') : totalMainlinePlies === 1 ? 'ply' : 'plies'}</div>
+      </div>
+    </div>
+  `;
+
+  const body = `
+    ${kpiStrip}
+    ${evalGraphSvg ? `<div class="eval-graph-card" style="margin-bottom:8px;">${evalGraphSvg}</div>` : ''}
+    ${rootComment ? `<div class="callout-box" style="margin-bottom:8px;"><div class="callout-editorial">${escHtml(rootComment)}</div></div>` : ''}
+    <h2>${isNl ? 'Partijnotatie &amp; Analyse' : 'Editorial Scoresheet &amp; Analysis'}</h2>
+    <div class="scoresheet-columns">${editorialBodyHtml}</div>
+    ${
+      firstMoveId
+        ? ''
+        : `<div class="diagram-block" style="max-width:82mm;margin-top:8px;">${renderMiniBoardSvgHtml(currentFen, 220, { editorialBwPalette: true, svgClassName: 'diagram-svg', showTurnIndicator: true, lang })}</div>`
+    }
+  `;
+
+  return wrapDossierDocument({
+    lang,
+    title,
+    subtitle: subtitleParts.join(' · '),
+    brand: { ...(ctx ?? {}), layout: 'editorial' },
+    bodyHtml: body,
+  });
+}
+
 export function buildGameAnalysisPdfHtml(
   tree: GameTree,
   currentFen: string,
   lang: LanguageId,
   ctx?: PdfBrandContext
 ): string {
+  if (ctx?.layout === 'editorial') {
+    return buildEditorialGamePdfHtml(tree, currentFen, lang, ctx);
+  }
   const isNl = lang === 'nl';
   const mainline = getMainlineNodes(tree);
   const h = tree.headers;

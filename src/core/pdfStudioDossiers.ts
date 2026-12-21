@@ -15,12 +15,17 @@ import {
   wrapDossierDocument,
   type PdfBrandContext,
 } from './pdfPrintTheme';
+import type { ShdbStyleErrorReport } from './playerDiagnosticReport';
 import type {
   LanguageId,
   OpponentEcoStat,
   OpponentProfileResponse,
   PieceColor,
 } from '../types/chess';
+
+export interface OpponentScoutingPdfContext extends PdfBrandContext {
+  diagnosticReport?: ShdbStyleErrorReport | null;
+}
 
 function safeNum(value: unknown, fallback = 0): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
@@ -211,7 +216,7 @@ export function buildOpponentScoutingPdfHtml(
   profile: OpponentProfileResponse,
   currentFen: string,
   lang: LanguageId,
-  ctx?: PdfBrandContext
+  ctx?: OpponentScoutingPdfContext
 ): string {
   const isNl = lang === 'nl';
   const playerName = safeClean(
@@ -412,7 +417,57 @@ export function buildOpponentScoutingPdfHtml(
     })
     .join('');
 
-  const body = `
+    const diagnosticSectionHtml =
+      ctx?.diagnosticReport && ctx.diagnosticReport.dimensions.length > 0
+        ? `
+      <h2>${isNl ? 'Stijl- &amp; Foutenrapport (SHDB v3)' : 'Style &amp; Error Report (SHDB v3)'}</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>${isNl ? 'Dimensie' : 'Dimension'}</th>
+            <th class="num">${isNl ? 'Waarde' : 'Value'}</th>
+            <th class="num">95% CI / IQR</th>
+            <th class="num">Peer</th>
+            <th class="num">n / min</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${ctx.diagnosticReport.dimensions
+            .map((d) => {
+              const ciStr =
+                d.ciLower !== null && d.ciUpper !== null
+                  ? `${Math.round(d.ciLower)}–${Math.round(d.ciUpper)}%`
+                  : '—';
+              const valStr = d.shrunkValue !== null ? `${Math.round(d.shrunkValue)}%` : '—';
+              const tierLabel =
+                d.confidenceTier === 'reliable'
+                  ? isNl
+                    ? 'Betrouwbaar'
+                    : 'Reliable'
+                  : d.confidenceTier === 'indicative'
+                    ? isNl
+                      ? 'Indicatief'
+                      : 'Indicative'
+                    : isNl
+                      ? 'Onvoldoende'
+                      : 'Insufficient';
+              return `<tr>
+                <td><strong>${escHtml(d.id)}</strong></td>
+                <td class="num mono">${valStr}</td>
+                <td class="num mono">${ciStr}</td>
+                <td class="num mono">${d.peerBenchmark}%</td>
+                <td class="num mono">${d.sampleSize} / ${d.minSampleSize}</td>
+                <td>${tierLabel}</td>
+              </tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>
+    `
+        : '';
+
+    const body = `
     <style>
       .scouting-compact .callout-box { padding: 6px 10px; margin-bottom: 8px; }
       .scouting-compact .callout-editorial { font-size: 11.2px; line-height: 1.4; }
@@ -519,6 +574,7 @@ export function buildOpponentScoutingPdfHtml(
           )}</div>`
     }
 
+    ${diagnosticSectionHtml}
     <h2>${isNl ? 'Recente Referentiepartijen' : 'Recent Reference Games'}</h2>
     ${
       recentRowsHtml

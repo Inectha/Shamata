@@ -34,8 +34,16 @@ import type {
   TimeTroubleRiskTier,
   UnifiedInsightView,
 } from '../types/chess';
+import type { FirstYourPlanItem } from '../core/drill360';
+import type { Drill360SessionState, FirstYourPlanSession } from '../hooks/useTrainingSession';
 import { MultiEnginePanel } from './MultiEnginePanel';
 import { ShamataStoryPanel } from './ShamataStoryPanel';
+import {
+  Drill360Card,
+  FirstYourPlanComparisonCard,
+  ShamataArchetypeStrip,
+} from './TrainingCards';
+import { Button } from './ui/Button';
 import { ShamataStudioPanel } from './ShamataStudioPanel';
 
 export type UnifiedInsightRouteAlias = 'unifiedInsight' | 'studio' | 'story' | 'engines';
@@ -76,6 +84,17 @@ export interface UnifiedInsightPanelProps {
   onRunHorizonExplore: () => void;
   onOpenEngineManager: () => void;
   onInsertPvLine: (uciMoves: string[], engineName: string, evalStr: string) => void;
+  previousFen?: string | null;
+  lastPlayedUci?: string | null;
+  prevEvalCpWhite?: number | null;
+  firstPlanSession?: FirstYourPlanSession | null;
+  activeFirstPlanItem?: FirstYourPlanItem | null;
+  onFirstPlanAdd360?: () => void;
+  onFirstPlanNext?: () => void;
+  drill360Session?: Drill360SessionState | null;
+  onSubmit360Choice?: (moveUciOrQuietAction: string) => void;
+  onNext360Card?: () => void;
+  onStop360Drill?: () => void;
 }
 
 export function resolveInitialUnifiedInsightView(
@@ -109,25 +128,10 @@ export function persistUnifiedInsightView(view: UnifiedInsightView): void {
   }
 }
 
-const RISK_TIER_STYLES: Record<
-  TimeTroubleRiskTier,
-  { color: string; backgroundColor: string; borderColor: string }
-> = {
-  Low: {
-    color: 'var(--sh-status-success)',
-    backgroundColor: 'var(--sh-status-success-bg)',
-    borderColor: 'var(--sh-status-success-border)',
-  },
-  High: {
-    color: 'var(--sh-status-warning)',
-    backgroundColor: 'var(--sh-status-warning-bg)',
-    borderColor: 'var(--sh-status-warning-border)',
-  },
-  Crit: {
-    color: 'var(--sh-status-danger)',
-    backgroundColor: 'var(--sh-status-danger-bg)',
-    borderColor: 'var(--sh-status-danger-border)',
-  },
+const RISK_TIER_DOT: Record<TimeTroubleRiskTier, string> = {
+  Low: 'var(--sh-text-muted)',
+  High: 'var(--sh-status-warning)',
+  Crit: 'var(--sh-status-danger)',
 };
 
 function formatWdlSummary(wdl: [number, number, number]): [string, string, string] {
@@ -175,6 +179,17 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
   onRunHorizonExplore,
   onOpenEngineManager,
   onInsertPvLine,
+  previousFen = null,
+  lastPlayedUci = null,
+  prevEvalCpWhite = null,
+  firstPlanSession = null,
+  activeFirstPlanItem = null,
+  onFirstPlanAdd360,
+  onFirstPlanNext,
+  drill360Session = null,
+  onSubmit360Choice,
+  onNext360Card,
+  onStop360Drill,
 }) => {
   const isNl = lang === 'nl';
   const [activeView, setActiveView] = useState<UnifiedInsightView>(() =>
@@ -221,6 +236,14 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     const active = engineStates.find((s) => enabledIds.has(s.engineId) && s.lines.length > 0);
     return active?.lines[0] ?? null;
   }, [engineConfigs, engineStates]);
+
+  const secondLine = useMemo(() => {
+    const enabledIds = new Set(engineConfigs.filter((c) => c.enabled).map((c) => c.id));
+    const active = engineStates.find((s) => enabledIds.has(s.engineId) && s.lines.length > 1);
+    return active?.lines[1] ?? null;
+  }, [engineConfigs, engineStates]);
+
+  const isSpoilerLocked = Boolean(activeFirstPlanItem?.evalSpoilerLocked);
 
   const uciToSan = (uci: string): string => {
     if (!uci) return '—';
@@ -308,38 +331,33 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             <span
               data-testid="time-trouble-risk-pill"
               title={`${t(lang, 'timeTroubleRiskLabel')}: ${riskTierLabel(timeTroubleBadge.tier)} (${Math.round(timeTroubleBadge.effectiveBufferSec)}s)`}
-              style={RISK_TIER_STYLES[timeTroubleBadge.tier]}
-              className="inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10.5px] font-semibold"
+              className="inline-flex h-6 items-center gap-1 rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 text-[10.5px] font-medium text-[var(--sh-text-secondary)]"
             >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ backgroundColor: RISK_TIER_DOT[timeTroubleBadge.tier] }}
+              />
               {renderRiskIcon(timeTroubleBadge.tier)}
-              <span>{riskTierLabel(timeTroubleBadge.tier)}</span>
-              <span className="font-mono text-[10px] tabular-nums opacity-85">
+              <span className="text-[var(--sh-text-primary)]">
+                {riskTierLabel(timeTroubleBadge.tier)}
+              </span>
+              <span className="font-mono text-[10px] tabular-nums text-[var(--sh-text-muted)]">
                 {Math.round(timeTroubleBadge.effectiveBufferSec)}s
               </span>
             </span>
           )}
 
           {onToggleRefutation && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              active={isRefutationActive}
+              statusDot={isRefutationActive ? 'accent' : undefined}
               data-testid="unified-why-not-btn"
               aria-pressed={isRefutationActive}
               title={t(lang, 'whyNotXTitle')}
               onClick={onToggleRefutation}
-              style={
-                isRefutationActive
-                  ? {
-                      color: 'var(--sh-status-danger)',
-                      backgroundColor: 'var(--sh-status-danger-bg)',
-                      borderColor: 'var(--sh-status-danger-border)',
-                    }
-                  : undefined
-              }
-              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium transition ${
-                isRefutationActive
-                  ? ''
-                  : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)] hover:border-[var(--shamata-accent,#C99A5B)]'
-              }`}
             >
               <GitBranch className="h-3 w-3 shrink-0" />
               <span>
@@ -347,32 +365,29 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                   ? `${t(lang, 'broadcastWhyNotPrefix')} ${refutationMoveLabel}?`
                   : t(lang, 'whyNotXButton')}
               </span>
-            </button>
+            </Button>
           )}
 
           {onAddToRepertoire && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
               data-testid="unified-add-to-repertoire-btn"
               onClick={onAddToRepertoire}
-              className="inline-flex items-center gap-1 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--shamata-accent,#C99A5B)] hover:text-[var(--shamata-accent,#C99A5B)]"
             >
               <BookmarkPlus className="h-3 w-3 shrink-0" />
               <span>{t(lang, 'unifiedInsightAddToRepertoire')}</span>
-            </button>
+            </Button>
           )}
 
           {activeView === 'insight' && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="xs"
+              active={isAnalyzing}
               data-testid="unified-toggle-analysis-btn"
               aria-pressed={isAnalyzing}
               onClick={handleStartPause}
-              className={`inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] font-medium transition ${
-                isAnalyzing
-                  ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
-                  : 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:text-[var(--sh-text-primary)]'
-              }`}
             >
               {isAnalyzing ? (
                 <Pause className="h-3 w-3 text-[var(--sh-accent-text,#9A6C2B)]" />
@@ -380,13 +395,13 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                 <Play className="h-3 w-3" />
               )}
               <span>{isAnalyzing ? t(lang, 'pause') : t(lang, 'start')}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
 
       {/* Primary View Content */}
-      {activeView === 'engines' ? (
+      {activeView === 'engines' && !isSpoilerLocked ? (
         <div className="min-h-0 flex-1 overflow-hidden">
           <MultiEnginePanel
             lang={lang}
@@ -418,31 +433,68 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
         </div>
       ) : (
         <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto p-2.5">
+          {/* Active 360 Decision Drill / Blunder Preventer Card */}
+          {drill360Session && onSubmit360Choice && onNext360Card && onStop360Drill && (
+            <Drill360Card
+              lang={lang}
+              session={drill360Session}
+              onSubmitChoice={onSubmit360Choice}
+              onNext={onNext360Card}
+              onStop={onStop360Drill}
+            />
+          )}
+
+          {/* Active "Eerst Jouw Plan" Spoiler-Free / 3-Column Comparison Card */}
+          {firstPlanSession && activeFirstPlanItem && onFirstPlanAdd360 && onFirstPlanNext && (
+            <FirstYourPlanComparisonCard
+              lang={lang}
+              item={activeFirstPlanItem}
+              index={firstPlanSession.index}
+              total={firstPlanSession.items.length}
+              onAdd360={onFirstPlanAdd360}
+              onNext={onFirstPlanNext}
+            />
+          )}
+
+          {/* Calibrated 6 SHAMATA_JSON Archetypes + Clean-Room Motif Tag (hidden while spoiler-locked) */}
+          {!isSpoilerLocked && (
+            <ShamataArchetypeStrip
+              lang={lang}
+              fen={fen}
+              report={report}
+              primaryLine={primaryLine}
+              secondLine={secondLine}
+              previousFen={previousFen}
+              lastPlayedUci={lastPlayedUci}
+              prevEvalCpWhite={prevEvalCpWhite}
+            />
+          )}
+
           {/* Quick prompt when Shamata Studio JSON mode is disabled */}
-          {shamataConfig && (!humanModeOn || !broadcastJsonOn) && (
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] px-3 py-2 text-[11px] text-[var(--sh-status-warning)]">
+          {!isSpoilerLocked && shamataConfig && (!humanModeOn || !broadcastJsonOn) && (
+            <div className="flex items-center justify-between gap-2 rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-3 py-2 text-[11px] text-[var(--sh-text-secondary)]">
               <span>
                 {isNl
                   ? 'Zet HumanMode & BroadcastJson aan voor live Shamata-verhaalcommentaar.'
                   : 'Enable HumanMode & BroadcastJson for live Shamata Story commentary.'}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="xs"
                 onClick={() =>
                   onUpdateEngineConfig({
                     ...applyShamataProfile(shamataConfig, 'studio'),
                     enabled: true,
                   })
                 }
-                className="shrink-0 rounded bg-[var(--shamata-accent,#C99A5B)] px-2 py-0.5 font-semibold text-[#161514]"
               >
                 {isNl ? 'Activeren' : 'Enable'}
-              </button>
+              </Button>
             </div>
           )}
 
           {/* Layer 1: Compact Verdict Strip (Sharpness + Engine vs Human Move + WDL) */}
-          {(report || primaryLine) && (
+          {!isSpoilerLocked && (report || primaryLine) && (
             <div
               data-testid="unified-layer1-summary"
               className="space-y-2 rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] p-2.5"
@@ -494,12 +546,12 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
                       onClick={() => report.human_move && onPlayUciMove?.(report.human_move)}
                       className={`flex min-w-0 items-center justify-between rounded border px-2.5 py-1.5 text-left transition hover:border-[var(--shamata-accent,#C99A5B)] ${
                         report.human_move !== report.engine_move
-                          ? 'border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)]'
+                          ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)]'
                           : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)]'
                       }`}
                     >
                       <span className="flex items-center gap-1 text-[10px] font-semibold text-[var(--sh-text-secondary)] uppercase">
-                        <User className="h-3 w-3 shrink-0" />
+                        <User className="h-3 w-3 shrink-0 text-[var(--sh-accent-text)]" />
                         <span>{isNl ? 'Praktisch' : 'Human'}</span>
                       </span>
                       <span className="font-mono text-xs font-bold tabular-nums text-[var(--sh-text-primary)]">
@@ -528,15 +580,17 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
           )}
 
           {/* Layer 1 Narrative (ShamataStoryPanel) */}
-          <div className="overflow-hidden rounded-lg border border-[var(--sh-border-subtle)]">
-            <ShamataStoryPanel
-              lang={lang}
-              fen={fen}
-              engineConfigs={engineConfigs}
-              engineStates={engineStates}
-              onPlayUciMove={onPlayUciMove}
-            />
-          </div>
+          {!isSpoilerLocked && (
+            <div className="overflow-hidden rounded-lg border border-[var(--sh-border-subtle)]">
+              <ShamataStoryPanel
+                lang={lang}
+                fen={fen}
+                engineConfigs={engineConfigs}
+                engineStates={engineStates}
+                onPlayUciMove={onPlayUciMove}
+              />
+            </div>
+          )}
 
           {!report && liveDisagreement.hasDisagreement && (
             <div

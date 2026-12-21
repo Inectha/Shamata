@@ -1,6 +1,6 @@
 {
   "name": "shamata",
-  "version": "2.0.1",
+  "version": "2.2.0",
   "author": "Shamata Contributors",
   "description": "Shamata — Professionele UCI Schaaksuite & Analyse-werkbank",
   "main": "dist-electron/main.js",

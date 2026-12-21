@@ -133,7 +133,8 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
     expect(topBarSrc).toContain('onSelect={() => runAction(() => onTogglePanel(p.id))}');
 
     // Pinned Dockview tab titles preserved across getPanelTitle, lang effect, preset, and restore
-    expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'Database Browser';");
+    expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'database':\n      return 'DB Browser';");
+    expect(dockWorkspaceSrc.replace(/\r\n/g, '\n')).toContain("case 'opponentPrep':\n      return 'Scout';");
   });
 
   it('keeps 4-pillar workspace switcher, orthogonal Focus, inline Named Presets, and responsive <1340px breakpoints in StudioTopBar.tsx', () => {
@@ -242,7 +243,7 @@ describe('Workspace Tabs, Menus & MoveTree Ergonomics Contracts', () => {
       'text-[var(--sh-text-primary)]',
       'text-[var(--sh-text-secondary)]',
       'text-[var(--sh-text-muted)]',
-      'text-[#ECC48B]',
+      'text-sh-accent-text',
       'text-[#E07A73]',
       'border-[#6E3430]',
       'bg-[#291716]',

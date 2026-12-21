@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-20T12:45:00+01:00",
-  "lastVerifiedRelease": "v2.0.0-rc",
-  "nextReleaseTarget": "Gate 1 local RC packaging (dist:win + test:e2e:unpacked advancing 07-auto-updater L2->L3); isolated online maintenance pass for Dependabot npm #4-#8 (electron 36->45.8.0, dockview-core 4->8.11.1) and remote Shamata-NNUE/Shamata-GUI push/tags",
+  "lastUpdated": "2026-12-21T21:34:00+01:00",
+  "lastVerifiedRelease": "v2.2.0-rc (Design GO)",
+  "nextReleaseTarget": "All 7 Design-P1 clusters resolved & verified (41/41 Vitest / 295/295 tests, 6/6 E2E + PNG QA across Dark/Cool/Light 1280x720, 3/3 unpacked E2E smoke, pm_status CLEAN); awaiting user test sign-off before any GitHub tag/push or isolated Dependabot pass (electron 36->45.8.0, dockview-core 4->8.11.1)",
   "bundledEngine": "Shamata NNUE 0.2.1 (x86-64-v2)",
   "bundledNet": "gen11_c768.nnue",
   "unifiedTeam": {
@@ -103,6 +103,20 @@
       "area": "src/core/layoutMigration.ts, src/core/refutationArrows.ts, src/core/broadcastAnalysis.ts, src/components/UnifiedInsightPanel.tsx, src/components/OpeningExplorerStrip.tsx, src/components/EvalGraphPanel.tsx, src/components/LichessBotPanel.tsx, src/hooks/useDockviewWorkspace.ts, src/index.css, src/core/themePresets.ts, README.md, CHANGELOG.md, ROADMAP.md, USER_GUIDE.md, src/core/helpContent.ts",
       "summary": "Completed v2.0.0 local RC (App.tsx 1,930 lines < 2,000 budget): 4-pillar workbench (analysis/prep/arena/live) + orthogonal Focus (F11/Esc) + Broadcast Presentation Mode, closable added Dockview tabs + Named Custom Workspace Presets (CUSTOM_LAYOUT_SCHEMA_VERSION=4, migrateLayoutV3ToV4), UnifiedInsightPanel 2-view consolidation, dock-only modal cleanup, 12 --sh-status-* tokens + prefers-reduced-motion + custom accent clamp + Light-theme --sh-accent-text fix, 'Why not X?' (W) exclusive SVG layer, 3-state Time-Trouble Risk, Compact Opening Explorer (N<10 dim + Perf + Elo/Source filter), Last Book Move marker, Cross-Pillar CTAs, and Lichess Bot per-bot .bin & Syzygy pickers",
       "guard": "tsc + tsc.electron + tsc.e2e + build + vitest + pm_status.ps1 (awaiting Gate 1 dist:win + test:e2e:unpacked)"
+    },
+    {
+      "id": "v210-fsrs6-firstplan-360drill-motiftagger-dramatriage",
+      "release": "v2.1-fase-2",
+      "area": "src/core/repertoireFsrs.ts, src/core/repertoireSrs.ts, electron/main.ts, src/core/motifTagger.ts, src/core/drill360.ts, src/core/liveBroadcasts.ts, src/hooks/useTrainingSession.ts, src/components/TrainingCards.tsx, tests/e2e/specs/13-fsrs-and-plan.spec.ts",
+      "summary": "Delivered Shamata v2.1 (Fase 2) locally (App.tsx 1,968 lines < 2,000 budget, 0 raw hex leaks): 21-param FSRS-6 matching ts-fsrs@5.4.2 golden vectors + one-time repertoire_srs_sm2_backup_v1.json + memoryStateFromSm2 zero-shock migration, opt-in 'First Your Plan' (40px extraBottomBarHeight bar, spoiler-locked eval bar with 0 cp DOM leak, 3-col comparison card), 360 Decision Drill (~25% quiet_control, !isTrivialOnePlyHangingDrop, EPD-hash A/B shuffle, neutral header), clean-room 11-motif motifTagger.ts (<2ms avg) + null-move prophylaxis + 6 SHAMATA_JSON archetypes, and NOC Auto-Expiring Drama-Triage",
+      "guard": "repertoireFsrs.test.ts + motifTagger.test.ts + archetypeCalibration.test.ts + drill360AndDrama.test.ts + 13-fsrs-and-plan.spec.ts"
+    },
+    {
+      "id": "v220-editorial-fan-pdf-shdb-style-report-apca-licenses",
+      "release": "v2.2-fase-3",
+      "area": "electron/pdfOptions.ts, src/core/pdfPrintTheme.ts, src/core/pdfDiagrams.ts, src/core/pdfGameAndRepertoire.ts, src/core/playerDiagnosticReport.ts, src/components/StyleErrorReportPanel.tsx, src/components/OpponentPrepModal.tsx, src/components/ui/Badge.tsx, src/components/ui/Toast.tsx, src/core/themePresets.ts, src/index.css, THIRD_PARTY_LICENSES.md",
+      "summary": "Delivered Shamata v2.2 (Fase 3) locally: Editorial 2-column FAN A4-PDF (inline <symbol>/<use> SVG + .fan-copy, B&W-safe [%cal] solid vs dashed open-V arrows, Chromium 136 Route B 16 @page margin-box resets), Offline SHDB v3 Style & Error Report (6 dims, Wilson 95% CI, EB shrinkage m=12, 3-tier dimming, Practical Risk Signature, Stephen Few bullet charts + Okabe-Ito comparison, 3x2 Phase x Clock heatmap), shared Badge/Toast primitives (App.tsx trimmed), exact APCA-W3 0.0.98G-4g contrast gate (dark_cool --sh-accent-text -> #8CC0F0), and THIRD_PARTY_LICENSES.md (chessops GPL-3.0-or-later + clean-room font hygiene)",
+      "guard": "pdfFanAndDiagrams.test.ts + playerDiagnosticReport.test.ts + licenseHygiene.test.ts + themeContrastAndTokens.test.ts + 14-style-error-report.spec.ts + 15-pdf-editorial-export.spec.ts + 09-visual-themes-and-contrast.spec.ts"
     }
   ],
   "openLeads": [
