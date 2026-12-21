@@ -265,7 +265,6 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'tree', label: t(lang, 'panelTree') },
     { id: 'graph', label: t(lang, 'panelGraph') },
     { id: 'studio', label: t(lang, 'panelStudio') },
-    { id: 'story', label: t(lang, 'panelStory') },
     { id: 'engines', label: t(lang, 'panelEngines') },
     { id: 'preparation', label: t(lang, 'panelPreparation') },
     { id: 'play', label: t(lang, 'panelPlay') },

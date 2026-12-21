@@ -2,6 +2,12 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [2.2.1] — 2026-12-21
+
+### Hotfix — Remove Duplicate `Story` Tab & Double Navigation
+- **Removed duplicate `Story` Dockview tab (`useDockviewWorkspace.ts`, `StudioTopBar.tsx`):** The default `Analysis` workspace and panel menu now expose two distinct tabs — **`Shamata Studio`** (unified Insight & Story commentary, sharpness/risk, ObjWDL vs. HumanWDL, practical advice, and collapsed Raw Telemetry) and **`Engines`** (Multi-Engine PV). Legacy saved layouts referencing `story` continue to resolve safely as a silent alias.
+- **Removed redundant internal 2-tab switcher on dedicated tabs (`UnifiedInsightPanel.tsx`):** When opened as a dedicated `studio`, `story`, or `engines` Dockview tab, the redundant internal `Insight / Story | Multi-Engine PV` segmented control is hidden to eliminate double navigation and reclaim vertical space on `1280×720` (the empty header bar on `Engines` is also omitted when no action pills are visible). Side-by-side docking/splitting of `Shamata Studio` and `Engines` remains fully supported.
+
 ## [2.2.0] — 2026-12-21
 
 ### v2.2 (Phase 3) — Editorial 2-Column FAN A4-PDF, Offline `SHDB v3` Diagnostics & System Polish

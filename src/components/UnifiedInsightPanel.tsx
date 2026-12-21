@@ -271,14 +271,27 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
 
   const humanModeOn = Boolean(shamataConfig?.customOptions?.HumanMode);
   const broadcastJsonOn = Boolean(shamataConfig?.customOptions?.BroadcastJson);
+  const isDedicatedTab =
+    initialRouteAlias === 'studio' ||
+    initialRouteAlias === 'story' ||
+    initialRouteAlias === 'engines';
+  const hasActionStrip = Boolean(
+    timeTroubleBadge || onToggleRefutation || onAddToRepertoire || activeView === 'insight'
+  );
 
   return (
     <div
       data-testid="unified-insight-panel"
       className="flex h-full w-full flex-col overflow-hidden bg-[var(--sh-bg-panel)] text-[var(--sh-text-primary)]"
     >
-      {/* Header Bar with 1-Click 2-View Segmented Control */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5">
+      {/* Header Bar: show internal 2-view switcher only for the legacy unified route */}
+      {(!isDedicatedTab || hasActionStrip) && (
+      <div
+        className={`flex flex-wrap items-center gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-2.5 py-1.5 ${
+          isDedicatedTab ? 'justify-end' : 'justify-between'
+        }`}
+      >
+        {!isDedicatedTab && (
         <div
           role="tablist"
           aria-label={t(lang, 'unifiedInsightTitle')}
@@ -324,6 +337,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             <span>{t(lang, 'unifiedInsightTabEngines')}</span>
           </button>
         </div>
+        )}
 
         {/* Contextual Action Strip */}
         <div className="flex flex-wrap items-center gap-1.5">
@@ -399,6 +413,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
           )}
         </div>
       </div>
+      )}
 
       {/* Primary View Content */}
       {activeView === 'engines' && !isSpoilerLocked ? (

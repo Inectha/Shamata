@@ -29,7 +29,7 @@ export function getPanelTitle(lang: LanguageId, id: PanelId): string {
     case 'engines':
       return 'Engines';
     case 'studio':
-      return lang === 'nl' ? 'Studio' : 'Shamata Studio';
+      return 'Shamata Studio';
     case 'story':
       return lang === 'nl' ? 'Verhaal' : 'Story';
     case 'tree':
@@ -409,12 +409,6 @@ export function useDockviewWorkspace(
           component: 'studio',
           title: getPanelTitle(curLang, 'studio'),
           position: { referencePanel: boardP, direction: 'right' },
-        });
-        api.addPanel({
-          id: 'story',
-          component: 'story',
-          title: getPanelTitle(curLang, 'story'),
-          position: { referencePanel: studioP, direction: 'within' },
         });
         api.addPanel({
           id: 'engines',
