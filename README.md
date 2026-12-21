@@ -41,7 +41,32 @@
 
 ## Why Shamata?
 
-**Shamata** ships ready to analyze out of the box with the bundled **Shamata-NNUE** engine (`shamata.exe` + `gen11_c768.nnue`) and `gm2001.bin` opening book — wrapped in a calm, dockable **Warm Studio** workbench across **8 calibrated Studio Environments** (**Warm Studio**, **Cool Midnight**, **Forest Study**, **Burgundy Salon**, **Obsidian Pure**, **Warm Parchment**, **Cool Porcelain**, and **Botanical Linen**) with universal custom accent harmonization and full **English / Nederlands** bilingual support.
+Most chess setups scatter you across five tools — an engine GUI, a database viewer, a browser study, a flashcard app, and a PDF exporter. **Shamata** puts serious analysis, local preparation, structured training, and print-ready dossiers into one free, offline Windows workbench, ready to analyze the moment you open it with **Shamata-NNUE** and an opening book built in.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Understand positions, not just centipawns</strong><br />
+      Compare Objective vs. Human WDL (<code>SHAMATA_JSON</code>), inspect <em>"Why not X?"</em> refutation arrows, Win%-ranked turning points, and clean-room tactical motif tags.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Train what actually sticks</strong><br />
+      Schedule opening repertoires with <strong>FSRS-6</strong>, practice critical moments spoiler-free (<em>First Your Plan</em> &amp; <em>360 Decision Drill</em>), and spar against an adaptive Elo opponent.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Prep offline &amp; print cleanly</strong><br />
+      Index local PGN archives in <strong>SHDB v3</strong>, run sample-honest Style &amp; Error Reports with confidence intervals, and export 2-column <strong>FAN A4 PDF</strong> dossiers with B&amp;W-safe diagrams.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Built for long sessions</strong><br />
+      Four focused pillars (<strong>Analysis</strong>, <strong>Prep</strong>, <strong>Arena</strong>, <strong>Live &amp; Bot</strong>), orthogonal Focus mode (<code>F11</code>), <strong>8 calibrated light/dark studio themes</strong>, and full <strong>English / Nederlands</strong> support.
+    </td>
+  </tr>
+</table>
+
+*Built for club players (1600–2250), opening seconds, and broadcast commentators who want a fast, calm, local-first desktop workbench without cloud lock-in.*
 
 | Edition | Best For | Features |
 | --- | --- | --- |
