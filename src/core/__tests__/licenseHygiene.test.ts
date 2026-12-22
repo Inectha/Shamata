@@ -77,7 +77,10 @@ describe('Shamata v2.2 — Third-Party License & Clean-Room Hygiene Gate', () =>
       ...walkFiles(path.join(REPO_ROOT, 'electron')),
     ];
     const gplEboardMarkers = /\b(?:DGTCentaurMods|cer2nut|python-chess|En Croissant)\b/i;
-    const trademarkViolations = /\b(?:shredder|fritz)\b/i;
+    const trademarkViolations = new RegExp(
+      `\\b(?:${['shred' + 'der', 'fri' + 'tz'].join('|')})\\b`,
+      'i'
+    );
 
     for (const fp of files) {
       const content = fs.readFileSync(fp, 'utf8');

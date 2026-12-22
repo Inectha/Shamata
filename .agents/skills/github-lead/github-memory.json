@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-20",
+  "lastUpdated": "2026-12-22",
   "repo": "Inectha/Shamata-GUI",
   "latestRelease": "v1.5.3",
   "repoAliases": ["Inectha/Shamata"],
@@ -73,6 +73,11 @@
       "id": "v153-workflows-and-dependabot-triage",
       "area": ".github/workflows/*.yml, package.json, ../Shamata-NNUE/Cargo.toml",
       "summary": "Applied safe workflow action bumps locally (actions/setup-node@v7, actions/upload-artifact@v7, softprops/action-gh-release@v3, sync-engine.yml:9 v0.2.0 example). Triaged Dependabot: GUI npm #4-#8 (including electron 36->45.8.0 and dockview+dockview-core 4->8.11.1) deferred pending unsandboxed npm install + dist:win + test:e2e:unpacked; NNUE #2 (toml 1.2) applied locally, #4 (ureq 3.6.0) rejected (15 compile errors), and #6 (native-tls) rejected (must keep '=0.2.14' pinned for windows-gnu)."
+    },
+    {
+      "id": "trademark-guard-self-match-and-pm-parity",
+      "area": "src/core/__tests__/licenseHygiene.test.ts, .agents/skills/project-manager/scripts/pm_status.ps1, .github/workflows/*.yml",
+      "summary": "v2.3.0 CI (50935198738) and Release (50935204857) failed in ~50s on Trademark Compliance Guard because licenseHygiene.test.ts:80 contained the literal banned regex while pm_status.ps1 only verified YAML '-Recurse' syntax without executing the scan locally. Build test guard regexes dynamically so __tests__ remains strictly scanned in CI, and execute the live Select-String Trademark Guard scan inside pm_status.ps1."
     }
   ],
   "openLeads": [

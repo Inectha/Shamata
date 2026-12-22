@@ -204,6 +204,22 @@ if ($guardIssues.Count -gt 0) {
     $warnings += "Trademark Compliance Guard gebruikt geen -Recurse (of nog 1-level src\**\*.ts glob) in: $($guardIssues -join ', ')"
 }
 
+# Live Trademark Compliance Guard scan (parity with ci.yml / release.yml / engine-push-build.yml)
+$tmPattern = ('shred' + 'der') + '|' + ('fri' + 'tz')
+$tmFiles = @(Get-ChildItem -Path (Join-Path $appRoot 'src'), (Join-Path $appRoot 'electron') -Include *.ts,*.tsx -Recurse -File | ForEach-Object { $_.FullName })
+foreach ($docName in @('README.md', 'USER_GUIDE.md', 'CHANGELOG.md')) {
+    $docPath = Join-Path $appRoot $docName
+    if (Test-Path $docPath) { $tmFiles += $docPath }
+}
+$tmHits = @(Select-String -Path $tmFiles -Pattern $tmPattern -CaseSensitive:$false)
+Write-Host ("TrademarkScan : {0}" -f $(if ($tmHits.Count -eq 0) { 'OK (0 hits across src/electron/docs)' } else { "WARN ($($tmHits.Count) hit(s))" }))
+if ($tmHits.Count -gt 0) {
+    foreach ($h in $tmHits) {
+        $relHit = $h.Path.Substring($appRoot.Length).TrimStart('\', '/')
+        $warnings += "Trademark Compliance Guard hit: ${relHit}:$($h.LineNumber)"
+    }
+}
+
 # Automated Doc-Sync Hygiene Check (no stale NNUE net / engine version references)
 $docFiles = @('README.md', 'USER_GUIDE.md', 'src\core\helpContent.ts')
 $helpDir = Join-Path $appRoot 'src\core\help'

@@ -39,3 +39,6 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-
 
 12. **Dependabot & Actions Triage (`v1.5.3` M4)**
     - *Les:* Veilige workflow-bumps (`actions/setup-node@v7`, `actions/upload-artifact@v7`, `softprops/action-gh-release@v3`, `sync-engine.yml:9` `v0.2.0`) zijn lokaal toepasbaar; GUI npm-major bumps (`#4`–`#8`, incl. `electron 36 → 45.8.0` en `dockview` + `dockview-core 4 → 8.11.1`) vereisen unsandboxed `npm install` + `dist:win` + `test:e2e:unpacked`. In `Shamata-NNUE`: `#2` (`toml 1.2`) lokaal geaccepteerd, `#4` (`ureq 3.6.0`, 15 compilefouten) en `#6` (`native-tls`, moet `=0.2.14` gepind blijven voor `windows-gnu`) afgewezen.
+
+13. **Zelf-triggerende Guard-Regexes & Lokale Pariteit in `pm_status.ps1` (`v2.3.0`)**
+    - *Les:* Bij een recursieve CI-scan die ook `__tests__` meepakt, veroorzaakt een letterlijke verboden regex in een testbestand (zoals `licenseHygiene.test.ts:80` in runs `50935198738`/`50935204857`) een rode CI én Release. Bouw zulke guard-regexes in tests altijd dynamisch op (zodat `__tests__` streng gescand blijft) en draai exact dezelfde live `Select-String`-scan in `pm_status.ps1` i.p.v. alleen YAML-syntax (`-Recurse`) te controleren.
