@@ -7,7 +7,7 @@ body:
     id: version
     attributes:
       label: Shamata Version
-      placeholder: "e.g. 1.5.0 (NSIS Setup or Portable ZIP)"
+      placeholder: "e.g. 2.3.0 (NSIS Setup or Portable ZIP)"
     validations:
       required: true
   - type: dropdown
@@ -15,16 +15,17 @@ body:
     attributes:
       label: Affected Area
       options:
-        - Multi-Engine UCI / Shamata-NNUE
-        - Horizon Minimax Studio
-        - Play, Adaptive Elo & Blunder Coach
-        - Engine Match Studio
-        - Lichess Bot Studio
-        - Database Browser / PGN Import-Export
-        - Repertoire Studio & SRS Trainer
-        - Move Tree & Variation Picker
-        - Vector-SVG PDF Studio
-        - Auto-Updater / Installer
+        - "Analysis: Multi-Engine UCI / Shamata-NNUE / SHAMATA_JSON"
+        - "Analysis: Horizon Minimax / Why not X? / Eval Graph"
+        - "Prep: SHDB v3 Database / Opponent Scout / Style & Error Report"
+        - "Prep: Repertoire Studio / FSRS-6 / First Your Plan / 360 Drill"
+        - "Arena: Play, Adaptive Elo, Blunder Coach & Engine Match (SPRT)"
+        - "Live & Bot: Lichess Bot Studio & Live Broadcasts"
+        - "E-Board Support (Simulator / DGT LiveChess / Chessnut WebHID)"
+        - "Move Tree, Variation Picker & Editorial FAN A4-PDF"
+        - "Download Hub & Syzygy 3-4-5"
+        - "Themes, Accessibility, Workspaces & Focus Mode"
+        - "Auto-Updater / Windows Installer / .pgn Association"
         - Other
     validations:
       required: true

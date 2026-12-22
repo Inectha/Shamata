@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: 'Shamata-NNUE branch, tag (e.g. v0.2.0), or SHA'
+        description: 'Shamata-NNUE branch, tag (e.g. v0.2.1), or SHA'
         required: false
         default: 'main'
 

@@ -42,3 +42,9 @@ Blijvende lessen voor het professioneel beheren van `github.com/Inectha/Shamata-
 
 13. **Zelf-triggerende Guard-Regexes & Lokale Pariteit in `pm_status.ps1` (`v2.3.0`)**
     - *Les:* Bij een recursieve CI-scan die ook `__tests__` meepakt, veroorzaakt een letterlijke verboden regex in een testbestand (zoals `licenseHygiene.test.ts:80` in runs `50935198738`/`50935204857`) een rode CI én Release. Bouw zulke guard-regexes in tests altijd dynamisch op (zodat `__tests__` streng gescand blijft) en draai exact dezelfde live `Select-String`-scan in `pm_status.ps1` i.p.v. alleen YAML-syntax (`-Recurse`) te controleren.
+
+14. **README Showcase Screenshot-Hygiëne & React-Safe Toast Hiding (`v2.3.0`)**
+    - *Les:* Ververs `docs/screenshots/*.png` en `WelcomeModal.tsx`-highlights bij elke major release met het herbruikbare capture-script (`tests/e2e/capture/readme-screenshots.spec.ts`, `1400×900`, buiten `playwright.config.ts`). Verwijder `[data-bughunter-hud="true"]` vóór elke capture, sanitize lokale paden in `DownloadHubModal` (`C:\Users\Player\...`), verwijder ongebruikte legacy-PNG's (`v150-*.png`), en verberg `[data-testid="studio-toast"]` tijdens screenshots **uitsluitend via tijdelijke CSS** (`visibility: hidden !important`), nooit via `.remove()` op een React-owned DOM-node.
+
+15. **Above-the-Fold Conversie & Template-Sync (`v2.3.0`)**
+    - *Les:* Zet altijd een full-width hero-screenshot direct boven de vouw in `README.md`, klap oudere release-highlights in met `<details>` zodat bezoekers direct de Showcase zien, groepeer *Key Capabilities* op de 4 pillars, en houd `SECURITY.md`, `CONTRIBUTING.md`, `.github/ISSUE_TEMPLATE/*`, `.github/pull_request_template.md`, `release.yml`-defaults, `sync-engine.yml`-hints en `package.json` `description` synchroon (plus voorbereide `gh repo edit`-metadata ≤ 160 tekens).

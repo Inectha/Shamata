@@ -72,45 +72,45 @@ export const WelcomeModal: React.FC<WelcomeModalProps> = ({
     ? [
         {
           icon: Sparkles,
-          title: 'Adaptieve Elo, Blunder Coach & Engine Matches',
-          desc: 'Berekende Spelers-Elo met SVG-ratingdossier, Adaptieve tegenstander-Elo, directe Blunder-Coach en Engine vs. Engine toernooien met ΔElo & LOS%.',
+          title: '4-Pijler Werkbank & Shamata Studio',
+          desc: 'Analyse, Voorbereiding, Arena en Live & Bot met gebundelde Shamata NNUE 0.2.1, ObjWDL vs. HumanWDL, "Waarom niet X?"-pijlen en Focus-modus (F11).',
         },
         {
           icon: Database,
-          title: 'Herbouwde Horizon Minimax & Repertoire SRS Trainer',
-          desc: 'Warme NNUE-workers, ply-voor-ply stellingpreview, SM-2 openingstraining met beheersings-KPI’s en 1-klik database-scouting.',
+          title: 'FSRS-6 Repertoire, 360-Drill & Stijlrapport',
+          desc: 'FSRS-6 openingstraining met doelretentie, spoilervrije "Eerst Jouw Plan"-oefeningen, 360 Beslisdrill en offline SHDB v3 Stijl- & Foutenrapport.',
         },
         {
           icon: FileText,
-          title: 'Variatie-Kiezer & Vector-SVG PDF Studio',
-          desc: 'Inline pijltoets-variatiekiezer (→ / 1–9), inklapbare [A]/[A1]-zijlijnen en haarscherpe PDF-dossiers met Shamata-briefhoofd.',
+          title: 'Fysieke E-Board Studio & Redactionele FAN-PDF',
+          desc: 'E-Board Simulator, DGT LiveChess & Chessnut WebHID met OTB FIDE-opname en stembegeleiding, plus 2-koloms FAN A4-PDF dossiers.',
         },
         {
           icon: RefreshCw,
-          title: 'Lichess Bot Studio & Auto-Updater',
-          desc: 'Eigen Lichess BOT-werkruimte met versleutelde safeStorage tokenkluis, Polyglot-boekintegratie en stille Windows-updates.',
+          title: 'Lichess Bot Studio, Engine Match & Auto-Updater',
+          desc: 'Versleutelde Lichess BOT-werkruimte met Auto-Match, Pentanomial SPRT engine-toernooien, Adaptieve Elo en stille Windows-updates.',
         },
       ]
     : [
         {
           icon: Sparkles,
-          title: 'Adaptive Elo, Blunder Coach & Engine Matches',
-          desc: 'Calculated Player Elo with SVG Rating Dossier, Adaptive opponent strength, instant Blunder Coach, and Engine vs. Engine matches with ΔElo & LOS%.',
+          title: '4-Pillar Workbench & Shamata Studio',
+          desc: 'Analysis, Prep, Arena, and Live & Bot powered by bundled Shamata NNUE 0.2.1, Objective vs. Human WDL, "Why not X?" arrows, and Focus mode (F11).',
         },
         {
           icon: Database,
-          title: 'Rebuilt Horizon Minimax & Repertoire SRS Trainer',
-          desc: 'Warm NNUE worker pool, interactive ply-by-ply preview, SM-2 opening drills with mastery KPIs, and 1-click database scouting.',
+          title: 'FSRS-6 Repertoire, 360 Drill & Style Report',
+          desc: '21-parameter FSRS-6 spaced repetition, spoiler-free First Your Plan training, 360 Decision Drills, and offline SHDB v3 Style & Error Reports.',
         },
         {
           icon: FileText,
-          title: 'Variation Picker & Vector-SVG PDF Studio',
-          desc: 'Inline arrow-key variation picker (→ / 1–9), collapsible [A]/[A1] side-lines, and crisp vector-SVG PDF dossiers with Shamata letterhead.',
+          title: 'E-Board Studio & Editorial FAN A4-PDF',
+          desc: 'Interactive E-Board Simulator, DGT LiveChess & Chessnut WebHID with OTB FIDE mode and EN/NL speech, plus 2-column FAN A4-PDF dossiers.',
         },
         {
           icon: RefreshCw,
-          title: 'Lichess Bot Studio & Seamless Auto-Updater',
-          desc: 'Dedicated Lichess Bot Studio with encrypted safeStorage token vault, Polyglot book integration, and silent Windows updates.',
+          title: 'Lichess Bot Studio, SPRT Arena & Auto-Updater',
+          desc: 'Encrypted Lichess Bot Cockpit with Auto-Match, Pentanomial SPRT Engine Matches, Adaptive Player Elo, and silent Windows updates.',
         },
       ];
 

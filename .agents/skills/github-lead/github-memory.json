@@ -2,7 +2,7 @@
   "version": 2,
   "lastUpdated": "2026-12-22",
   "repo": "Inectha/Shamata-GUI",
-  "latestRelease": "v1.5.3",
+  "latestRelease": "v2.3.0",
   "repoAliases": ["Inectha/Shamata"],
   "companionEngineRepo": "Inectha/Shamata-NNUE",
   "latestAuditReport": "docs/GITHUB_AUDIT_REPORT.md",
@@ -78,6 +78,16 @@
       "id": "trademark-guard-self-match-and-pm-parity",
       "area": "src/core/__tests__/licenseHygiene.test.ts, .agents/skills/project-manager/scripts/pm_status.ps1, .github/workflows/*.yml",
       "summary": "v2.3.0 CI (50935198738) and Release (50935204857) failed in ~50s on Trademark Compliance Guard because licenseHygiene.test.ts:80 contained the literal banned regex while pm_status.ps1 only verified YAML '-Recurse' syntax without executing the scan locally. Build test guard regexes dynamically so __tests__ remains strictly scanned in CI, and execute the live Select-String Trademark Guard scan inside pm_status.ps1."
+    },
+    {
+      "id": "readme-screenshot-capture-hygiene-v230",
+      "area": "docs/screenshots/*.png, README.md, src/components/WelcomeModal.tsx, tests/e2e/capture/",
+      "summary": "Prior README showcase PNGs stayed on v1.5.0 UI / NNUE 0.2.0 / leaked C:\\Users\\arjan path, and WelcomeModal.tsx kept hardcoded v1.5 highlights. Maintain a reusable capture suite under tests/e2e/capture/ (excluded from playwright.config.ts), strip [data-bughunter-hud='true'] before capture, hide React-owned studio-toast elements ONLY via temporary CSS (never .remove() on React nodes, which triggers React 19 NotFoundError crashes), and sanitize DownloadHub targetDir to C:\\Users\\Player\\.shamata-downloads\\syzygy."
+    },
+    {
+      "id": "v230-github-conversion-and-template-sync",
+      "area": "README.md, SECURITY.md, CONTRIBUTING.md, .github/ISSUE_TEMPLATE/*, .github/pull_request_template.md, .github/workflows/{release,sync-engine}.yml, package.json",
+      "summary": "Place a full-width hero screenshot above the fold in README.md, collapse historical v2.0–v2.2 notes inside <details> (linking older versions to CHANGELOG.md), group Key Capabilities by the 4 pillars, and sync SECURITY.md (2.3.x + canonical Shamata-GUI URL), CONTRIBUTING.md, issue/PR templates, release.yml defaults ('v2.3.0'), sync-engine.yml hint ('v0.2.1'), and English-first package.json description on every major release. Prepare gh repo edit metadata separately until remote publish approval."
     }
   ],
   "openLeads": [

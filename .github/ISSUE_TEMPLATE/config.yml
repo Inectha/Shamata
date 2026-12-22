@@ -6,3 +6,6 @@ contact_links:
   - name: ⬇ Download Latest Windows Release
     url: https://github.com/Inectha/Shamata-GUI/releases/latest
     about: Always grab the latest Shamata Setup installer or portable ZIP here.
+  - name: ♟️ Supported E-Boards & 3-Tier Matrix
+    url: https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md
+    about: Hardware status (Simulator / Experimental / Community-Verified), setup guide & trace submission.

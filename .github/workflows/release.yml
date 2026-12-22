@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.5.0)'
+        description: 'Release tag (e.g. v2.3.0)'
         required: true
-        default: 'v1.5.0'
+        default: 'v2.3.0'
   workflow_call:
     inputs:
       tag:
-        description: 'Release tag (e.g. v1.5.0)'
+        description: 'Release tag (e.g. v2.3.0)'
         required: true
         type: string
 
@@ -185,11 +185,12 @@ jobs:
             "### Which Download Should I Choose?"
             "| File | Best for |"
             "| :--- | :--- |"
-            "| ``Shamata-Setup-$ver-win-x64.exe`` | **Recommended.** Installs Shamata with Windows ``.pgn`` file association, Start Menu/Desktop shortcuts, and SHA-512 verified in-app updates. |"
+            "| ``Shamata-Setup-$ver-win-x64.exe`` | **Recommended.** Installs Shamata with Windows ``.pgn`` file association, Start Menu/Desktop shortcuts, and SHA-512 verified in-app updates (SemVer 2.0.0 prerelease channel support). |"
             "| ``Shamata-$ver-win-x64.zip`` | **Portable.** Extract to any writable folder and run ``Shamata.exe`` directly without installation. |"
             ""
             "> **Windows SmartScreen note:** Because these open-source builds are not code-signed yet, Windows may show a SmartScreen prompt on first launch. Click **More info → Run anyway** (you can verify the ``.exe`` SHA-512 in ``latest.yml``)."
             ""
+            "**Docs:** [User Guide](https://github.com/Inectha/Shamata-GUI/blob/main/USER_GUIDE.md) • [Supported E-Boards](https://github.com/Inectha/Shamata-GUI/blob/main/SUPPORTED_EBOARDS.md)"
             $compareLine
           ) -join "`n"
 

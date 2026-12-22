@@ -2,7 +2,7 @@
   "name": "shamata",
   "version": "2.3.0",
   "author": "Shamata Contributors",
-  "description": "Shamata — Professionele UCI Schaaksuite & Analyse-werkbank",
+  "description": "Shamata Chess Studio — Free, offline-first UCI chess analysis, preparation, sparring & E-Board workbench",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev:vite": "vite --port 5173 --strictPort",
