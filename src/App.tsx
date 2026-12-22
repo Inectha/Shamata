@@ -75,7 +75,10 @@ import {
   VALID_UI_THEMES,
 } from './core/themePresets';
 import { useDockviewWorkspace } from './hooks/useDockviewWorkspace';
+import { useEBoardController, type EBoardModeKind } from './hooks/useEBoardController';
 import { useEngineOrchestrator } from './hooks/useEngineOrchestrator';
+import { computeSpoilerLockState, isSrsDrillSpoilerRevealed, type SpoilerLockState } from './core/studioModeGuards';
+import type { EBoardFsmState, EBoardLedCommand } from './core/eboard/types';
 import { useLichessBotController } from './hooks/useLichessBotController';
 import { useLiveBroadcast } from './hooks/useLiveBroadcast';
 import { usePgnFileLifecycle } from './hooks/usePgnFileLifecycle';
@@ -324,21 +327,24 @@ export const App: React.FC = () => {
 
   const transitionStudioModeRef = useRef<TransitionStudioModeFn>(() => {});
   const isActivelyPlayingRef = useRef(false);
+  const eboardRef = useRef<ReturnType<typeof useEBoardController> | null>(null);
+  const treeRef = useRef(tree);
+  treeRef.current = tree;
+  const handleBoardMoveRef = useRef<(from: string, to: string, promo?: PieceRole) => boolean | void>(() => true);
+  const [ebSync, setEbSync] = useState<{ active: boolean; synced: boolean; paused: boolean; fsm: EBoardFsmState; liftMs: number | null; fen: string | null; promo: 'auto-queen' | 'ask'; spoiler: SpoilerLockState }>({ active: false, synced: false, paused: false, fsm: 'DISCONNECTED', liftMs: null, fen: null, promo: 'ask', spoiler: computeSpoilerLockState({}) });
 
+  const setTreeSync: React.Dispatch<React.SetStateAction<GameTree>> = useCallback((u) => {
+    const next = typeof u === 'function' ? u(treeRef.current) : u;
+    treeRef.current = next;
+    setTree(next);
+  }, []);
   const repertoireWorkflow = useRepertoireWorkflow({
-    lang,
-    tree,
-    setTree,
-    opening,
-    userProfile,
-    soundEnabled,
-    setFlipped,
-    showToast,
-    transitionStudioModeRef,
+    lang, tree, setTree: setTreeSync, opening, userProfile, soundEnabled, setFlipped, showToast, transitionStudioModeRef,
+    eboardActive: ebSync.active, eboardSynced: ebSync.synced, eboardFirstPieceLiftMs: ebSync.liftMs, onEBoardQueueOpponentMove: (u, f) => eboardRef.current?.queueOpponentMove(u, f),
   });
 
   const {
-    repertoire, srsStore, activeDrill, setActiveDrill,
+    repertoire, srsStore, activeDrill, setActiveDrill, setFsrsOverridePaused,
     handleSaveCurrentTreeToRepertoire, handleQuickAddCurrentLineToRepertoire, handleSavePgnToRepertoire,
     handleExportRepertoireChapterPgn, handleExportRepertoireChapterPdf, handleUpdateRepertoireChapterMeta,
     handleUpdateChapterFromCurrentTree, handleImportPgnToRepertoire, handleResetChapterSrs,
@@ -360,24 +366,16 @@ export const App: React.FC = () => {
   });
 
   const openPanelRef = useRef<(panelId: PanelId) => void>(() => {});
+  const handleSendEBoardLed = useCallback((cmd: EBoardLedCommand) => { void eboardRef.current?.sendLedIntent(cmd); }, []);
+  const handleClearEBoardLeds = useCallback(() => { void eboardRef.current?.clearLeds(); }, []);
 
   const engineOrchestrator = useEngineOrchestrator({
-    lang,
-    langRef,
-    tree,
-    setTree,
-    currentFen,
-    opening,
-    userProfile,
-    isActivelyPlayingGame: isActivelyPlayingRef.current,
-    activeDrillActive: Boolean(activeDrill),
-    activePreset: selectedLichessSnapshotForEngine.activePreset,
-    lichessBotActiveGames: selectedLichessSnapshotForEngine.activeGames,
-    selectedLichessLiveGameId: selectedLichessSnapshotForEngine.selectedGameId,
-    setBlindCalcMode,
-    showToast,
-    transitionStudioModeRef,
-    onOpenHorizonPanel: () => openPanelRef.current('horizon'),
+    lang, langRef, tree, setTree, currentFen, opening, userProfile,
+    isActivelyPlayingGame: isActivelyPlayingRef.current, activeDrillActive: Boolean(activeDrill),
+    activePreset: selectedLichessSnapshotForEngine.activePreset, lichessBotActiveGames: selectedLichessSnapshotForEngine.activeGames, selectedLichessLiveGameId: selectedLichessSnapshotForEngine.selectedGameId,
+    setBlindCalcMode, showToast, transitionStudioModeRef, onOpenHorizonPanel: () => openPanelRef.current('horizon'),
+    blindCalcMode, spoilerLock: ebSync.spoiler,
+    onSendEBoardLed: handleSendEBoardLed, onClearEBoardLeds: handleClearEBoardLeds,
   });
 
   const {
@@ -447,6 +445,7 @@ export const App: React.FC = () => {
   const {
     lichessBotSnapshot,
     selectedLichessLiveGameId,
+    isBotExternalControlActive,
     handleSelectLichessLiveGame,
     handleOpenLichessCompletedInAnalysis,
     handleExportLichessCompletedPgn,
@@ -532,28 +531,11 @@ export const App: React.FC = () => {
   } = trainingSession;
 
   const sparringAndMatch = useSparringAndMatch({
-    lang,
-    langRef,
-    tree,
-    setTree,
-    currentFen,
-    userProfile,
-    setUserProfile,
-    soundEnabled,
-    engineConfigs,
-    engineConfigsRef,
-    cloudEngines,
-    setFlipped,
-    setIsAnalyzing,
-    setIsThreatMode,
-    setIsAutoPlaying,
-    setMultiPgnList,
-    setActiveDrill,
-    setReviewSummary,
-    applyWorkspacePreset,
-    handleSaveCurrentToLibrary,
-    showToast,
-    transitionStudioModeRef,
+    lang, langRef, tree, setTree, currentFen, userProfile, setUserProfile, soundEnabled, engineConfigs, engineConfigsRef, cloudEngines,
+    setFlipped, setIsAnalyzing, setIsThreatMode, setIsAutoPlaying, setMultiPgnList, setActiveDrill, setReviewSummary, applyWorkspacePreset,
+    handleSaveCurrentToLibrary, showToast, transitionStudioModeRef,
+    eboardFsmState: ebSync.fsm, eboardClockPaused: ebSync.paused, eboardPhysicalFen: ebSync.fen, sparringPromotionMode: ebSync.promo,
+    onEBoardQueueOpponentMove: (u, f) => eboardRef.current?.queueOpponentMove(u, f), onEBoardRequestPhysicalSync: () => eboardRef.current?.requestPhysicalSync(),
   });
 
   const {
@@ -564,6 +546,8 @@ export const App: React.FC = () => {
     showPlayerRatingModal,
     setShowPlayerRatingModal,
     engineMatch,
+    sparringPromotionMode,
+    resolveSparringMovePromotion,
     isSparringOrMatchActiveForTransition,
     cleanupSparringAndMatchForTransition,
     applySparringPlayerMoveIncrement,
@@ -599,6 +583,30 @@ export const App: React.FC = () => {
       (activePreset === 'live' && lichessBotSnapshot.activeGames.length > 0)
   );
   isActivelyPlayingRef.current = isActivelyPlayingGame;
+
+  const effectiveSpoilerLock = useMemo(() => computeSpoilerLockState({
+    blindCalcMode, firstPlanEvalSpoilerLocked: Boolean(activeFirstPlanItem?.evalSpoilerLocked),
+    drill360Active: Boolean(drill360Session), drill360Revealed: Boolean(drill360Session?.revealed),
+    srsDrillActive: Boolean(activeDrill && activeDrill.feedback !== 'completed'),
+    srsDrillRevealed: isSrsDrillSpoilerRevealed(activeDrill),
+  }), [blindCalcMode, activeFirstPlanItem?.evalSpoilerLocked, drill360Session, activeDrill]);
+  const eboardMode: EBoardModeKind =
+    isBotExternalControlActive || engineMatch?.status === 'running' ? 'external'
+      : playSession?.active && playSession.status === 'playing' ? 'sparring'
+      : activeDrill ? 'repertoire' : firstPlanSession || drill360Session ? 'training' : 'analysis';
+  const eboard = useEBoardController({
+    lang, currentFen, isAtTreeHead: eboardMode === 'training' || eboardMode === 'repertoire' ? true : (currentNode?.children.length ?? 0) === 0, soundEnabled, appVersion, mode: eboardMode,
+    sparringActive: Boolean(playSession?.active && playSession.status === 'playing'), sparringPlayerColor: playSession?.playerColor, sparringRated: playSession?.rated, sparringPromotionMode,
+    lichessBotGameActive: isBotExternalControlActive, engineMatchRunning: engineMatch?.status === 'running',
+    trainingRevealed: Boolean((activeFirstPlanItem && !activeFirstPlanItem.evalSpoilerLocked) || drill360Session?.revealed),
+    freeSetupActive: showBoardSetupModal, spoilerLock: effectiveSpoilerLock,
+    onCommitBoardMove: (f, t, p) => handleBoardMoveRef.current(f, t, p), onReplaceGuiFen: (fen) => setTree(createEmptyGameTree(fen)), onShowToast: showToast, onOpenPanel: handleOpenPanel,
+  });
+  eboardRef.current = eboard;
+  useEffect(() => {
+    const nextFen = eboard.physicalPlacementFen ?? eboard.lastSnapshot?.fen ?? null;
+    setEbSync((prev) => prev.active === eboard.isActive && prev.synced === eboard.isSynced && prev.paused === eboard.eboardClockPaused && prev.fsm === eboard.fsmState && prev.liftMs === eboard.firstPieceLiftMs && prev.fen === nextFen && prev.promo === eboard.settings.sparringPromotionMode && prev.spoiler.reason === effectiveSpoilerLock.reason ? prev : { active: eboard.isActive, synced: eboard.isSynced, paused: eboard.eboardClockPaused, fsm: eboard.fsmState, liftMs: eboard.firstPieceLiftMs, fen: nextFen, promo: eboard.settings.sparringPromotionMode, spoiler: effectiveSpoilerLock });
+  }, [eboard.isActive, eboard.isSynced, eboard.eboardClockPaused, eboard.fsmState, eboard.firstPieceLiftMs, eboard.physicalPlacementFen, eboard.lastSnapshot?.fen, eboard.settings.sparringPromotionMode, effectiveSpoilerLock]);
 
   const handleSendBroadcastFenToHorizon = useCallback(
     (fen: string, pgnToLoad?: string) => {
@@ -950,28 +958,26 @@ export const App: React.FC = () => {
 
   /* Board Move Handler */
   const handleBoardMove = useCallback(
-    (from: string, to: string, promotion?: PieceRole) => {
+    (from: string, to: string, promotion?: PieceRole): boolean => {
       setIsAutoPlaying(false);
-
-      if (handleTrainingBoardMove(from, to, promotion)) {
-        return;
-      }
-
-      if (handleDrillBoardMove(from, to, promotion)) {
-        return;
-      }
-
-      const nextTree = addMoveToTree(tree, from, to, promotion);
-      if (!nextTree) return;
+      if (handleTrainingBoardMove(from, to, promotion)) return true;
+      const beforeNodeId = treeRef.current.currentNodeId;
+      if (handleDrillBoardMove(from, to, promotion)) return treeRef.current.currentNodeId !== beforeNodeId;
+      const activeTree = treeRef.current;
+      const activeFen = activeTree.nodes[activeTree.currentNodeId]?.fen ?? currentFen;
+      const resolvedPromo = resolveSparringMovePromotion(from, to, promotion, activeFen);
+      const nextTree = addMoveToTree(activeTree, from, to, resolvedPromo);
+      if (!nextTree) return false;
       const movedNode = nextTree.nodes[nextTree.currentNodeId];
-      if (movedNode) {
-        playChessSound(getSoundKindForSan(movedNode.san), soundEnabled);
-      }
+      if (movedNode) playChessSound(getSoundKindForSan(movedNode.san), soundEnabled);
+      treeRef.current = nextTree;
       setTree(nextTree);
       applySparringPlayerMoveIncrement();
+      return true;
     },
-    [handleTrainingBoardMove, handleDrillBoardMove, tree, soundEnabled, applySparringPlayerMoveIncrement]
+    [handleTrainingBoardMove, handleDrillBoardMove, resolveSparringMovePromotion, currentFen, soundEnabled, applySparringPlayerMoveIncrement]
   );
+  handleBoardMoveRef.current = handleBoardMove;
 
   /* Language, Appearance & Database Handlers */
   const handleChangeLanguage = useCallback(
@@ -1248,10 +1254,9 @@ export const App: React.FC = () => {
     setDbBrowserScope,
     showEngineManagerModal,
     setShowEngineManagerModal,
-    showBoardSetupModal,
-    setShowBoardSetupModal,
-    showCommandPalette,
-    setShowCommandPalette,
+    showBoardSetupModal, setShowBoardSetupModal, showCommandPalette, setShowCommandPalette,
+    isEBoardSetupModalOpen: eboard.isSetupModalOpen, onCloseEBoardSetupModal: eboard.closeSetupModal,
+    pendingDevicePickerRequest: eboard.pendingDevicePickerRequest, onResolveDevicePicker: eboard.resolveDevicePicker,
     focusActive,
     onToggleFocus: toggleFocusMode,
     broadcastPresentationActive,
@@ -1319,6 +1324,7 @@ export const App: React.FC = () => {
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    eboard,
   });
 
   const contextValue: StudioContextValue = {
@@ -1586,6 +1592,8 @@ export const App: React.FC = () => {
     handleStopRepertoireDrill,
     handleRequestDrillHint,
     handleOverrideLastFsrsRating,
+    setFsrsOverridePaused,
+    eboard,
     firstPlanSession,
     activeFirstPlanItem,
     canStartFirstYourPlan,
@@ -1689,6 +1697,8 @@ export const App: React.FC = () => {
     setIsAnalyzing,
     broadcastReport,
     liveBroadcast,
+    eboard,
+    flipped,
     updateInfo,
     setUpdateInfo,
     studioCommands,
@@ -1868,6 +1878,7 @@ export const App: React.FC = () => {
             onRunBatchReview={handleRunBatchReview}
             onChangePieceSet={handleChangePieceSet}
             onChangeBoardTheme={handleChangeBoardTheme}
+            eboard={eboard}
           />
 
           <div

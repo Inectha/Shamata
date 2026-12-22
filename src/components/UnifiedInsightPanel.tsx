@@ -24,6 +24,7 @@ import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import { applyShamataProfile, isShamataEngineConfig } from '../core/shamataProfiles';
 import { STORAGE_KEYS } from '../core/storageKeys';
+import { computeSpoilerLockState } from '../core/studioModeGuards';
 import type {
   BoardThemeId,
   CloudEngineConfig,
@@ -95,6 +96,8 @@ export interface UnifiedInsightPanelProps {
   onSubmit360Choice?: (moveUciOrQuietAction: string) => void;
   onNext360Card?: () => void;
   onStop360Drill?: () => void;
+  srsDrillActive?: boolean;
+  srsDrillRevealed?: boolean;
 }
 
 export function resolveInitialUnifiedInsightView(
@@ -190,6 +193,8 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
   onSubmit360Choice,
   onNext360Card,
   onStop360Drill,
+  srsDrillActive = false,
+  srsDrillRevealed = false,
 }) => {
   const isNl = lang === 'nl';
   const [activeView, setActiveView] = useState<UnifiedInsightView>(() =>
@@ -243,7 +248,25 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
     return active?.lines[1] ?? null;
   }, [engineConfigs, engineStates]);
 
-  const isSpoilerLocked = Boolean(activeFirstPlanItem?.evalSpoilerLocked);
+  const spoilerLock = useMemo(
+    () =>
+      computeSpoilerLockState({
+        blindCalcMode,
+        firstPlanEvalSpoilerLocked: Boolean(activeFirstPlanItem?.evalSpoilerLocked),
+        drill360Active: Boolean(drill360Session),
+        drill360Revealed: Boolean(drill360Session?.revealed),
+        srsDrillActive,
+        srsDrillRevealed,
+      }),
+    [
+      blindCalcMode,
+      activeFirstPlanItem?.evalSpoilerLocked,
+      drill360Session,
+      srsDrillActive,
+      srsDrillRevealed,
+    ]
+  );
+  const isSpoilerLocked = spoilerLock.evalSpoilerLocked;
 
   const uciToSan = (uci: string): string => {
     if (!uci) return '—';
@@ -362,7 +385,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             </span>
           )}
 
-          {onToggleRefutation && (
+          {!isSpoilerLocked && onToggleRefutation && (
             <Button
               variant="secondary"
               size="xs"
@@ -607,7 +630,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             </div>
           )}
 
-          {!report && liveDisagreement.hasDisagreement && (
+          {!isSpoilerLocked && !report && liveDisagreement.hasDisagreement && (
             <div
               data-testid="engine-disagreement-banner"
               className="rounded-lg border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] p-2.5 text-[11.5px] text-[var(--sh-status-warning)]"
@@ -620,7 +643,8 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
             </div>
           )}
 
-          {/* Layer 3: Raw Telemetry & JSON (Collapsed by Default) */}
+          {/* Layer 3: Raw Telemetry & JSON (Collapsed by Default; hidden when spoiler-locked) */}
+          {!spoilerLock.hideRawTelemetry && (
           <div className="rounded-lg border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)]">
             <button
               type="button"
@@ -693,6 +717,7 @@ export const UnifiedInsightPanel: React.FC<UnifiedInsightPanelProps> = ({
               </div>
             )}
           </div>
+          )}
         </div>
       )}
     </div>

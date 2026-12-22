@@ -70,6 +70,12 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
     selectAndWatchDgtFile,
     startWatchingDgtFile,
     stopWatchingDgtFile,
+    dgtWsEndpoint,
+    setDgtWsEndpoint,
+    dgtWsStatus,
+    dgtWsTables,
+    connectDgtWs,
+    disconnectDgtWs,
     games,
     activeGameId,
     followLive,
@@ -94,6 +100,11 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
 
   const [urlInput, setUrlInput] = useState(customPgnUrl);
   const [dgtPathInput, setDgtPathInput] = useState(watchedFilePath ?? '');
+  const [dgtWsInput, setDgtWsInput] = useState(dgtWsEndpoint ?? 'ws://127.0.0.1:1982');
+
+  useEffect(() => {
+    if (dgtWsEndpoint) setDgtWsInput(dgtWsEndpoint);
+  }, [dgtWsEndpoint]);
 
   useEffect(() => {
     if (customPgnUrl) setUrlInput(customPgnUrl);
@@ -182,6 +193,11 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
       id: 'dgt-file',
       label: 'DGT LiveChess (games.pgn)',
       icon: <HardDrive className="h-3 w-3" />,
+    },
+    {
+      id: 'dgt-ws',
+      label: 'DGT LiveChess (Live WS)',
+      icon: <Radio className="h-3 w-3" />,
     },
   ];
 
@@ -562,6 +578,86 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
             </div>
           )}
 
+          {sourceKind === 'dgt-ws' && (
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 border-r border-sh-border-subtle bg-sh-subtle p-3">
+              <div>
+                <h3 className="text-xs font-semibold text-sh-primary">
+                  DGT LiveChess (Live WebSocket)
+                </h3>
+                <p className="mt-1 text-[11px] leading-relaxed text-sh-muted">
+                  {isNl
+                    ? 'Verbind rechtstreeks met de lokale DGT LiveChess loopback WebSocket-bridge (127.0.0.1 / localhost) voor live borden en H:MM:SS klokken.'
+                    : 'Connect directly to the local DGT LiveChess loopback WebSocket bridge (127.0.0.1 / localhost) for live tables and H:MM:SS clocks.'}
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setDgtWsEndpoint?.(dgtWsInput);
+                  void connectDgtWs?.(dgtWsInput);
+                }}
+                className="space-y-1.5"
+              >
+                <input
+                  type="text"
+                  data-testid="broadcast-dgt-ws-endpoint"
+                  value={dgtWsInput}
+                  onChange={(e) => {
+                    setDgtWsInput(e.target.value);
+                    setDgtWsEndpoint?.(e.target.value);
+                  }}
+                  placeholder="ws://127.0.0.1:1982"
+                  aria-label="DGT LiveChess WebSocket Endpoint"
+                  className="w-full rounded-[4px] border border-sh-border-subtle bg-sh-app px-2.5 py-1.5 font-mono text-[10.5px] text-sh-primary placeholder-[#756E65] focus:border-sh-accent focus:outline-none"
+                />
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="submit"
+                    data-testid="broadcast-dgt-ws-connect"
+                    disabled={!dgtWsInput.trim() || loadingGames}
+                    className="flex flex-1 items-center justify-center gap-1 rounded-[4px] border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-primary-bg-hover)] disabled:opacity-45"
+                  >
+                    <Play className="h-3 w-3" />
+                    <span>{isNl ? 'Verbind Live WS' : 'Connect Live WS'}</span>
+                  </button>
+                  {dgtWsStatus && dgtWsStatus !== 'DISCONNECTED' && (
+                    <button
+                      type="button"
+                      data-testid="broadcast-dgt-ws-disconnect"
+                      onClick={() => void disconnectDgtWs?.()}
+                      className="flex items-center justify-center gap-1 rounded-[4px] border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2.5 py-1 text-[11px] font-medium text-[var(--sh-text-secondary)] transition hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
+                    >
+                      <Square className="h-3 w-3" />
+                      <span>{isNl ? 'Stop' : 'Stop'}</span>
+                    </button>
+                  )}
+                </div>
+              </form>
+
+              {dgtWsTables && dgtWsTables.length > 0 && (
+                <div className="space-y-1 overflow-y-auto rounded-[4px] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] p-2 text-[10.5px]">
+                  <div className="font-semibold text-[var(--sh-accent-text)]">
+                    {isNl ? 'LiveChess Tafels' : 'LiveChess Tables'} ({dgtWsTables.length})
+                  </div>
+                  {dgtWsTables.map((tbl) => (
+                    <div
+                      key={tbl.serialnr}
+                      className="flex items-center justify-between gap-2 rounded border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2 py-1"
+                    >
+                      <span className="truncate font-medium">
+                        {tbl.name || tbl.serialnr}
+                      </span>
+                      <span className="shrink-0 font-mono text-[9.5px] text-[var(--sh-text-muted)]">
+                        {tbl.serialnr}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Right: Rounds & Boards */}
           <div className="flex min-h-0 min-w-0 flex-col">
             {sourceKind === 'lichess' && activeTour && activeTour.rounds.length > 0 && (
@@ -759,9 +855,13 @@ export const LiveBroadcastsModal: React.FC<LiveBroadcastsModalProps> = ({
                       ? isNl
                         ? 'Selecteer links een DGT LiveChess games.pgn-bestand.'
                         : 'Select a DGT LiveChess games.pgn file on the left.'
-                      : isNl
-                        ? 'Geen partijen beschikbaar in deze ronde.'
-                        : 'No games available in this round yet.'}
+                      : sourceKind === 'dgt-ws'
+                        ? isNl
+                          ? 'Verbind links met een lokale DGT LiveChess WebSocket-bridge.'
+                          : 'Connect to a local DGT LiveChess WebSocket bridge on the left.'
+                        : isNl
+                          ? 'Geen partijen beschikbaar in deze ronde.'
+                          : 'No games available in this round yet.'}
                 </div>
               ) : filteredGames.length === 0 ? (
                 <div className="p-4 text-xs text-sh-muted">

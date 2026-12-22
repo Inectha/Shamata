@@ -72,6 +72,7 @@ function getSourceBadgeText(
 ): string {
   if (sourceKind === 'custom-url') return 'URL';
   if (sourceKind === 'dgt-file') return 'DGT';
+  if (sourceKind === 'dgt-ws') return 'DGT WS';
   if (streamMode === 'ndjson') return 'LIVE NDJSON';
   return 'LIVE';
 }
@@ -241,7 +242,8 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
     games.length > 0 ||
     sourceKind !== 'lichess' ||
     Boolean(watchedFilePath) ||
-    Boolean(customPgnUrl);
+    Boolean(customPgnUrl) ||
+    Boolean(liveBroadcast.dgtWsStatus && liveBroadcast.dgtWsStatus !== 'DISCONNECTED');
 
   const alertsByGameId = useMemo(() => {
     const map = new Map<string, BroadcastAlert[]>();
@@ -277,16 +279,26 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
     return map;
   }, [games]);
 
+  const snapshotsByGameId = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof extractBroadcastGameSnapshot>>();
+    for (const g of games) {
+      map.set(g.id, extractBroadcastGameSnapshot(g));
+    }
+    return map;
+  }, [games]);
+
   if (!isVisible) return null;
 
   const sourceBadge = getSourceBadgeText(sourceKind, streamMode);
   const sourceLabel =
     sourceKind === 'dgt-file'
       ? (watchedFilePath?.split(/[\\/]/).pop() ?? 'games.pgn')
-      : sourceKind === 'custom-url'
-        ? customPgnUrl.replace(/^https?:\/\//i, '')
-        : [activeTournamentName, activeRoundName].filter(Boolean).join(' · ') ||
-          (isNl ? 'Live Broadcast' : 'Live Broadcast');
+      : sourceKind === 'dgt-ws'
+        ? (liveBroadcast.dgtWsEndpoint ?? 'ws://127.0.0.1:1982')
+        : sourceKind === 'custom-url'
+          ? customPgnUrl.replace(/^https?:\/\//i, '')
+          : [activeTournamentName, activeRoundName].filter(Boolean).join(' · ') ||
+            (isNl ? 'Live Broadcast' : 'Live Broadcast');
 
   const hasCriticalAlert = alerts.some((a) => a.severity === 'critical');
   const primaryAnalyzeGameId = displayedGames.some((g) => g.id === activeGameId)
@@ -681,7 +693,11 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
   );
 
   const renderGameCard = (game: BroadcastBoardGame) => {
-    const snap = extractBroadcastGameSnapshot(game);
+    const snap = snapshotsByGameId.get(game.id) ?? extractBroadcastGameSnapshot(game);
+    const liveClk = liveBroadcast.liveClocksByGameId?.[game.id];
+    const whiteClockText = liveClk?.white ?? snap.whiteClock;
+    const blackClockText = liveClk?.black ?? snap.blackClock;
+    const flagFallen = liveClk?.flagFallen ?? null;
     const isSelected = game.id === activeGameId;
     const gameAlerts = alertsByGameId.get(game.id) ?? [];
     const topAlert = gameAlerts[0];
@@ -732,9 +748,9 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
                   </span>
                 ) : null}
               </span>
-              {snap.whiteClock && (
+              {whiteClockText && (
                 <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--sh-accent-text)]">
-                  {snap.whiteClock}
+                  {whiteClockText}
                 </span>
               )}
             </div>
@@ -749,17 +765,24 @@ export const LiveBroadcastStrip: React.FC<LiveBroadcastStripProps> = ({
                   </span>
                 ) : null}
               </span>
-              {snap.blackClock && (
+              {blackClockText && (
                 <span className="shrink-0 font-mono text-[9.5px] tabular-nums text-[var(--sh-accent-text)]">
-                  {snap.blackClock}
+                  {blackClockText}
                 </span>
               )}
             </div>
 
-            {/* Bottom status row: ply/eval + alert + result */}
+            {/* Bottom status row: ply/eval + flag/alert + result */}
             <div className="flex min-w-0 items-center justify-between gap-1 text-[9.5px]">
               <div className="flex min-w-0 items-center gap-1">
-                {topAlert ? (
+                {flagFallen ? (
+                  <span
+                    data-testid={`broadcast-flag-badge-${game.id}`}
+                    className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-1 py-0 font-mono text-[8.5px] font-semibold tabular-nums text-[var(--sh-status-danger)]"
+                  >
+                    FLAG · D100
+                  </span>
+                ) : topAlert ? (
                   <span
                     title={topAlert.headline}
                     data-testid={`broadcast-card-drama-badge-${game.id}`}

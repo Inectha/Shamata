@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -13,6 +13,7 @@ import {
   type DatabaseBackendQueryRequest,
 } from './databaseEngine';
 import { BroadcastPgnFileWatcher } from './broadcastWatcher';
+import { createEBoardBridge, type EBoardBridgeInstance } from './eboardBridge';
 import {
   cancelHubDownload,
   downloadAndInstallBook,
@@ -54,6 +55,9 @@ let dbEngine: PersistentDatabaseEngine | null = null;
 let bookManager: PolyglotBookManager | null = null;
 let lichessBotService: LichessBotService | null = null;
 let broadcastWatcher: BroadcastPgnFileWatcher | null = null;
+let eboardBridge: EBoardBridgeInstance | null = null;
+let cleanupEboardWebContentsPicker: (() => void) | null = null;
+let eboardSessionRegistered = false;
 let forceQuitConfirmed = false;
 function getSafeDocumentsDir(): string {
   try {
@@ -339,7 +343,14 @@ function createMainWindow(): void {
     }
   });
 
+  cleanupEboardWebContentsPicker = getOrCreateEBoardBridge().registerWebContentsBluetoothPicker(
+    mainWindow.webContents
+  );
+
   mainWindow.on('closed', () => {
+    cleanupEboardWebContentsPicker?.();
+    cleanupEboardWebContentsPicker = null;
+    eboardBridge?.cancelPendingPickers();
     revealCoordinator.onClosed();
     mainWindow = null;
   });
@@ -375,6 +386,26 @@ function getOrCreateBroadcastWatcher(): BroadcastPgnFileWatcher {
     broadcastWatcher = new BroadcastPgnFileWatcher();
   }
   return broadcastWatcher;
+}
+
+function getOrCreateEBoardBridge(): EBoardBridgeInstance {
+  if (!eboardBridge) {
+    eboardBridge = createEBoardBridge({
+      onEvent: (event) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('eboard:bridgeEvent', event);
+        }
+      },
+      onDevicePickerRequest: (request) => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('eboard:devicePickerRequest', request);
+        } else {
+          eboardBridge?.resolveDevicePicker(request.requestId, '');
+        }
+      },
+    });
+  }
+  return eboardBridge;
 }
 
 function getOrCreateBookManager(): PolyglotBookManager {
@@ -1804,6 +1835,142 @@ function registerIpcHandlers(): void {
     if (res.canceled || res.filePaths.length === 0) return null;
     return res.filePaths[0];
   });
+
+  // E-Board Bridge & Device Picker IPC
+  ipcMain.handle(
+    'eboard:probeLiveChess',
+    async (_evt, payload?: { endpoint?: string; timeoutMs?: number }) => {
+      return getOrCreateEBoardBridge().probeLiveChess(payload);
+    }
+  );
+
+  ipcMain.handle(
+    'eboard:connectLiveChess',
+    async (
+      _evt,
+      payload?: {
+        endpoint?: string;
+        tableSerial?: string;
+        role?: 'desk-input' | 'broadcast-source';
+      }
+    ) => {
+      return getOrCreateEBoardBridge().connectLiveChess(payload);
+    }
+  );
+
+  ipcMain.handle('eboard:disconnectLiveChess', async () => {
+    return getOrCreateEBoardBridge().disconnectLiveChess();
+  });
+
+  ipcMain.handle(
+    'eboard:subscribeLiveChessTable',
+    async (_evt, payload: { tableSerial: string | null }) => {
+      return getOrCreateEBoardBridge().subscribeLiveChessTable({
+        tableSerial: payload?.tableSerial ?? null,
+      });
+    }
+  );
+
+  ipcMain.handle(
+    'eboard:sendLiveChessCommand',
+    async (_evt, payload: { command: string; args?: Record<string, unknown> }) => {
+      return getOrCreateEBoardBridge().sendLiveChessCommand(payload);
+    }
+  );
+
+  ipcMain.handle(
+    'eboard:resolveDevicePicker',
+    (_evt, requestId: string, selectedDeviceId: string) => {
+      return getOrCreateEBoardBridge().resolveDevicePicker(
+        String(requestId || ''),
+        typeof selectedDeviceId === 'string' ? selectedDeviceId : ''
+      );
+    }
+  );
+
+  ipcMain.handle(
+    'eboard:exportDebugTrace',
+    async (_evt, payload: { jsonText: string; defaultFilename?: string }) => {
+      if (!mainWindow) return { ok: false, error: 'Window unavailable.' };
+      try {
+        const rawName = (payload?.defaultFilename || `shamata-eboard-trace-${Date.now()}.json`)
+          .replace(/[<>:"/\\|?*]+/g, '_')
+          .replace(/\s+/g, '_')
+          .replace(/[. ]+$/, '');
+        const safeName = rawName.toLowerCase().endsWith('.json') ? rawName : `${rawName}.json`;
+        const res = await saveDialogWithHarness('eboard:exportDebugTrace', mainWindow, {
+          title: 'Export E-Board Debug Trace',
+          defaultPath: path.join(getSafeDocumentsDir(), safeName),
+          filters: [{ name: 'E-Board Debug Trace (JSON)', extensions: ['json'] }],
+        });
+        if (res.canceled || !res.filePath) {
+          return { ok: false, canceled: true };
+        }
+        fs.writeFileSync(res.filePath, String(payload?.jsonText || ''), 'utf-8');
+        return { ok: true, savedPath: res.filePath };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
+  ipcMain.handle('eboard:openDebugTrace', async () => {
+    if (!mainWindow) return { ok: false, error: 'Window unavailable.' };
+    try {
+      const res = await openDialogWithHarness('eboard:openDebugTrace', mainWindow, {
+        title: 'Open E-Board Debug Trace',
+        properties: ['openFile'],
+        filters: [{ name: 'E-Board Debug Trace (JSON)', extensions: ['json'] }],
+      });
+      if (res.canceled || res.filePaths.length === 0) {
+        return { ok: false, canceled: true };
+      }
+      const filePath = res.filePaths[0];
+      const stat = fs.statSync(filePath);
+      if (stat.size > 10 * 1024 * 1024) {
+        return { ok: false, error: 'Debug trace file exceeds 10 MB limit.' };
+      }
+      const jsonText = fs.readFileSync(filePath, 'utf-8').replace(/^\uFEFF/, '');
+      return { ok: true, jsonText, filePath };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    }
+  });
+
+  ipcMain.handle(
+    'eboard:triggerMockDevicePicker',
+    (
+      _evt,
+      payload?: {
+        transport?: 'webhid' | 'webserial' | 'ble';
+        devices?: Array<{
+          deviceId: string;
+          displayName: string;
+          vendorId?: number;
+          productId?: number;
+        }>;
+      }
+    ) => {
+      if (!isE2eHarnessActive()) {
+        return { ok: false, errorCode: 'UNSUPPORTED_IN_RUNTIME' };
+      }
+      const triggered = getOrCreateEBoardBridge().triggerMockDevicePicker({
+        transport: payload?.transport,
+        devices: payload?.devices,
+      });
+      return {
+        ok: triggered.ok,
+        requestId: triggered.requestId,
+        errorCode: triggered.errorCode,
+      };
+    }
+  );
 }
 
 const initialPgnArg = extractPgnPathFromArgv(process.argv.slice(app.isPackaged ? 1 : 2));
@@ -1833,6 +2000,10 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     registerIpcHandlers();
+    if (!eboardSessionRegistered && session.defaultSession) {
+      eboardSessionRegistered = true;
+      getOrCreateEBoardBridge().registerEBoardSessionHandlers(session.defaultSession);
+    }
     createMainWindow();
     void getOrCreateLichessBotService().initAutoConnectIfEnabled();
 
@@ -1843,6 +2014,7 @@ if (!gotSingleInstanceLock) {
 }
 
 app.on('before-quit', () => {
+  eboardBridge?.dispose();
   void lichessBotService?.disconnect();
   broadcastWatcher?.stop();
   uciManager?.disposeAll();
@@ -1850,6 +2022,7 @@ app.on('before-quit', () => {
 });
 
 app.on('window-all-closed', () => {
+  eboardBridge?.dispose();
   broadcastWatcher?.stop();
   uciManager?.disposeAll();
   dbEngine?.cancelImport();

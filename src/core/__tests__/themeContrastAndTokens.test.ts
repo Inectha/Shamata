@@ -157,20 +157,29 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
     expect(getWcagContrastRatio(darkOnDark.safeTextHex, '#181715')).toBeGreaterThanOrEqual(4.5);
     expect(getWcagContrastRatio(darkOnDark.safeTextHex, '#1E1D1B')).toBeGreaterThanOrEqual(4.5);
 
-    // High-contrast gold on dark stays unclamped
-    const goldOnDark = validateAndClampAccent('#C99A5B', 'dark');
-    expect(goldOnDark.isLowContrast).toBe(false);
-    expect(goldOnDark.clamped).toBe(false);
-    expect(goldOnDark.safeTextHex).toBe('#C99A5B');
+    // Antique gold on dark fails APCA |Lc| >= 62 (50.5) so it clamps lighter; #EBC288 passes both WCAG & APCA
+    const rawGoldOnDark = validateAndClampAccent('#C99A5B', 'dark');
+    expect(rawGoldOnDark.isLowContrast).toBe(true);
+    expect(rawGoldOnDark.clamped).toBe(true);
+    expect(getWcagContrastRatio(rawGoldOnDark.safeTextHex, '#181715')).toBeGreaterThanOrEqual(4.55);
+    expect(Math.abs(getApcaContrastLc(rawGoldOnDark.safeTextHex, '#181715'))).toBeGreaterThanOrEqual(62);
+    expect(Math.abs(getApcaContrastLc(rawGoldOnDark.safeTextHex, '#1E1D1B'))).toBeGreaterThanOrEqual(62);
 
-    // Every extreme edge color clamps safely across all 8 themes
+    const highContrastGoldOnDark = validateAndClampAccent('#EBC288', 'dark');
+    expect(highContrastGoldOnDark.isLowContrast).toBe(false);
+    expect(highContrastGoldOnDark.clamped).toBe(false);
+    expect(highContrastGoldOnDark.safeTextHex).toBe('#EBC288');
+
+    // Every extreme edge color and preset accent clamps safely to BOTH WCAG >= 4.55 and APCA |Lc| >= 62 across all 8 themes
     for (const meta of UI_THEMES) {
-      for (const edgeHex of ['#000000', '#FFFFFF', '#808080', '#C99A5B', '#777777']) {
+      for (const edgeHex of ['#000000', '#FFFFFF', '#808080', '#C99A5B', '#777777', '#5E9ED6', '#70B289', '#D98E79', '#3D7AB5']) {
         const res = validateAndClampAccent(edgeHex, meta.id);
         const refPanel = meta.isLight ? '#F7F3EC' : '#181715';
-        expect(getWcagContrastRatio(res.safeTextHex, refPanel)).toBeGreaterThanOrEqual(4.5);
-        expect(getWcagContrastRatio(res.safeTextHex, meta.swatches[1])).toBeGreaterThanOrEqual(4.5);
-        expect(res.contrastOnFill).toBeGreaterThanOrEqual(4.5);
+        expect(getWcagContrastRatio(res.safeTextHex, refPanel)).toBeGreaterThanOrEqual(4.55);
+        expect(getWcagContrastRatio(res.safeTextHex, meta.swatches[1])).toBeGreaterThanOrEqual(4.55);
+        expect(Math.abs(getApcaContrastLc(res.safeTextHex, refPanel))).toBeGreaterThanOrEqual(62);
+        expect(Math.abs(getApcaContrastLc(res.safeTextHex, meta.swatches[1]))).toBeGreaterThanOrEqual(62);
+        expect(res.contrastOnFill).toBeGreaterThanOrEqual(4.55);
       }
     }
   });
@@ -308,22 +317,33 @@ describe('P0/P1 Design Tokens, WCAG Contrast, Reduced Motion & Brand Polish', ()
     expect(indexCss).toContain('--color-sh-primary: var(--sh-text-primary);');
     expect(indexCss).toContain('--color-sh-accent-text: var(--sh-accent-text);');
 
-    // 3. Zero-hex-leak & zero raw traffic-light Tailwind palette guard on src/components/*.tsx
+    // 3. Zero-hex-leak & zero raw traffic-light Tailwind palette guard on src/components/**/*.tsx (recursive)
     const componentsDir = path.join(ROOT_SRC, 'components');
     const excluded = new Set(['ChessBoardPanel.tsx', 'ChessPieces.tsx', 'MiniPreviewBoard.tsx']);
-    const tsxFiles = fs
-      .readdirSync(componentsDir)
-      .filter((f) => f.endsWith('.tsx') && !excluded.has(f));
+    const collectTsxFiles = (dir: string): string[] => {
+      const result: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          result.push(...collectTsxFiles(fullPath));
+        } else if (entry.isFile() && entry.name.endsWith('.tsx') && !excluded.has(entry.name)) {
+          result.push(fullPath);
+        }
+      }
+      return result;
+    };
+    const tsxFiles = collectTsxFiles(componentsDir);
 
     const forbiddenBrownLeaks = /#(?:241F18|181512|2B2216|231D15|1D2D22|2E1A19|2D2314)\b/i;
-    const rawTrafficLight = /\b(?:bg|text|border)-(?:green|red|emerald|orange|yellow)-(?:400|500|600|700)\b/;
+    const rawTrafficLight = /\b(?:bg|text|border)-(?:green|red|emerald|orange|yellow|amber|blue|cyan|rose|lime)-(?:400|500|600|700)\b/;
     const hexClassRegex = /(?:bg|text|border)-\[#[0-9a-fA-F]{3,8}\](?:\/\d+)?/g;
     let totalRemainingHex = 0;
 
-    for (const file of tsxFiles) {
-      const content = fs.readFileSync(path.join(componentsDir, file), 'utf8');
-      expect(content, `Forbidden Cool Midnight brown-leak hex in ${file}`).not.toMatch(forbiddenBrownLeaks);
-      expect(content, `Raw Tailwind traffic-light class in ${file}`).not.toMatch(rawTrafficLight);
+    for (const filePath of tsxFiles) {
+      const relFile = path.relative(componentsDir, filePath);
+      const content = fs.readFileSync(filePath, 'utf8');
+      expect(content, `Forbidden Cool Midnight brown-leak hex in ${relFile}`).not.toMatch(forbiddenBrownLeaks);
+      expect(content, `Raw Tailwind traffic-light class in ${relFile}`).not.toMatch(rawTrafficLight);
       const matches = content.match(hexClassRegex);
       if (matches) totalRemainingHex += matches.length;
     }

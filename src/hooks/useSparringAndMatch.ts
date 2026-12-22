@@ -4,10 +4,13 @@ import type { MultiPgnEntry } from '../components/MoveTreePanel';
 import {
   INITIAL_FEN,
   evaluateGameEnd,
+  getLegalMovesForSquare,
   getSoundKindForSan,
   getTurnFromFen,
+  normalizeEpd,
   playUciOnFen,
 } from '../core/chessRules';
+import type { EBoardFsmState } from '../core/eboard/types';
 import { queryCloudEngine, resolveCloudSparringMove } from '../core/cloudEngine';
 import {
   MIN_RATED_PLIES,
@@ -62,6 +65,7 @@ import type {
   GameTree,
   LanguageId,
   PieceColor,
+  PieceRole,
   PlayConfig,
   PlaySession,
   PlayerRatingLedger,
@@ -120,6 +124,12 @@ export interface UseSparringAndMatchDeps {
   handleSaveCurrentToLibrary: (silent?: boolean, overrideTree?: GameTree) => void;
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  eboardFsmState?: EBoardFsmState;
+  eboardClockPaused?: boolean;
+  eboardPhysicalFen?: string | null;
+  sparringPromotionMode?: 'auto-queen' | 'ask';
+  onEBoardQueueOpponentMove?: (uci: string, nextFen: string) => void;
+  onEBoardRequestPhysicalSync?: () => void;
 }
 
 export interface UseSparringAndMatchResult {
@@ -131,6 +141,14 @@ export interface UseSparringAndMatchResult {
   showPlayerRatingModal: boolean;
   setShowPlayerRatingModal: React.Dispatch<React.SetStateAction<boolean>>;
   engineMatch: EngineMatchState | null;
+  sparringPromotionMode: 'auto-queen' | 'ask';
+  eboardClockPausedForSync: boolean;
+  resolveSparringMovePromotion: (
+    from: string,
+    to: string,
+    promotion?: PieceRole,
+    fenOverride?: string
+  ) => PieceRole | undefined;
   isSparringOrMatchActiveForTransition: (targetMode: StudioTargetMode) => {
     hasRunningSparring: boolean;
     hasRunningMatch: boolean;
@@ -190,6 +208,12 @@ export function useSparringAndMatch(
     handleSaveCurrentToLibrary,
     showToast,
     transitionStudioModeRef,
+    eboardFsmState,
+    eboardClockPaused,
+    eboardPhysicalFen,
+    sparringPromotionMode = 'ask',
+    onEBoardQueueOpponentMove,
+    onEBoardRequestPhysicalSync,
   } = deps;
 
   const activePlaySessionIdRef = useRef<string | null>(null);
@@ -245,6 +269,52 @@ export function useSparringAndMatch(
   });
   const [hintArrow, setHintArrow] = useState<BoardArrow | null>(null);
   const [hintLoading, setHintLoading] = useState(false);
+  const [ratedOpponentGraceExpired, setRatedOpponentGraceExpired] = useState(false);
+
+  // 5s Rated grace window for physical execution of opponent/engine moves on E-Board
+  useEffect(() => {
+    if (
+      !playSession?.active ||
+      playSession.status !== 'playing' ||
+      !playSession.rated ||
+      eboardFsmState !== 'AWAITING_OPPONENT_MOVE_EXECUTION'
+    ) {
+      setRatedOpponentGraceExpired(false);
+      return;
+    }
+    setRatedOpponentGraceExpired(false);
+    const timer = setTimeout(() => {
+      setRatedOpponentGraceExpired(true);
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [playSession?.active, playSession?.status, playSession?.rated, eboardFsmState]);
+
+  const eboardPromotionPending = eboardFsmState === 'PENDING_PROMOTION_SWAP';
+  const eboardClockPausedForSync = Boolean(
+    eboardFsmState === 'AWAITING_PHYSICAL_SYNC' ||
+      eboardFsmState === 'DESYNC_CONFLICT' ||
+      eboardFsmState === 'PENDING_PROMOTION_SWAP' ||
+      (eboardFsmState === 'AWAITING_OPPONENT_MOVE_EXECUTION' &&
+        (!playSession?.rated || !ratedOpponentGraceExpired)) ||
+      (!eboardFsmState && eboardClockPaused)
+  );
+
+  const resolveSparringMovePromotion = useCallback(
+    (
+      from: string,
+      to: string,
+      promotion?: PieceRole,
+      fenOverride?: string
+    ): PieceRole | undefined => {
+      if (promotion) return promotion;
+      if (sparringPromotionMode !== 'auto-queen') return undefined;
+      const targetFen = fenOverride ?? currentFen;
+      const legalTargets = getLegalMovesForSquare(targetFen, from);
+      const match = legalTargets.find((t) => t.to === to);
+      return match?.needsPromotion ? 'queen' : undefined;
+    },
+    [sparringPromotionMode, currentFen]
+  );
 
   const cancelAllPlayRequests = useCallback(() => {
     if (pendingThinkCommitRef.current) {
@@ -461,7 +531,9 @@ export function useSparringAndMatch(
       !playSession ||
       !playSession.active ||
       playSession.status !== 'playing' ||
-      !playSession.timeControl
+      !playSession.timeControl ||
+      Boolean(playSession.pendingCoachAlert) ||
+      eboardClockPausedForSync
     ) {
       return;
     }
@@ -518,6 +590,9 @@ export function useSparringAndMatch(
     playSession?.active,
     playSession?.status,
     playSession?.timeControl,
+    playSession?.pendingCoachAlert,
+    playSession?.rated,
+    eboardClockPausedForSync,
     tree,
     currentFen,
     finalizePlayGame,
@@ -545,6 +620,7 @@ export function useSparringAndMatch(
     const turn = getTurnFromFen(latestFen);
     if (turn === playSession.playerColor) return;
     if (playSession.pendingCoachAlert) return;
+    if (eboardPromotionPending) return;
 
     const requestKey = `${playSession.sessionId}:${latestNode.id}`;
     if (inFlightPlayKeyRef.current === requestKey) return;
@@ -641,6 +717,8 @@ export function useSparringAndMatch(
           : engineClkTag;
         return setNodeComment(updated, moved.id, nextComment);
       });
+
+      onEBoardQueueOpponentMove?.(played.uci, played.fen);
 
       inFlightPlayKeyRef.current = null;
       setPlaySession((prev) => {
@@ -897,6 +975,8 @@ export function useSparringAndMatch(
     playSession?.rated,
     playSession?.coachSensitivity,
     playSession?.lastEvalWhiteCp,
+    eboardPromotionPending,
+    onEBoardQueueOpponentMove,
     tree,
     engineConfigs,
     cloudEngines,
@@ -1160,7 +1240,8 @@ export function useSparringAndMatch(
           }
         : null
     );
-  }, [playSession, lang, showToast, cancelAllPlayRequests, setTree]);
+    onEBoardRequestPhysicalSync?.();
+  }, [playSession, lang, showToast, cancelAllPlayRequests, setTree, onEBoardRequestPhysicalSync]);
 
   const handleCoachTakeback = useCallback(() => {
     if (!playSession || !playSession.pendingCoachAlert) return;
@@ -1183,7 +1264,23 @@ export function useSparringAndMatch(
           }
         : null
     );
-  }, [playSession, cancelAllPlayRequests, setTree]);
+    onEBoardRequestPhysicalSync?.();
+  }, [playSession, cancelAllPlayRequests, setTree, onEBoardRequestPhysicalSync]);
+
+  // Physical Blunder Coach takeback: compare piece placement only (physical boards
+  // often emit `w KQkq - 0 1` regardless of side-to-move or castling rights).
+  useEffect(() => {
+    if (!playSession?.pendingCoachAlert || !eboardPhysicalFen) return;
+    const mainline = getMainlineNodes(tree);
+    const latest = mainline[mainline.length - 1];
+    const parent = latest?.parentId ? tree.nodes[latest.parentId] : null;
+    if (!parent) return;
+    const physicalPlacement = eboardPhysicalFen.trim().split(/\s+/)[0];
+    const parentPlacement = parent.fen.trim().split(/\s+/)[0];
+    if (physicalPlacement && physicalPlacement === parentPlacement) {
+      handleCoachTakeback();
+    }
+  }, [playSession?.pendingCoachAlert, eboardPhysicalFen, tree, handleCoachTakeback]);
 
   const handleCoachPlayAnyway = useCallback(() => {
     if (!playSession || !playSession.pendingCoachAlert) return;
@@ -1213,6 +1310,7 @@ export function useSparringAndMatch(
       const updated = addMoveAtNode(prevTree, latest.id, played.from, played.to, promoRole);
       return updated ?? prevTree;
     });
+    onEBoardQueueOpponentMove?.(played.uci, played.fen);
 
     const incMs = (playSession.timeControl?.incrementSec ?? 0) * 1000;
     const replySide = getTurnFromFen(latest.fen);
@@ -1229,7 +1327,7 @@ export function useSparringAndMatch(
           }
         : null
     );
-  }, [playSession, tree, soundEnabled, setTree]);
+  }, [playSession, tree, soundEnabled, setTree, onEBoardQueueOpponentMove]);
 
   const handleForceEngineMoveNow = useCallback(() => {
     if (pendingThinkCommitRef.current) {
@@ -2012,6 +2110,9 @@ export function useSparringAndMatch(
     showPlayerRatingModal,
     setShowPlayerRatingModal,
     engineMatch,
+    sparringPromotionMode,
+    eboardClockPausedForSync,
+    resolveSparringMovePromotion,
     isSparringOrMatchActiveForTransition,
     cleanupSparringAndMatchForTransition,
     applySparringPlayerMoveIncrement,

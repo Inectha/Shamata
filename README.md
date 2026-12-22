@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-2.2.1-C99A5B?style=flat-square&logo=github" alt="Version 2.2.1" />
+      <img src="https://img.shields.io/badge/version-2.3.0-C99A5B?style=flat-square&logo=github" alt="Version 2.3.0" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -21,11 +21,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.0)</strong></a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v22-phase-3">What's New</a>
+    <a href="#whats-new-in-v230">What's New</a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v154">v1.5.4</a>
+    <a href="SUPPORTED_EBOARDS.md">Supported E-Boards</a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
@@ -70,10 +70,17 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-2.2.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification) |
-| **[`Shamata-2.2.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
+| **[`Shamata-Setup-2.3.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut & silent in-app Auto-Updater (`latest.yml` + SHA-512 verification, SemVer 2.0.0 prerelease channel support) |
+| **[`Shamata-2.3.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract and launch `Shamata.exe` anywhere without installation — includes built-in updater |
 
 ---
+
+## What's New in v2.3.0
+
+- **Full E-Board Support with Honest 3-Tier Matrix ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)):** Every adapter carries an explicit tier label — **`Simulator`** (`VirtualEBoardAdapter` in the **`E-Board Sim`** Dockview panel), **`Experimental`** (**DGT LiveChess** WS/REST bridge `ws://127.0.0.1:1982` + **Chessnut Air/Pro/Go** clean-room MIT `EasyLinkSDK` WebHID `0x2D80`), and **`Community-Verified`** (promoted via user-submitted sanitized traces). Zero native C++ addons, zero new runtime dependencies, and zero GPL source copies.
+- **13-State Physical Chessboard FSM (`src/core/eboard/stateMachine.ts`):** Handles `PIECE_LIFTED` with a `0–800 ms` silent transient window, `AMBIGUOUS_ROOK_OR_CASTLE` (`1500 ms`, `e1h1→e1g1` castling normalization), `PENDING_CASTLING` / `PENDING_EN_PASSANT` (`6000 ms` watchdogs), `PENDING_PROMOTION_SWAP` (`1200–1500 ms` + inverted-rook `null` detection with `confirm-minor-rook`), Square-Occupancy (`SO`) `1. Nf3` rank-flip detection, 2-ply OTB lookahead, and hard `PAUSED_EXTERNAL_CONTROL` isolation during active **Lichess Bot** games.
+- **DGT LiveChess `'dgt-ws'` Broadcasts, OTB FIDE Mode & Move Speech:** Streams multi-table LiveChess broadcasts with Shadow-Sync (`G`), live `H:MM:SS` clocks (`liveClocksByGameId`), and `FLAG · D100` alerts; records OTB FIDE games (`3-fold`/`50-move` claimable without locking the board, `5-fold`/`75-move` auto-draw, DGT king-in-center `e4+d5`/`d4+e5` result gestures); speaks moves in EN/NL (`"B 4"`, optional NATO, Dutch neuter grammar, spoiler-locked eval suppression); and exports/replays sanitized 2,000-entry Debug Traces.
+- **Accessible Design Charter & 10 Pre-Release Fixes (WP0):** Okabe-Ito `#141312`-haloed `<svg data-testid="eboard-overlay-layer">` (`z-[18]`), priority-multiplexed single action slot (`EBoardActionBar` > `FirstYourPlanBar` > `FsrsOverrideBar`), zero modal-on-modal device chooser, zero-blink `<= 2.0 Hz` **Calm LEDs**, `0 px` disconnected topbar footprint, permanent `sr-only` `<EBoardLiveAnnouncer />`, unified `computeSpoilerLockState()` blocking `'hint'`/`'eval'` LEDs and training spoilers, SemVer 2.0.0 prerelease updater & `release.yml` flags, and APCA `|Lc| >= 62` + WCAG `>= 4.55:1` custom accent clamping.
 
 ## What's New in v2.2 (Phase 3)
 
@@ -187,7 +194,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
     <td width="50%" align="center">
       <img src="docs/screenshots/welcome-onboarding.png" alt="Welcome Screen & Player Profile" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v2.2.1 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean v2.3.0 onboarding with universal espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 studio themes.
     </td>
   </tr>
   <tr>
@@ -220,8 +227,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 - **Opponent Scouting &amp; Branded PDF Dossiers:** 1-click *Scout White / Scout Black* handoff from the Database Browser straight into **Opponent Prep**, with print-ready **Vector-SVG PDF Dossiers**.
 - **Repertoire Studio &amp; FSRS-6 SRS Trainer:** Organize White/Black chapters, drill lines with full prefix context, track side-aware transposition SRS (`tx::side::epd`), scan databases with `minElo`/`minYear` Novelty filters, and insert deviations in 1 click.
 
-### Play, Adaptive Elo, Engine Matches &amp; Lichess Bot Studio
+### Play, Adaptive Elo, E-Boards, Engine Matches &amp; Lichess Bot Studio
 - **Play &amp; Spar:** Rated games with official post-game Elo calculation &amp; SVG Rating Dossier, Adaptive opponent Elo (`−75 / 0 / +75`), or Unrated training with instant **Blunder Coach** takeback prompts.
+- **Physical &amp; Virtual E-Board Support ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)):** Built-in **`Simulator`** (`E-Board Sim` 64-square `role="grid"`), **`Experimental`** **DGT LiveChess** (`ws://127.0.0.1:1982`, Desk Input &amp; `'dgt-ws'` multi-table Broadcast Source) and **Chessnut WebHID** (`0x2D80`), OTB FIDE mode with DGT king-in-center result gestures, EN/NL Move Speech, Calm LEDs (`<= 2.0 Hz`), and sanitized Debug Trace export/replay.
 - **Engine Match Studio:** Multi-game **Engine vs. Engine**, **Gauntlet**, and **Round-Robin** matches with paired Polyglot books, pentanomial **SPRT** early stopping, live `ΔElo ± error` &amp; `LOS %`, clickable match games, and `.PGN` + `.PDF` exports.
 - **Lichess Bot Studio:** Encrypted `safeStorage` token vault, direct Cockpit engine &amp; Elo selector, **Auto-Tune**, automated online bot **Auto-Match**, portable **JSON Config Export/Import**, live game chat, challenge filter presets (*Safe / Club / Competitive / Bullet-Turbo*), and active-game close guard.
 
@@ -256,7 +264,7 @@ flowchart LR
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-2.2.1-win-x64.exe`** (recommended) or **`Shamata-2.2.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-2.3.0-win-x64.exe`** (recommended) or **`Shamata-2.3.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 
@@ -296,9 +304,10 @@ npm test         # Run the Vitest test suite
 
 ## Documentation, Contributing &amp; License
 
+- **[Supported E-Boards (SUPPORTED_EBOARDS.md)](SUPPORTED_EBOARDS.md)** — Honest 3-tier E-Board hardware matrix (`Simulator` / `Experimental` / `Community-Verified`), setup guide &amp; `v2.3.x` roadmap.
 - **[User Guide (USER_GUIDE.md)](USER_GUIDE.md)** — Complete walkthrough of every studio module.
 - **[Changelog (CHANGELOG.md)](CHANGELOG.md)** — Release notes and version history.
-- **[Bug Reports &amp; Feature Requests](https://github.com/Inectha/Shamata-GUI/issues/new/choose)** — Use the structured issue forms to help improve Shamata.
+- **[Bug Reports, E-Board Traces &amp; Feature Requests](https://github.com/Inectha/Shamata-GUI/issues/new/choose)** — Use the structured issue forms (including the E-Board Trace template) to help improve Shamata.
 - **[License (LICENSE)](LICENSE)** — The **Shamata** desktop application is released under the **MIT License**.
-- **[Third-Party Licenses (THIRD_PARTY_LICENSES.md)](THIRD_PARTY_LICENSES.md)** — Complete SPDX license inventory for bundled runtime libraries (including `chessops` GPL-3.0-or-later) and clean-room font/motif declarations.
+- **[Third-Party Licenses (THIRD_PARTY_LICENSES.md)](THIRD_PARTY_LICENSES.md)** — Complete SPDX license inventory for bundled runtime libraries (including `chessops` GPL-3.0-or-later), clean-room MIT E-Board protocol references (`EasyLinkSDK`, `lichess-dgt-boards-browser`, `alstrup/chesslink`), and font/motif declarations.
 - **Bundled Engine License:** The bundled **Shamata-NNUE** UCI engine is developed separately in Rust and released under the **GPLv3 License** — source code at [Inectha/Shamata-NNUE](https://github.com/Inectha/Shamata-NNUE).

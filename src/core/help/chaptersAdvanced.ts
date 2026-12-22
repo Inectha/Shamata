@@ -35,16 +35,16 @@ export const ADVANCED_CHAPTERS_EN: HelpChapter[] = [
   {
     id: 'broadcasts',
     group: 'play',
-    title: '11. Live Broadcasts, 4-Edge Strip & Drama-Triage',
-    subtitle: 'Lichess tournament streaming, DGT LiveChess watcher, 4-edge docking, and NOC auto-expiring eval-swing alerts',
-    badge: 'v2.1',
+    title: '11. Live Broadcasts, DGT LiveChess (dgt-ws) & E-Board Studio',
+    subtitle: 'Lichess streaming, DGT LiveChess WS bridge, 3-tier E-Board simulator, OTB FIDE mode, Move Speech, and trace replay',
+    badge: 'v2.3',
     blocks: [
       {
-        heading: '4-Edge Dockable LiveBroadcastStrip & Drama Score',
+        heading: '4-Edge Dockable LiveBroadcastStrip, dgt-ws & Drama Score',
         audience: 'advanced',
         diagram: {
           id: 'broadcast-drama-triage',
-          caption: 'Dock the broadcast strip to top, right, bottom, or left—and rely on automatic expiration of old or recovered eval swings.',
+          caption: 'Dock the broadcast strip to top, right, bottom, or left—and stream live DGT LiveChess tables (dgt-ws) with Shadow-Sync and automatic drama expiration.',
         },
         controls: [
           {
@@ -53,18 +53,48 @@ export const ADVANCED_CHAPTERS_EN: HelpChapter[] = [
             description: 'Moves LiveBroadcastStrip freely to any window edge (persisted automatically) and adapts into a vertical sidebar on left/right edges.',
           },
           {
-            name: 'Drama Triage Toggle & D{score} Badges',
-            description: 'Ranks live games by composite Drama Score (ΔWin% × sharpness × clock pressure) so the sharpest crises float to the top.',
+            name: 'Drama Triage Toggle & D{score} / FLAG Badges',
+            description: 'Ranks live games by composite Drama Score (ΔWin% × sharpness × clock pressure) and highlights flag falls (FLAG · D100).',
           },
           {
-            name: 'DGT LiveChess Watcher (games.pgn)',
-            description: 'Monitors local tournament PGN files incrementally for live club or OTB broadcasts.',
+            name: 'DGT LiveChess Bridge (dgt-ws & games.pgn)',
+            defaultRange: 'ws://127.0.0.1:1982/api/v1.0',
+            description: 'Streams multi-table DGT LiveChess boards over loopback WebSocket/REST (Experimental tier) with Shadow-Sync (G), glitch filtering, and zero-reparse live H:MM:SS clocks.',
           },
           {
             name: 'Analyze Story / Close (×)',
             description: 'Cross-pillar CTA loads the live game straight into Analysis preserving [%clk] and [TimeControl].',
           },
         ],
+      },
+      {
+        heading: 'E-Board Support (3-Tier), Simulator, OTB FIDE, Move Speech & Spoiler Guard',
+        audience: 'advanced',
+        controls: [
+          {
+            name: '3-Tier Adapters (Board -> E-Board Setup... / Workspace -> Virtual E-Board)',
+            defaultRange: 'Simulator / Experimental / Community-Verified',
+            description: 'Supports Virtual E-Board (Simulator), DGT LiveChess WS Bridge (Experimental), and Chessnut Air/Pro/Go WebHID (Experimental, VID 0x2D80 via non-modal Device Chooser). Keeps 0 px topbar footprint when disconnected.',
+          },
+          {
+            name: 'E-Board Sim Dock Panel (PR / SO, 13-State FSM)',
+            description: '64-square role="grid" (data-board-square, roving tabindex) with PR/SO toggle, 0–800 ms silent lift transient, e1h1->e1g1 castling normalization, inverted-rook promotion confirm, and Test Desync.',
+          },
+          {
+            name: 'OTB FIDE Record Mode & DGT King-in-Center Gestures',
+            description: 'Claimable 3-fold/50-move draws without board lock, automatic 5-fold/75-move draws, and DGT king-in-center gestures (e4+d5 = 1-0, d4+e5 = 0-1, mixed = 1/2-1/2).',
+          },
+          {
+            name: 'Move Speech, Calm LEDs & Spoiler Guard',
+            description: 'Speaks EN/NL SAN & UCI moves ("B 4", opt-in NATO, NL neuter "wit paard", NL->EN fallback), caps LEDs <= 2.0 Hz (Calm LEDs auto-enabled on reduced motion), and blocks hint/eval LEDs and spoken scores under Blindfold/First Your Plan/360/SRS spoiler lock.',
+          },
+          {
+            name: 'Debug Trace (Mark Problem Moment / Export / Replay)',
+            defaultRange: '2000-event ringbuffer',
+            description: 'Records FSM, adapter, LED, and speech events; automatically redacts serial numbers (REDACTED_SERIAL), OS paths, and emails on JSON export for Trace Replay or GitHub trace issues.',
+          },
+        ],
+        technicalNote: 'Physical E-Board moves enter PAUSED_EXTERNAL_CONTROL during active Lichess Bot games, and Broadcast Presentation Mode hides board mismatch overlays and EBoardActionBar automatically.',
       },
     ],
   },
@@ -180,6 +210,7 @@ export const ADVANCED_CHAPTERS_EN: HelpChapter[] = [
             ['Repertoire & FSRS-6 State', '<userData>/repertoire-state.json'],
             ['One-Time Legacy SM-2 Backup', '<userData>/repertoire_srs_sm2_backup_v1.json'],
             ['Player Profile & Defaults', 'localStorage: shamata.userProfile.v1'],
+            ['E-Board Settings & Preferences', 'localStorage: shamata.eboard.settings.v1'],
             ['Auto-Updater Diagnostics Log', '%TEMP%\\shamata-update-last.log'],
           ],
         },
@@ -224,16 +255,16 @@ export const ADVANCED_CHAPTERS_NL: HelpChapter[] = [
   {
     id: 'broadcasts',
     group: 'play',
-    title: '11. Live Broadcasts, 4-Edge Strip & Drama-Triage',
-    subtitle: 'Lichess toernooistreams, DGT LiveChess watcher, 4-rand docking en NOC auto-verlopende eval-swing alarmen',
-    badge: 'v2.1',
+    title: '11. Live Broadcasts, DGT LiveChess (dgt-ws) & E-Board Studio',
+    subtitle: 'Lichess toernooistreams, DGT LiveChess WS-bridge, 3-tier E-Board simulator, OTB FIDE-modus, Move Speech en trace replay',
+    badge: 'v2.3',
     blocks: [
       {
-        heading: '4-Edge Dockbare LiveBroadcastStrip & Drama-score',
+        heading: '4-Edge Dockbare LiveBroadcastStrip, dgt-ws & Drama-score',
         audience: 'advanced',
         diagram: {
           id: 'broadcast-drama-triage',
-          caption: 'Dock de broadcaststrip aan boven-, rechter-, onder- of linkerrand — verouderde of herstelde alarmen vervallen automatisch.',
+          caption: 'Dock de broadcaststrip aan boven-, rechter-, onder- of linkerrand en stream DGT LiveChess-borden (dgt-ws) met Shadow-Sync en automatische alert-verval.',
         },
         controls: [
           {
@@ -242,18 +273,48 @@ export const ADVANCED_CHAPTERS_NL: HelpChapter[] = [
             description: 'Verplaatst de LiveBroadcastStrip naar elke rand (automatisch onthouden) met verticale sidebar-layout links/rechts.',
           },
           {
-            name: 'Drama Triage-schakelaar & D{score} Badges',
-            description: 'Sorteert live-partijen op samengestelde Drama-score (ΔWin% × sharpness × tijdnood).',
+            name: 'Drama Triage-schakelaar & D{score} / FLAG Badges',
+            description: 'Sorteert live-partijen op samengestelde Drama-score (ΔWin% × scherpte × tijdnood) en markeert vlagval (FLAG · D100).',
           },
           {
-            name: 'DGT LiveChess Watcher (games.pgn)',
-            description: 'Volgt lokale toernooi-PGN-bestanden incrementeel tijdens live-uitzendingen.',
+            name: 'DGT LiveChess Bridge (dgt-ws & games.pgn)',
+            defaultRange: 'ws://127.0.0.1:1982/api/v1.0',
+            description: 'Streamt multi-tafel DGT LiveChess-borden via loopback WebSocket/REST (Experimenteel-tier) met Shadow-Sync (G), glitch-filtering en live H:MM:SS-klokken zonder PGN-herparse.',
           },
           {
             name: 'Analyseer verhaal / Sluit (×)',
             description: 'Stuurt de live-partij met 1 klik naar Analyse met behoud van [%clk] en [TimeControl].',
           },
         ],
+      },
+      {
+        heading: 'E-Board Ondersteuning (3-Tier), Simulator, OTB FIDE, Move Speech & Spoiler-Guard',
+        audience: 'advanced',
+        controls: [
+          {
+            name: '3-Tier Adapters (Bord -> E-Board Instellen... / Werkbank -> Virtueel E-Board)',
+            defaultRange: 'Simulator / Experimenteel / Community-Geverifieerd',
+            description: 'Ondersteunt Virtueel E-Board (Simulator), DGT LiveChess WS Bridge (Experimenteel) en Chessnut Air/Pro/Go WebHID (Experimenteel, VID 0x2D80 via non-modal Device Chooser). Neemt 0 px ruimte in wanneer losgekoppeld.',
+          },
+          {
+            name: 'E-Board Sim Dockpaneel (PR / SO, 13-Staten FSM)',
+            description: '64-velds role="grid" (data-board-square, roving tabindex) met PR/SO-wissel, 0–800 ms stille optil-transient, e1h1->e1g1 rokadecorrectie, omgekeerde-toren promotiebevestiging en Test desync.',
+          },
+          {
+            name: 'OTB FIDE Opnamemodus & DGT Koning-in-Centrum Gebaren',
+            description: 'Claimbare 3x-herhaling / 50-zetten zonder bord-lock, automatische 5x / 75-zetten remise en DGT koning-in-centrum resultaatgebaren (e4+d5 = 1-0, d4+e5 = 0-1, gemengd = 1/2-1/2).',
+          },
+          {
+            name: 'Zettenspraak (TTS), Kalme LEDs & Spoiler-Guard',
+            description: 'Spreekt EN/NL SAN & UCI zetten uit ("B 4", opt-in NAVO-alfabet, NL onzijdig "wit paard", NL->EN stem-fallback), begrenst LEDs op <= 2.0 Hz (Kalme LEDs automatisch bij verminderde beweging) en blokkeert hint-/eval-LEDs plus spraakevaluaties tijdens Rekenmodus/Eerst Jouw Plan/360/SRS.',
+          },
+          {
+            name: 'Debug Trace (Markeer Probleemmoment / Export / Replay)',
+            defaultRange: '2000-event ringbuffer',
+            description: 'Legt FSM-, adapter-, LED- en spraakevents vast; verwijdert automatisch serienummers (REDACTED_SERIAL), schijfpaden en e-mails bij JSON-export voor Trace Replay of GitHub trace-meldingen.',
+          },
+        ],
+        technicalNote: 'Fysieke E-Board-zetten gaan naar PAUSED_EXTERNAL_CONTROL tijdens actieve Lichess Bot-partijen, en Uitzendmodus verbergt bord-overlays en EBoardActionBar automatisch.',
       },
     ],
   },
@@ -369,6 +430,7 @@ export const ADVANCED_CHAPTERS_NL: HelpChapter[] = [
             ['Repertoire & FSRS-6 Status', '<userData>/repertoire-state.json'],
             ['Eenmalige SM-2 Backup', '<userData>/repertoire_srs_sm2_backup_v1.json'],
             ['Spelersprofiel & Defaults', 'localStorage: shamata.userProfile.v1'],
+            ['E-Board Instellingen & Voorkeuren', 'localStorage: shamata.eboard.settings.v1'],
             ['Auto-Updater Diagnostisch Log', '%TEMP%\\shamata-update-last.log'],
           ],
         },

@@ -22,6 +22,7 @@ import {
 import { playChessSound } from '../core/soundEffects';
 import { STORAGE_KEYS } from '../core/storageKeys';
 import type {
+  EBoardDevicePickerRequest,
   GameTree,
   LanguageId,
   UserPlayerProfile,
@@ -71,6 +72,10 @@ export interface UseStudioKeyboardShortcutsDeps {
   setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
   showCommandPalette: boolean;
   setShowCommandPalette: React.Dispatch<React.SetStateAction<boolean>>;
+  isEBoardSetupModalOpen?: boolean;
+  onCloseEBoardSetupModal?: () => void;
+  pendingDevicePickerRequest?: EBoardDevicePickerRequest | null;
+  onResolveDevicePicker?: (requestId: string, selectedDeviceId: string) => void;
   focusActive?: boolean;
   onToggleFocus?: (force?: boolean) => void;
   broadcastPresentationActive?: boolean;
@@ -135,6 +140,10 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     setShowBoardSetupModal,
     showCommandPalette,
     setShowCommandPalette,
+    isEBoardSetupModalOpen,
+    onCloseEBoardSetupModal,
+    pendingDevicePickerRequest,
+    onResolveDevicePicker,
     focusActive,
     onToggleFocus,
     broadcastPresentationActive,
@@ -187,6 +196,8 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
 
       const anyModalOpen = Boolean(
         pendingModeTransition ||
+          pendingDevicePickerRequest ||
+          isEBoardSetupModalOpen ||
           showPlayerRatingModal ||
           showWelcomeModal ||
           showUpdateModal ||
@@ -215,6 +226,14 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
       }
 
       if (e.key === 'Escape') {
+        if (pendingDevicePickerRequest && onResolveDevicePicker) {
+          onResolveDevicePicker(pendingDevicePickerRequest.requestId, '');
+          return;
+        }
+        if (isEBoardSetupModalOpen && onCloseEBoardSetupModal) {
+          onCloseEBoardSetupModal();
+          return;
+        }
         if (pendingModeTransition) {
           setPendingModeTransition(null);
           return;
@@ -399,7 +418,7 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
         return;
       }
 
-      if (inInput || anyModalOpen) {
+      if (e.defaultPrevented || inInput || anyModalOpen) {
         return;
       }
 
@@ -647,6 +666,10 @@ export function useStudioKeyboardShortcuts(deps: UseStudioKeyboardShortcutsDeps)
     downloadHubBusy,
     showBoardSetupModal,
     showCommandPalette,
+    isEBoardSetupModalOpen,
+    onCloseEBoardSetupModal,
+    pendingDevicePickerRequest,
+    onResolveDevicePicker,
     showEngineManagerModal,
     showHelpManualModal,
     focusActive,

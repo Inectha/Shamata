@@ -185,7 +185,7 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
         .getByRole('button', { name: /^Database Browser$/i })
         .click();
 
-      const dbTab = page.locator('.dv-tab', { hasText: /Database Browser/i }).first();
+      const dbTab = page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i }).first();
       await expect(dbTab).toBeVisible();
 
       // Close button (×) inside the Dockview tab must be visible and clickable
@@ -194,26 +194,26 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await closeBtn.click();
 
       // Added tab is removed cleanly without resetting the active Analysis pillar or sibling panels
-      await expect(page.locator('.dv-tab', { hasText: /Database Browser/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i })).toHaveCount(0);
       await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.getByTestId('move-tree-panel')).toBeVisible();
 
-      // Switch to Prep, toggle Move Story open via Workspace menu, then close it cleanly
+      // Switch to Prep, toggle Shamata Studio / Story open via Workspace menu, then close it cleanly
       await page.getByTestId('pillar-btn-prep').click();
       await wsMenuBtn.click();
       await page
         .locator('header nav > div')
         .nth(3)
-        .getByRole('button', { name: /Move Story/i })
+        .getByRole('button', { name: /^(Shamata Studio|Move Story)$/i })
         .click();
 
-      const storyTab = page.locator('.dv-tab', { hasText: /^Story$/i }).first();
+      const storyTab = page.locator('.dv-tab', { hasText: /^(Shamata Studio|Story)$/i }).first();
       await expect(storyTab).toBeVisible();
       const storyCloseBtn = storyTab.locator('.dv-default-tab-action').first();
       await expect(storyCloseBtn).toBeVisible();
       await storyCloseBtn.click();
 
-      await expect(page.locator('.dv-tab', { hasText: /^Story$/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^(Shamata Studio|Story)$/i })).toHaveCount(0);
       await expect(page.getByTestId('pillar-btn-prep')).toHaveAttribute('aria-pressed', 'true');
 
       session.assertNoRuntimeErrors();
@@ -234,7 +234,7 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       // 1. Add Database Browser in Analysis, then save as named custom preset "Study Desk"
       await wsMenuBtn.click();
       await wsMenuContainer.getByRole('button', { name: /^Database Browser$/i }).click();
-      await expect(page.locator('.dv-tab', { hasText: /Database Browser/i }).first()).toBeVisible();
+      await expect(page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i }).first()).toBeVisible();
 
       await wsMenuBtn.click();
       const presetInput = page.getByTestId('named-preset-input');
@@ -250,12 +250,12 @@ test.describe('02 — Workspace Presets, Command Palette & Layout Audit', () => 
       await page.keyboard.press('Escape');
       await page.getByTestId('pillar-btn-arena').click();
       await expect(page.getByTestId('pillar-btn-arena')).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('.dv-tab', { hasText: /Database Browser/i })).toHaveCount(0);
+      await expect(page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i })).toHaveCount(0);
 
       await wsMenuBtn.click();
       await presetRow.getByRole('button', { name: /Study Desk/i }).click();
       await expect(page.getByTestId('pillar-btn-analysis')).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('.dv-tab', { hasText: /Database Browser/i }).first()).toBeVisible();
+      await expect(page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i }).first()).toBeVisible();
 
       // 3. Rename "Study Desk" -> "GM Prep Desk"
       await wsMenuBtn.click();

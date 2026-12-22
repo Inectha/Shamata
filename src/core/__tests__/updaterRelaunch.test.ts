@@ -12,6 +12,7 @@ const { mockHttpsGet, mockExecFile, mockOsTmpDir, mockElectronState } = vi.hoist
   mockOsTmpDir: vi.fn(),
   mockElectronState: {
     isPackaged: false,
+    version: '1.3.1',
     quit: vi.fn(),
   },
 }));
@@ -66,7 +67,7 @@ vi.mock('electron', () => ({
     get isPackaged() {
       return mockElectronState.isPackaged;
     },
-    getVersion: () => '1.3.1',
+    getVersion: () => mockElectronState.version,
     quit: () => mockElectronState.quit(),
   },
 }));
@@ -79,7 +80,11 @@ import {
   buildWin32DetachedLaunchCommand,
   buildWin32RelaunchCommand,
   checkForUpdates,
+  compareSemver,
   downloadAndInstallUpdate,
+  isPrereleaseVersion,
+  parseSemver,
+  selectTargetRelease,
 } from '../../../electron/updater';
 import {
   createWindowRevealCoordinator,
@@ -211,6 +216,141 @@ describe('Win32 updater relaunch & window visibility recovery', () => {
       expect(res.htmlUrl).toBe('https://github.com/Inectha/Shamata-GUI/releases');
       expect(res.error).toContain('Simulated offline network failure');
       mockHttpsGet.mockReset();
+    });
+  });
+
+  describe('SemVer 2.0.0 prerelease precedence & channel filtering (WP0.1)', () => {
+    afterEach(() => {
+      mockElectronState.version = '1.3.1';
+      mockHttpsGet.mockReset();
+    });
+
+    it('parses SemVer 2.0.0 core, prerelease identifiers, and strips build metadata', () => {
+      expect(parseSemver('v2.3.0-rc.1+build.42')).toEqual({
+        major: 2,
+        minor: 3,
+        patch: 0,
+        prerelease: ['rc', '1'],
+      });
+      expect(parseSemver('2.3.0')).toEqual({
+        major: 2,
+        minor: 3,
+        patch: 0,
+        prerelease: [],
+      });
+      expect(isPrereleaseVersion('2.3.0-rc.1')).toBe(true);
+      expect(isPrereleaseVersion('v2.3.0-alpha.2')).toBe(true);
+      expect(isPrereleaseVersion('2.3.0')).toBe(false);
+      expect(isPrereleaseVersion('v2.3.0+20261221')).toBe(false);
+    });
+
+    it('orders SemVer 2.0.0 prereleases and stable releases accurately', () => {
+      expect(compareSemver('2.3.0-rc.1', '2.3.0-rc.2')).toBe(-1);
+      expect(compareSemver('2.3.0-rc.2', '2.3.0-rc.1')).toBe(1);
+      expect(compareSemver('2.3.0-rc.2', '2.3.0-rc.10')).toBe(-1);
+      expect(compareSemver('2.3.0-rc.2', '2.3.0')).toBe(-1);
+      expect(compareSemver('2.3.0', '2.3.0-rc.2')).toBe(1);
+      expect(compareSemver('2.2.1', '2.3.0-rc.1')).toBe(-1);
+
+      // Full SemVer 2.0.0 §11 precedence chain
+      const chain = [
+        '1.0.0-alpha',
+        '1.0.0-alpha.1',
+        '1.0.0-alpha.beta',
+        '1.0.0-beta',
+        '1.0.0-beta.2',
+        '1.0.0-beta.11',
+        '1.0.0-rc.1',
+        '1.0.0',
+      ];
+      for (let i = 0; i < chain.length - 1; i++) {
+        expect(compareSemver(chain[i], chain[i + 1])).toBe(-1);
+        expect(compareSemver(chain[i + 1], chain[i])).toBe(1);
+      }
+
+      // Numeric < non-numeric, build metadata ignored
+      expect(compareSemver('1.0.0-1', '1.0.0-alpha')).toBe(-1);
+      expect(compareSemver('v2.3.0+meta1', '2.3.0+meta2')).toBe(0);
+    });
+
+    it('filters prereleases on stable channel and includes them on prerelease channel', () => {
+      const releases = [
+        { tag_name: 'v2.3.0-rc.2', prerelease: true, draft: false },
+        { tag_name: 'v2.3.0-rc.1', prerelease: true, draft: false },
+        { tag_name: 'v2.2.1', prerelease: false, draft: false },
+        { tag_name: 'v2.4.0', prerelease: false, draft: true },
+      ];
+
+      expect(selectTargetRelease(releases, false)?.tag_name).toBe('v2.2.1');
+      expect(selectTargetRelease(releases, true)?.tag_name).toBe('v2.3.0-rc.2');
+
+      const withStableUpgrade = [
+        ...releases,
+        { tag_name: 'v2.3.0', prerelease: false, draft: false },
+      ];
+      expect(selectTargetRelease(withStableUpgrade, true)?.tag_name).toBe('v2.3.0');
+    });
+
+    it('queries /releases?per_page=20 and offers v2.3.0-rc.2 when running v2.3.0-rc.1', async () => {
+      mockElectronState.version = '2.3.0-rc.1';
+      const requestedUrls: string[] = [];
+      const releasesPayload = JSON.stringify([
+        {
+          tag_name: 'v2.3.0-rc.2',
+          name: 'Shamata v2.3.0-rc.2',
+          prerelease: true,
+          draft: false,
+          assets: [
+            {
+              name: 'Shamata-Setup-2.3.0-rc.2-win-x64.exe',
+              browser_download_url: 'https://github.com/Inectha/Shamata-GUI/releases/download/v2.3.0-rc.2/Shamata-Setup-2.3.0-rc.2-win-x64.exe',
+              size: 1024,
+            },
+          ],
+        },
+        {
+          tag_name: 'v2.2.1',
+          name: 'Shamata v2.2.1',
+          prerelease: false,
+          draft: false,
+          assets: [],
+        },
+      ]);
+
+      mockHttpsGet.mockImplementationOnce(
+        (
+          url: string | URL,
+          _opts: unknown,
+          cb?: (res: PassThrough & { statusCode: number; headers: Record<string, string> }) => void
+        ) => {
+          requestedUrls.push(String(url));
+          const req = new EventEmitter() as EventEmitter & {
+            destroy: () => void;
+            setTimeout: () => void;
+          };
+          req.destroy = () => {};
+          req.setTimeout = () => {};
+          const res = new PassThrough() as PassThrough & {
+            statusCode: number;
+            headers: Record<string, string>;
+          };
+          res.statusCode = 200;
+          res.headers = { 'content-length': String(Buffer.byteLength(releasesPayload)) };
+          queueMicrotask(() => {
+            cb?.(res);
+            res.end(releasesPayload);
+          });
+          return req;
+        }
+      );
+
+      const res = await checkForUpdates();
+      expect(requestedUrls).toEqual([
+        'https://api.github.com/repos/Inectha/Shamata-GUI/releases?per_page=20',
+      ]);
+      expect(res.currentVersion).toBe('2.3.0-rc.1');
+      expect(res.latestVersion).toBe('2.3.0-rc.2');
+      expect(res.updateAvailable).toBe(true);
     });
   });
 

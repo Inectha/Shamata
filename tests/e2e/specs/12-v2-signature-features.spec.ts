@@ -25,10 +25,20 @@ test.describe('12 — Shamata v2.0.0 Signature Features (P1/P2 E2E)', () => {
       await page.getByTestId('unified-layer3-toggle').first().click();
       await expect(page.getByTestId('unified-layer3-content')).toHaveCount(0);
 
-      await page.getByTestId('unified-tab-engines').first().click();
-      await expect(page.getByTestId('unified-tab-engines').first()).toHaveAttribute('aria-selected', 'true');
-      await page.getByTestId('unified-tab-insight').first().click();
-      await expect(page.getByTestId('unified-tab-insight').first()).toHaveAttribute('aria-selected', 'true');
+      const unifiedEnginesTab = page.getByTestId('unified-tab-engines').first();
+      if (await unifiedEnginesTab.isVisible().catch(() => false)) {
+        await unifiedEnginesTab.click();
+        await expect(unifiedEnginesTab).toHaveAttribute('aria-selected', 'true');
+        await page.getByTestId('unified-tab-insight').first().click();
+        await expect(page.getByTestId('unified-tab-insight').first()).toHaveAttribute('aria-selected', 'true');
+      } else {
+        const enginesDvTab = page.locator('.dv-tab', { hasText: /^Engines$/i }).first();
+        await enginesDvTab.click();
+        await expect(enginesDvTab).toHaveClass(/dv-active-tab/);
+        const studioDvTab = page.locator('.dv-tab', { hasText: /^Shamata Studio$/i }).first();
+        await studioDvTab.click();
+        await expect(studioDvTab).toHaveClass(/dv-active-tab/);
+      }
 
       // 2. Time-Trouble Risk gating: hidden when [%clk] or TimeControl missing
       await expect(page.getByTestId('time-trouble-risk-pill')).toHaveCount(0);

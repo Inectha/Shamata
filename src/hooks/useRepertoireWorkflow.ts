@@ -93,6 +93,10 @@ export interface UseRepertoireWorkflowDeps {
   setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  eboardActive?: boolean;
+  eboardSynced?: boolean;
+  eboardFirstPieceLiftMs?: number | null;
+  onEBoardQueueOpponentMove?: (uci: string, nextFen: string) => void;
 }
 
 export interface UseRepertoireWorkflowResult {
@@ -100,6 +104,9 @@ export interface UseRepertoireWorkflowResult {
   srsStore: SrsProgressStore;
   activeDrill: ActiveDrillState | null;
   setActiveDrill: React.Dispatch<React.SetStateAction<ActiveDrillState | null>>;
+  fsrsOverrideDurationMs: number;
+  setFsrsOverridePaused: (reason: 'hover' | 'focus', paused: boolean) => void;
+  dismissFsrsOverride: () => void;
   handleSaveCurrentTreeToRepertoire: (title: string, side: PieceColor, notes: string) => void;
   handleQuickAddCurrentLineToRepertoire: () => string | null;
   handleSavePgnToRepertoire: (title: string, side: PieceColor, pgn: string, notes?: string) => void;
@@ -154,7 +161,16 @@ export function useRepertoireWorkflow(
     setFlipped,
     showToast,
     transitionStudioModeRef,
+    eboardActive = false,
+    eboardSynced = true,
+    eboardFirstPieceLiftMs = null,
+    onEBoardQueueOpponentMove,
   } = deps;
+
+  const eboardActiveRef = useRef(eboardActive);
+  eboardActiveRef.current = eboardActive;
+  const eboardSyncedRef = useRef(eboardSynced);
+  eboardSyncedRef.current = eboardSynced;
 
   const [repertoire, setRepertoire] = useState<RepertoireChapter[]>(() => {
     try {
@@ -181,13 +197,22 @@ export function useRepertoireWorkflow(
     paused: boolean;
   }>({ activeMs: 0, wasAfk: false, lastTickAt: Date.now(), paused: false });
   const overrideTimerRef = useRef<number | null>(null);
+  const overrideMetaRef = useRef<{
+    cardKey: string;
+    remainingMs: number;
+    startedAt: number | null;
+    scheduledAtMs: number;
+    hovered: boolean;
+    focused: boolean;
+  } | null>(null);
+  const prevFirstPieceLiftMsRef = useRef<number | null>(eboardFirstPieceLiftMs);
 
   const resetCardThinkTimer = useCallback(() => {
     thinkTrackerRef.current = {
       activeMs: 0,
       wasAfk: false,
       lastTickAt: Date.now(),
-      paused: false,
+      paused: Boolean(eboardActiveRef.current && !eboardSyncedRef.current),
     };
   }, []);
 
@@ -869,8 +894,32 @@ export function useRepertoireWorkflow(
       window.clearTimeout(overrideTimerRef.current);
       overrideTimerRef.current = null;
     }
+    overrideMetaRef.current = null;
     setActiveDrill(null);
   }, []);
+
+  // Sync-gate thinkTrackerRef: pause while E-Board is active and desynced / awaiting physical sync
+  useEffect(() => {
+    if (!activeDrill || activeDrill.feedback === 'completed') return;
+    const tracker = thinkTrackerRef.current;
+    const shouldPauseForEboard = Boolean(eboardActive && !eboardSynced);
+    if (shouldPauseForEboard && !tracker.paused) {
+      const now = Date.now();
+      const acc = accumulateActiveThinkInterval(
+        tracker.activeMs,
+        tracker.wasAfk,
+        now - tracker.lastTickAt,
+        true
+      );
+      tracker.activeMs = acc.activeThinkMs;
+      tracker.wasAfk = acc.wasAfk;
+      tracker.lastTickAt = now;
+      tracker.paused = true;
+    } else if (!shouldPauseForEboard && tracker.paused) {
+      tracker.lastTickAt = Date.now();
+      tracker.paused = false;
+    }
+  }, [activeDrill, eboardActive, eboardSynced]);
 
   // Active think-time & AFK visibility/focus tracker while a drill is waiting for the player's move
   useEffect(() => {
@@ -884,8 +933,10 @@ export function useRepertoireWorkflow(
       const now = Date.now();
       const delta = now - tracker.lastTickAt;
       tracker.lastTickAt = now;
-      const isVisibleAndFocused =
-        typeof document !== 'undefined'
+      // Active E-Board = focus override (user looks at physical board even when window is unfocused)
+      const isVisibleAndFocused = eboardActiveRef.current
+        ? true
+        : typeof document !== 'undefined'
           ? document.visibilityState === 'visible' &&
             (typeof document.hasFocus === 'function' ? document.hasFocus() : true)
           : true;
@@ -908,7 +959,7 @@ export function useRepertoireWorkflow(
       window.removeEventListener('focus', onVisibilityOrBlur);
       document.removeEventListener('visibilitychange', onVisibilityOrBlur);
     };
-  }, [activeDrill]);
+  }, [activeDrill, eboardActive]);
 
   const handleRequestDrillHint = useCallback((level?: 1 | 2) => {
     setActiveDrill((prev) => {
@@ -921,22 +972,100 @@ export function useRepertoireWorkflow(
     });
   }, []);
 
+  const reconcileOverrideTimer = useCallback(() => {
+    if (overrideTimerRef.current !== null) {
+      window.clearTimeout(overrideTimerRef.current);
+      overrideTimerRef.current = null;
+    }
+    const meta = overrideMetaRef.current;
+    if (!meta) return;
+
+    const desynced = Boolean(eboardActiveRef.current && !eboardSyncedRef.current);
+    const shouldPause = meta.hovered || meta.focused || desynced;
+
+    if (shouldPause) {
+      if (meta.startedAt !== null) {
+        meta.remainingMs = Math.max(0, meta.remainingMs - (Date.now() - meta.startedAt));
+        meta.startedAt = null;
+      }
+      return;
+    }
+
+    meta.startedAt = Date.now();
+    const delayMs = Math.max(0, meta.remainingMs);
+    const targetCardKey = meta.cardKey;
+    overrideTimerRef.current = window.setTimeout(() => {
+      overrideTimerRef.current = null;
+      overrideMetaRef.current = null;
+      setActiveDrill((prev) =>
+        prev && prev.lastFsrsOverride?.cardKey === targetCardKey
+          ? { ...prev, lastFsrsOverride: null }
+          : prev
+      );
+    }, delayMs);
+  }, []);
+
+  const dismissFsrsOverride = useCallback(() => {
+    if (overrideTimerRef.current !== null) {
+      window.clearTimeout(overrideTimerRef.current);
+      overrideTimerRef.current = null;
+    }
+    overrideMetaRef.current = null;
+    setActiveDrill((prev) =>
+      prev && prev.lastFsrsOverride ? { ...prev, lastFsrsOverride: null } : prev
+    );
+  }, []);
+
+  const setFsrsOverridePaused = useCallback(
+    (reason: 'hover' | 'focus', paused: boolean) => {
+      const meta = overrideMetaRef.current;
+      if (!meta) return;
+      if (reason === 'hover') {
+        meta.hovered = paused;
+      } else {
+        meta.focused = paused;
+      }
+      reconcileOverrideTimer();
+    },
+    [reconcileOverrideTimer]
+  );
+
   const scheduleOverrideBanner = useCallback(
     (banner: FsrsOverrideBanner) => {
-      if (overrideTimerRef.current !== null) {
-        window.clearTimeout(overrideTimerRef.current);
-      }
-      overrideTimerRef.current = window.setTimeout(() => {
-        setActiveDrill((prev) =>
-          prev && prev.lastFsrsOverride?.cardKey === banner.cardKey
-            ? { ...prev, lastFsrsOverride: null }
-            : prev
-        );
-        overrideTimerRef.current = null;
-      }, 2500);
+      const durationMs = eboardActiveRef.current ? 5500 : 2500;
+      overrideMetaRef.current = {
+        cardKey: banner.cardKey,
+        remainingMs: durationMs,
+        startedAt: null,
+        scheduledAtMs: Date.now(),
+        hovered: false,
+        focused: false,
+      };
+      reconcileOverrideTimer();
     },
-    []
+    [reconcileOverrideTimer]
   );
+
+  // Re-reconcile override countdown when E-Board sync or active status changes
+  useEffect(() => {
+    if (overrideMetaRef.current) {
+      reconcileOverrideTimer();
+    }
+  }, [eboardActive, eboardSynced, reconcileOverrideTimer]);
+
+  // Close FsrsOverrideBar immediately when the user lifts the next piece physically (firstPieceLiftMs)
+  useEffect(() => {
+    const prevLift = prevFirstPieceLiftMsRef.current;
+    prevFirstPieceLiftMsRef.current = eboardFirstPieceLiftMs;
+    if (
+      eboardFirstPieceLiftMs !== null &&
+      eboardFirstPieceLiftMs !== prevLift &&
+      overrideMetaRef.current &&
+      eboardFirstPieceLiftMs >= overrideMetaRef.current.scheduledAtMs
+    ) {
+      dismissFsrsOverride();
+    }
+  }, [eboardFirstPieceLiftMs, dismissFsrsOverride]);
 
   const handleOverrideLastFsrsRating = useCallback((rating: FsrsRating) => {
     setActiveDrill((prev) => {
@@ -984,8 +1113,9 @@ export function useRepertoireWorkflow(
       const tracker = thinkTrackerRef.current;
       const now = Date.now();
       if (!tracker.paused) {
-        const isVisibleAndFocused =
-          typeof document !== 'undefined'
+        const isVisibleAndFocused = eboardActiveRef.current
+          ? true
+          : typeof document !== 'undefined'
             ? document.visibilityState === 'visible' &&
               (typeof document.hasFocus === 'function' ? document.hasFocus() : true)
             : true;
@@ -1271,10 +1401,19 @@ export function useRepertoireWorkflow(
             : 0;
         const oppChild = activeDrill.drillTree.nodes[replyChoices[oppIdx]];
         if (oppChild && oppChild.from && oppChild.to) {
-          const withOpp = addMoveToTree(nextVisualTree, oppChild.from, oppChild.to);
+          const withOpp = addMoveToTree(
+            nextVisualTree,
+            oppChild.from,
+            oppChild.to,
+            extractPromotionFromUci(oppChild.uci)
+          );
           if (withOpp) {
             nextVisualTree = withOpp;
             nextDrillCursor = oppChild.id;
+            const movedOpp = withOpp.nodes[withOpp.currentNodeId];
+            if (movedOpp && oppChild.uci) {
+              onEBoardQueueOpponentMove?.(oppChild.uci, movedOpp.fen);
+            }
           }
         }
       }
@@ -1312,6 +1451,7 @@ export function useRepertoireWorkflow(
       srsStore,
       scheduleOverrideBanner,
       resetCardThinkTimer,
+      onEBoardQueueOpponentMove,
     ]
   );
 
@@ -1320,6 +1460,9 @@ export function useRepertoireWorkflow(
     srsStore,
     activeDrill,
     setActiveDrill,
+    fsrsOverrideDurationMs: eboardActive ? 5500 : 2500,
+    setFsrsOverridePaused,
+    dismissFsrsOverride,
     handleSaveCurrentTreeToRepertoire,
     handleQuickAddCurrentLineToRepertoire,
     handleSavePgnToRepertoire,

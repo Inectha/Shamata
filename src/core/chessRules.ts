@@ -497,13 +497,17 @@ export interface GameEndEvaluation {
   winner?: PieceColor | 'draw';
   reason?: string;
   resultPgn?: string;
+  claimableDraw?: 'threefold' | 'fifty-move';
+  claimableReason?: string;
 }
 
 export function evaluateGameEnd(
   fenHistory: string[],
-  lang: LanguageId = 'en'
+  lang: LanguageId = 'en',
+  options?: { mode?: 'standard' | 'otb-fide' }
 ): GameEndEvaluation {
   if (fenHistory.length === 0) return { isOver: false, status: 'playing' };
+  const mode = options?.mode ?? 'standard';
   const currentFen = fenHistory[fenHistory.length - 1];
   const pos = getPositionFromFen(currentFen);
   if (!pos) return { isOver: false, status: 'playing' };
@@ -547,12 +551,71 @@ export function evaluateGameEnd(
     };
   }
 
-  // Threefold repetition check
   const currentEpd = normalizeEpd(currentFen);
   let repetitions = 0;
   for (const f of fenHistory) {
     if (normalizeEpd(f) === currentEpd) repetitions += 1;
   }
+
+  if (mode === 'otb-fide') {
+    // FIDE 5-fold repetition (automatic draw without claim)
+    if (repetitions >= 5) {
+      return {
+        isOver: true,
+        status: 'draw',
+        winner: 'draw',
+        reason:
+          lang === 'nl'
+            ? 'Automatisch remise door vijfvoudige stellingherhaling (½-½).'
+            : 'Automatic draw by fivefold repetition (½-½).',
+        resultPgn: '1/2-1/2',
+      };
+    }
+
+    // FIDE 75-move rule (150 halfmoves, automatic draw without claim)
+    if (pos.halfmoves >= 150) {
+      return {
+        isOver: true,
+        status: 'draw',
+        winner: 'draw',
+        reason:
+          lang === 'nl'
+            ? 'Automatisch remise door de 75-zettenregel (½-½).'
+            : 'Automatic draw by the 75-move rule (½-½).',
+        resultPgn: '1/2-1/2',
+      };
+    }
+
+    // FIDE 3-fold repetition (claimable without locking the board)
+    if (repetitions >= 3) {
+      return {
+        isOver: false,
+        status: 'playing',
+        claimableDraw: 'threefold',
+        claimableReason:
+          lang === 'nl'
+            ? 'Remise claimbaar: drievoudige stellingherhaling.'
+            : 'Draw claimable: threefold repetition.',
+      };
+    }
+
+    // FIDE 50-move rule (100 halfmoves, claimable without locking the board)
+    if (pos.halfmoves >= 100) {
+      return {
+        isOver: false,
+        status: 'playing',
+        claimableDraw: 'fifty-move',
+        claimableReason:
+          lang === 'nl'
+            ? 'Remise claimbaar: 50-zettenregel.'
+            : 'Draw claimable: 50-move rule.',
+      };
+    }
+
+    return { isOver: false, status: 'playing' };
+  }
+
+  // Standard mode: Threefold repetition check
   if (repetitions >= 3) {
     return {
       isOver: true,
@@ -566,7 +629,7 @@ export function evaluateGameEnd(
     };
   }
 
-  // 50-move rule check
+  // Standard mode: 50-move rule check
   if (pos.halfmoves >= 100) {
     return {
       isOver: true,

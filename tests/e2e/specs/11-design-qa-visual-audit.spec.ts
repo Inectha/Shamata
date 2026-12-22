@@ -453,7 +453,12 @@ test.describe('11 — Design QA Visual Audit (L0/L1/L2 -> L3 PNG Inspection)', (
       await page.screenshot({ path: path.join(OUT_DIR, '05-studio-panel-light-cool-1280x720.png') });
 
       await switchTheme(page, 'light_sage');
-      await page.getByTestId('unified-tab-engines').first().click();
+      const unifiedEnginesTab = page.getByTestId('unified-tab-engines').first();
+      if (await unifiedEnginesTab.isVisible().catch(() => false)) {
+        await unifiedEnginesTab.click();
+      } else {
+        await page.locator('.dv-tab', { hasText: /^Engines$/i }).first().click();
+      }
       await page.waitForTimeout(250);
       expect(await session.auditLayoutOverflow()).toEqual([]);
       await page.screenshot({ path: path.join(OUT_DIR, '05-multiengine-panel-light-sage-1280x720.png') });

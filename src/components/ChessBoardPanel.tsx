@@ -20,6 +20,8 @@ import {
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { computeBoardLayout } from '../core/boardLayout';
+import type { EBoardSquareDiff } from '../core/eboard/types';
+import { computeSpoilerLockState } from '../core/studioModeGuards';
 import {
   getBoardPieces,
   getCheckedKingSquare,
@@ -103,7 +105,7 @@ interface ChessBoardPanelProps {
   userHighlights: string[];
   userHighlightColors?: Record<string, string>;
   playSession: PlaySession | null;
-  liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor } | null;
+  liveClocks?: { white?: string; black?: string; activeTurn?: PieceColor; flagFallen?: PieceColor | null } | null;
   refutationArrows?: BoardArrow[];
   refutationSanMoves?: string[];
   onClearRefutationArrows?: () => void;
@@ -122,6 +124,10 @@ interface ChessBoardPanelProps {
   extraBottomBarHeight?: number;
   canInteractMove?: boolean;
   boardLockReason?: string | null;
+  eboardOverlayDiffs?: EBoardSquareDiff[];
+  eboardEngineMove?: { from: string; to: string } | null;
+  eboardPrefersReducedMotion?: boolean;
+  onEBoardCancelPendingPromotion?: () => void;
   onPlayMove: (from: string, to: string, promotion?: PieceRole) => void;
   onUpdateUserShapes: (arrows: BoardArrow[], highlights: string[]) => void;
   onStepStart: () => void;
@@ -246,6 +252,10 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   extraBottomBarHeight = 0,
   canInteractMove = true,
   boardLockReason = null,
+  eboardOverlayDiffs,
+  eboardEngineMove = null,
+  eboardPrefersReducedMotion = false,
+  onEBoardCancelPendingPromotion,
   onPlayMove,
   onUpdateUserShapes,
   onStepStart,
@@ -272,6 +282,8 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const lastMeasuredSizeRef = useRef<{ width: number; height: number } | null>(null);
   const appearanceBtnRef = useRef<HTMLButtonElement>(null);
   const appearanceMenuRef = useRef<HTMLDivElement>(null);
+  const promoBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const [eboardEngineFadeActive, setEboardEngineFadeActive] = useState(false);
   const [layout, setLayout] = useState<{
     boardSize: number;
     effectiveBarLayout: EffectiveBoardBarLayout;
@@ -313,40 +325,89 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   const checkedKingSquare = useMemo(() => getCheckedKingSquare(fen), [fen]);
   const material = useMemo(() => getMaterialSummary(fen), [fen]);
 
+  const spoilerLock = useMemo(
+    () =>
+      computeSpoilerLockState({
+        blindCalcMode,
+        firstPlanEvalSpoilerLocked: evalSpoilerLocked,
+      }),
+    [blindCalcMode, evalSpoilerLocked]
+  );
   const effectiveShowEvalBar = showEvalBar && !blindCalcMode;
-  const effectiveShowEngineArrows = showEngineArrows && !blindCalcMode && !evalSpoilerLocked;
+  const effectiveShowEngineArrows = showEngineArrows && !spoilerLock.hideEngineArrows;
 
   useEffect(() => {
     setSelectedSquare(null);
     setPendingPromotion(null);
     setDragging(null);
+    setRightDragFrom(null);
+    setRightDragCurrent(null);
   }, [fen]);
 
   useEffect(() => {
+    if (!eboardEngineMove || eboardPrefersReducedMotion || broadcastPresentationActive) {
+      setEboardEngineFadeActive(false);
+      return;
+    }
+    setEboardEngineFadeActive(true);
+    const timer = window.setTimeout(() => setEboardEngineFadeActive(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [eboardEngineMove?.from, eboardEngineMove?.to, eboardPrefersReducedMotion, broadcastPresentationActive]);
+
+  useEffect(() => {
     if (!pendingPromotion) return;
+    promoBtnRefs.current[0]?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopImmediatePropagation();
+        onEBoardCancelPendingPromotion?.();
+        setPendingPromotion(null);
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'Tab') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const btns = promoBtnRefs.current.filter(Boolean) as HTMLButtonElement[];
+        if (btns.length === 0) return;
+        const activeIdx = btns.indexOf(document.activeElement as HTMLButtonElement);
+        const dir = e.key === 'ArrowLeft' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1;
+        const nextIdx = activeIdx < 0 ? 0 : (activeIdx + dir + btns.length) % btns.length;
+        btns[nextIdx]?.focus();
+        return;
+      }
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const btns = promoBtnRefs.current.filter(Boolean) as HTMLButtonElement[];
+        const activeIdx = btns.indexOf(document.activeElement as HTMLButtonElement);
+        const order: PieceRole[] = ['queen', 'rook', 'knight', 'bishop'];
+        const chosenRole = order[activeIdx >= 0 ? activeIdx : 0] ?? 'queen';
+        onPlayMove(pendingPromotion.from, pendingPromotion.to, chosenRole);
         setPendingPromotion(null);
         return;
       }
       const key = e.key.toLowerCase();
       const roleMap: Record<string, PieceRole> = {
         q: 'queen',
+        '1': 'queen',
         r: 'rook',
+        '2': 'rook',
         n: 'knight',
+        '3': 'knight',
         b: 'bishop',
+        '4': 'bishop',
       };
       if (roleMap[key]) {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onPlayMove(pendingPromotion.from, pendingPromotion.to, roleMap[key]);
         setPendingPromotion(null);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [pendingPromotion, onPlayMove]);
+  }, [pendingPromotion, onPlayMove, onEBoardCancelPendingPromotion]);
 
   const recomputeLayout = useCallback(
     (width: number, height: number, allowLatchSideRail = settledMountRef.current) => {
@@ -738,7 +799,9 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   };
 
   const hasActiveRefutation =
-    !blindCalcMode && Array.isArray(refutationArrows) && refutationArrows.length > 0;
+    !spoilerLock.hideRefutationArrows &&
+    Array.isArray(refutationArrows) &&
+    refutationArrows.length > 0;
 
   const allArrowsToRender = useMemo(() => {
     const list: Array<BoardArrow & { offsetPx?: number; kind?: 'engine' | 'threat' | 'hint' | 'user' | 'drag' }> = [];
@@ -759,11 +822,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
       }
     }
 
-    if (threatArrow && !blindCalcMode) {
+    if (threatArrow && !spoilerLock.hideThreatArrow) {
       list.push({ ...threatArrow, offsetPx: 0, kind: 'threat' });
     }
 
-    if (hintArrow) {
+    if (hintArrow && !spoilerLock.hideHintArrow) {
       list.push({ ...hintArrow, offsetPx: 0, kind: 'hint' });
     }
 
@@ -788,12 +851,22 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     engineArrows,
     hasActiveRefutation,
     threatArrow,
-    blindCalcMode,
+    spoilerLock.hideThreatArrow,
+    spoilerLock.hideHintArrow,
     hintArrow,
     userArrows,
     rightDragFrom,
     rightDragCurrent,
   ]);
+
+  const eboardDiffBySquare = useMemo(() => {
+    const map = new Map<string, EBoardSquareDiff>();
+    if (broadcastPresentationActive || !eboardOverlayDiffs) return map;
+    for (const d of eboardOverlayDiffs) {
+      map.set(d.square, d);
+    }
+    return map;
+  }, [broadcastPresentationActive, eboardOverlayDiffs]);
 
   const refutationArrowsToRender = useMemo(() => {
     if (!hasActiveRefutation) return [];
@@ -1133,13 +1206,20 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                   liveClockText && (
                     <div
                       data-testid={`live-clock-${side}`}
-                      className={`rounded-[2px] border px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums transition-colors ${
-                        isLiveClockActive
-                          ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
-                          : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
+                      className={`inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums transition-colors ${
+                        liveClocks?.flagFallen === side
+                          ? 'border-[var(--sh-status-danger)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
+                          : isLiveClockActive
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                       }`}
                     >
-                      {liveClockText}
+                      <span>{liveClockText}</span>
+                      {liveClocks?.flagFallen === side && (
+                        <span data-testid={`live-clock-flag-${side}`} className="text-[9.5px] font-bold">
+                          FLAG
+                        </span>
+                      )}
                     </div>
                   )
                 )}
@@ -1232,21 +1312,30 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             liveClockText && (
               <div
                 data-testid={`live-clock-${side}`}
-                className={
+                className={`inline-flex items-center gap-1.5 ${
                   broadcastPresentationActive
                     ? `rounded-md border px-3 py-1 font-mono text-[15px] font-bold tracking-wider tabular-nums transition-colors ${
-                        isLiveClockActive
-                          ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
-                          : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
+                        liveClocks?.flagFallen === side
+                          ? 'border-[var(--sh-status-danger)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)] shadow-sm'
+                          : isLiveClockActive
+                            ? 'border-[#E8BE82] bg-[#F5EFE6] text-[#161514] shadow-sm'
+                            : 'border-[#453F38] bg-[#181715] text-[#ECE7DF]'
                       }`
                     : `rounded-[2px] border px-2.5 py-0.5 font-mono text-[13px] font-semibold tracking-wider tabular-nums transition-colors ${
-                        isLiveClockActive
-                          ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
-                          : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
+                        liveClocks?.flagFallen === side
+                          ? 'border-[var(--sh-status-danger)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
+                          : isLiveClockActive
+                            ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                            : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-muted)]'
                       }`
-                }
+                }`}
               >
-                {liveClockText}
+                <span>{liveClockText}</span>
+                {liveClocks?.flagFallen === side && (
+                  <span data-testid={`live-clock-flag-${side}`} className="text-[10px] font-bold">
+                    FLAG
+                  </span>
+                )}
               </div>
             )
           )}
@@ -1639,6 +1728,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                   dragging && dragging.moved && dragging.square === sq;
                 const isDragHoverTarget =
                   dragging && dragging.moved && dragging.hoverSquare === sq;
+                const eboardDiff = eboardDiffBySquare.get(sq);
 
                 // X-Ray square control telemetry
                 const sqCtrl = showXRay && telemetry ? telemetry.squares[sq] : null;
@@ -1712,7 +1802,7 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                     {/* Magnetic Drag Landing Ring (exact placement feedback!) */}
                     {isDragHoverTarget && (
                       <div
-                        className="pointer-events-none absolute inset-0 z-10"
+                        className="pointer-events-none absolute inset-0 z-[5]"
                         style={{
                           backgroundColor: target
                             ? 'rgba(201, 154, 91, 0.30)'
@@ -1774,7 +1864,15 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                             ? 'cursor-grab active:cursor-grabbing'
                             : 'cursor-default'
                         }
-                        style={{ width: `${pieceScale}%`, height: `${pieceScale}%` }}
+                        style={{
+                          width: `${pieceScale}%`,
+                          height: `${pieceScale}%`,
+                          ...(eboardDiff?.kind === 'missing'
+                            ? { opacity: 0.42, filter: 'saturate(0.22)' }
+                            : eboardDiff?.kind === 'wrongPiece'
+                              ? { opacity: 0.5 }
+                              : {}),
+                        }}
                       >
                         <ChessPieceSvg
                           color={piece.color}
@@ -1891,6 +1989,190 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
             </svg>
           )}
 
+          {/* Canonical E-Board Okabe-Ito Overlay Layer (hidden in Broadcast Presentation Mode) */}
+          {!broadcastPresentationActive &&
+            (eboardDiffBySquare.size > 0 || Boolean(eboardEngineMove)) && (
+              <svg
+                data-testid="eboard-overlay-layer"
+                viewBox="0 0 800 800"
+                className="pointer-events-none absolute inset-0 z-[18] h-full w-full"
+              >
+                <defs>
+                  <pattern
+                    id="eboard-extra-hatch"
+                    width="14"
+                    height="14"
+                    patternUnits="userSpaceOnUse"
+                    patternTransform="rotate(45)"
+                  >
+                    <line
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="14"
+                      stroke="#D55E00"
+                      strokeWidth="3"
+                      strokeOpacity="0.22"
+                    />
+                  </pattern>
+                </defs>
+
+                {Array.from(eboardDiffBySquare.values()).map((diff) => {
+                  const coord = squareToVisualCoords(diff.square, flipped);
+                  if (!coord) return null;
+                  const x = coord.col * 100;
+                  const y = coord.row * 100;
+                  const color =
+                    diff.kind === 'missing'
+                      ? '#E69F00'
+                      : diff.kind === 'extra'
+                        ? '#D55E00'
+                        : '#CC79A7';
+                  const glyph =
+                    diff.kind === 'missing' ? '+' : diff.kind === 'extra' ? '×' : '⇄';
+                  const dashArray =
+                    diff.kind === 'missing'
+                      ? '10 6'
+                      : diff.kind === 'wrongPiece'
+                        ? '3 6'
+                        : undefined;
+
+                  return (
+                    <g key={`eb-${diff.kind}-${diff.square}`} data-eboard-diff={diff.kind}>
+                      {diff.kind === 'extra' && (
+                        <rect
+                          x={x + 6}
+                          y={y + 6}
+                          width={88}
+                          height={88}
+                          rx={4}
+                          fill="url(#eboard-extra-hatch)"
+                        />
+                      )}
+                      <rect
+                        x={x + 6}
+                        y={y + 6}
+                        width={88}
+                        height={88}
+                        rx={4}
+                        fill="none"
+                        stroke="#141312"
+                        strokeWidth={6}
+                        strokeDasharray={dashArray}
+                      />
+                      <rect
+                        x={x + 6}
+                        y={y + 6}
+                        width={88}
+                        height={88}
+                        rx={4}
+                        fill="none"
+                        stroke={color}
+                        strokeWidth={3}
+                        strokeDasharray={dashArray}
+                      />
+                      <g transform={`translate(${x + 83}, ${y + 17})`}>
+                        <circle r={11} fill="#141312" stroke={color} strokeWidth={2} />
+                        <text
+                          x={0}
+                          y={4.5}
+                          textAnchor="middle"
+                          fill={color}
+                          fontSize={14}
+                          fontWeight={800}
+                          fontFamily="JetBrains Mono, Consolas, monospace"
+                        >
+                          {glyph}
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
+
+                {eboardEngineMove && (() => {
+                  const fromCoord = squareToVisualCoords(eboardEngineMove.from, flipped);
+                  const toCoord = squareToVisualCoords(eboardEngineMove.to, flipped);
+                  if (!fromCoord || !toCoord) return null;
+                  const fx = fromCoord.col * 100;
+                  const fy = fromCoord.row * 100;
+                  const tx = toCoord.col * 100;
+                  const ty = toCoord.row * 100;
+                  const x1 = fx + 50;
+                  const y1 = fy + 50;
+                  const x2 = tx + 50;
+                  const y2 = ty + 50;
+                  const dx = x2 - x1;
+                  const dy = y2 - y1;
+                  const len = Math.max(1, Math.hypot(dx, dy));
+                  const ux = dx / len;
+                  const uy = dy / len;
+                  const sx = x1 + ux * 18;
+                  const sy = y1 + uy * 18;
+                  const tipX = x2 - ux * 16;
+                  const tipY = y2 - uy * 16;
+                  const shaftEndX = tipX - ux * 20;
+                  const shaftEndY = tipY - uy * 20;
+                  const leftX = shaftEndX - uy * 10;
+                  const leftY = shaftEndY + ux * 10;
+                  const rightX = shaftEndX + uy * 10;
+                  const rightY = shaftEndY - ux * 10;
+                  const bracketLen = 18;
+                  const fromCorners = [
+                    `M${fx + 8},${fy + 8 + bracketLen} L${fx + 8},${fy + 8} L${fx + 8 + bracketLen},${fy + 8}`,
+                    `M${fx + 92 - bracketLen},${fy + 8} L${fx + 92},${fy + 8} L${fx + 92},${fy + 8 + bracketLen}`,
+                    `M${fx + 8},${fy + 92 - bracketLen} L${fx + 8},${fy + 92} L${fx + 8 + bracketLen},${fy + 92}`,
+                    `M${fx + 92 - bracketLen},${fy + 92} L${fx + 92},${fy + 92} L${fx + 92},${fy + 92 - bracketLen}`,
+                  ];
+
+                  return (
+                    <g
+                      key={`${eboardEngineMove.from}-${eboardEngineMove.to}`}
+                      data-eboard-engine-move={`${eboardEngineMove.from}${eboardEngineMove.to}`}
+                      style={{
+                        opacity: eboardEngineFadeActive ? 0.55 : 1,
+                        transition: eboardPrefersReducedMotion ? 'none' : 'opacity 220ms ease-out',
+                      }}
+                    >
+                      {fromCorners.map((d, idx) => (
+                        <g key={idx}>
+                          <path d={d} fill="none" stroke="#141312" strokeWidth={6} strokeLinecap="round" />
+                          <path d={d} fill="none" stroke="#56B4E9" strokeWidth={3} strokeLinecap="round" />
+                        </g>
+                      ))}
+                      <circle cx={x2} cy={y2} r={34} fill="none" stroke="#141312" strokeWidth={6.5} />
+                      <circle cx={x2} cy={y2} r={34} fill="none" stroke="#0072B2" strokeWidth={3.5} />
+                      <circle cx={x2} cy={y2} r={27} fill="none" stroke="#56B4E9" strokeWidth={1.8} />
+                      <line
+                        x1={sx}
+                        y1={sy}
+                        x2={shaftEndX}
+                        y2={shaftEndY}
+                        stroke="#141312"
+                        strokeWidth={13}
+                        strokeLinecap="round"
+                      />
+                      <line
+                        x1={sx}
+                        y1={sy}
+                        x2={shaftEndX}
+                        y2={shaftEndY}
+                        stroke="#0072B2"
+                        strokeWidth={8}
+                        strokeLinecap="round"
+                      />
+                      <polygon
+                        points={`${tipX},${tipY} ${leftX},${leftY} ${rightX},${rightY}`}
+                        fill="#56B4E9"
+                        stroke="#141312"
+                        strokeWidth={2.5}
+                        strokeLinejoin="round"
+                      />
+                    </g>
+                  );
+                })()}
+              </svg>
+            )}
+
           {/* Promotion Chooser Overlay */}
           {pendingPromotion && (
             <div
@@ -1898,13 +2180,23 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label={lang === 'nl' ? 'Kies promotiestuk' : 'Choose promotion piece'}
-              onClick={() => setPendingPromotion(null)}
+              onClick={() => {
+                onEBoardCancelPendingPromotion?.();
+                setPendingPromotion(null);
+              }}
             >
               <div
-                className="flex items-center gap-2 rounded-lg border border-[#C99A5B]/60 bg-[var(--sh-bg-surface)] p-2.5 shadow-2xl"
+                className="flex items-center gap-2 rounded-[var(--sh-radius-card,4px)] border border-[color:var(--sh-accent-text,var(--shamata-accent,#C99A5B))] bg-[var(--sh-bg-surface)] p-2.5 shadow-2xl"
                 onClick={(e) => e.stopPropagation()}
               >
-                {(['queen', 'rook', 'knight', 'bishop'] as PieceRole[]).map((role) => {
+                {(
+                  [
+                    { role: 'queen' as PieceRole, num: '1', letter: 'Q' },
+                    { role: 'rook' as PieceRole, num: '2', letter: 'R' },
+                    { role: 'knight' as PieceRole, num: '3', letter: 'N' },
+                    { role: 'bishop' as PieceRole, num: '4', letter: 'B' },
+                  ]
+                ).map(({ role, num, letter }, idx) => {
                   const roleLabel =
                     lang === 'nl'
                       ? { queen: 'Dame', rook: 'Toren', knight: 'Paard', bishop: 'Loper', king: 'Koning', pawn: 'Pion' }[role]
@@ -1912,21 +2204,27 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                   return (
                     <button
                       key={role}
+                      ref={(el) => {
+                        promoBtnRefs.current[idx] = el;
+                      }}
                       type="button"
-                      aria-label={roleLabel}
-                      title={roleLabel}
+                      aria-label={`${roleLabel} (${num} / ${letter})`}
+                      title={`${roleLabel} (${num} / ${letter})`}
                       onClick={() => {
                         onPlayMove(pendingPromotion.from, pendingPromotion.to, role);
                         setPendingPromotion(null);
                       }}
-                      className="flex h-14 w-14 items-center justify-center rounded-md border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] transition hover:border-[#C99A5B] hover:bg-[var(--sh-bg-panel)]"
+                      className="relative flex h-14 w-14 flex-col items-center justify-center rounded-[var(--sh-radius-btn,3px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-elevated)] transition hover:border-sh-accent hover:bg-[var(--sh-bg-panel)]"
                     >
                       <ChessPieceSvg
                         color={pendingPromotion.color}
                         role={role}
                         set={pieceSet}
-                        className="h-11 w-11"
+                        className="h-10 w-10"
                       />
+                      <span className="absolute right-0.5 bottom-0.5 rounded bg-[var(--sh-bg-panel)] px-1 font-mono text-[8.5px] font-semibold text-[var(--sh-text-muted)]">
+                        {num}/{letter}
+                      </span>
                     </button>
                   );
                 })}
@@ -2011,14 +2309,17 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
           const text = side === 'w' ? liveClocks.white : liveClocks.black;
           if (!text) return null;
           const active = liveClocks.activeTurn === side;
+          const isFlagged = liveClocks.flagFallen === side;
           return (
             <div
               key={side}
               data-testid={`live-clock-${side}`}
               className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
-                active
-                  ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
-                  : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
+                isFlagged
+                  ? 'border-[var(--sh-status-danger)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
+                  : active
+                    ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                    : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
               }`}
             >
               <span
@@ -2027,6 +2328,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 }`}
               />
               <span>{text}</span>
+              {isFlagged && (
+                <span data-testid={`live-clock-flag-${side}`} className="text-[9.5px] font-bold">
+                  FLAG
+                </span>
+              )}
             </div>
           );
         })}
@@ -2226,14 +2532,17 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       const text = side === 'w' ? liveClocks.white : liveClocks.black;
                       if (!text) return null;
                       const active = liveClocks.activeTurn === side;
+                      const isFlagged = liveClocks.flagFallen === side;
                       return (
                         <div
                           key={side}
                           data-testid={`live-clock-${side}`}
                           className={`pointer-events-none inline-flex items-center gap-1.5 rounded-[3px] border px-2 py-0.5 font-mono text-[12px] font-semibold tracking-wider tabular-nums shadow-sm transition-colors ${
-                            active
-                              ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
-                              : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
+                            isFlagged
+                              ? 'border-[var(--sh-status-danger)] bg-[var(--sh-status-danger-bg)] text-[var(--sh-status-danger)]'
+                              : active
+                                ? 'border-[var(--sh-accent-text)] bg-[var(--sh-bg-elevated)] text-[var(--sh-text-primary)]'
+                                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-secondary)]'
                           }`}
                         >
                           <span
@@ -2242,6 +2551,11 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                             }`}
                           />
                           <span>{text}</span>
+                          {isFlagged && (
+                            <span data-testid={`live-clock-flag-${side}`} className="text-[9.5px] font-bold">
+                              FLAG
+                            </span>
+                          )}
                         </div>
                       );
                     })}

@@ -16,6 +16,7 @@ import type { DiagnosticDimensionId } from '../core/playerDiagnosticReport';
 import type { SrsProgressStore } from '../core/repertoireSrs';
 import { playChessSound } from '../core/soundEffects';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
+import type { UseEBoardControllerResult } from '../hooks/useEBoardController';
 import type { UseLiveBroadcastResult } from '../hooks/useLiveBroadcast';
 import type {
   BoardArrow,
@@ -41,6 +42,9 @@ import type {
   WorkspacePresetId,
 } from '../types/chess';
 import { CommandPaletteModal, type StudioCommand } from './CommandPaletteModal';
+import { EBoardDevicePickerDialog } from './eboard/EBoardDevicePickerDialog';
+import { EBoardDockPanel } from './eboard/EBoardDockPanel';
+import { EBoardSetupModal } from './eboard/EBoardSetupModal';
 import type { EmbeddedDockRenderers } from './StudioDockPanels';
 import type { PanelId } from './StudioTopBar';
 import { UpdateModal, type UpdateInfo } from './UpdateModal';
@@ -138,6 +142,8 @@ export interface StudioModalsProps {
   setIsAnalyzing: React.Dispatch<React.SetStateAction<boolean>>;
   broadcastReport: BroadcastAnalysisReport | null;
   liveBroadcast: UseLiveBroadcastResult;
+  eboard?: UseEBoardControllerResult;
+  flipped?: boolean;
   updateInfo: UpdateInfo | null;
   setUpdateInfo: React.Dispatch<React.SetStateAction<UpdateInfo | null>>;
   studioCommands: StudioCommand[];
@@ -361,6 +367,20 @@ export function buildEmbeddedDockRenderers(
         />
       </Suspense>
     ),
+    ...(props.eboard
+      ? {
+          renderEBoard: () => (
+            <EBoardDockPanel
+              lang={props.lang}
+              currentFen={props.currentFen}
+              flipped={Boolean(props.flipped)}
+              pieceSet={props.pieceSet}
+              boardTheme={props.boardTheme}
+              eboard={props.eboard!}
+            />
+          ),
+        }
+      : {}),
   };
 }
 
@@ -651,6 +671,31 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
             onClose={() => props.setShowThemeStudioModal(false)}
           />
         </Suspense>
+      )}
+
+      {props.eboard?.isSetupModalOpen && (
+        <EBoardSetupModal
+          lang={lang}
+          eboard={props.eboard}
+          onOpenVirtualDock={() => props.handleOpenPanel('eboard')}
+          onStartBroadcastSource={(endpoint) => {
+            props.eboard?.closeSetupModal();
+            void props.liveBroadcast.connectDgtWs?.(endpoint);
+          }}
+          onOpenHelpGuide={() => {
+            props.eboard?.closeSetupModal();
+            props.setShowHelpManualModal(true);
+          }}
+          onClose={props.eboard.closeSetupModal}
+        />
+      )}
+
+      {props.eboard?.pendingDevicePickerRequest && !props.eboard.isSetupModalOpen && (
+        <EBoardDevicePickerDialog
+          lang={lang}
+          request={props.eboard.pendingDevicePickerRequest}
+          onResolve={props.eboard.resolveDevicePicker}
+        />
       )}
     </>
   );

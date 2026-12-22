@@ -205,6 +205,8 @@ jobs:
           name: Shamata ${{ env.RELEASE_TAG }}
           body_path: release/RELEASE_NOTES.md
           generate_release_notes: false
+          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+          make_latest: ${{ contains(env.RELEASE_TAG, '-') && 'false' || 'true' }}
           files: |
             release/Shamata-Setup-*-win-x64.exe
             release/Shamata-Setup-*-win-x64.exe.blockmap

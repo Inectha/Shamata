@@ -1,3 +1,12 @@
+import type {
+  EBoardClockState,
+  EBoardConnectionState,
+  EBoardError,
+  EBoardErrorCode,
+  EBoardLiveChessTableInfo,
+  EBoardSnapshot,
+} from '../core/eboard/types';
+
 export type LanguageId = 'en' | 'nl';
 export type UiThemeId =
   | 'dark'
@@ -463,7 +472,42 @@ export interface BatchEvalResultItem {
   pvUci?: string[];
 }
 
-export type BroadcastSourceKind = 'lichess' | 'custom-url' | 'dgt-file';
+export type BroadcastSourceKind = 'lichess' | 'custom-url' | 'dgt-file' | 'dgt-ws';
+
+export interface EBoardDevicePickerRequest {
+  requestId: string;
+  transport: 'webhid' | 'webserial' | 'ble';
+  devices: Array<{
+    deviceId: string;
+    displayName: string;
+    vendorId?: number;
+    productId?: number;
+  }>;
+}
+
+export interface EBoardBridgeEvent {
+  kind: 'connection' | 'tables' | 'snapshot' | 'clock' | 'error';
+  state?: EBoardConnectionState;
+  tables?: EBoardLiveChessTableInfo[];
+  snapshot?: EBoardSnapshot;
+  clocks?: EBoardClockState;
+  tableSerial?: string;
+  error?: EBoardError;
+}
+
+export interface EBoardBridgeProbeResult {
+  ok: boolean;
+  endpoint: string;
+  tables: EBoardLiveChessTableInfo[];
+  errorCode?: EBoardErrorCode;
+  error?: string;
+}
+
+export interface EBoardBridgeActionResult {
+  ok: boolean;
+  errorCode?: EBoardErrorCode;
+  error?: string;
+}
 
 export interface BroadcastPgnUpdatePayload {
   filePath: string;
@@ -1301,4 +1345,40 @@ export interface ShamataElectronAPI {
   lichessBotClearLogs: () => Promise<LichessBotSnapshot>;
   lichessBotSetLanguage?: (lang: LanguageId) => Promise<LichessBotSnapshot>;
   onLichessBotUpdate: (callback: (snapshot: LichessBotSnapshot) => void) => () => void;
+  eboardProbeLiveChess: (payload?: {
+    endpoint?: string;
+    timeoutMs?: number;
+  }) => Promise<EBoardBridgeProbeResult>;
+  eboardConnectLiveChess: (payload?: {
+    endpoint?: string;
+    tableSerial?: string;
+    role?: 'desk-input' | 'broadcast-source';
+  }) => Promise<EBoardBridgeActionResult>;
+  eboardDisconnectLiveChess: () => Promise<{ ok: boolean }>;
+  eboardSubscribeLiveChessTable: (payload: {
+    tableSerial: string | null;
+  }) => Promise<{ ok: boolean; errorCode?: EBoardErrorCode; error?: string }>;
+  eboardSendLiveChessCommand: (payload: {
+    command: string;
+    args?: Record<string, unknown>;
+  }) => Promise<{ ok: boolean; errorCode?: EBoardErrorCode; error?: string }>;
+  eboardResolveDevicePicker: (
+    requestId: string,
+    selectedDeviceId: string
+  ) => Promise<{ ok: boolean }>;
+  eboardExportDebugTrace: (payload: {
+    jsonText: string;
+    defaultFilename?: string;
+  }) => Promise<{ ok: boolean; savedPath?: string; canceled?: boolean; error?: string }>;
+  eboardOpenDebugTrace: () => Promise<{
+    ok: boolean;
+    jsonText?: string;
+    filePath?: string;
+    canceled?: boolean;
+    error?: string;
+  }>;
+  onEboardBridgeEvent: (callback: (event: EBoardBridgeEvent) => void) => () => void;
+  onEboardDevicePickerRequest: (
+    callback: (request: EBoardDevicePickerRequest) => void
+  ) => () => void;
 }

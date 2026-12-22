@@ -52,6 +52,8 @@ export function getPanelTitle(lang: LanguageId, id: PanelId): string {
       return 'Repertoire';
     case 'lichessBot':
       return 'Bot';
+    case 'eboard':
+      return 'E-Board Sim';
   }
 }
 
@@ -71,6 +73,7 @@ function syncDockPanelTitles(api: DockviewApi, lang: LanguageId): void {
     'opponentPrep',
     'repertoire',
     'lichessBot',
+    'eboard',
   ];
   for (const id of allIds) {
     api.getPanel(id)?.api.setTitle(getPanelTitle(lang, id));

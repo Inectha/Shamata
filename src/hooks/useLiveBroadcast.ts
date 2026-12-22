@@ -1,7 +1,29 @@
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PanelId } from '../components/StudioTopBar';
-import { navigateToNode, stepToEnd, importPgnToTree, updateGameHeaders } from '../core/gameTree';
+import { INITIAL_FEN, getPositionFromFen, getTurnFromFen, normalizeEpd, playMoveOnFen } from '../core/chessRules';
+import {
+  DgtLiveChessAdapter,
+  validateDgtLoopbackEndpoint,
+  type DgtLiveChessBridgeTransport,
+} from '../core/eboard';
+import type {
+  EBoardAdapterEvent,
+  EBoardClockState,
+  EBoardConnectionState,
+  EBoardLiveChessTableInfo,
+} from '../core/eboard/types';
+import {
+  addMoveAtNode,
+  createEmptyGameTree,
+  exportTreeToPgn,
+  importPgnToTree,
+  navigateToNode,
+  setNodeComment,
+  stepToEnd,
+  updateGameHeaders,
+} from '../core/gameTree';
+import { makeSquare, squareFile, squareRank } from 'chessops';
 import {
   computeBroadcastAlerts,
   extractBroadcastGameLastFen,
@@ -33,6 +55,17 @@ export interface LiveClocksState {
   white?: string;
   black?: string;
   activeTurn?: PieceColor;
+  whiteMs?: number;
+  blackMs?: number;
+  flagFallen?: 'w' | 'b' | null;
+}
+
+export function formatClockHms(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
 export interface LiveShadowSyncStatus {
@@ -67,7 +100,8 @@ export type BroadcastStreamMode =
   | 'pgn-stream'
   | 'pgn-fallback'
   | 'custom-url'
-  | 'dgt-file';
+  | 'dgt-file'
+  | 'dgt-ws';
 
 export type BroadcastStripEdge = 'top' | 'right' | 'bottom' | 'left';
 
@@ -157,6 +191,13 @@ export interface UseLiveBroadcastResult {
   selectAndWatchDgtFile: () => Promise<boolean>;
   startWatchingDgtFile: (filePath: string) => Promise<boolean>;
   stopWatchingDgtFile: () => Promise<void>;
+  dgtWsEndpoint?: string;
+  setDgtWsEndpoint?: React.Dispatch<React.SetStateAction<string>>;
+  dgtWsStatus?: EBoardConnectionState;
+  dgtWsTables?: EBoardLiveChessTableInfo[];
+  connectDgtWs?: (endpoint?: string) => Promise<boolean>;
+  disconnectDgtWs?: () => Promise<void>;
+  liveClocksByGameId?: Record<string, LiveClocksState>;
   games: BroadcastBoardGame[];
   activeGameId: string | null;
   followLive: boolean;
@@ -254,9 +295,34 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
   watchedFilePathRef.current = watchedFilePath;
   const dgtRequestIdRef = useRef(0);
 
+  // DGT LiveChess WebSocket ('dgt-ws') state
+  const [dgtWsEndpoint, setDgtWsEndpoint] = useState('ws://127.0.0.1:1982');
+  const [dgtWsStatus, setDgtWsStatus] = useState<EBoardConnectionState>('DISCONNECTED');
+  const [dgtWsTables, setDgtWsTables] = useState<EBoardLiveChessTableInfo[]>([]);
+  const [liveClocksByGameId, setLiveClocksByGameId] = useState<Record<string, LiveClocksState>>({});
+  const liveClocksByGameIdRef = useRef<Record<string, LiveClocksState>>({});
+  liveClocksByGameIdRef.current = liveClocksByGameId;
+  const dgtWsAdapterRef = useRef<DgtLiveChessAdapter | null>(null);
+  const dgtWsUnsubRef = useRef<(() => void) | null>(null);
+  const dgtWsTablesRef = useRef<EBoardLiveChessTableInfo[]>([]);
+  const dgtWsTableTreesRef = useRef<
+    Map<
+      string,
+      {
+        tree: GameTree;
+        lastPlacement: string;
+        lastPgnSource?: string;
+        white: string;
+        black: string;
+      }
+    >
+  >(new Map());
+
   // Active round state
   const [games, setGames] = useState<BroadcastBoardGame[]>([]);
   const [activeGameId, setActiveGameId] = useState<string | null>(null);
+  const activeGameIdRef = useRef<string | null>(null);
+  activeGameIdRef.current = activeGameId;
   const [followLive, setFollowLive] = useState(true);
   const [autoSyncMainBoard, setAutoSyncMainBoard] = useState(true);
   const [streamMode, setStreamMode] = useState<BroadcastStreamMode>('idle');
@@ -289,10 +355,46 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       roundAbortRef.current?.abort();
       searchAbortRef.current?.abort();
       customUrlAbortRef.current?.abort();
+      dgtWsUnsubRef.current?.();
+      void dgtWsAdapterRef.current?.disconnect().catch(() => {});
     };
   }, []);
 
-  const alerts = useMemo(() => computeBroadcastAlerts(games, undefined, lang), [games, lang]);
+  const baseAlerts = useMemo(() => computeBroadcastAlerts(games, undefined, lang), [games, lang]);
+  const alerts = useMemo(() => {
+    const flagAlerts: BroadcastAlert[] = [];
+    for (const [gameId, clk] of Object.entries(liveClocksByGameId)) {
+      if (clk.flagFallen !== 'w' && clk.flagFallen !== 'b') continue;
+      const g = games.find((item) => item.id === gameId);
+      const white = g?.white ?? 'White';
+      const black = g?.black ?? 'Black';
+      const sideName =
+        clk.flagFallen === 'w'
+          ? isNl
+            ? 'Wit'
+            : 'White'
+          : isNl
+            ? 'Zwart'
+            : 'Black';
+      flagAlerts.push({
+        id: `${gameId}:flag:${clk.flagFallen}`,
+        gameId,
+        white,
+        black,
+        kind: 'time-trouble',
+        severity: 'critical',
+        headline: 'FLAG · D100',
+        detail: isNl
+          ? `${sideName} door de vlag (${white} – ${black})`
+          : `${sideName} flag fallen (${white} – ${black})`,
+        side: clk.flagFallen,
+        clockSeconds: 0,
+        dramaScore: 100,
+      });
+    }
+    if (flagAlerts.length === 0) return baseAlerts;
+    return [...flagAlerts, ...baseAlerts];
+  }, [baseAlerts, liveClocksByGameId, games, isNl]);
 
   const activeTour = useMemo(() => {
     const pool = remoteTours ?? tournaments;
@@ -347,8 +449,17 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     if (sourceKind !== 'lichess') {
       prevRoundKeyRef.current = '';
     }
+    if (sourceKind !== 'dgt-ws') {
+      dgtWsUnsubRef.current?.();
+      dgtWsUnsubRef.current = null;
+      void dgtWsAdapterRef.current?.disconnect().catch(() => {});
+      setDgtWsStatus('DISCONNECTED');
+      setDgtWsTables([]);
+      dgtWsTableTreesRef.current.clear();
+    }
     setGames([]);
     setLiveClocks(null);
+    setLiveClocksByGameId({});
     setActiveGameId(null);
     lastBroadcastTipNodeIdRef.current = null;
     setError(null);
@@ -857,6 +968,453 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     }
   }, []);
 
+  const updateDgtClockEntry = useCallback(
+    (gameId: string, clocks: EBoardClockState) => {
+      const entry: LiveClocksState = {
+        white: formatClockHms(clocks.whiteMs),
+        black: formatClockHms(clocks.blackMs),
+        activeTurn: clocks.activeSide ?? undefined,
+        whiteMs: clocks.whiteMs,
+        blackMs: clocks.blackMs,
+        flagFallen: clocks.flagFallen ?? null,
+      };
+      setLiveClocksByGameId((prev) => ({
+        ...prev,
+        [gameId]: entry,
+      }));
+      if (activeGameIdRef.current === gameId) {
+        setLiveClocks(entry);
+      }
+    },
+    []
+  );
+
+  const findLegalMoveForPlacement = useCallback(
+    (
+      fromFen: string,
+      targetPlacement: string
+    ): { from: string; to: string; promotion?: 'queen' | 'rook' | 'bishop' | 'knight' } | null => {
+      const pos = getPositionFromFen(fromFen);
+      if (!pos) return null;
+      for (let fromSq = 0; fromSq < 64; fromSq++) {
+        const piece = pos.board.get(fromSq);
+        if (!piece || piece.color !== pos.turn) continue;
+        const fromStr = makeSquare(fromSq);
+        const dests = pos.dests(fromSq);
+        for (const toSq of dests) {
+          let toStr: string = makeSquare(toSq);
+          const destPiece = pos.board.get(toSq);
+          if (
+            piece.role === 'king' &&
+            destPiece &&
+            destPiece.color === piece.color &&
+            destPiece.role === 'rook'
+          ) {
+            const rankChar = fromStr[1];
+            toStr = squareFile(toSq) > squareFile(fromSq) ? `g${rankChar}` : `c${rankChar}`;
+          }
+          const rankIdx = squareRank(toSq);
+          const isPromo =
+            piece.role === 'pawn' &&
+            ((piece.color === 'white' && rankIdx === 7) ||
+              (piece.color === 'black' && rankIdx === 0));
+          const promos: Array<'queen' | 'rook' | 'bishop' | 'knight' | undefined> = isPromo
+            ? ['queen', 'rook', 'bishop', 'knight']
+            : [undefined];
+          for (const promo of promos) {
+            const played = playMoveOnFen(fromFen, fromStr, toStr, promo);
+            if (played && played.fen.split(' ')[0] === targetPlacement) {
+              return { from: played.from, to: played.to, promotion: promo };
+            }
+          }
+        }
+      }
+      return null;
+    },
+    []
+  );
+
+  const handleDgtWsAdapterEvent = useCallback(
+    (ev: EBoardAdapterEvent) => {
+      if (sourceKindRef.current !== 'dgt-ws') return;
+
+      switch (ev.type) {
+        case 'connection': {
+          setDgtWsStatus(ev.state);
+          if (ev.error && ev.error.severity !== 'info') {
+            setError(ev.error.message);
+          } else if (ev.state === 'CONNECTED') {
+            setError(null);
+            setStreamMode('dgt-ws');
+          }
+          break;
+        }
+        case 'error': {
+          if (ev.error.severity !== 'info') {
+            setError(ev.error.message);
+          }
+          break;
+        }
+        case 'clock': {
+          const tableId =
+            ev.tableSerial ??
+            activeGameIdRef.current ??
+            dgtWsTablesRef.current[0]?.serialnr ??
+            'dgt-board-1';
+          updateDgtClockEntry(tableId, ev.clocks);
+          break;
+        }
+        case 'tables': {
+          dgtWsTablesRef.current = ev.tables;
+          setDgtWsTables(ev.tables);
+          const updatedGames: BroadcastBoardGame[] = [];
+
+          for (const tbl of ev.tables) {
+            const id = tbl.serialnr;
+            if (
+              tbl.whiteClockMs !== undefined ||
+              tbl.blackClockMs !== undefined ||
+              tbl.flagFallen
+            ) {
+              updateDgtClockEntry(id, {
+                whiteMs: tbl.whiteClockMs ?? liveClocksByGameIdRef.current[id]?.whiteMs ?? 0,
+                blackMs: tbl.blackClockMs ?? liveClocksByGameIdRef.current[id]?.blackMs ?? 0,
+                activeSide: tbl.activeSide ?? null,
+                flagFallen: tbl.flagFallen ?? null,
+                source: 'livechess',
+              });
+            }
+
+            const prevEntry = dgtWsTableTreesRef.current.get(id);
+            const white = tbl.white || prevEntry?.white || tbl.name || `DGT ${id}`;
+            const black = tbl.black || prevEntry?.black || 'Opponent';
+
+            let nextTree = prevEntry?.tree;
+            let pgnChanged = false;
+            if (tbl.pgn && tbl.pgn !== prevEntry?.lastPgnSource) {
+              const parsed = importPgnToTree(tbl.pgn);
+              if (parsed) {
+                nextTree = stepToEnd(parsed);
+                const tip = nextTree.nodes[nextTree.currentNodeId];
+                if (tip && tip.id !== nextTree.rootId && !tip.comment?.includes('[%clk')) {
+                  const moverClockMs =
+                    tip.turnBefore === 'b' ? tbl.blackClockMs : tbl.whiteClockMs;
+                  if (typeof moverClockMs === 'number' && Number.isFinite(moverClockMs)) {
+                    const clkTag = `[%clk ${formatClockHms(moverClockMs)}]`;
+                    nextTree = setNodeComment(
+                      nextTree,
+                      tip.id,
+                      tip.comment?.trim() ? `${tip.comment.trim()} ${clkTag}` : clkTag
+                    );
+                  }
+                }
+                pgnChanged = true;
+              }
+            } else if (!nextTree) {
+              nextTree = createEmptyGameTree(tbl.fen || INITIAL_FEN, {
+                Event: 'DGT LiveChess Broadcast',
+                Site: `LiveChess · ${id}`,
+                White: white,
+                Black: black,
+              });
+              pgnChanged = true;
+            }
+
+            if (nextTree) {
+              const curNode = nextTree.nodes[nextTree.currentNodeId] ?? nextTree.nodes[nextTree.rootId];
+              dgtWsTableTreesRef.current.set(id, {
+                tree: nextTree,
+                lastPlacement: (curNode?.fen ?? INITIAL_FEN).split(' ')[0],
+                lastPgnSource: tbl.pgn ?? prevEntry?.lastPgnSource,
+                white,
+                black,
+              });
+              if (pgnChanged || !prevEntry) {
+                updatedGames.push({
+                  id,
+                  white,
+                  black,
+                  result: nextTree.headers.Result || '*',
+                  site: `LiveChess · ${id}`,
+                  pgn: exportTreeToPgn(nextTree),
+                });
+              }
+            }
+          }
+
+          if (updatedGames.length > 0) {
+            setGames((prev) =>
+              prev.length > 0 ? mergeBroadcastGamesSnapshot(prev, updatedGames) : updatedGames
+            );
+            setLastUpdatedAt(Date.now());
+          }
+          break;
+        }
+        case 'snapshot': {
+          const snap = ev.snapshot;
+          const tableId =
+            snap.tableSerial ??
+            activeGameIdRef.current ??
+            dgtWsTablesRef.current[0]?.serialnr ??
+            'dgt-board-1';
+
+          if (snap.clocks) {
+            updateDgtClockEntry(tableId, snap.clocks);
+          }
+
+          const targetPlacement = snap.fen.split(' ')[0];
+          const existing = dgtWsTableTreesRef.current.get(tableId);
+          const tblMeta = dgtWsTablesRef.current.find((t) => t.serialnr === tableId);
+          const white = existing?.white ?? tblMeta?.white ?? tblMeta?.name ?? `DGT ${tableId}`;
+          const black = existing?.black ?? tblMeta?.black ?? 'Opponent';
+
+          if (!existing) {
+            const initTree = createEmptyGameTree(snap.fen, {
+              Event: 'DGT LiveChess Broadcast',
+              Site: `LiveChess · ${tableId}`,
+              White: white,
+              Black: black,
+            });
+            dgtWsTableTreesRef.current.set(tableId, {
+              tree: initTree,
+              lastPlacement: targetPlacement,
+              white,
+              black,
+            });
+            setGames((prev) =>
+              mergeBroadcastGamesSnapshot(prev, [
+                {
+                  id: tableId,
+                  white,
+                  black,
+                  result: '*',
+                  site: `LiveChess · ${tableId}`,
+                  pgn: exportTreeToPgn(initTree),
+                },
+              ])
+            );
+            setLastUpdatedAt(Date.now());
+            break;
+          }
+
+          if (existing.lastPlacement === targetPlacement) {
+            // Position unchanged — zero PGN reparse
+            break;
+          }
+
+          const tipNode =
+            existing.tree.nodes[existing.tree.currentNodeId] ??
+            existing.tree.nodes[existing.tree.rootId];
+          const legalMove = tipNode
+            ? findLegalMoveForPlacement(tipNode.fen, targetPlacement)
+            : null;
+
+          if (legalMove) {
+            let committedTree = addMoveAtNode(
+              existing.tree,
+              tipNode.id,
+              legalMove.from,
+              legalMove.to,
+              legalMove.promotion
+            );
+            if (committedTree) {
+              const movedNode = committedTree.nodes[committedTree.currentNodeId];
+              const clkState = snap.clocks ?? liveClocksByGameIdRef.current[tableId];
+              const moverMs =
+                movedNode?.turnBefore === 'b'
+                  ? (clkState && 'blackMs' in clkState ? clkState.blackMs : undefined)
+                  : (clkState && 'whiteMs' in clkState ? clkState.whiteMs : undefined);
+              if (
+                movedNode &&
+                typeof moverMs === 'number' &&
+                Number.isFinite(moverMs) &&
+                !movedNode.comment?.includes('[%clk')
+              ) {
+                const clkTag = `[%clk ${formatClockHms(moverMs)}]`;
+                committedTree = setNodeComment(
+                  committedTree,
+                  movedNode.id,
+                  movedNode.comment?.trim() ? `${movedNode.comment.trim()} ${clkTag}` : clkTag
+                );
+              }
+              dgtWsTableTreesRef.current.set(tableId, {
+                ...existing,
+                tree: committedTree,
+                lastPlacement: targetPlacement,
+              });
+              setGames((prev) =>
+                mergeBroadcastGamesSnapshot(prev, [
+                  {
+                    id: tableId,
+                    white,
+                    black,
+                    result: committedTree!.headers.Result || '*',
+                    site: `LiveChess · ${tableId}`,
+                    pgn: exportTreeToPgn(committedTree!),
+                  },
+                ])
+              );
+              setLastUpdatedAt(Date.now());
+            }
+          } else if (normalizeEpd(snap.fen) === normalizeEpd(INITIAL_FEN)) {
+            const resetTree = createEmptyGameTree(INITIAL_FEN, {
+              Event: 'DGT LiveChess Broadcast',
+              Site: `LiveChess · ${tableId}`,
+              White: white,
+              Black: black,
+            });
+            dgtWsTableTreesRef.current.set(tableId, {
+              ...existing,
+              tree: resetTree,
+              lastPlacement: targetPlacement,
+            });
+            setGames((prev) =>
+              mergeBroadcastGamesSnapshot(prev, [
+                {
+                  id: tableId,
+                  white,
+                  black,
+                  result: '*',
+                  site: `LiveChess · ${tableId}`,
+                  pgn: exportTreeToPgn(resetTree),
+                },
+              ])
+            );
+            setLastUpdatedAt(Date.now());
+          }
+          break;
+        }
+      }
+    },
+    [findLegalMoveForPlacement, updateDgtClockEntry]
+  );
+
+  const connectDgtWs = useCallback(
+    async (endpointOverride?: string): Promise<boolean> => {
+      const targetEndpoint = (endpointOverride ?? dgtWsEndpoint).trim() || 'ws://127.0.0.1:1982';
+      const check = validateDgtLoopbackEndpoint(targetEndpoint);
+      if (!check.ok || !check.normalizedUrl) {
+        setError(
+          isNl
+            ? 'Alleen lokale LiveChess loopback-adressen (ws://127.0.0.1 / localhost) zijn toegestaan.'
+            : 'Only local LiveChess loopback addresses (ws://127.0.0.1 / localhost) are permitted.'
+        );
+        return false;
+      }
+
+      roundRequestIdRef.current += 1;
+      roundAbortRef.current?.abort();
+      customUrlRequestIdRef.current += 1;
+      customUrlAbortRef.current?.abort();
+      dgtRequestIdRef.current += 1;
+
+      if (sourceKindRef.current !== 'dgt-ws') {
+        prevRoundKeyRef.current = '';
+        sourceKindRef.current = 'dgt-ws';
+        prevSourceKindRef.current = 'dgt-ws';
+        setSourceKind('dgt-ws');
+      }
+
+      setDgtWsEndpoint(check.normalizedUrl);
+      setGames([]);
+      setLiveClocks(null);
+      setLiveClocksByGameId({});
+      setActiveGameId(null);
+      lastBroadcastTipNodeIdRef.current = null;
+      dgtWsTableTreesRef.current.clear();
+      setLoadingGames(true);
+      setError(null);
+
+      if (!dgtWsAdapterRef.current) {
+        const transport: DgtLiveChessBridgeTransport = {
+          probe: async (ep?: string) =>
+            window.shamata?.eboardProbeLiveChess
+              ? window.shamata.eboardProbeLiveChess({ endpoint: ep })
+              : {
+                  ok: false,
+                  endpoint: ep ?? targetEndpoint,
+                  tables: [],
+                  errorCode: 'UNSUPPORTED_IN_RUNTIME',
+                  error: 'Electron bridge unavailable.',
+                },
+          connect: async (
+            ep?: string,
+            serial?: string,
+            role?: 'desk-input' | 'broadcast-source'
+          ) =>
+            window.shamata?.eboardConnectLiveChess
+              ? window.shamata.eboardConnectLiveChess({
+                  endpoint: ep,
+                  tableSerial: serial,
+                  role,
+                })
+              : { ok: false, errorCode: 'UNSUPPORTED_IN_RUNTIME', error: 'Electron bridge unavailable.' },
+          disconnect: async () => {
+            await window.shamata?.eboardDisconnectLiveChess?.();
+          },
+          subscribeTable: async (serial: string | null) =>
+            window.shamata?.eboardSubscribeLiveChessTable
+              ? window.shamata.eboardSubscribeLiveChessTable({ tableSerial: serial })
+              : { ok: false, error: 'Electron bridge unavailable.' },
+          sendCommand: async (command: string, args?: Record<string, unknown>) =>
+            window.shamata?.eboardSendLiveChessCommand
+              ? window.shamata.eboardSendLiveChessCommand({ command, args })
+              : { ok: false, error: 'Electron bridge unavailable.' },
+          onBridgeEvent: (cb) =>
+            window.shamata?.onEboardBridgeEvent ? window.shamata.onEboardBridgeEvent(cb) : () => {},
+        };
+        dgtWsAdapterRef.current = new DgtLiveChessAdapter(transport);
+      }
+
+      dgtWsUnsubRef.current?.();
+      dgtWsUnsubRef.current = dgtWsAdapterRef.current.subscribe(handleDgtWsAdapterEvent);
+
+      try {
+        await dgtWsAdapterRef.current.connect({
+          endpoint: check.normalizedUrl,
+          role: 'broadcast-source',
+        });
+        const connected = dgtWsAdapterRef.current.getConnectionState() === 'CONNECTED';
+        setDgtWsStatus(dgtWsAdapterRef.current.getConnectionState());
+        setLoadingGames(false);
+        if (connected) {
+          setStreamMode('dgt-ws');
+          setLastUpdatedAt(Date.now());
+        }
+        return connected;
+      } catch (err) {
+        setLoadingGames(false);
+        setDgtWsStatus('ERROR');
+        setError(
+          err instanceof Error
+            ? err.message
+            : isNl
+              ? 'Verbinding met DGT LiveChess WebSocket mislukt.'
+              : 'Failed to connect to DGT LiveChess WebSocket.'
+        );
+        return false;
+      }
+    },
+    [dgtWsEndpoint, handleDgtWsAdapterEvent, isNl]
+  );
+
+  const disconnectDgtWs = useCallback(async () => {
+    dgtWsUnsubRef.current?.();
+    dgtWsUnsubRef.current = null;
+    await dgtWsAdapterRef.current?.disconnect().catch(() => {});
+    setDgtWsStatus('DISCONNECTED');
+    setDgtWsTables([]);
+    dgtWsTableTreesRef.current.clear();
+    if (sourceKindRef.current === 'dgt-ws') {
+      setGames([]);
+      setLiveClocks(null);
+      setLiveClocksByGameId({});
+      setActiveGameId(null);
+      lastBroadcastTipNodeIdRef.current = null;
+      setStreamMode('idle');
+    }
+  }, []);
+
   const refreshActiveRound = useCallback(async () => {
     const activeSource = sourceKindRef.current;
     if (activeSource === 'lichess') {
@@ -894,9 +1452,15 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     }
     if (activeSource === 'dgt-file' && watchedFilePath) {
       await startWatchingDgtFile(watchedFilePath);
+      return;
+    }
+    if (activeSource === 'dgt-ws') {
+      await connectDgtWs(dgtWsEndpoint);
     }
   }, [
+    connectDgtWs,
     customPgnUrl,
+    dgtWsEndpoint,
     handleLoadTournaments,
     isNl,
     pollCustomUrlOnce,
@@ -924,16 +1488,22 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
 
     if (res.ok) {
       updateLiveTipNodeId(res.liveTipNodeId);
-      const clocks = extractLatestBroadcastClocks(res.tree);
-      setLiveClocks(
-        clocks.whiteClock || clocks.blackClock
-          ? {
-              white: clocks.whiteClock,
-              black: clocks.blackClock,
-              activeTurn: clocks.activeTurn,
-            }
-          : null
-      );
+      const liveTableClock =
+        sourceKindRef.current === 'dgt-ws' ? liveClocksByGameIdRef.current[activeGameId] : undefined;
+      if (liveTableClock) {
+        setLiveClocks(liveTableClock);
+      } else {
+        const clocks = extractLatestBroadcastClocks(res.tree);
+        setLiveClocks(
+          clocks.whiteClock || clocks.blackClock
+            ? {
+                white: clocks.whiteClock,
+                black: clocks.blackClock,
+                activeTurn: clocks.activeTurn,
+              }
+            : null
+        );
+      }
       if (res.tree !== treeRef.current) {
         setTree(res.tree);
       }
@@ -1108,6 +1678,12 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
       await window.shamata?.broadcastStopFileWatch?.();
       setWatchedFilePath(null);
     }
+    dgtWsUnsubRef.current?.();
+    dgtWsUnsubRef.current = null;
+    await dgtWsAdapterRef.current?.disconnect().catch(() => {});
+    setDgtWsStatus('DISCONNECTED');
+    setDgtWsTables([]);
+    dgtWsTableTreesRef.current.clear();
     prevRoundKeyRef.current = '';
     updateLiveTipNodeId(null);
     customUrlMetaRef.current = {};
@@ -1116,6 +1692,7 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     setGames([]);
     setActiveGameId(null);
     setLiveClocks(null);
+    setLiveClocksByGameId({});
     setCustomPgnUrl('');
     setCustomUrlMeta({});
     setSelectedRoundId(null);
@@ -1162,6 +1739,13 @@ export function useLiveBroadcast(deps: UseLiveBroadcastDeps): UseLiveBroadcastRe
     selectAndWatchDgtFile,
     startWatchingDgtFile,
     stopWatchingDgtFile,
+    dgtWsEndpoint,
+    setDgtWsEndpoint,
+    dgtWsStatus,
+    dgtWsTables,
+    connectDgtWs,
+    disconnectDgtWs,
+    liveClocksByGameId,
     games,
     activeGameId,
     followLive,

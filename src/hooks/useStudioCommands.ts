@@ -5,6 +5,7 @@ import type { PanelId } from '../components/StudioTopBar';
 import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
+import type { UseEBoardControllerResult } from './useEBoardController';
 import type {
   BoardBarModeId,
   BoardThemeId,
@@ -55,6 +56,7 @@ export interface UseStudioCommandsDeps {
   setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowThemeStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
+  eboard?: UseEBoardControllerResult;
 }
 
 export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] {
@@ -99,6 +101,7 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    eboard,
   } = deps;
 
   return useMemo(() => {
@@ -660,6 +663,63 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
         category: catStyle,
         action: () => handleChangePieceSet('tournament'),
       },
+      {
+        id: 'open_eboard_panel',
+        label: t(lang, 'eboardOpenPanelCmd'),
+        category: catWorkspace,
+        keywords: 'eboard virtual simulator dgt chessnut board',
+        action: () => handleOpenPanel('eboard'),
+      },
+      ...(eboard
+        ? [
+            {
+              id: 'open_eboard_setup',
+              label: t(lang, 'eboardOpenSetupCmd'),
+              category: catBoard,
+              keywords: 'eboard setup dgt livechess chessnut webhid connect',
+              action: () => eboard.openSetupModal(),
+            },
+            {
+              id: 'eboard_mark_problem',
+              label: t(lang, 'eboardMarkProblem'),
+              category: catBoard,
+              keywords: 'eboard debug trace mark problem bug',
+              action: () => eboard.markProblemMoment(),
+            },
+            {
+              id: 'eboard_export_trace',
+              label: t(lang, 'eboardExportTrace'),
+              category: catBoard,
+              keywords: 'eboard debug trace export json report',
+              action: () => void eboard.exportDebugTrace(),
+            },
+            ...(eboard.isActive
+              ? [
+                  {
+                    id: 'eboard_quick_sync',
+                    label: t(lang, 'eboardQuickSyncCmd'),
+                    category: catBoard,
+                    keywords: 'eboard sync board gui',
+                    action: () => eboard.forceSyncBoardToGui(),
+                  },
+                  {
+                    id: 'eboard_toggle_calm_leds',
+                    label: t(lang, 'eboardToggleCalmLedsCmd'),
+                    category: catBoard,
+                    keywords: 'eboard calm leds reduced motion',
+                    action: () => eboard.setCalmLeds(!eboard.calmLeds),
+                  },
+                  {
+                    id: 'eboard_disconnect',
+                    label: t(lang, 'eboardDisconnectCmd'),
+                    category: catBoard,
+                    keywords: 'eboard disconnect unplug',
+                    action: () => void eboard.disconnectAdapter(),
+                  },
+                ]
+              : []),
+          ]
+        : []),
     ];
   }, [
     lang,
@@ -702,5 +762,6 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    eboard,
   ]);
 }

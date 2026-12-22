@@ -540,11 +540,16 @@ function clampHexToward(
   rawHex: string,
   targetHex: string,
   surfaces: string[],
-  minRatio = 4.55
+  minRatio = 4.55,
+  minApcaLc = 62
 ): string {
-  const minContrast = (candidate: string) =>
-    Math.min(...surfaces.map((s) => getWcagContrastRatio(candidate, s)));
-  if (minContrast(rawHex) >= 4.5) return rawHex;
+  const passesContrast = (candidate: string) =>
+    surfaces.every(
+      (s) =>
+        getWcagContrastRatio(candidate, s) >= minRatio &&
+        Math.abs(getApcaContrastLc(candidate, s)) >= minApcaLc
+    );
+  if (passesContrast(rawHex)) return rawHex;
 
   let lo = 0;
   let hi = 1;
@@ -552,14 +557,14 @@ function clampHexToward(
   for (let i = 0; i < 24; i++) {
     const mid = (lo + hi) / 2;
     const candidate = mixHex(rawHex, targetHex, mid);
-    if (minContrast(candidate) >= minRatio) {
+    if (passesContrast(candidate)) {
       best = candidate;
       hi = mid;
     } else {
       lo = mid;
     }
   }
-  return minContrast(best) >= 4.5 ? best : targetHex;
+  return passesContrast(best) ? best : targetHex;
 }
 
 export interface AccentContrastValidation {
@@ -583,27 +588,37 @@ export function validateAndClampAccent(
 
   const contrastOnPanel = getWcagContrastRatio(normalized, panelRef);
   const contrastOnThemePanel = getWcagContrastRatio(normalized, themePanelRef);
-  const isLowContrast = contrastOnPanel < 4.5 || contrastOnThemePanel < 4.5;
+  const apcaOnPanel = Math.abs(getApcaContrastLc(normalized, panelRef));
+  const apcaOnThemePanel = Math.abs(getApcaContrastLc(normalized, themePanelRef));
+  const isLowContrast =
+    contrastOnPanel < 4.55 ||
+    contrastOnThemePanel < 4.55 ||
+    apcaOnPanel < 62 ||
+    apcaOnThemePanel < 62;
 
   const textTarget = light ? '#181410' : '#F7F3EC';
   const safeTextHex = isLowContrast
-    ? clampHexToward(normalized, textTarget, [panelRef, themePanelRef], 4.55)
+    ? clampHexToward(normalized, textTarget, [panelRef, themePanelRef], 4.55, 62)
     : normalized;
 
   const darkInk = '#161514';
   const lightInk = '#FAF7F1';
+  const fillBgRef = light ? lightInk : darkInk;
   const rawFillBest = Math.max(
     getWcagContrastRatio(normalized, darkInk),
     getWcagContrastRatio(normalized, lightInk)
   );
+  const rawFillWcagOnBg = getWcagContrastRatio(normalized, fillBgRef);
+  const rawFillApcaOnBg = Math.abs(getApcaContrastLc(normalized, fillBgRef));
   let safeFillHex = normalized;
-  if (rawFillBest < 4.5) {
+  if (rawFillBest < 4.55 || rawFillWcagOnBg < 4.55 || rawFillApcaOnBg < 62) {
     const fillTarget = light ? '#2B241C' : '#E8DFD1';
     safeFillHex = clampHexToward(
       normalized,
       fillTarget,
-      [light ? lightInk : darkInk],
-      4.55
+      [fillBgRef],
+      4.55,
+      62
     );
   }
   const contrastOnFill = Math.max(

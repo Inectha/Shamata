@@ -1,24 +1,55 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEmptyGameTree } from '../gameTree';
+import { addMoveAtNode, createEmptyGameTree, getMainlineNodes } from '../gameTree';
 import { INITIAL_FEN } from '../chessRules';
+import type { EBoardFsmState } from '../eboard/types';
 import type { EngineConfig, UserPlayerProfile } from '../../types/chess';
 
 const hookRuntime = vi.hoisted(() => {
   const states: unknown[] = [];
   const refs: Array<{ current: unknown }> = [];
+  const effects: Array<{
+    fn: () => void | (() => void);
+    deps?: readonly unknown[];
+    prevDeps?: readonly unknown[];
+    cleanup?: void | (() => void);
+  }> = [];
   let stateIdx = 0;
   let refIdx = 0;
+  let effectIdx = 0;
 
   return {
     reset() {
+      for (const eff of effects) {
+        if (typeof eff.cleanup === 'function') eff.cleanup();
+      }
       states.length = 0;
       refs.length = 0;
+      effects.length = 0;
       stateIdx = 0;
       refIdx = 0;
+      effectIdx = 0;
     },
     beginRender() {
       stateIdx = 0;
       refIdx = 0;
+      effectIdx = 0;
+    },
+    flushEffects() {
+      for (const eff of effects) {
+        const changed =
+          !eff.prevDeps ||
+          !eff.deps ||
+          eff.deps.length !== eff.prevDeps.length ||
+          eff.deps.some((d, i) => !Object.is(d, eff.prevDeps![i]));
+        if (changed) {
+          if (typeof eff.cleanup === 'function') {
+            eff.cleanup();
+            eff.cleanup = undefined;
+          }
+          eff.cleanup = eff.fn();
+          eff.prevDeps = eff.deps ? [...eff.deps] : undefined;
+        }
+      }
     },
     useState<T>(initial: T | (() => T)): [T, (next: T | ((prev: T) => T)) => void] {
       const idx = stateIdx++;
@@ -43,8 +74,15 @@ const hookRuntime = vi.hoisted(() => {
     useCallback<T extends (...args: never[]) => unknown>(fn: T): T {
       return fn;
     },
-    useEffect(_fn: () => void | (() => void)): void {
-      // Passive effects do not run synchronously inside event handlers before commit.
+    useEffect(fn: () => void | (() => void), deps?: readonly unknown[]): void {
+      const idx = effectIdx++;
+      const existing = effects[idx];
+      if (existing) {
+        existing.fn = fn;
+        existing.deps = deps;
+      } else {
+        effects[idx] = { fn, deps };
+      }
     },
   };
 });
@@ -89,6 +127,8 @@ describe('useSparringAndMatch synchronous engineMatchRef cleanup regression', ()
   });
 
   afterEach(() => {
+    hookRuntime.reset();
+    vi.useRealTimers();
     Object.defineProperty(globalThis, 'window', { configurable: true, value: origWindow });
     Object.defineProperty(globalThis, 'localStorage', {
       configurable: true,
@@ -176,5 +216,143 @@ describe('useSparringAndMatch synchronous engineMatchRef cleanup regression', ()
     // transition check in the same tick does not report a running match.
     hook.stopActiveEngineMatchNow();
     expect(hook.isSparringOrMatchActiveForTransition('analysis').hasRunningMatch).toBe(false);
+  });
+
+  it('pauses sparring clock ticker during eboardClockPausedForSync and pendingCoachAlert (WP0.4)', async () => {
+    vi.useFakeTimers();
+
+    const playEngineMoveMock = vi.fn(async () => ({
+      bestMove: 'e7e5',
+      scoreCp: -350,
+      scoreMate: null,
+      canceled: false,
+    }));
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        shamata: {
+          cancelPlayMove: vi.fn(),
+          disposePlayEngine: vi.fn(),
+          playEngineMove: playEngineMoveMock,
+          stopAnalysis: vi.fn(),
+        },
+      },
+    });
+
+    const engine: EngineConfig = {
+      id: 'eng-1',
+      name: 'Shamata NNUE',
+      path: 'shamata.exe',
+      enabled: true,
+      color: '#C99A5B',
+      threads: 1,
+      hash: 16,
+      multiPv: 1,
+    };
+    const userProfile: UserPlayerProfile = {
+      playerName: 'Tester',
+      elo: '1600',
+      title: '',
+      defaultSite: 'Local',
+      club: '',
+      autoApplyToPgn: false,
+      syncSparringElo: false,
+      completedOnboarding: true,
+      lastSeenVersion: '2.3.0-rc.1',
+    };
+
+    let currentTree = createEmptyGameTree(INITIAL_FEN);
+    const setTree = (
+      updater:
+        | ReturnType<typeof createEmptyGameTree>
+        | ((prev: ReturnType<typeof createEmptyGameTree>) => ReturnType<typeof createEmptyGameTree>)
+    ) => {
+      currentTree = typeof updater === 'function' ? updater(currentTree) : updater;
+    };
+
+    const renderHook = (eboardFsmState: EBoardFsmState) => {
+      const mainline = getMainlineNodes(currentTree);
+      const latestFen = mainline[mainline.length - 1]?.fen ?? INITIAL_FEN;
+      hookRuntime.beginRender();
+      const res = useSparringAndMatch({
+        lang: 'en',
+        langRef: { current: 'en' as const },
+        tree: currentTree,
+        setTree: setTree as any,
+        currentFen: latestFen,
+        userProfile,
+        setUserProfile: vi.fn(),
+        soundEnabled: false,
+        engineConfigs: [engine],
+        engineConfigsRef: { current: [engine] },
+        cloudEngines: [],
+        setFlipped: vi.fn(),
+        setIsAnalyzing: vi.fn(),
+        setIsThreatMode: vi.fn(),
+        setIsAutoPlaying: vi.fn(),
+        setMultiPgnList: vi.fn(),
+        setActiveDrill: vi.fn(),
+        setReviewSummary: vi.fn(),
+        applyWorkspacePreset: vi.fn(),
+        handleSaveCurrentToLibrary: vi.fn(),
+        showToast: vi.fn(),
+        transitionStudioModeRef: { current: (_m, ok) => ok() },
+        eboardFsmState,
+      });
+      hookRuntime.flushEffects();
+      return res;
+    };
+
+    let hook = renderHook('IDLE_SYNCED');
+    hook.handleStartPlaySession({
+      engineId: 'eng-1',
+      engineKind: 'local',
+      playerColor: 'w',
+      startFromCurrentPosition: false,
+      timeControl: { label: '1+0', initialSec: 60, incrementSec: 0 },
+      eloLimit: 1500,
+      eloMode: 'manual',
+      rated: false,
+      coachSensitivity: 'mistakes',
+      enginePace: 'fast',
+      humanThinkTime: false,
+    });
+
+    // Re-render to activate clock ticker effect
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.playSession?.whiteTimeMs).toBe(60_000);
+    expect(hook.eboardClockPausedForSync).toBe(false);
+
+    vi.advanceTimersByTime(500);
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.playSession?.whiteTimeMs).toBe(59_500);
+
+    // Pause clock while E-Board awaits physical sync
+    hook = renderHook('AWAITING_PHYSICAL_SYNC');
+    expect(hook.eboardClockPausedForSync).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    hook = renderHook('AWAITING_PHYSICAL_SYNC');
+    expect(hook.playSession?.whiteTimeMs).toBe(59_500);
+
+    // Resume when synced again
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.eboardClockPausedForSync).toBe(false);
+    vi.advanceTimersByTime(200);
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.playSession?.whiteTimeMs).toBe(59_300);
+
+    // Trigger pendingCoachAlert via a blunder move (g2->g4 with engine scoreCp=-350)
+    currentTree = addMoveAtNode(currentTree, currentTree.rootId, 'g2', 'g4')!;
+    hook = renderHook('IDLE_SYNCED');
+    await Promise.resolve();
+    await Promise.resolve();
+
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.playSession?.pendingCoachAlert).not.toBeNull();
+    const frozenAtAlert = hook.playSession?.whiteTimeMs;
+
+    vi.advanceTimersByTime(1_000);
+    hook = renderHook('IDLE_SYNCED');
+    expect(hook.playSession?.whiteTimeMs).toBe(frozenAtAlert);
   });
 });

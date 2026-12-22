@@ -35,25 +35,71 @@ export interface UpdateProgress {
   message: string;
 }
 
+export interface ParsedSemver {
+  major: number;
+  minor: number;
+  patch: number;
+  prerelease: string[];
+}
+
 function normalizeVersion(v: string): string {
-  return v.trim().replace(/^v/i, '').split('-')[0];
+  return v.trim().replace(/^v/i, '').split('+')[0];
+}
+
+export function parseSemver(v: string): ParsedSemver {
+  const cleaned = normalizeVersion(v);
+  const dashIdx = cleaned.indexOf('-');
+  const corePart = dashIdx >= 0 ? cleaned.slice(0, dashIdx) : cleaned;
+  const prePart = dashIdx >= 0 ? cleaned.slice(dashIdx + 1) : '';
+  const parts = corePart.split('.');
+  const major = parseInt(parts[0] ?? '0', 10) || 0;
+  const minor = parseInt(parts[1] ?? '0', 10) || 0;
+  const patch = parseInt(parts[2] ?? '0', 10) || 0;
+  const prerelease = prePart
+    ? prePart.split('.').filter((id) => id.length > 0)
+    : [];
+  return { major, minor, patch, prerelease };
+}
+
+export function isPrereleaseVersion(v: string): boolean {
+  return parseSemver(v).prerelease.length > 0;
 }
 
 export function compareSemver(a: string, b: string): number {
-  const pa = normalizeVersion(a)
-    .split('.')
-    .map((n) => parseInt(n, 10) || 0);
-  const pb = normalizeVersion(b)
-    .split('.')
-    .map((n) => parseInt(n, 10) || 0);
-  const len = Math.max(pa.length, pb.length, 3);
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+
+  if (pa.major !== pb.major) return pa.major > pb.major ? 1 : -1;
+  if (pa.minor !== pb.minor) return pa.minor > pb.minor ? 1 : -1;
+  if (pa.patch !== pb.patch) return pa.patch > pb.patch ? 1 : -1;
+
+  const preA = pa.prerelease;
+  const preB = pb.prerelease;
+  if (preA.length === 0 && preB.length === 0) return 0;
+  if (preA.length === 0) return 1; // stable > prerelease
+  if (preB.length === 0) return -1; // prerelease < stable
+
+  const len = Math.min(preA.length, preB.length);
   for (let i = 0; i < len; i++) {
-    const da = pa[i] ?? 0;
-    const db = pb[i] ?? 0;
-    if (da > db) return 1;
-    if (da < db) return -1;
+    const idA = preA[i];
+    const idB = preB[i];
+    if (idA === idB) continue;
+    const isNumA = /^\d+$/.test(idA);
+    const isNumB = /^\d+$/.test(idB);
+    if (isNumA && isNumB) {
+      const nA = Number(idA);
+      const nB = Number(idB);
+      if (nA !== nB) return nA > nB ? 1 : -1;
+    } else if (isNumA !== isNumB) {
+      // SemVer 2.0.0 §11.4.3: numeric identifiers always have lower precedence than non-numeric
+      return isNumA ? -1 : 1;
+    } else {
+      return idA > idB ? 1 : -1;
+    }
   }
-  return 0;
+
+  if (preA.length === preB.length) return 0;
+  return preA.length > preB.length ? 1 : -1;
 }
 
 function getTransport(url: string): typeof https | typeof http {
@@ -419,7 +465,30 @@ interface GitHubReleaseResponse {
   body?: string;
   published_at?: string;
   html_url?: string;
+  prerelease?: boolean;
+  draft?: boolean;
   assets?: GitHubReleaseAsset[];
+}
+
+export function selectTargetRelease<T extends { tag_name: string; prerelease?: boolean; draft?: boolean }>(
+  releases: T[],
+  includePrerelease: boolean
+): T | null {
+  const eligible = releases.filter((r) => {
+    if (!r || !r.tag_name) return false;
+    if (r.draft) return false;
+    const isPre = Boolean(r.prerelease) || isPrereleaseVersion(r.tag_name);
+    if (!includePrerelease && isPre) return false;
+    return true;
+  });
+  if (eligible.length === 0) return null;
+  let best = eligible[0];
+  for (let i = 1; i < eligible.length; i++) {
+    if (compareSemver(eligible[i].tag_name, best.tag_name) > 0) {
+      best = eligible[i];
+    }
+  }
+  return best;
 }
 
 function isNsisInstalled(): boolean {
@@ -432,16 +501,40 @@ function isNsisInstalled(): boolean {
   }
 }
 
-export async function checkForUpdates(): Promise<UpdateCheckResult> {
+export async function checkForUpdates(options?: {
+  includePrerelease?: boolean;
+}): Promise<UpdateCheckResult> {
   const currentVersion = normalizeVersion(app.getVersion());
+  const includePrerelease = options?.includePrerelease ?? isPrereleaseVersion(currentVersion);
   const fallbackUrl = `https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/releases`;
   const platformSupported = process.platform === 'win32';
 
   try {
     const apiUrl =
       getE2eLoopbackUpdaterApiUrl() ||
-      `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`;
-    const release = await fetchJson<GitHubReleaseResponse>(apiUrl);
+      (includePrerelease
+        ? `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases?per_page=20`
+        : `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/releases/latest`);
+    const payload = await fetchJson<GitHubReleaseResponse | GitHubReleaseResponse[]>(apiUrl);
+    const candidates = Array.isArray(payload) ? payload : [payload];
+    const release = selectTargetRelease(candidates, includePrerelease);
+    if (!release) {
+      return {
+        currentVersion,
+        latestVersion: currentVersion,
+        updateAvailable: false,
+        releaseName: `Shamata v${currentVersion}`,
+        releaseNotes: '',
+        publishedAt: '',
+        downloadUrl: null,
+        assetName: null,
+        assetSize: null,
+        assetType: null,
+        htmlUrl: fallbackUrl,
+        isPackaged: app.isPackaged,
+        platformSupported,
+      };
+    }
     const latestVersion = normalizeVersion(release.tag_name || currentVersion);
     const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
 

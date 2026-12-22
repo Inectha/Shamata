@@ -167,6 +167,7 @@ export interface FsrsOverrideBarProps {
   banner: FsrsOverrideBanner;
   width?: number;
   onOverride: (rating: FsrsRating) => void;
+  onPauseChange?: (reason: 'hover' | 'focus', paused: boolean) => void;
 }
 
 export const FsrsOverrideBar: React.FC<FsrsOverrideBarProps> = ({
@@ -174,6 +175,7 @@ export const FsrsOverrideBar: React.FC<FsrsOverrideBarProps> = ({
   banner,
   width,
   onOverride,
+  onPauseChange,
 }) => {
   const pills: Array<{ rating: FsrsRating; label: string }> = [
     { rating: 1, label: t(lang, 'fsrsOverrideAgain') },
@@ -186,6 +188,14 @@ export const FsrsOverrideBar: React.FC<FsrsOverrideBarProps> = ({
     <div
       data-testid="fsrs-override-bar"
       style={width ? { width } : undefined}
+      onMouseEnter={() => onPauseChange?.('hover', true)}
+      onMouseLeave={() => onPauseChange?.('hover', false)}
+      onFocus={() => onPauseChange?.('focus', true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          onPauseChange?.('focus', false);
+        }
+      }}
       className="flex h-[32px] max-w-full min-w-0 items-center justify-between gap-2 rounded-[var(--sh-radius-card,4px)] border border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] px-2.5 text-[10.5px]"
     >
       <span className="truncate font-mono text-[10px] text-[var(--sh-text-muted)]">

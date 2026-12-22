@@ -613,7 +613,7 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
         .getByRole('button', { name: /^Database Browser$/i })
         .click();
 
-      const dbTab = page.locator('.dv-tab', { hasText: /Database Browser/i }).first();
+      const dbTab = page.locator('.dv-tab', { hasText: /^(DB Browser|Database Browser)$/i }).first();
       await expect(dbTab).toBeVisible();
       await dbTab.click();
       await expect(
@@ -622,9 +622,10 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
       await page.waitForTimeout(200);
 
       const dbHeaderAudit = await page.evaluate(() => {
-        const dbGroup = Array.from(document.querySelectorAll('.dv-groupview')).find((g) =>
-          g.querySelector('.dv-tab.dv-active-tab')?.textContent?.includes('Database Browser')
-        ) as HTMLElement | undefined;
+        const dbGroup = Array.from(document.querySelectorAll('.dv-groupview')).find((g) => {
+          const title = g.querySelector('.dv-tab.dv-active-tab')?.textContent?.trim() ?? '';
+          return /^(DB Browser|Database Browser)$/i.test(title);
+        }) as HTMLElement | undefined;
         if (!dbGroup) return { ok: false, reason: 'missing active Database Browser .dv-groupview' };
 
         const whiteBtn = Array.from(dbGroup.querySelectorAll('button')).find((b) =>
@@ -839,6 +840,139 @@ test.describe('09 — 8-Theme Visual Regression, Custom Accent & Contrast Audit 
           path: path.join(outDir, `repertoire-embedded-${themeId}-1280x720.png`),
         });
       }
+
+      session.assertNoRuntimeErrors();
+    } finally {
+      await session.close();
+    }
+  });
+
+  test('captures E-Board Sim, EBoardActionBar desync overlay, EBoardSetupModal & TopBar pill across 1080x700, 1280x720, 1400x900 and all 8 themes + Custom Accent + board themes', async () => {
+    const outDir = path.resolve(__dirname, '../../../test-results/visual-audit/eboard');
+    fs.mkdirSync(outDir, { recursive: true });
+
+    const session = await launchShamata({
+      hudLabel: 'E-Board Visual & Contrast Audit',
+      viewport: { width: 1280, height: 720 },
+    });
+
+    try {
+      const { page } = session;
+      await session.dismissWelcomeModal();
+
+      // Open E-Board Sim and connect Virtual Simulator
+      const wsMenuBtn = page.locator('header nav > div').nth(3).locator('button').first();
+      await wsMenuBtn.click();
+      await page
+        .locator('header nav > div')
+        .nth(3)
+        .getByRole('button', { name: /^Virtual E-Board$/i })
+        .click();
+      await expect(page.getByTestId('eboard-dock-panel')).toBeVisible();
+      await page.getByTestId('eboard-sim-connect-btn').click();
+      await expect(page.getByTestId('topbar-eboard-pill')).toBeVisible();
+
+      // Inject desync to render EBoardActionBar + Okabe-Ito eboard-overlay-layer
+      await page.getByTestId('eboard-sim-inject-desync-btn').click();
+      await expect(page.getByTestId('eboard-action-bar')).toBeVisible();
+      await expect(page.getByTestId('eboard-overlay-layer')).toBeVisible();
+
+      // 1. Audit all 8 UI_THEMES across 1080x700, 1280x720, and 1400x900 (key viewports per theme + full 8-theme sweep at 1280x720)
+      for (const meta of UI_THEMES) {
+        await switchThemeViaTopBar(page, meta, 'en');
+        await page.waitForTimeout(140);
+
+        const overflow = await session.auditLayoutOverflow();
+        expect(overflow, `E-Board overflow at 1280x720 (${meta.id})`).toEqual([]);
+        const contrast = await runContrastAudit(page);
+        expect(
+          contrast.violations,
+          `E-Board contrast violations (${meta.id}): ${JSON.stringify(contrast.violations)}`
+        ).toEqual([]);
+        expect(contrast.minPrimaryApcaLc).toBeGreaterThanOrEqual(60);
+
+        await page.screenshot({
+          path: path.join(outDir, `eboard-desync-${meta.id}-1280x720.png`),
+        });
+      }
+
+      // 2. Responsive viewports: 1080x700 and 1400x900 across dark & light + board themes
+      const viewportMatrix: Array<{
+        width: number;
+        height: number;
+        themeId: 'dark' | 'light';
+        boardTheme: string;
+        boardSlug: string;
+      }> = [
+        { width: 1080, height: 700, themeId: 'dark', boardTheme: 'Warm Walnut', boardSlug: 'walnut' },
+        { width: 1080, height: 700, themeId: 'light', boardTheme: 'Nordic Ice', boardSlug: 'nordic' },
+        { width: 1400, height: 900, themeId: 'dark', boardTheme: 'Obsidian Night', boardSlug: 'obsidian' },
+        { width: 1400, height: 900, themeId: 'light', boardTheme: 'Newspaper Print', boardSlug: 'newspaper' },
+      ];
+
+      for (const vp of viewportMatrix) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await switchThemeViaTopBar(page, UI_THEMES.find((t) => t.id === vp.themeId)!, 'en');
+        // Switch board theme via Board menu
+        await page.locator('header nav > div').nth(1).locator('button').first().click();
+        const boardThemeBtn = page
+          .locator('header nav > div')
+          .nth(1)
+          .getByRole('button', { name: vp.boardTheme, exact: true })
+          .first();
+        if (await boardThemeBtn.isVisible().catch(() => false)) {
+          await boardThemeBtn.click();
+        } else {
+          await page.keyboard.press('Escape');
+        }
+        await page.waitForTimeout(160);
+
+        expect(await session.auditLayoutOverflow()).toEqual([]);
+        const c = await runContrastAudit(page);
+        expect(c.violations).toEqual([]);
+        await page.screenshot({
+          path: path.join(
+            outDir,
+            `eboard-desync-${vp.themeId}-${vp.boardSlug}-${vp.width}x${vp.height}.png`
+          ),
+        });
+      }
+
+      // 3. Custom Accent (#5E9ED6) + EBoardSetupModal capture at 1280x720
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await switchThemeViaTopBar(page, UI_THEMES.find((t) => t.id === 'dark')!, 'en');
+      await page.locator('header nav > div').nth(1).locator('button').first().click();
+      await page.getByText(/Custom Theme & Color Studio/i).first().click();
+      const themeDialog = page.getByRole('dialog', { name: /Theme & Style Studio/i });
+      await expect(themeDialog).toBeVisible();
+      await themeDialog.getByRole('button', { name: /^App Theme$/i }).click();
+      await themeDialog.getByRole('button', { name: /Sapphire/i }).first().click();
+      await themeDialog.getByRole('button', { name: /^Done$/i }).click();
+      await expect(themeDialog).toBeHidden();
+      await page.waitForTimeout(160);
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      await page.screenshot({
+        path: path.join(outDir, 'eboard-custom-accent-dark-1280x720.png'),
+      });
+
+      // Open EBoardSetupModal + TopBar pill popover capture
+      await page.getByTestId('topbar-eboard-pill').click();
+      await expect(page.getByTestId('eboard-status-popover')).toBeVisible();
+      await page.screenshot({
+        path: path.join(outDir, 'eboard-topbar-popover-1280x720.png'),
+      });
+      await page.getByTestId('eboard-popover-open-setup').click();
+
+      const setupModal = page.getByTestId('eboard-setup-modal');
+      await expect(setupModal).toBeVisible();
+      await page.waitForTimeout(160);
+      expect(await session.auditLayoutOverflow()).toEqual([]);
+      const setupContrast = await runContrastAudit(page);
+      expect(setupContrast.violations).toEqual([]);
+      await page.screenshot({
+        path: path.join(outDir, 'eboard-setup-modal-1280x720.png'),
+      });
+      await page.keyboard.press('Escape');
 
       session.assertNoRuntimeErrors();
     } finally {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-21T21:35:00+01:00",
+  "lastUpdated": "2026-12-21T23:00:00+01:00",
   "depthScale": {
     "L0": "Nog niet visueel geaudit met echte screenshots",
     "L1": "Basis-screenshot in hoofdthema (dark/light) op 1280x720",
@@ -182,6 +182,36 @@
       ],
       "nextLeads": [],
       "lastSummary": "v2.2.0 L3-audit: Editorial 2-column FAN A4-PDF (Chromium 136 Route B, 16 suppressed @page margin-boxes, 78mm B&W diagrams) + formatSanToFanHtml regex fix for promotions without check (e8=Q, exd8=N!)."
+    },
+    "09-eboard-hardware-and-simulator": {
+      "depth": "L3",
+      "lastAuditedAt": "2026-12-21T23:00:00+01:00",
+      "files": [
+        "src/components/eboard/EBoardDockPanel.tsx",
+        "src/components/eboard/EBoardActionBar.tsx",
+        "src/components/eboard/EBoardDeviceChooser.tsx",
+        "src/components/eboard/EBoardSetupModal.tsx",
+        "src/components/eboard/EBoardDevicePickerDialog.tsx",
+        "src/components/eboard/EBoardStatusPopover.tsx",
+        "src/components/eboard/EBoardLiveAnnouncer.tsx",
+        "src/components/ChessBoardPanel.tsx",
+        "src/components/StudioDockPanels.tsx",
+        "src/components/StudioTopBar.tsx",
+        "src/components/TrainingCards.tsx",
+        "src/core/themePresets.ts"
+      ],
+      "selectors": [
+        "[data-testid=\"eboard-overlay-layer\"]",
+        "[data-testid=\"eboard-action-bar\"]",
+        "[data-testid=\"eboard-dock-panel\"]",
+        "[data-testid=\"eboard-sim-grid\"]",
+        "[data-board-square=\"true\"]",
+        "[data-testid=\"topbar-eboard-pill\"]",
+        "[data-testid=\"eboard-status-popover\"]",
+        "[data-testid=\"eboard-live-announcer\"]"
+      ],
+      "nextLeads": [],
+      "lastSummary": "v2.3.0-rc.1 Design Lead Charter implemented: Okabe-Ito + #141312 haloed <svg data-testid=\"eboard-overlay-layer\"> at z-[18] (isDragHoverTarget lowered to z-[5]; suppressed in Broadcast Presentation Mode), P1>P2>P3 priority-multiplexed single action slot (EBoardActionBar 34px > FirstYourPlanBar 44px > FsrsOverrideBar 36px), single <EBoardDeviceChooser /> preventing modal-on-modal, zero-blink 220ms settle + <= 2.0 Hz LEDs + Calm LEDs auto-ON on prefers-reduced-motion, FsrsOverrideBar 2.5s/5.5s (pauses on hover/focus/desync, closes on firstPieceLiftMs), 0px disconnected topbar footprint + progressive active pill & portaled EBoardStatusPopover, E-Board Sim 64-cell data-board-square role=\"grid\" with role=\"row\" roving tabindex (1x tabIndex=0, zero MiniPreviewBoard reuse), Promotion Overlay --sh-* tokens + focus-trap + SO-safe Escape, permanent sr-only <EBoardLiveAnnouncer /> deduplicated with TTS, and APCA |Lc|>=62 + WCAG >=4.55:1 custom accent clamping."
     }
   }
 }

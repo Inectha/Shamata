@@ -1,6 +1,7 @@
 import {
   Check,
   Command,
+  Cpu,
   Crown,
   Maximize2,
   Minimize2,
@@ -18,6 +19,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { t } from '../core/i18n';
 import type { NamedCustomPresetV4 } from '../core/layoutMigration';
 import { getUiThemeMeta, UI_THEMES } from '../core/themePresets';
+import type { UseEBoardControllerResult } from '../hooks/useEBoardController';
 import type {
   BoardBarModeId,
   BoardThemeId,
@@ -27,6 +29,11 @@ import type {
   WorkspacePresetId,
 } from '../types/chess';
 import { BOARD_THEMES, PIECE_SETS } from './ChessPieces';
+import {
+  EBoardStatusPopover,
+  getFsmStatusLabel,
+  getStatusDotTone,
+} from './eboard/EBoardStatusPopover';
 
 export type PanelId =
   | 'board'
@@ -42,7 +49,8 @@ export type PanelId =
   | 'database'
   | 'opponentPrep'
   | 'repertoire'
-  | 'lichessBot';
+  | 'lichessBot'
+  | 'eboard';
 
 interface StudioTopBarProps {
   lang: LanguageId;
@@ -115,6 +123,7 @@ interface StudioTopBarProps {
   onRunBatchReview: (movetimeMs: number) => void;
   onChangePieceSet: (set: PieceSetId) => void;
   onChangeBoardTheme: (theme: BoardThemeId) => void;
+  eboard?: UseEBoardControllerResult;
 }
 
 type MenuKey = 'file' | 'board' | 'analysis' | 'workspace' | 'help' | null;
@@ -124,13 +133,14 @@ const MenuItem: React.FC<{
   shortcut?: string;
   checked?: boolean;
   accent?: boolean;
+  compact?: boolean;
   onSelect: () => void;
-}> = ({ label, shortcut, checked, accent, onSelect }) => (
+}> = ({ label, shortcut, checked, accent, compact, onSelect }) => (
   <button
     type="button"
     onClick={onSelect}
     title={label}
-    className="flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 py-[3px] text-left text-[12px] leading-4 text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]"
+    className={`flex w-full min-w-0 items-center justify-between gap-2 rounded px-2 ${compact ? 'py-[2px]' : 'py-[3px]'} text-left text-[12px] leading-4 text-[var(--sh-text-primary)] transition hover:bg-[var(--sh-bg-elevated)]`}
   >
     <span className="flex min-w-0 flex-1 items-center gap-2">
       <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center">
@@ -232,6 +242,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onRunBatchReview,
   onChangePieceSet,
   onChangeBoardTheme,
+  eboard,
 }) => {
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [newPresetName, setNewPresetName] = useState('');
@@ -239,6 +250,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   const [editingPresetName, setEditingPresetName] = useState('');
   const menuContainerRef = useRef<HTMLDivElement>(null);
   const presetInputRef = useRef<HTMLInputElement>(null);
+  const eboardPillRef = useRef<HTMLButtonElement>(null);
   const hiddenRef = useRef(hidden);
   hiddenRef.current = hidden;
   const isElectron = typeof window !== 'undefined' && Boolean(window.shamata);
@@ -274,6 +286,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
     { id: 'opponentPrep', label: lang === 'nl' ? 'Tegenstander Scout' : 'Opponent Scout' },
     { id: 'repertoire', label: 'Repertoire Studio' },
     { id: 'lichessBot', label: 'Lichess Bot Studio' },
+    { id: 'eboard', label: t(lang, 'eboardVirtualMenu') },
   ];
 
   const broadcastEligible = activePreset === 'analysis' || activePreset === 'live';
@@ -460,32 +473,46 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
 
                     {item.key === 'board' && (
                       <>
-                        <MenuItem
-                          label={t(lang, 'boardSetupMenu')}
-                          accent
-                          onSelect={() => runAction(onOpenBoardSetup)}
-                        />
-                        <MenuItem
-                          label={t(lang, 'flipBoard')}
-                          shortcut="F"
-                          onSelect={() => runAction(onFlipBoard)}
-                        />
-                        <MenuItem
-                          label={t(lang, 'xrayMenu')}
-                          shortcut="X"
-                          checked={showXRay}
-                          onSelect={() => runAction(onToggleXRay)}
-                        />
-                        <MenuItem
-                          label={t(lang, 'showEngineArrowsMenu')}
-                          checked={showEngineArrows}
-                          onSelect={() => runAction(onToggleEngineArrows)}
-                        />
-                        <MenuItem
-                          label={t(lang, 'studioSound')}
-                          checked={soundEnabled}
-                          onSelect={() => runAction(onToggleSound)}
-                        />
+                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                          <MenuItem
+                            label={t(lang, 'boardSetupMenu')}
+                            accent
+                            compact
+                            onSelect={() => runAction(onOpenBoardSetup)}
+                          />
+                          {eboard && (
+                            <MenuItem
+                              label={t(lang, 'eboardSetupMenu')}
+                              compact
+                              onSelect={() => runAction(eboard.openSetupModal)}
+                            />
+                          )}
+                          <MenuItem
+                            label={t(lang, 'flipBoard')}
+                            shortcut="F"
+                            compact
+                            onSelect={() => runAction(onFlipBoard)}
+                          />
+                          <MenuItem
+                            label={t(lang, 'studioSound')}
+                            checked={soundEnabled}
+                            compact
+                            onSelect={() => runAction(onToggleSound)}
+                          />
+                          <MenuItem
+                            label={t(lang, 'xrayMenu')}
+                            shortcut="X"
+                            checked={showXRay}
+                            compact
+                            onSelect={() => runAction(onToggleXRay)}
+                          />
+                          <MenuItem
+                            label={t(lang, 'showEngineArrowsMenu')}
+                            checked={showEngineArrows}
+                            compact
+                            onSelect={() => runAction(onToggleEngineArrows)}
+                          />
+                        </div>
                         <MenuItem
                           label={
                             lang === 'nl'
@@ -493,6 +520,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                               : 'Custom Theme & Color Studio...'
                           }
                           accent
+                          compact
                           onSelect={() => runAction(onOpenThemeStudio)}
                         />
                         <MenuDivider />
@@ -535,7 +563,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                                 aria-pressed={active}
                                 title={`${opt.label} — ${opt.tooltip}`}
                                 onClick={() => runAction(() => onChangeBoardBarMode(opt.id))}
-                                className={`truncate whitespace-nowrap rounded border px-1.5 py-1 text-center text-[11px] leading-4 font-medium transition ${
+                                className={`truncate whitespace-nowrap rounded border px-1.5 py-0.5 text-center text-[11px] leading-4 font-medium transition ${
                                   active
                                     ? 'border-[var(--sh-accent-text,#C99A5B)]/60 bg-[var(--sh-bg-elevated)] text-[var(--sh-accent-text,#EBC288)]'
                                     : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] text-[var(--sh-text-secondary)] hover:bg-[var(--sh-bg-elevated)] hover:text-[var(--sh-text-primary)]'
@@ -547,41 +575,45 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                           })}
                         </div>
                         <div
-                          className={`mt-1.5 grid grid-cols-2 gap-1 ${
+                          className={`mt-1 grid grid-cols-2 gap-1 ${
                             boardBarMode === 'hidden' ? 'pointer-events-none opacity-45' : ''
                           }`}
                         >
                           <MenuItem
                             label={t(lang, 'boardShowPlayerStrips')}
                             checked={showBoardPlayerStrips}
+                            compact
                             onSelect={() => runAction(onToggleBoardPlayerStrips)}
                           />
                           <MenuItem
                             label={t(lang, 'boardShowTransportBar')}
                             checked={showBoardTransportBar}
+                            compact
                             onSelect={() => runAction(onToggleBoardTransportBar)}
                           />
                         </div>
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'interfaceTheme')} />
-                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                        <div className="grid grid-cols-2 gap-x-1">
                           {UI_THEMES.map((ut) => (
                             <MenuItem
                               key={ut.id}
                               label={lang === 'nl' ? ut.nameNl : ut.name}
                               checked={uiTheme === ut.id}
+                              compact
                               onSelect={() => runAction(() => onChangeUiTheme(ut.id))}
                             />
                           ))}
                         </div>
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'chessPieces')} />
-                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                        <div className="grid grid-cols-2 gap-x-1">
                           {PIECE_SETS.map((ps) => (
                             <MenuItem
                               key={ps.id}
                               label={lang === 'nl' ? ps.nameNl : ps.name}
                               checked={pieceSet === ps.id}
+                              compact
                               onSelect={() =>
                                 runAction(() => {
                                   onChangePieceSet(ps.id);
@@ -593,12 +625,13 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                         </div>
                         <MenuDivider />
                         <MenuSectionLabel text={t(lang, 'boardTheme')} />
-                        <div className="grid grid-cols-2 gap-x-1 gap-y-0.5">
+                        <div className="grid grid-cols-2 gap-x-1">
                           {Object.values(BOARD_THEMES).map((bt) => (
                             <MenuItem
                               key={bt.id}
                               label={lang === 'nl' ? bt.nameNl : bt.name}
                               checked={boardTheme === bt.id}
+                              compact
                               onSelect={() =>
                                 runAction(() => {
                                   onChangeBoardTheme(bt.id);
@@ -998,8 +1031,51 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
         </button>
       </div>
 
-      {/* Right: Update Pill + Quick Light/Dark Toggle + Window Controls */}
+      {/* Right: E-Board Active Pill + Update Pill + Quick Light/Dark Toggle + Window Controls */}
       <div className="app-no-drag flex shrink-0 items-center gap-1">
+        {eboard?.isActive && (
+          <>
+            <button
+              ref={eboardPillRef}
+              type="button"
+              data-testid="topbar-eboard-pill"
+              aria-expanded={eboard.statusPopoverOpen}
+              aria-label={`${eboard.capabilities.displayName} · ${getFsmStatusLabel(lang, eboard)}`}
+              title={`${eboard.capabilities.displayName} · ${getFsmStatusLabel(lang, eboard)}`}
+              onClick={() => eboard.setStatusPopoverOpen((v) => !v)}
+              className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-1.5 py-1 text-[11px] font-medium text-[var(--sh-text-primary)] transition hover:border-[var(--sh-accent-text)] min-[1340px]:px-2"
+            >
+              <Cpu className="h-3 w-3 shrink-0 text-[var(--sh-text-secondary)]" />
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{
+                  backgroundColor:
+                    getStatusDotTone(eboard) === 'danger'
+                      ? 'var(--sh-status-danger)'
+                      : getStatusDotTone(eboard) === 'warning'
+                        ? 'var(--sh-status-warning)'
+                        : getStatusDotTone(eboard) === 'info'
+                          ? 'var(--sh-status-info)'
+                          : getStatusDotTone(eboard) === 'success'
+                            ? 'var(--sh-status-success)'
+                            : 'var(--sh-accent-text)',
+                }}
+              />
+              <span className="hidden max-w-[140px] truncate min-[1340px]:inline">
+                {getFsmStatusLabel(lang, eboard)}
+              </span>
+            </button>
+            {eboard.statusPopoverOpen && (
+              <EBoardStatusPopover
+                lang={lang}
+                eboard={eboard}
+                anchorRef={eboardPillRef}
+                onClose={() => eboard.setStatusPopoverOpen(false)}
+              />
+            )}
+          </>
+        )}
         {availableUpdateVersion && (
           <button
             type="button"

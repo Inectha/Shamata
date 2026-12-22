@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ADVANCED_CHAPTERS_EN, ADVANCED_CHAPTERS_NL } from '../help/chaptersAdvanced';
 import { HELP_MANUAL_CHAPTERS } from '../helpContent';
 
 describe('Technical In-App User Guide — EN/NL Parity & Theme Hygiene', () => {
@@ -24,5 +25,27 @@ describe('Technical In-App User Guide — EN/NL Parity & Theme Hygiene', () => {
         expect(nb.table?.rows.length ?? 0).toBe(eb.table?.rows.length ?? 0);
       }
     }
+  });
+
+  it('includes E-Board documentation sections in chaptersAdvanced.ts across both EN and NL', () => {
+    expect(ADVANCED_CHAPTERS_EN.length).toBe(ADVANCED_CHAPTERS_NL.length);
+
+    const hasEboardEn = ADVANCED_CHAPTERS_EN.some((ch) =>
+      ch.blocks.some(
+        (b) =>
+          /e-?board/i.test(b.heading) ||
+          (b.paragraphs ?? []).some((p) => /e-?board/i.test(p))
+      )
+    );
+    const hasEboardNl = ADVANCED_CHAPTERS_NL.some((ch) =>
+      ch.blocks.some(
+        (b) =>
+          /e-?board/i.test(b.heading) ||
+          (b.paragraphs ?? []).some((p) => /e-?board/i.test(p))
+      )
+    );
+
+    expect(hasEboardEn).toBe(true);
+    expect(hasEboardNl).toBe(true);
   });
 });

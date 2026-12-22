@@ -1,0 +1,78 @@
+name: E-Board Hardware Trace & Compatibility Report
+description: Report physical E-Board behavior, compatibility verification, or attach a sanitized E-Board Debug Trace JSON
+title: "[E-Board]: "
+labels: ["eboard"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to share hardware verification results (for `Community-Verified` promotion) or report an E-Board issue.
+        **Privacy:** Traces exported from **E-Board Status Popover / Board → E-Board Setup… / E-Board Sim → Export Trace** automatically redact hardware serial numbers (`REDACTED_SERIAL`), local paths (`[REDACTED_PATH]`), and email addresses (`[REDACTED_EMAIL]`).
+  - type: input
+    id: version
+    attributes:
+      label: Shamata Version
+      placeholder: "e.g. 2.3.0 (NSIS Setup or Portable ZIP)"
+    validations:
+      required: true
+  - type: dropdown
+    id: adapter_tier
+    attributes:
+      label: E-Board Adapter & Support Tier
+      options:
+        - "Virtual E-Board (Simulator)"
+        - "DGT LiveChess WS Bridge (Experimental)"
+        - "Chessnut WebHID (Experimental)"
+        - "Community-Verified Candidate"
+    validations:
+      required: true
+  - type: input
+    id: hardware_model
+    attributes:
+      label: E-Board Hardware Model
+      placeholder: "e.g. DGT Smart Board USB, DGT e-Board (via LiveChess), Chessnut Air, Chessnut Pro, Virtual PR/SO"
+    validations:
+      required: true
+  - type: input
+    id: os_version
+    attributes:
+      label: Operating System
+      placeholder: "e.g. Windows 11 24H2 x64"
+    validations:
+      required: true
+  - type: input
+    id: firmware_livechess
+    attributes:
+      label: LiveChess / Firmware Version
+      placeholder: "e.g. DGT LiveChess 2.2.8 / Chessnut firmware vX.Y / N/A (Simulator)"
+    validations:
+      required: true
+  - type: dropdown
+    id: report_kind
+    attributes:
+      label: Report Type
+      options:
+        - "Verification report (promote/confirm Community-Verified)"
+        - "Move recognition / castling / en passant / promotion issue"
+        - "Desync / transient flicker / orientation issue"
+        - "Connection / device picker / LiveChess bridge issue"
+        - "LEDs / clock / Move Speech / OTB FIDE issue"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction Steps / Tested Checklist
+      description: Describe what you did (or list castling, EP, promotion, desync recovery, and clock/LED checks you verified).
+      placeholder: |
+        1. Open Board -> E-Board Setup... and connect to ...
+        2. Play 1. e4 e5, O-O, promotion...
+        3. Observed behavior: ...
+    validations:
+      required: true
+  - type: textarea
+    id: trace_json
+    attributes:
+      label: Sanitized E-Board Debug Trace JSON (or Drag-and-Drop .json File)
+      description: Export via E-Board Status Popover, Board → E-Board Setup…, Ctrl+K, or E-Board Sim → Export Trace (click "Mark Problem Moment" before exporting if reporting a bug). Drag-and-drop your .json file into this box (preferred) or paste small sanitized JSON snippets below.
+      placeholder: '{"schemaVersion":1,"appVersion":"2.3.0","adapterId":"...","entries":[...]}'

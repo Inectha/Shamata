@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PanelId } from '../components/StudioTopBar';
 import type { BroadcastAnalysisReport } from '../core/broadcastAnalysis';
 import { getSoundKindForSan, getTurnFromFen, playMoveOnFen, playUciOnFen } from '../core/chessRules';
@@ -17,6 +17,7 @@ import { createEmptyGameTree, importPgnToTree, navigateToNode } from '../core/ga
 import { t } from '../core/i18n';
 import { playChessSound } from '../core/soundEffects';
 import type { TransitionStudioModeFn } from '../core/storageKeys';
+import { computeSpoilerLockState, type SpoilerLockState } from '../core/studioModeGuards';
 import type {
   GameTree,
   LanguageId,
@@ -57,6 +58,7 @@ export interface UseTrainingSessionDeps {
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   onOpenPanel: (panelId: PanelId) => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  onTrainingRevealChange?: (revealed: boolean) => void;
 }
 
 export interface UseTrainingSessionResult {
@@ -66,6 +68,8 @@ export interface UseTrainingSessionResult {
   drill360Session: Drill360SessionState | null;
   activeDrill360Item: Drill360Item | null;
   custom360QueueCount: number;
+  isTrainingRevealed: boolean;
+  trainingSpoilerLock: SpoilerLockState;
   handleStartFirstYourPlan: (sourceReport?: BroadcastAnalysisReport | null) => void;
   handleFirstPlanSelectTag: (tag: ThinkingSkipTag) => void;
   handleFirstPlanReveal: () => void;
@@ -94,6 +98,7 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
     showToast,
     onOpenPanel,
     transitionStudioModeRef,
+    onTrainingRevealChange,
   } = deps;
 
   const [firstPlanSession, setFirstPlanSession] = useState<FirstYourPlanSession | null>(null);
@@ -119,6 +124,23 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
   const activeDrill360Item = drill360Session
     ? drill360Session.items[drill360Session.index] ?? null
     : null;
+
+  const isTrainingRevealed = Boolean(
+    (activeFirstPlanItem && !activeFirstPlanItem.evalSpoilerLocked) ||
+      (drill360Session && drill360Session.revealed)
+  );
+
+  const trainingSpoilerLock = computeSpoilerLockState({
+    firstPlanEvalSpoilerLocked: Boolean(activeFirstPlanItem?.evalSpoilerLocked),
+    drill360Active: Boolean(drill360Session),
+    drill360Revealed: Boolean(drill360Session?.revealed),
+  });
+
+  const onTrainingRevealChangeRef = useRef(onTrainingRevealChange);
+  onTrainingRevealChangeRef.current = onTrainingRevealChange;
+  useEffect(() => {
+    onTrainingRevealChangeRef.current?.(isTrainingRevealed);
+  }, [isTrainingRevealed]);
 
   const syncBoardToFirstPlanItem = useCallback(
     (baseTree: GameTree, item: FirstYourPlanItem) => {
@@ -391,6 +413,8 @@ export function useTrainingSession(deps: UseTrainingSessionDeps): UseTrainingSes
     drill360Session,
     activeDrill360Item,
     custom360QueueCount: custom360Queue.length,
+    isTrainingRevealed,
+    trainingSpoilerLock,
     handleStartFirstYourPlan,
     handleFirstPlanSelectTag,
     handleFirstPlanReveal,

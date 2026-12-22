@@ -174,6 +174,35 @@ const api = {
     ipcRenderer.on('lichessBot:update', handler);
     return () => ipcRenderer.removeListener('lichessBot:update', handler);
   },
+  eboardProbeLiveChess: (payload?: { endpoint?: string; timeoutMs?: number }) =>
+    ipcRenderer.invoke('eboard:probeLiveChess', payload),
+  eboardConnectLiveChess: (payload?: {
+    endpoint?: string;
+    tableSerial?: string;
+    role?: 'desk-input' | 'broadcast-source';
+  }) => ipcRenderer.invoke('eboard:connectLiveChess', payload),
+  eboardDisconnectLiveChess: () => ipcRenderer.invoke('eboard:disconnectLiveChess'),
+  eboardSubscribeLiveChessTable: (payload: { tableSerial: string | null }) =>
+    ipcRenderer.invoke('eboard:subscribeLiveChessTable', payload),
+  eboardSendLiveChessCommand: (payload: {
+    command: string;
+    args?: Record<string, unknown>;
+  }) => ipcRenderer.invoke('eboard:sendLiveChessCommand', payload),
+  eboardResolveDevicePicker: (requestId: string, selectedDeviceId: string) =>
+    ipcRenderer.invoke('eboard:resolveDevicePicker', requestId, selectedDeviceId),
+  eboardExportDebugTrace: (payload: { jsonText: string; defaultFilename?: string }) =>
+    ipcRenderer.invoke('eboard:exportDebugTrace', payload),
+  eboardOpenDebugTrace: () => ipcRenderer.invoke('eboard:openDebugTrace'),
+  onEboardBridgeEvent: (callback: (event: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, evt: unknown) => callback(evt);
+    ipcRenderer.on('eboard:bridgeEvent', handler);
+    return () => ipcRenderer.removeListener('eboard:bridgeEvent', handler);
+  },
+  onEboardDevicePickerRequest: (callback: (request: unknown) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, req: unknown) => callback(req);
+    ipcRenderer.on('eboard:devicePickerRequest', handler);
+    return () => ipcRenderer.removeListener('eboard:devicePickerRequest', handler);
+  },
 };
 
 contextBridge.exposeInMainWorld('shamata', api);

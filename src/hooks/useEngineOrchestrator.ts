@@ -35,12 +35,14 @@ import {
   buildDefaultShamataEngineConfig,
   isShamataEngineConfig,
 } from '../core/shamataProfiles';
+import type { EBoardLedCommand } from '../core/eboard/types';
 import {
   STORAGE_KEYS,
   sanitizePgnFilenamePart,
   type StudioTargetMode,
   type TransitionStudioModeFn,
 } from '../core/storageKeys';
+import { computeSpoilerLockState, type SpoilerLockState } from '../core/studioModeGuards';
 import type {
   BoardArrow,
   CloudEngineConfig,
@@ -74,6 +76,10 @@ export interface UseEngineOrchestratorDeps {
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
   onOpenHorizonPanel?: () => void;
+  blindCalcMode?: boolean;
+  spoilerLock?: SpoilerLockState;
+  onSendEBoardLed?: (command: EBoardLedCommand) => void;
+  onClearEBoardLeds?: () => void;
 }
 
 export interface UseEngineOrchestratorResult {
@@ -140,6 +146,7 @@ export interface UseEngineOrchestratorResult {
   handleInsertHorizonBranch: (uciMoves: string[], label: string) => void;
   stopTasksForModeTransition: (targetMode: StudioTargetMode) => void;
   resetAnalysisOverlays: () => void;
+  emitGatedEBoardLed: (command: EBoardLedCommand) => boolean;
 }
 
 export function useEngineOrchestrator(
@@ -162,6 +169,10 @@ export function useEngineOrchestrator(
     showToast,
     transitionStudioModeRef,
     onOpenHorizonPanel,
+    blindCalcMode = false,
+    spoilerLock,
+    onSendEBoardLed,
+    onClearEBoardLeds,
   } = deps;
 
   const [engineConfigs, setEngineConfigs] = useState<EngineConfig[]>(() => {
@@ -520,6 +531,66 @@ export function useEngineOrchestrator(
       lichessBotActiveGames,
       selectedLichessLiveGameId,
     ]);
+
+  const effectiveSpoilerLock = useMemo(
+    () => spoilerLock ?? computeSpoilerLockState({ blindCalcMode }),
+    [spoilerLock, blindCalcMode]
+  );
+
+  const onSendEBoardLedRef = useRef(onSendEBoardLed);
+  onSendEBoardLedRef.current = onSendEBoardLed;
+  const onClearEBoardLedsRef = useRef(onClearEBoardLeds);
+  onClearEBoardLedsRef.current = onClearEBoardLeds;
+  const wasEvalLedActiveRef = useRef(false);
+
+  const emitGatedEBoardLed = useCallback(
+    (command: EBoardLedCommand): boolean => {
+      if (!effectiveSpoilerLock.allowedLedIntents.includes(command.intent)) {
+        return false;
+      }
+      onSendEBoardLedRef.current?.(command);
+      return true;
+    },
+    [effectiveSpoilerLock]
+  );
+
+  // Gate outgoing 'eval'/'hint' E-Board LED signals through computeSpoilerLockState().allowedLedIntents
+  useEffect(() => {
+    if (!onSendEBoardLedRef.current) return;
+    if (!effectiveSpoilerLock.allowedLedIntents.includes('eval')) {
+      if (wasEvalLedActiveRef.current) {
+        wasEvalLedActiveRef.current = false;
+        onClearEBoardLedsRef.current?.();
+      }
+      return;
+    }
+    if (!isAnalyzing || isActivelyPlayingGame || activeDrillActive || isThreatMode) {
+      if (wasEvalLedActiveRef.current) {
+        wasEvalLedActiveRef.current = false;
+        onClearEBoardLedsRef.current?.();
+      }
+      return;
+    }
+    const topArrow = engineArrows[0];
+    if (!topArrow) return;
+    if (
+      emitGatedEBoardLed({
+        intent: 'eval',
+        squares: [topArrow.from, topArrow.to],
+        reason: 'engine-pv1',
+      })
+    ) {
+      wasEvalLedActiveRef.current = true;
+    }
+  }, [
+    effectiveSpoilerLock,
+    isAnalyzing,
+    isActivelyPlayingGame,
+    activeDrillActive,
+    isThreatMode,
+    engineArrows,
+    emitGatedEBoardLed,
+  ]);
 
   const handleProbeEngine = useCallback(
     async (engineId: string) => {
@@ -1283,5 +1354,6 @@ export function useEngineOrchestrator(
     handleInsertHorizonBranch,
     stopTasksForModeTransition,
     resetAnalysisOverlays,
+    emitGatedEBoardLed,
   };
 }

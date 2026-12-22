@@ -60,4 +60,31 @@ describe('Shamata v2.2 — Third-Party License & Clean-Room Hygiene Gate', () =>
       expect(content, `Forbidden asset/reference in ${fp}`).not.toMatch(forbidden);
     }
   });
+
+  it('documents clean-room E-Board MIT protocol attributions in THIRD_PARTY_LICENSES.md', () => {
+    const licensesDoc = fs.readFileSync(
+      path.join(REPO_ROOT, 'THIRD_PARTY_LICENSES.md'),
+      'utf8'
+    );
+    expect(licensesDoc).toContain('EasyLinkSDK');
+    expect(licensesDoc).toContain('lichess-dgt-boards-browser');
+    expect(licensesDoc).toContain('alstrup/chesslink');
+  });
+
+  it('scans src/ and electron/ for zero GPL E-Board markers and zero trademark violations', () => {
+    const files = [
+      ...walkFiles(path.join(REPO_ROOT, 'src')),
+      ...walkFiles(path.join(REPO_ROOT, 'electron')),
+    ];
+    const gplEboardMarkers = /\b(?:DGTCentaurMods|cer2nut|python-chess|En Croissant)\b/i;
+    const trademarkViolations = /\b(?:shredder|fritz)\b/i;
+
+    for (const fp of files) {
+      const content = fs.readFileSync(fp, 'utf8');
+      expect(content, `Forbidden GPL E-Board marker in ${fp}`).not.toMatch(gplEboardMarkers);
+      if (/\.(ts|tsx)$/.test(fp)) {
+        expect(content, `Trademark violation in ${fp}`).not.toMatch(trademarkViolations);
+      }
+    }
+  });
 });

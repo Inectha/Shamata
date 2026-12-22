@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "lastUpdated": "2026-12-21T19:35:00+01:00",
+  "lastUpdated": "2026-12-21T23:00:00+01:00",
   "depthScale": {
     "L0": "Niet exploratief getest",
     "L1": "Basisflow / happy path",
@@ -86,6 +86,25 @@
       "selectors": ["role=dialog[name*='Download Hub']", "hub:fetchCatalog", "hub:cancel", "hub:removeItem"],
       "nextLeads": [],
       "lastSummary": "L3 behaald (07-download-hub.spec.ts 2/2 groen): TWIC 4-weken batch geannuleerd tijdens item 2 zonder vervolgrequests (#3/#4), en removeHubItem verwijdert fysieke PGN-bestanden én schoont hub-manifest.json op."
+    },
+    "10-eboard-simulator-and-hardware": {
+      "depth": "L2",
+      "lastHuntedAt": "2026-12-21T23:00:00+01:00",
+      "selectors": [
+        "[data-testid=\"eboard-dock-panel\"]",
+        "[data-testid=\"eboard-sim-grid\"]",
+        "[data-board-square=\"true\"]",
+        "[data-testid=\"eboard-overlay-layer\"]",
+        "[data-testid=\"eboard-action-bar\"]",
+        "[data-testid=\"eboard-setup-modal\"]",
+        "[data-testid=\"eboard-device-picker-dialog\"]",
+        "[data-testid=\"eboard-status-pill\"]",
+        "[data-testid=\"eboard-live-announcer\"]"
+      ],
+      "nextLeads": [
+        "Execute full Playwright 16-eboard-simulator-and-livechess.spec.ts + 09-visual-themes-and-contrast.spec.ts + unpacked E2E and advance 10-eboard-simulator-and-hardware to L3 once physical community traces arrive"
+      ],
+      "lastSummary": "v2.3.0-rc.1 WP0 10 defect classes + E-Board FSM/spoiler-lock/picker-race/SSRF invariants captured: SemVer 2.0.0 prerelease precedence, central computeSpoilerLockState() blocking hint/eval LEDs + FirstYourPlan/360/SRS/BlindCalc + arrows, sparring clock pause on pendingCoachAlert/physical sync, repertoire opponent promotion UCI suffix, [fen] right-drag arrow reset, WCAG>=4.55:1 + APCA|Lc|>=62 accent clamp, recursive themeContrastAndTokens scan, FIDE otb-fide 3x/50 claimable vs 5x/75 auto draws, 0-800ms silent lift transient, AMBIGUOUS_ROOK_OR_CASTLE 1500ms e1h1->e1g1, PENDING_PROMOTION_SWAP inverted-rook null + SO-safe Escape, SO 1. Nf3 flip detection, 2-ply OTB lookahead, single <EBoardDeviceChooser /> idempotent '' cancel preventing picker hang, PAUSED_EXTERNAL_CONTROL Lichess Bot isolation, and strict loopback SSRF allowlist."
     }
   }
 }

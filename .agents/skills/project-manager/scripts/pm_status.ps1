@@ -120,11 +120,12 @@ if (Test-Path $syncWorkflow) {
 # Docs sync checks
 if (Test-Path $readmeFile) {
     $readmeText = Get-Content $readmeFile -Raw -Encoding UTF8
-    $badgeMatch = $readmeText -match ("badge/version-{0}-" -f [regex]::Escape($version))
+    $badgeVersion = $version -replace '-', '--'
+    $badgeMatch = $readmeText -match ("badge/version-{0}-" -f [regex]::Escape($badgeVersion))
     $oldRepoRef = $readmeText -match 'Inectha/Shamata-Chess-Engine'
     $docsStatus = if ($badgeMatch -and -not $oldRepoRef) { 'OK' } else { "WARN (badgeMatch=$badgeMatch, oldRepoRef=$oldRepoRef)" }
     Write-Host ("README Sync   : {0}" -f $docsStatus)
-    if (-not $badgeMatch) { $warnings += "README.md versie-badge matcht niet met $version" }
+    if (-not $badgeMatch) { $warnings += "README.md versie-badge matcht niet met $version (badge=$badgeVersion)" }
     if ($oldRepoRef) { $warnings += "README.md verwijst nog naar Inectha/Shamata-Chess-Engine" }
 }
 
@@ -205,6 +206,13 @@ if ($guardIssues.Count -gt 0) {
 
 # Automated Doc-Sync Hygiene Check (no stale NNUE net / engine version references)
 $docFiles = @('README.md', 'USER_GUIDE.md', 'src\core\helpContent.ts')
+$helpDir = Join-Path $appRoot 'src\core\help'
+if (Test-Path $helpDir) {
+    $helpFiles = Get-ChildItem -Path $helpDir -Filter '*.ts' -Recurse -File | ForEach-Object {
+        $_.FullName.Substring($appRoot.Length).TrimStart('\', '/')
+    }
+    $docFiles += $helpFiles
+}
 $staleDocHits = @()
 foreach ($rel in $docFiles) {
     $fp = Join-Path $appRoot $rel
@@ -217,6 +225,76 @@ foreach ($rel in $docFiles) {
 }
 Write-Host ("Doc Hygiene   : {0}" -f $(if ($staleDocHits.Count -eq 0) { 'OK (no stale net/engine refs)' } else { "WARN ($($staleDocHits -join ', '))" }))
 if ($staleDocHits.Count -gt 0) { $warnings += "Verouderde engine/netwerk-verwijzingen gevonden in: $($staleDocHits -join ', ')" }
+
+# R5 Guard: src/App.tsx line count < 2000
+$appTsxFile = Join-Path $appRoot 'src\App.tsx'
+if (Test-Path $appTsxFile) {
+    $appLines = (Get-Content $appTsxFile -Encoding UTF8).Count
+    $appLineOk = $appLines -lt 2000
+    Write-Host ("App.tsx Lines : {0} (<2000: {1})" -f $appLines, $(if ($appLineOk) { 'OK' } else { 'WARN' }))
+    if (-not $appLineOk) { $warnings += "src/App.tsx heeft $appLines regels (limiet < 2000)" }
+}
+
+# R5 Guard: Exact 8 runtime dependencies, 0 native addons, 0 new runtime deps
+if ($pkg) {
+    $depNames = @()
+    if ($pkg.dependencies) {
+        $depNames = @($pkg.dependencies.PSObject.Properties.Name | Sort-Object)
+    }
+    $expectedDeps = @('@ultrachess/pieces', 'chessops', 'cm-chessboard', 'dockview', 'dockview-core', 'lucide-react', 'react', 'react-dom')
+    $unexpectedDeps = @($depNames | Where-Object { $expectedDeps -notcontains $_ })
+    $missingDeps = @($expectedDeps | Where-Object { $depNames -notcontains $_ })
+    $allPkgNames = @($depNames)
+    if ($pkg.devDependencies) {
+        $allPkgNames += @($pkg.devDependencies.PSObject.Properties.Name)
+    }
+    $nativeAddons = @($allPkgNames | Where-Object { $_ -match '^(usb|serialport|@serialport/.*|noble|@abandonware/noble|node-hid|ffi-napi|ref-napi)$' })
+    $depsOk = ($depNames.Count -eq 8) -and ($unexpectedDeps.Count -eq 0) -and ($missingDeps.Count -eq 0) -and ($nativeAddons.Count -eq 0)
+    Write-Host ("Runtime Deps  : {0}/8 (nativeAddons={1}) - {2}" -f $depNames.Count, $nativeAddons.Count, $(if ($depsOk) { 'OK' } else { 'WARN' }))
+    if (-not $depsOk) {
+        $warnings += "package.json runtime-dependency guard faalde (count=$($depNames.Count), extra=[$($unexpectedDeps -join ', ')], missing=[$($missingDeps -join ', ')], native=[$($nativeAddons -join ', ')])"
+    }
+}
+
+# R5 Guard: electron/eboardBridge.ts loopback SSRF allowlist + before-quit/window-all-closed dispose() in electron/main.ts
+$eboardBridgeFile = Join-Path $appRoot 'electron\eboardBridge.ts'
+$mainTsFile = Join-Path $appRoot 'electron\main.ts'
+if (Test-Path $eboardBridgeFile) {
+    $bridgeText = Get-Content $eboardBridgeFile -Raw -Encoding UTF8
+    $hasSsrfGuard = ($bridgeText -match '127\.0\.0\.1') -and ($bridgeText -match 'localhost') -and ($bridgeText -match '::1')
+    $hasMainDispose = $false
+    if (Test-Path $mainTsFile) {
+        $mainText = Get-Content $mainTsFile -Raw -Encoding UTF8
+        $hasBeforeQuit = $mainText -match "app\.on\(['""]before-quit['""][\s\S]*?dispose"
+        $hasAllClosed = $mainText -match "app\.on\(['""]window-all-closed['""][\s\S]*?dispose"
+        $hasMainDispose = $hasBeforeQuit -and $hasAllClosed
+    }
+    $bridgeOk = $hasSsrfGuard -and $hasMainDispose
+    Write-Host ("EBoard Bridge : SSRF={0} | Dispose={1}" -f $(if ($hasSsrfGuard) { 'OK' } else { 'WARN' }), $(if ($hasMainDispose) { 'OK' } else { 'WARN' }))
+    if (-not $hasSsrfGuard) { $warnings += "electron/eboardBridge.ts mist strikte loopback SSRF-allowlist (127.0.0.1/localhost/::1)" }
+    if (-not $hasMainDispose) { $warnings += "electron/main.ts mist eboardBridge dispose() in before-quit en window-all-closed" }
+} else {
+    Write-Host "EBoard Bridge : PENDING (electron/eboardBridge.ts not yet landed)" -ForegroundColor DarkGray
+}
+
+# R5 Guard: index.html CSP unchanged
+$indexHtmlFile = Join-Path $appRoot 'index.html'
+if (Test-Path $indexHtmlFile) {
+    $indexHtmlText = Get-Content $indexHtmlFile -Raw -Encoding UTF8
+    $expectedCsp = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' data: ws://localhost:5173 http://localhost:5173 https://explorer.lichess.ovh https://lichess.org https://tablebase.lichess.ovh https://www.chessdb.cn;"
+    $cspOk = $indexHtmlText.Contains($expectedCsp)
+    Write-Host ("Index CSP     : {0}" -f $(if ($cspOk) { 'OK (unchanged)' } else { 'WARN (CSP modified)' }))
+    if (-not $cspOk) { $warnings += "index.html Content-Security-Policy is gewijzigd" }
+}
+
+# R5 Guard: release.yml prerelease + make_latest flags
+$releaseWf = Join-Path $appRoot '.github\workflows\release.yml'
+if (Test-Path $releaseWf) {
+    $relText = Get-Content $releaseWf -Raw -Encoding UTF8
+    $hasPrerelease = ($relText -match 'prerelease:\s*\$\{\{\s*contains\(env\.RELEASE_TAG') -and ($relText -match 'make_latest:')
+    Write-Host ("Release Prerel: {0}" -f $(if ($hasPrerelease) { 'OK' } else { 'WARN' }))
+    if (-not $hasPrerelease) { $warnings += ".github/workflows/release.yml mist prerelease/make_latest flags" }
+}
 
 if ($warnings.Count -gt 0) {
     Write-Host ("=== Audit Warnings ({0}) ===" -f $warnings.Count) -ForegroundColor Yellow

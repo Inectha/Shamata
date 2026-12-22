@@ -21,16 +21,20 @@ import { parseClockToSeconds } from '../core/liveBroadcasts';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import type { SrsProgressStore } from '../core/repertoireSrs';
 import { isShamataEngineConfig } from '../core/shamataProfiles';
-import { computeBoardInteractionState } from '../core/studioModeGuards';
+import { computeBoardInteractionState, computeSpoilerLockState, isSrsDrillSpoilerRevealed } from '../core/studioModeGuards';
 import type { FirstYourPlanItem, ThinkingSkipTag } from '../core/drill360';
 import type { FsrsRating } from '../core/repertoireFsrs';
 import type { DiagnosticDimensionId } from '../core/playerDiagnosticReport';
+import type { UseEBoardControllerResult } from '../hooks/useEBoardController';
 import type { LiveClocksState, LiveShadowSyncStatus } from '../hooks/useLiveBroadcast';
 import type { ActiveDrillState } from '../hooks/useRepertoireWorkflow';
 import type {
   Drill360SessionState,
   FirstYourPlanSession,
 } from '../hooks/useTrainingSession';
+import { EBoardActionBar, shouldShowEBoardActionBar } from './eboard/EBoardActionBar';
+import { EBoardDockPanel } from './eboard/EBoardDockPanel';
+import { EBoardLiveAnnouncer } from './eboard/EBoardLiveAnnouncer';
 import { FirstYourPlanBar, FsrsOverrideBar } from './TrainingCards';
 import type {
   BoardArrow,
@@ -257,6 +261,8 @@ export interface StudioContextValue {
   handleStopRepertoireDrill: () => void;
   handleRequestDrillHint: (level?: 1 | 2) => void;
   handleOverrideLastFsrsRating: (rating: FsrsRating) => void;
+  setFsrsOverridePaused?: (reason: 'hover' | 'focus', paused: boolean) => void;
+  eboard: UseEBoardControllerResult;
   firstPlanSession: FirstYourPlanSession | null;
   activeFirstPlanItem: FirstYourPlanItem | null;
   canStartFirstYourPlan: boolean;
@@ -330,6 +336,7 @@ export interface EmbeddedDockRenderers {
   renderDatabase: () => React.ReactNode;
   renderOpponentPrep: () => React.ReactNode;
   renderRepertoire: () => React.ReactNode;
+  renderEBoard?: () => React.ReactNode;
 }
 
 export const EmbeddedDockContext = createContext<EmbeddedDockRenderers | null>(null);
@@ -416,116 +423,159 @@ const DockBoardPanel: React.FC = () => {
     return { white, black, activeTurn: turn };
   }, [isActivelyPlaying, s.liveClocks, s.tree, turn]);
 
-  const isSpoilerLocked = Boolean(s.activeFirstPlanItem?.evalSpoilerLocked);
+  const spoilerLock = computeSpoilerLockState({
+    blindCalcMode: s.blindCalcMode,
+    firstPlanEvalSpoilerLocked: Boolean(s.activeFirstPlanItem?.evalSpoilerLocked),
+    drill360Active: Boolean(s.drill360Session),
+    drill360Revealed: Boolean(s.drill360Session?.revealed),
+    srsDrillActive: Boolean(s.activeDrill && s.activeDrill.feedback !== 'completed'),
+    srsDrillRevealed: isSrsDrillSpoilerRevealed(s.activeDrill),
+  });
+  const isSpoilerLocked = spoilerLock.evalSpoilerLocked;
   const spoilerBadgeText =
-    isSpoilerLocked && s.firstPlanSession
+    Boolean(s.activeFirstPlanItem?.evalSpoilerLocked) && s.firstPlanSession
       ? `${t(s.lang, 'firstPlanSpoilerBadge')} · ${s.firstPlanSession.index + 1}/${s.firstPlanSession.items.length}`
       : null;
 
-  const extraBottomBar =
-    s.firstPlanSession && s.activeFirstPlanItem ? (
-      <FirstYourPlanBar
-        lang={s.lang}
-        item={s.activeFirstPlanItem}
-        index={s.firstPlanSession.index}
-        total={s.firstPlanSession.items.length}
-        onSelectTag={s.handleFirstPlanSelectTag}
-        onReveal={s.handleFirstPlanReveal}
-        onNext={s.handleFirstPlanNext}
-        onClose={s.handleStopFirstYourPlan}
-      />
-    ) : s.activeDrill?.lastFsrsOverride ? (
-      <FsrsOverrideBar
-        lang={s.lang}
-        banner={s.activeDrill.lastFsrsOverride}
-        onOverride={s.handleOverrideLastFsrsRating}
-      />
-    ) : null;
-  const extraBottomBarHeight = s.firstPlanSession
-    ? 44
-    : s.activeDrill?.lastFsrsOverride
-      ? 36
-      : 0;
+  const hasBlockingEBoardState = Boolean(
+    s.eboard.isDesynced ||
+      s.eboard.promptMinorRookConfirm ||
+      s.eboard.fsmState === 'PENDING_PROMOTION_SWAP'
+  );
+  const showEBoardBar = Boolean(
+    !s.broadcastPresentationActive &&
+      shouldShowEBoardActionBar(s.eboard) &&
+      (!(s.firstPlanSession && s.activeFirstPlanItem) || hasBlockingEBoardState)
+  );
+  const extraBottomBar = showEBoardBar ? (
+    <EBoardActionBar lang={s.lang} eboard={s.eboard} />
+  ) : s.firstPlanSession && s.activeFirstPlanItem ? (
+    <FirstYourPlanBar
+      lang={s.lang}
+      item={s.activeFirstPlanItem}
+      index={s.firstPlanSession.index}
+      total={s.firstPlanSession.items.length}
+      onSelectTag={s.handleFirstPlanSelectTag}
+      onReveal={s.handleFirstPlanReveal}
+      onNext={s.handleFirstPlanNext}
+      onClose={s.handleStopFirstYourPlan}
+    />
+  ) : s.activeDrill?.lastFsrsOverride ? (
+    <FsrsOverrideBar
+      lang={s.lang}
+      banner={s.activeDrill.lastFsrsOverride}
+      onOverride={s.handleOverrideLastFsrsRating}
+      onPauseChange={s.setFsrsOverridePaused}
+    />
+  ) : null;
+  const extraBottomBarHeight = showEBoardBar
+    ? 38
+    : s.firstPlanSession
+      ? 44
+      : s.activeDrill?.lastFsrsOverride
+        ? 36
+        : 0;
+
+  const pendingOppUci = s.eboard.fsmContext.pendingOpponentUci;
+  const eboardEngineMove =
+    s.eboard.isActive &&
+    pendingOppUci &&
+    pendingOppUci.length >= 4 &&
+    s.eboard.fsmState === 'AWAITING_OPPONENT_MOVE_EXECUTION'
+      ? { from: pendingOppUci.slice(0, 2), to: pendingOppUci.slice(2, 4) }
+      : null;
 
   return (
-    <ChessBoardPanel
-      lang={s.lang}
-      fen={s.currentFen}
-      flipped={s.flipped}
-      pieceSet={s.pieceSet}
-      boardTheme={s.boardTheme}
-      boardTexture={s.boardTexture}
-      boardTextureIntensity={s.boardTextureIntensity}
-      boardFrameStyle={s.boardFrameStyle}
-      coordsPlacement={s.coordsPlacement}
-      pieceScale={s.pieceScale}
-      pieceShadow={s.pieceShadow}
-      legalMoveStyle={s.legalMoveStyle}
-      selectedColor={s.selectedColor}
-      checkColor={s.checkColor}
-      uiTheme={s.uiTheme}
-      showEngineArrows={s.showEngineArrows}
-      showXRay={s.showXRay && !isActivelyPlaying && !isSpoilerLocked}
-      blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
-      telemetry={s.telemetry}
-      showEvalBar={!isActivelyPlaying}
-      evalSpoilerLocked={isSpoilerLocked}
-      evalSpoilerBadgeText={spoilerBadgeText}
-      extraBottomBar={extraBottomBar}
-      extraBottomBarHeight={extraBottomBarHeight}
-      lastMove={{ from: curNode?.from, to: curNode?.to }}
-      engineArrows={isActivelyPlaying ? [] : s.engineArrows}
-      threatArrow={isActivelyPlaying ? null : s.threatArrow}
-      hintArrow={s.hintArrow}
-      isThreatMode={s.isThreatMode}
-      isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
-      isAutoPlaying={s.isAutoPlaying}
-      evalCp={s.primaryEvalCp}
-      evalMate={s.primaryEvalMate}
-      wdl={s.primaryWdl}
-      whiteName={s.tree.headers.White || t(s.lang, 'white')}
-      blackName={s.tree.headers.Black || t(s.lang, 'black')}
-      whiteElo={s.tree.headers.WhiteElo}
-      blackElo={s.tree.headers.BlackElo}
-      opening={s.opening}
-      userArrows={curNode?.userArrows ?? []}
-      userHighlights={curNode?.userHighlights ?? []}
-      userHighlightColors={curNode?.userHighlightColors}
-      playSession={s.playSession}
-      liveClocks={effectiveLiveClocks}
-      refutationArrows={activeRefutationArrows}
-      refutationSanMoves={refutationSanMoves}
-      onClearRefutationArrows={s.onClearRefutationArrows}
-      focusActive={s.focusActive}
-      onExitFocus={s.onExitFocus}
-      boardBarMode={s.boardBarMode}
-      onChangeBoardBarMode={s.handleChangeBoardBarMode}
-      showBoardPlayerStrips={s.showBoardPlayerStrips}
-      onToggleBoardPlayerStrips={s.handleToggleBoardPlayerStrips}
-      showBoardTransportBar={s.showBoardTransportBar}
-      onToggleBoardTransportBar={s.handleToggleBoardTransportBar}
-      broadcastPresentationActive={s.broadcastPresentationActive}
-      canInteractMove={canMove}
-      boardLockReason={boardLockReason}
-      onPlayMove={s.handleBoardMove}
-      onUpdateUserShapes={s.handleUpdateUserShapes}
-      onStepStart={s.handleStepStart}
-      onStepBack={s.handleStepBack}
-      onStepForward={s.handleStepForward}
-      onStepEnd={s.handleStepEnd}
-      onToggleAutoPlay={s.handleToggleAutoPlay}
-      onToggleXRay={s.handleToggleXRay}
-      onToggleBlindCalc={s.handleToggleBlindCalc}
-      onFlipBoard={s.handleFlipBoard}
-      onToggleThreat={s.handleToggleThreat}
-      onToggleAnalysis={s.handleToggleAnalysis}
-      onChangePieceSet={s.handleChangePieceSet}
-      onChangeBoardTheme={s.handleChangeBoardTheme}
-      onChangeUiTheme={s.handleChangeUiTheme}
-      onToggleEngineArrows={s.handleToggleEngineArrows}
-      onSparFromCurrentPosition={s.handleSparFromCurrentPosition}
-      onOpenThemeStudio={s.handleOpenThemeStudio}
-    />
+    <>
+      <EBoardLiveAnnouncer
+        announcement={s.eboard.lastAnnouncement}
+        lastSpokenMoveId={s.eboard.lastSpokenMoveId}
+      />
+      <ChessBoardPanel
+        lang={s.lang}
+        fen={s.currentFen}
+        flipped={s.flipped}
+        pieceSet={s.pieceSet}
+        boardTheme={s.boardTheme}
+        boardTexture={s.boardTexture}
+        boardTextureIntensity={s.boardTextureIntensity}
+        boardFrameStyle={s.boardFrameStyle}
+        coordsPlacement={s.coordsPlacement}
+        pieceScale={s.pieceScale}
+        pieceShadow={s.pieceShadow}
+        legalMoveStyle={s.legalMoveStyle}
+        selectedColor={s.selectedColor}
+        checkColor={s.checkColor}
+        uiTheme={s.uiTheme}
+        showEngineArrows={s.showEngineArrows}
+        showXRay={s.showXRay && !isActivelyPlaying && !isSpoilerLocked}
+        blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
+        telemetry={s.telemetry}
+        showEvalBar={!isActivelyPlaying}
+        evalSpoilerLocked={isSpoilerLocked}
+        evalSpoilerBadgeText={spoilerBadgeText}
+        extraBottomBar={extraBottomBar}
+        extraBottomBarHeight={extraBottomBarHeight}
+        lastMove={{ from: curNode?.from, to: curNode?.to }}
+        engineArrows={isActivelyPlaying ? [] : s.engineArrows}
+        threatArrow={isActivelyPlaying ? null : s.threatArrow}
+        hintArrow={s.hintArrow}
+        isThreatMode={s.isThreatMode}
+        isAnalyzing={s.isAnalyzing && !isActivelyPlaying}
+        isAutoPlaying={s.isAutoPlaying}
+        evalCp={s.primaryEvalCp}
+        evalMate={s.primaryEvalMate}
+        wdl={s.primaryWdl}
+        whiteName={s.tree.headers.White || t(s.lang, 'white')}
+        blackName={s.tree.headers.Black || t(s.lang, 'black')}
+        whiteElo={s.tree.headers.WhiteElo}
+        blackElo={s.tree.headers.BlackElo}
+        opening={s.opening}
+        userArrows={curNode?.userArrows ?? []}
+        userHighlights={curNode?.userHighlights ?? []}
+        userHighlightColors={curNode?.userHighlightColors}
+        playSession={s.playSession}
+        liveClocks={effectiveLiveClocks}
+        refutationArrows={activeRefutationArrows}
+        refutationSanMoves={refutationSanMoves}
+        onClearRefutationArrows={s.onClearRefutationArrows}
+        focusActive={s.focusActive}
+        onExitFocus={s.onExitFocus}
+        boardBarMode={s.boardBarMode}
+        onChangeBoardBarMode={s.handleChangeBoardBarMode}
+        showBoardPlayerStrips={s.showBoardPlayerStrips}
+        onToggleBoardPlayerStrips={s.handleToggleBoardPlayerStrips}
+        showBoardTransportBar={s.showBoardTransportBar}
+        onToggleBoardTransportBar={s.handleToggleBoardTransportBar}
+        broadcastPresentationActive={s.broadcastPresentationActive}
+        canInteractMove={canMove}
+        boardLockReason={boardLockReason}
+        eboardOverlayDiffs={s.eboard.isActive ? s.eboard.diffs : undefined}
+        eboardEngineMove={eboardEngineMove}
+        eboardPrefersReducedMotion={s.eboard.prefersReducedMotion}
+        onEBoardCancelPendingPromotion={
+          s.eboard.isActive ? s.eboard.cancelPromotion : undefined
+        }
+        onPlayMove={s.handleBoardMove}
+        onUpdateUserShapes={s.handleUpdateUserShapes}
+        onStepStart={s.handleStepStart}
+        onStepBack={s.handleStepBack}
+        onStepForward={s.handleStepForward}
+        onStepEnd={s.handleStepEnd}
+        onToggleAutoPlay={s.handleToggleAutoPlay}
+        onToggleXRay={s.handleToggleXRay}
+        onToggleBlindCalc={s.handleToggleBlindCalc}
+        onFlipBoard={s.handleFlipBoard}
+        onToggleThreat={s.handleToggleThreat}
+        onToggleAnalysis={s.handleToggleAnalysis}
+        onChangePieceSet={s.handleChangePieceSet}
+        onChangeBoardTheme={s.handleChangeBoardTheme}
+        onChangeUiTheme={s.handleChangeUiTheme}
+        onToggleEngineArrows={s.handleToggleEngineArrows}
+        onSparFromCurrentPosition={s.handleSparFromCurrentPosition}
+        onOpenThemeStudio={s.handleOpenThemeStudio}
+      />
+    </>
   );
 };
 
@@ -660,6 +710,8 @@ function makeUnifiedInsightDock(initialRouteAlias: UnifiedInsightRouteAlias): Re
         onSubmit360Choice={s.handleSubmit360Attempt}
         onNext360Card={s.handleNext360Card}
         onStop360Drill={s.handleStop360Drill}
+        srsDrillActive={Boolean(s.activeDrill && s.activeDrill.feedback !== 'completed')}
+        srsDrillRevealed={isSrsDrillSpoilerRevealed(s.activeDrill)}
       />
     );
   };
@@ -709,6 +761,14 @@ const DockTreePanel: React.FC = () => {
 
 const DockGraphPanel: React.FC = () => {
   const s = useStudio();
+  const graphSpoilerLock = computeSpoilerLockState({
+    blindCalcMode: s.blindCalcMode,
+    firstPlanEvalSpoilerLocked: Boolean(s.activeFirstPlanItem?.evalSpoilerLocked),
+    drill360Active: Boolean(s.drill360Session),
+    drill360Revealed: Boolean(s.drill360Session?.revealed),
+    srsDrillActive: Boolean(s.activeDrill && s.activeDrill.feedback !== 'completed'),
+    srsDrillRevealed: isSrsDrillSpoilerRevealed(s.activeDrill),
+  });
   return (
     <EvalGraphPanel
       lang={s.lang}
@@ -723,10 +783,7 @@ const DockGraphPanel: React.FC = () => {
       onCancelBatchReview={s.handleCancelBatchReview}
       canStartFirstYourPlan={s.canStartFirstYourPlan}
       onStartFirstYourPlan={() => s.handleStartFirstYourPlan()}
-      evalSpoilerLocked={Boolean(
-        s.activeFirstPlanItem?.evalSpoilerLocked ||
-          (s.drill360Session && !s.drill360Session.revealed)
-      )}
+      evalSpoilerLocked={graphSpoilerLock.evalSpoilerLocked}
     />
   );
 };
@@ -877,6 +934,23 @@ const DockOpponentPrepPanel: React.FC = () => {
 const DockRepertoirePanel: React.FC = () => {
   const emb = useContext(EmbeddedDockContext);
   return <>{emb?.renderRepertoire()}</>;
+};
+const DockEBoardPanel: React.FC = () => {
+  const emb = useContext(EmbeddedDockContext);
+  const s = useStudio();
+  if (emb?.renderEBoard) {
+    return <>{emb.renderEBoard()}</>;
+  }
+  return (
+    <EBoardDockPanel
+      lang={s.lang}
+      currentFen={s.currentFen}
+      flipped={s.flipped}
+      pieceSet={s.pieceSet}
+      boardTheme={s.boardTheme}
+      eboard={s.eboard}
+    />
+  );
 };
 
 function makeLichessDockComponent(section: LichessBotSectionId): React.FC {
@@ -1101,4 +1175,5 @@ export const DOCK_COMPONENTS = {
   lichessBotAccount: DockLichessBotAccount,
   lichessBotSettings: DockLichessBotSettings,
   lichessBotLogs: DockLichessBotLogs,
+  eboard: DockEBoardPanel,
 };

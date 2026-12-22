@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "lastUpdated": "2026-12-21T21:34:00+01:00",
-  "lastVerifiedRelease": "v2.2.0-rc (Design GO)",
-  "nextReleaseTarget": "All 7 Design-P1 clusters resolved & verified (41/41 Vitest / 295/295 tests, 6/6 E2E + PNG QA across Dark/Cool/Light 1280x720, 3/3 unpacked E2E smoke, pm_status CLEAN); awaiting user test sign-off before any GitHub tag/push or isolated Dependabot pass (electron 36->45.8.0, dockview-core 4->8.11.1)",
+  "lastUpdated": "2026-12-21T23:00:00+01:00",
+  "lastVerifiedRelease": "v2.3.0-rc.1 (E-Board RC Ready — Local Gates Pending Final Verification)",
+  "nextReleaseTarget": "v2.3.0-rc.1 local verification across all 11 gates (pm_status CLEAN, tsc x3, build, vitest, playwright E2E, dist:win NSIS+ZIP+latest.yml, test:e2e:unpacked, PNG Design QA across 8 themes, 0 GPL/trademark hits); ZERO git push / git tag without explicit user approval",
   "bundledEngine": "Shamata NNUE 0.2.1 (x86-64-v2)",
   "bundledNet": "gen11_c768.nnue",
   "unifiedTeam": {
@@ -117,12 +117,19 @@
       "area": "electron/pdfOptions.ts, src/core/pdfPrintTheme.ts, src/core/pdfDiagrams.ts, src/core/pdfGameAndRepertoire.ts, src/core/playerDiagnosticReport.ts, src/components/StyleErrorReportPanel.tsx, src/components/OpponentPrepModal.tsx, src/components/ui/Badge.tsx, src/components/ui/Toast.tsx, src/core/themePresets.ts, src/index.css, THIRD_PARTY_LICENSES.md",
       "summary": "Delivered Shamata v2.2 (Fase 3) locally: Editorial 2-column FAN A4-PDF (inline <symbol>/<use> SVG + .fan-copy, B&W-safe [%cal] solid vs dashed open-V arrows, Chromium 136 Route B 16 @page margin-box resets), Offline SHDB v3 Style & Error Report (6 dims, Wilson 95% CI, EB shrinkage m=12, 3-tier dimming, Practical Risk Signature, Stephen Few bullet charts + Okabe-Ito comparison, 3x2 Phase x Clock heatmap), shared Badge/Toast primitives (App.tsx trimmed), exact APCA-W3 0.0.98G-4g contrast gate (dark_cool --sh-accent-text -> #8CC0F0), and THIRD_PARTY_LICENSES.md (chessops GPL-3.0-or-later + clean-room font hygiene)",
       "guard": "pdfFanAndDiagrams.test.ts + playerDiagnosticReport.test.ts + licenseHygiene.test.ts + themeContrastAndTokens.test.ts + 14-style-error-report.spec.ts + 15-pdf-editorial-export.spec.ts + 09-visual-themes-and-contrast.spec.ts"
+    },
+    {
+      "id": "v230-rc1-eboard-support-and-wp0",
+      "release": "v2.3.0-rc.1",
+      "area": "src/core/eboard/*, electron/eboardBridge.ts, src/hooks/useEBoardController.ts, src/components/eboard/*, .github/workflows/release.yml, electron/updater.ts, SUPPORTED_EBOARDS.md, THIRD_PARTY_LICENSES.md, .github/ISSUE_TEMPLATE/eboard_trace.yml",
+      "summary": "Implemented full E-Board support RC (Option A) with honest 3-tier labeling (Simulator / Experimental / Community-Verified) and 10 WP0 pre-release fixes: 13-state pure FSM (PR+SO, 0-800ms silent transient, 1500ms e1h1->e1g1, 6000ms castling/EP, 1200-1500ms promotion + inverted rook null, SO 1. Nf3 flip, 2-ply OTB lookahead, PAUSED_EXTERNAL_CONTROL), VirtualEBoardAdapter, DgtLiveChessAdapter (Desk Input & dgt-ws Broadcast Source with Shadow-Sync G & zero-reparse liveClocksByGameId), ChessnutHidAdapter (clean-room MIT EasyLinkSDK 0x2D80), loopback SSRF-guarded electron/eboardBridge.ts + non-silent select-hid-device + before-quit/window-all-closed dispose(), OTB FIDE mode (claimable 3x/50 vs auto 5x/75 + DGT king-in-center gestures), EN/NL Move Speech (40ms/120ms/4000ms watchdog, NL->EN fallback, spoiler lock), 2000-entry sanitized Debug Trace + Replay, Design Lead Charter (Okabe-Ito overlay z-[18], P1>P2>P3 slot, zero modal-on-modal, <=2.0 Hz Calm LEDs, 0px disconnected chrome, E-Board Sim roving grid, permanent sr-only announcer), and strict R5 compliance (0 native addons, 0 new runtime deps, unchanged index.html CSP, App.tsx < 2000, CUSTOM_LAYOUT_SCHEMA_VERSION=4, 0 new lightTheme.css rules, prerelease SemVer 2.0.0 updater + release.yml flags).",
+      "guard": "pm_status.ps1 + tsc (app/electron/e2e) + build + vitest (src/core/eboard/__tests__/*, licenseHygiene, i18nParity, themeContrastAndTokens, updaterRelaunch) + 16-eboard-simulator-and-livechess.spec.ts + 09-visual-themes-and-contrast.spec.ts + dist:win + test:e2e:unpacked"
     }
   ],
   "openLeads": [
     "ISOLATED / DEFERRED (SANDBOX-GATED): Rebuild/sync Shamata-NNUE 0.2.1 in ../Shamata-NNUE and update Shamata-NNUE/release/SHA256SUMS.txt + remote push/tags (bundled resources/engines/shamata.exe 0.2.1 + gen11_c768.nnue already verified locally via pm_status.ps1)",
-    "ISOLATED / DEFERRED (SANDBOX-GATED): Dependabot npm #4-#8 major upgrades (electron 36.9.5 -> 45.8.0 & dockview-core 4.13.1 -> 8.11.1) deferred to an online/unsandboxed maintenance pass so v2.0.0 RC remains deterministic",
-    "GATE 1 PACKAGING: Run npm run dist:win + npm run test:e2e:unpacked for v2.0.0 RC (advancing 07-auto-updater L2 -> L3) with zero remote GitHub pushes/tags",
-    "P3 Backlog (v2.1+): Repertoire Health/Anti-Prep filter, Multi-board Live Strip & Swing-Alerts, Horizon<->Repertoire batch queue, Multi-game blunder patterns, and Remote/Cloud-UCI offloading"
+    "ISOLATED / DEFERRED (SANDBOX-GATED): Dependabot npm #4-#8 major upgrades (electron 36.9.5 -> 45.8.0 & dockview-core 4.13.1 -> 8.11.1) deferred to an online/unsandboxed maintenance pass so v2.3.0-rc.1 remains deterministic",
+    "COMMUNITY VERIFICATION (rc.2): Collect physical-hardware E-Board Trace reports via .github/ISSUE_TEMPLATE/eboard_trace.yml before promoting DGT LiveChess or Chessnut models from Experimental to Community-Verified",
+    "OUT OF SCOPE (rc.2 Roadmap): Millennium ChessLink & DGT Direct Serial adapters (Square Off / ChessUp / Evo / Move / Pegasus / Centaur / Lichess Board API / Rust BLE-sidecar remain permanently out of scope)"
   ]
 }

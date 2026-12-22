@@ -17,6 +17,8 @@ export type ChessSoundKind =
   | 'gameEnd'
   | 'illegal';
 
+export type EBoardSoundCue = 'eboardLift' | 'eboardMove' | 'eboardSync' | 'eboardDesync';
+
 type SampleKey = 'move' | 'capture' | 'confirm' | 'notify' | 'error';
 
 const SAMPLE_URIS: Record<SampleKey, string> = {
@@ -212,6 +214,91 @@ export function playChessSound(kind: ChessSoundKind, enabled: boolean): void {
         break;
       case 'illegal':
         playDecodedSample(ctx, 'error', 0, 0.55);
+        break;
+    }
+  } catch {
+    // Ignore Web Audio errors in headless environments
+  }
+}
+
+function playOscillatorTone(
+  ctx: AudioContext,
+  opts: {
+    type: OscillatorType;
+    startFreq: number;
+    endFreq: number;
+    startOffsetSec: number;
+    durationSec: number;
+    peakGain: number;
+  }
+): void {
+  const startAt = ctx.currentTime + opts.startOffsetSec;
+  const endAt = startAt + opts.durationSec;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = opts.type;
+  osc.frequency.setValueAtTime(opts.startFreq, startAt);
+  if (opts.endFreq !== opts.startFreq) {
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.endFreq), endAt);
+  }
+  gain.gain.setValueAtTime(0.0001, startAt);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.001, opts.peakGain), startAt + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, endAt);
+  osc.connect(gain);
+  gain.connect(getMasterDestination(ctx));
+  osc.start(startAt);
+  osc.stop(endAt + 0.01);
+}
+
+/**
+ * Clean Web Audio oscillator cues for E-Board hardware/simulator feedback
+ * (lift/move confirmation, physical sync achieved, and gentle non-startling desync alert).
+ */
+export function playEBoardCue(cue: EBoardSoundCue, enabled: boolean): void {
+  if (!enabled || masterVolume <= 0) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  try {
+    switch (cue) {
+      case 'eboardLift':
+      case 'eboardMove':
+        playOscillatorTone(ctx, {
+          type: 'sine',
+          startFreq: 320,
+          endFreq: 440,
+          startOffsetSec: 0,
+          durationSec: 0.055,
+          peakGain: 0.11,
+        });
+        break;
+      case 'eboardSync':
+        playOscillatorTone(ctx, {
+          type: 'sine',
+          startFreq: 523.25,
+          endFreq: 523.25,
+          startOffsetSec: 0,
+          durationSec: 0.065,
+          peakGain: 0.14,
+        });
+        playOscillatorTone(ctx, {
+          type: 'sine',
+          startFreq: 659.25,
+          endFreq: 659.25,
+          startOffsetSec: 0.065,
+          durationSec: 0.09,
+          peakGain: 0.14,
+        });
+        break;
+      case 'eboardDesync':
+        playOscillatorTone(ctx, {
+          type: 'triangle',
+          startFreq: 290,
+          endFreq: 220,
+          startOffsetSec: 0,
+          durationSec: 0.11,
+          peakGain: 0.15,
+        });
         break;
     }
   } catch {

@@ -40,11 +40,13 @@ export interface UseLichessBotControllerDeps {
   applyWorkspacePreset: (preset: WorkspacePresetId) => void;
   showToast: (text: string, tone?: 'success' | 'info' | 'error') => void;
   transitionStudioModeRef: React.MutableRefObject<TransitionStudioModeFn>;
+  onExternalControlChange?: (paused: boolean) => void;
 }
 
 export interface UseLichessBotControllerResult {
   lichessBotSnapshot: LichessBotSnapshot;
   selectedLichessLiveGameId: string | null;
+  isBotExternalControlActive: boolean;
   handleSelectLichessLiveGame: (game: LichessLiveGameState) => void;
   handleOpenLichessCompletedInAnalysis: (game: LichessCompletedGameRecord) => void;
   handleExportLichessCompletedPgn: (game: LichessCompletedGameRecord) => Promise<void>;
@@ -89,6 +91,7 @@ export function useLichessBotController(
     applyWorkspacePreset,
     showToast,
     transitionStudioModeRef,
+    onExternalControlChange,
   } = deps;
 
   const [lichessBotSnapshot, setLichessBotSnapshot] = useState<LichessBotSnapshot>(() => ({
@@ -107,6 +110,20 @@ export function useLichessBotController(
   const [selectedLichessLiveGameId, setSelectedLichessLiveGameId] = useState<string | null>(null);
   const lastSyncedLichessMovesKeyRef = useRef<string>('');
   const lichessSoundTrackerRef = useRef<LichessSoundTrackerState | null>(null);
+
+  const isBotExternalControlActive = lichessBotSnapshot.activeGames.length > 0;
+  const onExternalControlChangeRef = useRef(onExternalControlChange);
+  onExternalControlChangeRef.current = onExternalControlChange;
+
+  // Enforce hard PAUSED_EXTERNAL_CONTROL isolation whenever a Lichess Bot game is active
+  useEffect(() => {
+    onExternalControlChangeRef.current?.(isBotExternalControlActive);
+    return () => {
+      if (isBotExternalControlActive) {
+        onExternalControlChangeRef.current?.(false);
+      }
+    };
+  }, [isBotExternalControlActive]);
 
   // Subscribe to Lichess Bot snapshot IPC
   useEffect(() => {
@@ -402,6 +419,7 @@ export function useLichessBotController(
   return {
     lichessBotSnapshot,
     selectedLichessLiveGameId,
+    isBotExternalControlActive,
     handleSelectLichessLiveGame,
     handleOpenLichessCompletedInAnalysis,
     handleExportLichessCompletedPgn,
