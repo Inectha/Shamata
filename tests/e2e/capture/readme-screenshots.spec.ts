@@ -1,4 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
+import { makeUci } from 'chessops';
+import { parseSan } from 'chessops/san';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -616,7 +620,7 @@ test.describe('README v2.3.0 Showcase Screenshot Capture', () => {
       await page.getByText(/Download Hub/i).first().click();
       const dialog = page.getByRole('dialog', { name: /Download Hub/i });
       await expect(dialog).toBeVisible();
-      await dialog.getByRole('button', { name: /Syzygy 3-4-5/i }).click();
+      await dialog.getByRole('tab', { name: /Syzygy 3-4-5/i }).click();
       await expect(dialog).toContainText('C:\\Users\\Player\\.shamata-downloads\\syzygy', {
         timeout: 8000,
       });
@@ -625,6 +629,212 @@ test.describe('README v2.3.0 Showcase Screenshot Capture', () => {
     } finally {
       await session.close();
       fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('v2.3.1 Showcase: online-games-import.png & move-badges-board.png', async () => {
+    const session = await launchShamata({
+      hudLabel: 'v2.3.1 Showcase Capture',
+      viewport: VIEWPORT,
+    });
+
+    try {
+      const { app: electronApp, page } = session;
+
+      // 1) online-games-import.png (Dark Warm Default, sanitized path — ZERO personal PII)
+      await switchTheme(page, 'dark');
+      await electronApp.evaluate(({ ipcMain }) => {
+        const sampleSources = [
+          {
+            id: 'online_lichess_drnykterstein',
+            name: 'Lichess — DrNykterstein',
+            fileName: 'Lichess — DrNykterstein',
+            gameCount: 50,
+            addedAt: Date.now(),
+            isBuiltIn: false,
+            cacheFile: 'online_lichess_drnykterstein.shdb',
+            needsPositionIndex: false,
+          },
+          {
+            id: 'online_chesscom_hikaru',
+            name: 'Chess.com — Hikaru',
+            fileName: 'Chess.com — Hikaru',
+            gameCount: 50,
+            addedAt: Date.now() - 86_400_000,
+            isBuiltIn: false,
+            cacheFile: 'online_chesscom_hikaru.shdb',
+            needsPositionIndex: false,
+          },
+        ];
+        ipcMain.removeHandler('hub:getStatus');
+        ipcMain.handle('hub:getStatus', async () => ({
+          rootDir: 'C:\\Users\\Player\\.shamata-downloads',
+          totalBytes: 18400000,
+          entries: [],
+        }));
+        ipcMain.removeHandler('hub:fetchCatalog');
+        ipcMain.handle('hub:fetchCatalog', async () => ({
+          twicIssues: [],
+          broadcasts: [],
+          classicCollections: [],
+          pgnMentorPlayers: [],
+          pgnMentorOpenings: [],
+          pgnMentorTournaments: [],
+          books: [],
+          engines: [],
+        }));
+        ipcMain.removeHandler('hub:importOnlineGames');
+        ipcMain.handle('hub:importOnlineGames', async (_evt, payload: { platform: string; username: string }) => ({
+          ok: true,
+          platform: payload.platform,
+          username: payload.username,
+          sourceName: `Lichess — ${payload.username}`,
+          source: sampleSources[0],
+          gameCount: 50,
+          skippedCount: 2,
+          sources: sampleSources,
+          totalAll: 100,
+        }));
+      });
+
+      await page.keyboard.press('Control+k');
+      const palette = page.getByRole('dialog', { name: 'Command Palette' });
+      await expect(palette).toBeVisible();
+      await palette.locator('input').fill('Online Games');
+      await page.keyboard.press('Enter');
+
+      const dialog = page.getByRole('dialog', { name: /Download Hub/i });
+      await expect(dialog).toBeVisible();
+      await dialog.getByTestId('online-username-input').fill('DrNykterstein');
+      await dialog.getByTestId('online-fetch-btn').click();
+      await expect(dialog.getByText('Chess.com — Hikaru')).toBeVisible();
+      await expect(dialog.getByRole('button', { name: /Open & Analyse/i }).first()).toBeVisible();
+      await page.waitForTimeout(300);
+      await cleanCapture(session, 'online-games-import.png', { skipLayoutOverflow: true });
+
+      // Close Download Hub before capture 2
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+
+      // 2) move-badges-board.png (Light Warm Parchment, realistic Italian/Ruy Lopez line with evals & classifications)
+      const moveSpecs: Array<{
+        san: string;
+        evalCp: number;
+        clk: string;
+        classification?: string;
+        comment?: string;
+      }> = [
+        { san: 'e4', evalCp: 28, clk: '0:10:00', classification: 'book' },
+        { san: 'e5', evalCp: 25, clk: '0:10:00', classification: 'book' },
+        { san: 'Nf3', evalCp: 30, clk: '0:09:56', classification: 'book' },
+        { san: 'Nc6', evalCp: 28, clk: '0:09:54', classification: 'book' },
+        { san: 'Bc4', evalCp: 22, clk: '0:09:49', classification: 'book' },
+        { san: 'Nf6', evalCp: 24, clk: '0:09:47', classification: 'book' },
+        { san: 'd3', evalCp: 20, clk: '0:09:40', classification: 'best' },
+        { san: 'h6', evalCp: 85, clk: '0:09:22', classification: 'inaccuracy', comment: 'Slow prophylaxis allows White central initiative.' },
+        { san: 'O-O', evalCp: 90, clk: '0:09:15', classification: 'best' },
+        { san: 'd5', evalCp: 210, clk: '0:08:51', classification: 'mistake', comment: 'Premature central break while the king is still on e8.' },
+        { san: 'exd5', evalCp: 215, clk: '0:08:40', classification: 'best' },
+        { san: 'Nxd5', evalCp: 220, clk: '0:08:30', classification: 'good' },
+        { san: 'Re1', evalCp: 245, clk: '0:08:15', classification: 'best' },
+        { san: 'f6', evalCp: 580, clk: '0:07:32', classification: 'blunder', comment: 'Severely weakens the e8-h5 diagonal.' },
+      ];
+
+      const pos = Chess.default();
+      const nodes: Record<string, unknown> = {
+        n0: {
+          id: 'n0',
+          parentId: null,
+          children: ['n1'],
+          ply: 0,
+          moveNumber: 0,
+          turnBefore: 'b',
+          san: '',
+          uci: '',
+          fen: makeFen(pos.toSetup()),
+          comment: '',
+          nags: [],
+          userArrows: [],
+          userHighlights: [],
+        },
+      };
+
+      for (let i = 0; i < moveSpecs.length; i++) {
+        const spec = moveSpecs[i];
+        const move = parseSan(pos, spec.san);
+        if (!move) throw new Error(`Illegal SAN in showcase seed: ${spec.san}`);
+        const uci = makeUci(move);
+        const turnBefore = pos.turn === 'white' ? 'w' : 'b';
+        pos.play(move);
+        const id = `n${i + 1}`;
+        const prevId = `n${i}`;
+        const nextChildren = i < moveSpecs.length - 1 ? [`n${i + 2}`] : [];
+        const commentParts: string[] = [];
+        if (spec.clk) commentParts.push(`[%clk ${spec.clk}]`);
+        if (spec.comment) commentParts.push(spec.comment);
+        nodes[id] = {
+          id,
+          parentId: prevId,
+          children: nextChildren,
+          ply: i + 1,
+          moveNumber: Math.floor(i / 2) + 1,
+          turnBefore,
+          san: spec.san,
+          uci,
+          from: uci.slice(0, 2),
+          to: uci.slice(2, 4),
+          fen: makeFen(pos.toSetup()),
+          evalCp: spec.evalCp,
+          evalMate: null,
+          classification: spec.classification,
+          comment: commentParts.join(' '),
+          nags: [],
+          userArrows: [],
+          userHighlights: [],
+        };
+      }
+
+      const seededTree = {
+        rootId: 'n0',
+        currentNodeId: `n${moveSpecs.length}`,
+        headers: {
+          Event: 'Online Rapid Showcase',
+          Site: 'Lichess',
+          White: 'Carlsen_Club',
+          Black: 'Opponent_1950',
+          WhiteElo: '1980',
+          BlackElo: '1950',
+          Result: '1-0',
+          ECO: 'C54',
+        },
+        nodes,
+      };
+
+      await page.addInitScript((treeData) => {
+        if (sessionStorage.getItem('__v231_showcase_seeded__')) return;
+        sessionStorage.setItem('__v231_showcase_seeded__', '1');
+        localStorage.setItem(
+          'shamata.lastSession.v1',
+          JSON.stringify({
+            tree: treeData,
+            flipped: false,
+            activePreset: 'analysis',
+            savedAt: Date.now(),
+          })
+        );
+        localStorage.setItem('shamata.uiTheme.v1', 'light');
+        localStorage.setItem('shamata.showBoardMoveBadge.v1', 'true');
+      }, seededTree);
+
+      await page.reload();
+      await page.waitForSelector('[data-testid="move-tree-panel"]');
+      await expect(page.getByTestId('board-move-badge')).toBeVisible();
+      await expect(page.getByTestId('board-move-badge')).toHaveAttribute('data-classification', 'blunder');
+      await expect(page.getByTestId('move-classification-badge').first()).toBeVisible();
+      await page.waitForTimeout(350);
+      await cleanCapture(session, 'move-badges-board.png');
+    } finally {
+      await session.close();
     }
   });
 });

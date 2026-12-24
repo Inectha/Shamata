@@ -111,6 +111,18 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 <table>
   <tr>
     <td width="50%" align="center">
+      <img src="docs/screenshots/online-games-import.png" alt="Download Hub Online Games Tab for Lichess and Chess.com Account Import" />
+      <br />
+      <strong>Online Games Import (Lichess &amp; Chess.com)</strong> — Pull your latest standard completed games straight into Shamata's local database with replace-in-place deduplication (<code>[%clk]</code> preserved), rate-limit recovery &amp; 1-click <strong>Open &amp; Analyse</strong>.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/move-badges-board.png" alt="Light Studio Move-by-Move Studio Badges, Eval Graph and Move Tree Badges Toggle" />
+      <br />
+      <strong>Move-by-Move Studio Badges &amp; MoveTree Toggle</strong> — Calm, click-through board badges (SVG open-book, centered 5-point star, colorblind-safe <code>?!</code>/<code>?</code>/<code>??</code>/<code>!!</code>), PGN NAG fallback &amp; synced <strong><code>?! Badges</code></strong> toggle in Move Tree.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
       <img src="docs/screenshots/dark-studio-analysis.png" alt="Dark Studio Analysis Pillar with Shamata NNUE 0.2.1, Last Book Move and Move Tree" />
       <br />
       <strong>Dark Studio (Warm Default) &amp; Live Analysis</strong> — 4-pillar workbench with bundled <strong>Shamata NNUE 0.2.1</strong>, Top-3 board arrows, WDL bar, <strong>Last Book Move</strong> eval graph &amp; nested <code>[A]/[A1]</code> variations.
@@ -171,9 +183,9 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v2.3.0 Welcome Screen and Player Profile Onboarding" />
+      <img src="docs/screenshots/welcome-onboarding.png" alt="Shamata v2.3.1 Welcome Screen and Player Profile Onboarding" />
       <br />
-      <strong>Welcome Screen &amp; Player Profile</strong> — Clean <strong>v2.3.0</strong> onboarding with espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 calibrated studio themes.
+      <strong>Welcome Screen &amp; Player Profile</strong> — Clean <strong>v2.3.1</strong> onboarding with espresso-and-gold crown seal, automatic PGN defaults, EN/NL switcher &amp; 8 calibrated studio themes.
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/download-hub.png" alt="Open-Source Download Hub with Guided Syzygy 3-4-5 Tablebase Installer" />
