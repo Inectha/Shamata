@@ -27,6 +27,14 @@ import {
   removeHubItem,
   setHubStorageRootOverride,
 } from './downloadHub';
+import {
+  cancelOnlineGamesImport,
+  importOnlinePlayerGames,
+  ONLINE_GAMES_ITEM_ID,
+  type OnlineColorFilter,
+  type OnlinePlatformId,
+  type OnlineTimeControlId,
+} from './onlineGamesImport';
 import { checkForUpdates, downloadAndInstallUpdate } from './updater';
 import { buildShamataA4PdfOptions } from './pdfOptions';
 import { createWindowRevealCoordinator, revealMainWindowOnSecondInstance } from './windowVisibility';
@@ -1042,6 +1050,39 @@ function registerIpcHandlers(): void {
   });
 
   ipcMain.handle(
+    'db:importPgnText',
+    async (
+      _evt,
+      payload: {
+        pgnText: string;
+        sourceName: string;
+        sourceId?: string;
+        replaceExisting?: boolean;
+      }
+    ) => {
+      try {
+        const eng = getOrCreateDbEngine();
+        const res = await eng.importPgnText({
+          pgnText: String(payload?.pgnText ?? ''),
+          sourceName: String(payload?.sourceName ?? 'Imported PGN'),
+          sourceId: payload?.sourceId,
+          replaceExisting: Boolean(payload?.replaceExisting),
+        });
+        return {
+          ...res,
+          sources: eng.listSources(),
+          totalAll: eng.getTotalGamesCount(),
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
+
+  ipcMain.handle(
     'db:addGamePgn',
     async (_evt, payload: { pgn: string; sourceName?: string }) => {
       try {
@@ -1514,8 +1555,61 @@ function registerIpcHandlers(): void {
   );
 
   ipcMain.handle('hub:cancel', (_evt, itemId?: string) => {
-    return { ok: cancelHubDownload(itemId) };
+    const onlineCanceled =
+      !itemId || itemId === ONLINE_GAMES_ITEM_ID ? cancelOnlineGamesImport() : false;
+    return { ok: cancelHubDownload(itemId) || onlineCanceled };
   });
+
+  ipcMain.handle(
+    'hub:importOnlineGames',
+    async (
+      _evt,
+      payload: {
+        platform: OnlinePlatformId;
+        username: string;
+        maxGames: number;
+        timeControl: OnlineTimeControlId;
+        color?: OnlineColorFilter;
+      }
+    ) => {
+      try {
+        const eng = getOrCreateDbEngine();
+        const res = await importOnlinePlayerGames({
+          platform: payload.platform,
+          username: payload.username,
+          maxGames: payload.maxGames,
+          timeControl: payload.timeControl,
+          color: payload.color,
+          dbEngine: eng,
+          onProgress: (percent, status) => {
+            if (mainWindow && !mainWindow.isDestroyed()) {
+              mainWindow.webContents.send('hub:progress', {
+                itemId: ONLINE_GAMES_ITEM_ID,
+                label: payload.username,
+                percent,
+                status,
+              });
+            }
+          },
+        });
+        return {
+          ...res,
+          sources: eng.listSources(),
+          totalAll: eng.getTotalGamesCount(),
+        };
+      } catch (err) {
+        return {
+          ok: false,
+          platform: payload.platform,
+          username: payload.username,
+          sourceName: '',
+          gameCount: 0,
+          skippedCount: 0,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
+  );
 
   ipcMain.handle('hub:getStatus', () => {
     return getHubStorageStatus();

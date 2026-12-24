@@ -44,6 +44,14 @@ Every tool lives in an independent dockable panel that can be dragged, split hor
 - **Centered Drag & Drop / Click-to-Move:** Grabbing a piece centers it under your cursor with legal destination indicators and a clean pawn promotion dialog.
 - **Top-3 Engine Arrows:** The primary active engine draws its Top 3 candidate moves (`1`, `2`, `3`) directly on the board.
 - **Custom Shapes:** Right-click a square to toggle an amber highlight ring; right-click drag from square A to B to draw analysis arrows (saved per move node).
+- **Move-by-Move Board Badges & Icon Legend:** Analyzed or NAG-annotated moves display a calm, click-through (`pointer-events-none`) studio badge in the top-right corner of the destination square (default **ON**, falls back to standard PGN NAGs `4/2/6/3/1`):
+  - **Open Book (circle):** Book / opening theory move (`ply <= 6` or book match)
+  - **Star (circle):** Best move
+  - **`?!` (rounded square):** Inaccuracy
+  - **`?` (triangle):** Mistake
+  - **`??` (octagon):** Blunder
+  - **`!!` (diamond):** Brilliant
+  - Toggle anytime via **`Board → Board badge`**, the board appearance palette button, or **`Ctrl+K`**, and toggle **`?! Badges`** independently inside the Move Tree toolbar. Automatically hidden during *"Why not X?"* refutation arrows, Blind Calc (`B`), and Broadcast Presentation Mode.
 - **8 Studio Environments, Status Tokens, Reduced Motion & Contrast-Safe Accents:** **Dark Studio (Warm Slate)**, **Dark Studio (Cool Midnight)**, **Dark Studio (Forest Study)**, **Dark Studio (Burgundy Salon)**, **Dark Studio (Obsidian Pure)**, **Light Studio (Warm Parchment)**, **Light Studio (Cool Porcelain)**, and **Light Studio (Botanical Linen)** — all equipped with WCAG AA (`>= 4.5:1`) semantic `--sh-status-*` tokens, `@media (prefers-reduced-motion: reduce)` support, and automatic custom-accent contrast clamping (`validateAndClampAccent`) with a non-blocking low-contrast warning in **Theme & Style Studio**.
 - **10 Board Themes (incl. Custom Studio), 8 Piece Sets & Textures:** Open **`Board → Custom Theme & Color Studio...`** for *Warm Walnut*, *Warm Slate*, *Classic Olive*, *Obsidian Night*, *Tournament Green*, *Royal Mahogany*, *Nordic Ice*, *Golden Amber*, *Newspaper Print*, and *Custom Studio* — with **Woodgrain**, **Marble**, **Slate**, **Linen**, and **Newspaper** textures plus live color pickers.
 - **Studio Sound:** Toggle move, capture, check, castle, promotion, and game-end audio via **`Board → Studio Sound`**.
@@ -60,6 +68,7 @@ Shamata bundles **`Shamata NNUE 0.2.1`** (`resources/engines/shamata.exe`, highl
 - **UCI Options Drawer & Quick Presets:** Configure `Threads` (1–64), `Hash` (1–2048 MB), `OwnBook`, `SyzygyPath`, `UCI_LimitStrength`, `UCI_Elo` (800–3000), `HumanMode`, `BroadcastJson`, `UCI_ShowWDL`, `Style` (`Balanced`, `Attack`, `Defense`, `Practical`), `SparringFocus`, and `TimePressure` (0–100%), or apply **Tournament / Sparring / Studio Analysis** presets.
 - **Engine Disagreement & Cloud Engines:** Highlights tactical/positional disagreements between engines (≥0.40 pawns) and supports **Lichess Cloud**, **ChessDB**, built-in **Syzygy 3-4-5** local tablebase downloads, and **Syzygy 7-Man Tablebases** with offline local fallback.
 - **Download Hub (`File → Download Hub...`):** 1-click installer for TWIC weekly PGNs, PGN Mentor GM collections, Lichess GM Broadcasts, Polyglot `.bin` books, open-source UCI engines (architecture-aware for Windows x64 / arm64), and the guided **Syzygy 3-4-5** tab (`3-4` fast or `3-4-5` full 290-file WDL+DTZ with disk-space check and 1-click `SyzygyPath` linking).
+- **Online Games Import (`Download Hub → Online Games` or `Ctrl+K`):** Enter any public **Lichess** or **Chess.com** username to fetch your latest standard completed games (keeping `[%clk]` clocks and skipping aborted/variant games) directly into Shamata's local database as a replace-in-place source (`Lichess — <user>` / `Chess.com — <user>` — no duplicates on re-sync). Filter by max games (`20–500`), time control, or color, then click **`Open & Analyse`**.
 
 ---
 

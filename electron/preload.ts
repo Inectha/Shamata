@@ -63,6 +63,12 @@ const api = {
   dbQueryPosition: (fen: string, options?: { minElo?: number; sourceId?: string }) =>
     ipcRenderer.invoke('db:queryPosition', fen, options),
   dbGetGamePgn: (gameId: string) => ipcRenderer.invoke('db:getGamePgn', gameId),
+  dbImportPgnText: (payload: {
+    pgnText: string;
+    sourceName: string;
+    sourceId?: string;
+    replaceExisting?: boolean;
+  }) => ipcRenderer.invoke('db:importPgnText', payload),
   dbAddGamePgn: (payload: { pgn: string; sourceName?: string }) =>
     ipcRenderer.invoke('db:addGamePgn', payload),
   broadcastFetchPgnUrl: (payload: { url: string; etag?: string; lastModified?: string }) =>
@@ -112,6 +118,13 @@ const api = {
   hubGetSyzygyStatus: (customDir?: string) => ipcRenderer.invoke('hub:getSyzygyStatus', customDir),
   hubDownloadSyzygy: (payload: { tier: '3-4' | '3-4-5'; targetDir?: string }) =>
     ipcRenderer.invoke('hub:downloadSyzygy', payload),
+  hubImportOnlineGames: (payload: {
+    platform: 'lichess' | 'chesscom';
+    username: string;
+    maxGames: number;
+    timeControl: 'all' | 'bullet' | 'blitz' | 'rapid' | 'classical';
+    color?: 'both' | 'white' | 'black';
+  }) => ipcRenderer.invoke('hub:importOnlineGames', payload),
   repertoireLoadState: () => ipcRenderer.invoke('repertoire:loadState'),
   repertoireSaveState: (payload: { repertoire?: unknown[]; srsStore?: Record<string, unknown> }) =>
     ipcRenderer.invoke('repertoire:saveState', payload),

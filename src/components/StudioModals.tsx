@@ -56,6 +56,8 @@ const BoardSetupModal = lazy(() =>
 const DatabaseBrowserModal = lazy(() =>
   import('./DatabaseBrowserModal').then((m) => ({ default: m.DatabaseBrowserModal }))
 );
+import type { DownloadHubTab } from './DownloadHubModal';
+
 const DownloadHubModal = lazy(() =>
   import('./DownloadHubModal').then((m) => ({ default: m.DownloadHubModal }))
 );
@@ -163,6 +165,8 @@ export interface StudioModalsProps {
   setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
   showDownloadHubModal: boolean;
   setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
+  downloadHubInitialTab: DownloadHubTab;
+  setDownloadHubInitialTab: React.Dispatch<React.SetStateAction<DownloadHubTab>>;
   setDownloadHubBusy: React.Dispatch<React.SetStateAction<boolean>>;
   showLiveBroadcastsModal: boolean;
   setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
@@ -309,6 +313,10 @@ export function buildEmbeddedDockRenderers(
           onScoutPlayer={(playerName) => {
             props.setOpponentPrepInitialPlayer(playerName);
             props.handleOpenPanel('opponentPrep');
+          }}
+          onOpenOnlineGames={() => {
+            props.setDownloadHubInitialTab('online');
+            props.setShowDownloadHubModal(true);
           }}
         />
       </Suspense>
@@ -541,6 +549,7 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
         <Suspense fallback={null}>
           <DownloadHubModal
             lang={lang}
+            initialTab={props.downloadHubInitialTab}
             dbSources={props.dbSources}
             polyglotBooks={props.polyglotBooks}
             engines={props.engineConfigs}
@@ -569,7 +578,13 @@ export const StudioModals: React.FC<StudioModalsProps> = (props) => {
               }
               return linked;
             }}
-            onOpenDatabaseBrowser={() => {
+            onOpenDatabaseBrowser={(sourceNameFilter) => {
+              if (sourceNameFilter) {
+                props.setLastImportedDb((prev) => ({
+                  sourceName: sourceNameFilter,
+                  seq: (prev?.seq ?? 0) + 1,
+                }));
+              }
               props.setDbBrowserScope('all');
               props.setShowDownloadHubModal(false);
               props.handleOpenPanel('database');

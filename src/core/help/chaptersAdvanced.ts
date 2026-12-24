@@ -147,6 +147,10 @@ export const ADVANCED_CHAPTERS_EN: HelpChapter[] = [
             description: '1-click installer for TWIC weekly PGNs, PGN Mentor archives, Lichess GM Broadcasts, Polyglot .bin books, open-source UCI engines (arch-aware), and guided Syzygy 3-4-5 (290 files + disk-space check).',
           },
           {
+            name: 'Online Games Import (Download Hub -> Online Games)',
+            description: 'Enter a public Lichess or Chess.com username to fetch your latest standard completed games (keeping [%clk] clocks and skipping aborted/variant games) directly into Shamata\'s local database without duplicates. Filter by max games (20–500), time control, or color, then click Open & Analyse.',
+          },
+          {
             name: '8 Studio Environments & Textures',
             description: 'Warm Studio, Cool Midnight, Forest Study, Burgundy Salon, Obsidian Pure, Warm Parchment, Cool Porcelain, and Botanical Linen—paired with 10 board themes, 8 piece sets, and Woodgrain/Marble/Slate/Linen/Newspaper textures.',
           },
@@ -365,6 +369,10 @@ export const ADVANCED_CHAPTERS_NL: HelpChapter[] = [
           {
             name: 'Download Hub (Bestand -> Download Hub...)',
             description: '1-klik installatie voor TWIC week-PGN’s, PGN Mentor archieven, Lichess GM Broadcasts, Polyglot .bin-boeken, open-source UCI-engines en Syzygy 3-4-5 (290 bestanden + schijfruimtecheck).',
+          },
+          {
+            name: 'Online partijen importeren (Download Hub -> Online partijen)',
+            description: 'Voer een openbare Lichess- of Chess.com-gebruikersnaam in om je nieuwste standaard voltooide partijen (inclusief [%clk]-kloktijden, zonder afgebroken of variant-partijen) zonder duplicaten in Shamata\'s lokale database te laden. Filter op max. partijen (20–500), tijdcontrole of kleur en klik op Open & analyseer.',
           },
           {
             name: '8 Studio-thema’s & Texturen',

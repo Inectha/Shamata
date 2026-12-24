@@ -18,6 +18,7 @@ import { extractPgnCommentMeta, getPathNodes, type GameReviewSummary } from '../
 import type { HorizonBranchResult } from '../core/horizonExplorer';
 import { t } from '../core/i18n';
 import { parseClockToSeconds } from '../core/liveBroadcasts';
+import { resolveMoveClassificationFromNode } from '../core/moveClassification';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
 import type { SrsProgressStore } from '../core/repertoireSrs';
 import { isShamataEngineConfig } from '../core/shamataProfiles';
@@ -113,6 +114,8 @@ export interface StudioContextValue {
   checkColor: string;
   uiTheme: UiThemeId;
   showEngineArrows: boolean;
+  showBoardMoveBadge: boolean;
+  handleToggleBoardMoveBadge: () => void;
   showXRay: boolean;
   blindCalcMode: boolean;
   telemetry: StrategicTelemetry | null;
@@ -508,6 +511,12 @@ const DockBoardPanel: React.FC = () => {
         checkColor={s.checkColor}
         uiTheme={s.uiTheme}
         showEngineArrows={s.showEngineArrows}
+        currentMoveClassification={resolveMoveClassificationFromNode(
+          curNode?.classification,
+          curNode?.nags
+        )}
+        showMoveBadge={s.showBoardMoveBadge}
+        onToggleMoveBadge={s.handleToggleBoardMoveBadge}
         showXRay={s.showXRay && !isActivelyPlaying && !isSpoilerLocked}
         blindCalcMode={s.blindCalcMode && !isActivelyPlaying}
         telemetry={s.telemetry}
@@ -728,6 +737,7 @@ const DockTreePanel: React.FC = () => {
   return (
     <MoveTreePanel
       lang={s.lang}
+      uiTheme={s.uiTheme}
       tree={s.tree}
       multiPgnList={s.multiPgnList}
       activeMultiPgnIndex={s.activeMultiPgnIndex}

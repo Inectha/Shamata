@@ -53,9 +53,14 @@ export interface UseStudioCommandsDeps {
   setShowBoardSetupModal: React.Dispatch<React.SetStateAction<boolean>>;
   setFlipped: React.Dispatch<React.SetStateAction<boolean>>;
   setShowDownloadHubModal: React.Dispatch<React.SetStateAction<boolean>>;
+  setDownloadHubInitialTab: React.Dispatch<
+    React.SetStateAction<'pgn' | 'online' | 'books' | 'engines' | 'syzygy'>
+  >;
   setShowLiveBroadcastsModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowBroadcastModal: React.Dispatch<React.SetStateAction<boolean>>;
   setShowThemeStudioModal: React.Dispatch<React.SetStateAction<boolean>>;
+  showBoardMoveBadge?: boolean;
+  onToggleBoardMoveBadge?: () => void;
   eboard?: UseEBoardControllerResult;
 }
 
@@ -98,9 +103,12 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setShowBoardSetupModal,
     setFlipped,
     setShowDownloadHubModal,
+    setDownloadHubInitialTab,
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    showBoardMoveBadge,
+    onToggleBoardMoveBadge,
     eboard,
   } = deps;
 
@@ -560,8 +568,40 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
           : 'Open Download Hub (PGN, Books, Engines)',
         category: catFile,
         keywords: 'download hub polyglot engine pgn twic',
-        action: () => setShowDownloadHubModal(true),
+        action: () => {
+          setDownloadHubInitialTab('pgn');
+          setShowDownloadHubModal(true);
+        },
       },
+      {
+        id: 'import_online_games',
+        label: isNl
+          ? 'Importeer online partijen (Lichess / Chess.com)'
+          : 'Import Online Games (Lichess / Chess.com)',
+        category: catFile,
+        keywords: 'online games lichess chess.com chesscom account import pgn',
+        action: () => {
+          setDownloadHubInitialTab('online');
+          setShowDownloadHubModal(true);
+        },
+      },
+      ...(onToggleBoardMoveBadge
+        ? [
+            {
+              id: 'toggle_board_move_badge',
+              label: showBoardMoveBadge
+                ? isNl
+                  ? 'Verberg zetbadge op bord'
+                  : 'Hide Move Badge on Board'
+                : isNl
+                  ? 'Toon zetbadge op bord'
+                  : 'Show Move Badge on Board',
+              category: catBoard,
+              keywords: 'board badge classification blunder mistake inaccuracy icon move',
+              action: onToggleBoardMoveBadge,
+            },
+          ]
+        : []),
       {
         id: 'open_live_broadcasts',
         label: isNl ? 'Open Live Toernooien (Broadcasts)' : 'Open Live Broadcasts',
@@ -759,9 +799,12 @@ export function useStudioCommands(deps: UseStudioCommandsDeps): StudioCommand[] 
     setShowBoardSetupModal,
     setFlipped,
     setShowDownloadHubModal,
+    setDownloadHubInitialTab,
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    showBoardMoveBadge,
+    onToggleBoardMoveBadge,
     eboard,
   ]);
 }

@@ -5,7 +5,7 @@
 
   <p>
     <a href="https://github.com/Inectha/Shamata-GUI/releases/latest">
-      <img src="https://img.shields.io/badge/version-2.3.0-C99A5B?style=flat-square&logo=github" alt="Version 2.3.0" />
+      <img src="https://img.shields.io/badge/version-2.3.1-C99A5B?style=flat-square&logo=github" alt="Version 2.3.1" />
     </a>
     <a href="https://github.com/Inectha/Shamata-GUI/actions/workflows/ci.yml">
       <img src="https://img.shields.io/github/actions/workflow/status/Inectha/Shamata-GUI/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" />
@@ -21,11 +21,11 @@
   </p>
 
   <p>
-    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.0)</strong></a>
+    <a href="https://github.com/Inectha/Shamata-GUI/releases/latest"><strong>⬇ Download Windows Release (v2.3.1)</strong></a>
     &nbsp;•&nbsp;
     <a href="#showcase">Showcase</a>
     &nbsp;•&nbsp;
-    <a href="#whats-new-in-v230">What's New</a>
+    <a href="#whats-new-in-v231">What's New</a>
     &nbsp;•&nbsp;
     <a href="SUPPORTED_EBOARDS.md">Supported E-Boards</a>
     &nbsp;•&nbsp;
@@ -44,12 +44,12 @@
 
 ---
 
-## Download Windows Release (`v2.3.0`)
+## Download Windows Release (`v2.3.1`)
 
 | Edition | Best For | Features |
 | --- | --- | --- |
-| **[`Shamata-Setup-2.3.0-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
-| **[`Shamata-2.3.0-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
+| **[`Shamata-Setup-2.3.1-win-x64.exe`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | **Recommended** | English-first Windows installer, `.pgn` double-click file association, Start Menu shortcut &amp; SHA-512 verified Auto-Updater (with SemVer 2.0.0 prerelease channel support) |
+| **[`Shamata-2.3.1-win-x64.zip`](https://github.com/Inectha/Shamata-GUI/releases/latest)** | Portable / USB | Extract to any writable folder and run `Shamata.exe` without installation — includes the built-in updater |
 
 *Ready out of the box with bundled **Shamata NNUE 0.2.1** (`gen11_c768.nnue`) and an opening book — no cloud account, no subscription, zero telemetry.*
 
@@ -86,15 +86,16 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 
 ---
 
-## What's New in v2.3.0
+## What's New in v2.3.1
 
-- **Honest 3-Tier E-Board Support ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)):** Every adapter carries an explicit tier label — built-in **`Simulator`** (`E-Board Sim` 64-square grid), **`Experimental`** (**DGT LiveChess** `ws://127.0.0.1:1982` &amp; **Chessnut Air/Pro/Go** clean-room MIT WebHID `0x2D80`), and a transparent **`Community-Verified`** promotion path via user-submitted traces. Zero native C++ addons and zero new runtime dependencies.
-- **13-State Physical Board FSM &amp; OTB FIDE Recording:** Transient-safe sliding-piece handling (`0–800 ms`), castling/en-passant/promotion watchdogs, automatic `1. Nf3` rank-flip detection for reed (`SO`) boards, claimable OTB FIDE draws (`3-fold`/`50-move` without locking the board, `5-fold`/`75-move` auto-draw), DGT king-in-center result gestures (`e4+d5`/`d4+e5`), EN/NL Move Speech, and sanitized 2,000-entry Debug Traces with offline replay.
-- **DGT LiveChess Multi-Table Broadcasts:** Stream local LiveChess tables directly into **Live &amp; Bot → Live Broadcasts** with Shadow-Sync (`G`), live `H:MM:SS` clocks, and `FLAG · D100` alerts.
-- **Accessible Design Charter &amp; Updater:** Colorblind-safe Okabe-Ito `#141312`-haloed board overlays, zero-blink `<= 2.0 Hz` **Calm LEDs**, priority-multiplexed single bottom action slot, permanent `sr-only` live announcer, unified training spoiler lock, dual WCAG AA + APCA contrast clamping, and SemVer 2.0.0 prerelease channel support.
+- **Online Games Import (Lichess &amp; Chess.com):** New **Online Games** tab in **Download Hub** (`Ctrl+K` → *Import Online Games* or from the empty Database Browser). Enter any public username to fetch your latest standard completed games (preserving `[%clk]` clocks, skipping aborted/0-ply/non-standard variants) directly into Shamata's local database with replace-in-place deduplication (`Lichess — <user>` / `Chess.com — <user>`), HTTP `429` retry countdown, cancel support, and 1-click **Open &amp; Analyse** / **Re-sync**.
+- **Move-by-Move Board Studio Badges &amp; MoveTree Toggle:** Calm, click-through (`pointer-events-none`) studio badges on the last played move square (default **ON**, with PGN NAG fallback) — featuring a centered SVG open-book icon for theory moves, a 5-point SVG star for best moves, and colorblind-safe shapes for `?!`, `?`, `??`, and `!!`. Toggle anytime via **`Board → Board badge`**, the appearance palette, `Ctrl+K`, or **`?! Badges`** in Move Tree (auto-hidden on refutation arrows, Blind Calc, and Broadcast Presentation Mode).
+- **Unified Contrast Tokens &amp; Accessibility:** Shared `CLASSIFICATION_META` across `EvalGraphPanel`, `MoveTreePanel`, and `ChessBoardPanel` (`>= 4.5:1` WCAG contrast in Light themes), `[%clk]` in `EvalGraphPanel` hover tooltips, ARIA `tablist`/`tab`/`tabpanel` keyboard navigation in Download Hub, and synced EN/NL in-app Help &amp; `USER_GUIDE.md`.
 
 <details>
-<summary><strong>Previous Highlights (v2.0 – v2.2: 4-Pillar Workbench, FSRS-6, Style &amp; Error Report, FAN A4-PDF)</strong></summary>
+<summary><strong>Previous Highlights (v2.0 – v2.3.0: E-Boards, 4-Pillar Workbench, FSRS-6, Style &amp; Error Report, FAN A4-PDF)</strong></summary>
+
+- **v2.3.0 (E-Boards):** Honest 3-tier E-Board support ([`SUPPORTED_EBOARDS.md`](SUPPORTED_EBOARDS.md)) — built-in **`Simulator`** (`E-Board Sim` 64-square grid), **`Experimental`** (**DGT LiveChess** `ws://127.0.0.1:1982` &amp; **Chessnut Air/Pro/Go** clean-room MIT WebHID `0x2D80`), and **`Community-Verified`** promotion path — plus 13-state physical board FSM, OTB FIDE recording, DGT multi-table LiveChess broadcasts, Okabe-Ito haloed overlays, EN/NL Move Speech, sanitized 2,000-entry Debug Traces, and SemVer 2.0.0 prerelease updater support.
 
 - **v2.2 (Phase 3):** Editorial 2-column SVG Figurine Algebraic Notation (**FAN**) A4-PDF dossiers with B&amp;W-laser-safe turning-point diagrams and Route B pagination; offline **SHDB v3 Style &amp; Error Report** (6 dimensions with Wilson 95% CIs, Empirical Bayes shrinkage, *Practical Risk Signature*, Stephen Few bullet charts, `3×2` Phase×Clock heatmap, 1-click *Generate 360-drill*); exact APCA-W3 contrast enforcement across all 8 themes; and full SPDX/copyleft inventory in [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
 - **v2.1 (Phase 2):** Zero-dependency 21-parameter **FSRS-6** repertoire engine with safe one-time `SM-2` backup &amp; per-chapter target retention (`85% / 90% / 94%`), opt-in spoiler-free ***First Your Plan*** &amp; ***360 Decision Drill*** (~75% *Blunder Preventer* + ~25% quiet controls), clean-room 4–6 ply tactical motif tagger with 6 `SHAMATA_JSON` archetypes, and NOC auto-expiring **Broadcast Drama-Triage**.
@@ -210,7 +211,7 @@ Most chess setups scatter you across five tools — an engine GUI, a database vi
 ## Quick Start
 
 ### End Users (Windows)
-1. Download **`Shamata-Setup-2.3.0-win-x64.exe`** (recommended) or **`Shamata-2.3.0-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
+1. Download **`Shamata-Setup-2.3.1-win-x64.exe`** (recommended) or **`Shamata-2.3.1-win-x64.zip`** from **[Releases](https://github.com/Inectha/Shamata-GUI/releases/latest)**.
 2. Run the English-first installer (or extract and launch **`Shamata.exe`**) — future updates arrive automatically via the built-in **Auto-Updater**.
 3. Open **File → Open-Source Download Hub...** to install **Syzygy 3-4-5** tablebases, additional UCI engines, Polyglot books, and TWIC / GM PGN collections in one click.
 

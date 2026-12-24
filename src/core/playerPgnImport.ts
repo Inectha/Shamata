@@ -1,10 +1,13 @@
 export type ImportPlatformId = 'lichess' | 'chesscom';
 export type ImportTimeControlId = 'all' | 'bullet' | 'blitz' | 'rapid' | 'classical';
 
+export const MIN_ONLINE_IMPORT_GAMES = 20;
+export const MAX_ONLINE_IMPORT_GAMES = 1000;
+
 export interface PlayerPgnImportOptions {
   platform: ImportPlatformId;
   username: string;
-  maxGames: number; // clamped 50..1000
+  maxGames: number; // clamped 20..1000
   timeControl: ImportTimeControlId;
   color?: 'both' | 'white' | 'black';
   signal?: AbortSignal;
@@ -22,6 +25,10 @@ export interface PlayerPgnImportResult {
   pgnText: string;
   error?: string;
   rateLimited?: boolean;
+  statusCode?: number;
+  retryAfterSec?: number;
+  skippedCount?: number;
+  canceled?: boolean;
 }
 
 export const DEFAULT_LICHESS_IMPORT_BASE = 'https://lichess.org';
@@ -29,6 +36,88 @@ export const DEFAULT_CHESSCOM_IMPORT_BASE = 'https://api.chess.com';
 
 export function sanitizeUsername(raw: string): string {
   return raw.trim().replace(/^@/, '').replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+export function formatOnlineSourceName(platform: ImportPlatformId, username: string): string {
+  const safe = sanitizeUsername(username);
+  return platform === 'lichess' ? `Lichess — ${safe}` : `Chess.com — ${safe}`;
+}
+
+export function makeOnlineSourceId(platform: ImportPlatformId, username: string): string {
+  return `online_${platform}_${sanitizeUsername(username).toLowerCase()}`;
+}
+
+function parseRetryAfterSec(res: Response): number {
+  const raw = res.headers?.get?.('retry-after');
+  const parsed = raw ? Number(raw.trim()) : NaN;
+  if (Number.isFinite(parsed) && parsed > 0) {
+    return Math.max(5, Math.min(300, Math.round(parsed)));
+  }
+  return 60;
+}
+
+function splitPgnGames(pgnText: string): string[] {
+  const cleaned = pgnText.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').trim();
+  if (!cleaned) return [];
+  const parts = cleaned.split(/\n(?=\[Event\s+")/);
+  return parts.map((p) => p.trim()).filter(Boolean);
+}
+
+function getHeaderValue(gamePgn: string, tag: string): string | null {
+  const re = new RegExp(`^\\[${tag}\\s+"([^"]*)"\\]`, 'im');
+  const m = gamePgn.match(re);
+  return m ? m[1] : null;
+}
+
+function hasAnyMove(gamePgn: string): boolean {
+  const withoutHeaders = gamePgn
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('['))
+    .join(' ');
+  const withoutComments = withoutHeaders.replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+  const withoutResults = withoutComments
+    .replace(/\b(?:1-0|0-1|1\/2-1\/2)\b/g, ' ')
+    .replace(/\*/g, ' ')
+    .replace(/\b\d+\.+\s*/g, ' ')
+    .trim();
+  return withoutResults.length > 0;
+}
+
+export function filterStandardCompletedGames(pgnText: string): {
+  pgnText: string;
+  keptCount: number;
+  skippedCount: number;
+} {
+  const games = splitPgnGames(pgnText);
+  if (games.length === 0) {
+    return { pgnText: '', keptCount: 0, skippedCount: 0 };
+  }
+  const kept: string[] = [];
+  let skippedCount = 0;
+
+  for (const game of games) {
+    const variant = getHeaderValue(game, 'Variant');
+    if (variant && variant.trim().toLowerCase() !== 'standard') {
+      skippedCount += 1;
+      continue;
+    }
+    const termination = getHeaderValue(game, 'Termination');
+    if (termination && termination.toLowerCase().includes('aborted')) {
+      skippedCount += 1;
+      continue;
+    }
+    if (!hasAnyMove(game)) {
+      skippedCount += 1;
+      continue;
+    }
+    kept.push(game);
+  }
+
+  return {
+    pgnText: kept.join('\n\n'),
+    keptCount: kept.length,
+    skippedCount,
+  };
 }
 
 export function buildLichessUserGamesUrl(
@@ -39,7 +128,10 @@ export function buildLichessUserGamesUrl(
   color: 'both' | 'white' | 'black' = 'both'
 ): string {
   const safeUser = encodeURIComponent(sanitizeUsername(username));
-  const clamped = Math.max(50, Math.min(1000, Math.round(maxGames)));
+  const clamped = Math.max(
+    MIN_ONLINE_IMPORT_GAMES,
+    Math.min(MAX_ONLINE_IMPORT_GAMES, Math.round(maxGames))
+  );
   const params = new URLSearchParams({
     max: String(clamped),
     pgnInJson: 'false',
@@ -87,7 +179,10 @@ export async function importPlayerGamesPgn(
     };
   }
 
-  const maxGames = Math.max(50, Math.min(1000, Math.round(opts.maxGames || 200)));
+  const maxGames = Math.max(
+    MIN_ONLINE_IMPORT_GAMES,
+    Math.min(MAX_ONLINE_IMPORT_GAMES, Math.round(opts.maxGames || 50))
+  );
   const doFetch = opts.fetchFn ?? fetch;
 
   try {
@@ -115,6 +210,8 @@ export async function importPlayerGamesPgn(
           gameCount: 0,
           pgnText: '',
           rateLimited: true,
+          statusCode: 429,
+          retryAfterSec: parseRetryAfterSec(res),
           error: 'Lichess rate limit reached (HTTP 429). Please retry shortly.',
         };
       }
@@ -125,20 +222,26 @@ export async function importPlayerGamesPgn(
           username,
           gameCount: 0,
           pgnText: '',
+          statusCode: res.status,
           error: `Lichess returned HTTP ${res.status}.`,
         };
       }
 
-      const pgnText = (await res.text()).trim();
-      const gameCount = countPgnGames(pgnText);
-      opts.onProgress?.({ loaded: gameCount, target: maxGames, status: `Loaded ${gameCount} games.` });
+      const rawPgn = (await res.text()).trim();
+      const filtered = filterStandardCompletedGames(rawPgn);
+      opts.onProgress?.({
+        loaded: filtered.keptCount,
+        target: maxGames,
+        status: `Loaded ${filtered.keptCount} games.`,
+      });
       return {
-        ok: gameCount > 0,
+        ok: filtered.keptCount > 0,
         platform: 'lichess',
         username,
-        gameCount,
-        pgnText,
-        error: gameCount === 0 ? 'No games matched the selected filters.' : undefined,
+        gameCount: filtered.keptCount,
+        pgnText: filtered.pgnText,
+        skippedCount: filtered.skippedCount,
+        error: filtered.keptCount === 0 ? 'No games matched the selected filters.' : undefined,
       };
     }
 
@@ -157,6 +260,8 @@ export async function importPlayerGamesPgn(
         gameCount: 0,
         pgnText: '',
         rateLimited: true,
+        statusCode: 429,
+        retryAfterSec: parseRetryAfterSec(archRes),
         error: 'Chess.com rate limit reached (HTTP 429). Please retry shortly.',
       };
     }
@@ -167,6 +272,7 @@ export async function importPlayerGamesPgn(
         username,
         gameCount: 0,
         pgnText: '',
+        statusCode: archRes.status,
         error: `Chess.com returned HTTP ${archRes.status}.`,
       };
     }
@@ -174,6 +280,7 @@ export async function importPlayerGamesPgn(
     const archJson = (await archRes.json()) as { archives?: string[] };
     const archives = Array.isArray(archJson.archives) ? [...archJson.archives].reverse() : [];
     const collectedPgns: string[] = [];
+    let skippedCount = 0;
 
     for (const monthUrl of archives) {
       if (collectedPgns.length >= maxGames) break;
@@ -184,13 +291,17 @@ export async function importPlayerGamesPgn(
         signal: opts.signal,
       });
       if (mRes.status === 429) {
+        const partial = filterStandardCompletedGames(collectedPgns.join('\n\n'));
         return {
-          ok: collectedPgns.length > 0,
+          ok: partial.keptCount > 0,
           platform: 'chesscom',
           username,
-          gameCount: collectedPgns.length,
-          pgnText: collectedPgns.join('\n\n'),
+          gameCount: partial.keptCount,
+          pgnText: partial.pgnText,
           rateLimited: true,
+          statusCode: 429,
+          retryAfterSec: parseRetryAfterSec(mRes),
+          skippedCount: skippedCount + partial.skippedCount,
           error: 'Chess.com rate limit reached (HTTP 429) — partial import returned.',
         };
       }
@@ -200,6 +311,7 @@ export async function importPlayerGamesPgn(
         games?: Array<{
           pgn?: string;
           time_class?: string;
+          rules?: string;
           white?: { username?: string };
           black?: { username?: string };
         }>;
@@ -209,6 +321,10 @@ export async function importPlayerGamesPgn(
       for (const g of games) {
         if (collectedPgns.length >= maxGames) break;
         if (!g.pgn || !g.pgn.trim()) continue;
+        if (g.rules && g.rules.toLowerCase() !== 'chess') {
+          skippedCount += 1;
+          continue;
+        }
         if (opts.timeControl !== 'all') {
           const tc = (g.time_class ?? '').toLowerCase();
           if (opts.timeControl === 'classical') {
@@ -232,13 +348,15 @@ export async function importPlayerGamesPgn(
       });
     }
 
+    const filtered = filterStandardCompletedGames(collectedPgns.join('\n\n'));
     return {
-      ok: collectedPgns.length > 0,
+      ok: filtered.keptCount > 0,
       platform: 'chesscom',
       username,
-      gameCount: collectedPgns.length,
-      pgnText: collectedPgns.join('\n\n'),
-      error: collectedPgns.length === 0 ? 'No games matched the selected filters.' : undefined,
+      gameCount: filtered.keptCount,
+      pgnText: filtered.pgnText,
+      skippedCount: skippedCount + filtered.skippedCount,
+      error: filtered.keptCount === 0 ? 'No games matched the selected filters.' : undefined,
     };
   } catch (err) {
     const aborted = err instanceof Error && err.name === 'AbortError';
@@ -248,6 +366,7 @@ export async function importPlayerGamesPgn(
       username,
       gameCount: 0,
       pgnText: '',
+      canceled: aborted || undefined,
       error: aborted
         ? 'Import canceled.'
         : err instanceof Error

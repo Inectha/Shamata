@@ -206,6 +206,10 @@ export const CORE_CHAPTERS_EN: HelpChapter[] = [
             name: 'Right-Click / Right-Drag Gestures',
             description: 'Right-click toggles an amber highlight ring ([%csl]); right-drag draws colored analysis arrows ([%cal] G/R/Y/B) saved directly on the active move node. Left-clicking an empty square clears temporary shapes.',
           },
+          {
+            name: 'Move-by-Move Board Badges & Icon Legend',
+            description: 'Displays a calm, non-blocking studio badge on the last played move square (default ON; falls back to standard PGN NAGs when review classifications are absent). Legend: Open Book circle = Book/Theory move, Star circle = Best move, ?! rounded square = Inaccuracy, ? triangle = Mistake, ?? octagon = Blunder, !! diamond = Brilliant. Toggle via Board -> Board badge, the board appearance palette, or Ctrl+K (and toggle ?! Badges in Move Tree). Automatically hides during refutation arrows, Blind Calc, and Broadcast Presentation Mode.',
+          },
         ],
       },
       {
@@ -553,6 +557,10 @@ export const CORE_CHAPTERS_NL: HelpChapter[] = [
           {
             name: 'Rechtermuis-gebaren',
             description: 'Rechterklik schakelt een cirkelmarkering ([%csl]); rechts-slepen tekent pijlen ([%cal] G/R/Y/B) op de actieve zet.',
+          },
+          {
+            name: 'Zet-voor-zet Bordbadges & Icoon-legenda',
+            description: 'Toont een rustige, niet-blokkerende studio-penning op het laatst gespeelde veld (standaard AAN; valt terug op standaard PGN-NAG’s als er nog geen review-classificatie is). Legenda: Open boekje (cirkel) = Boek-/theoriezet, Ster (cirkel) = Beste zet, ?! (afgerond vierkant) = Onnauwkeurigheid, ? (driehoek) = Fout, ?? (achthoek) = Blunder, !! (ruit) = Briljant. Aan/uit via Bord -> Bordbadge, het palet-icoon rechtsonder of Ctrl+K (en ?! Zetbadges in de Zettenboom). Verbergt automatisch bij weerleggingspijlen, Rekenmodus en Broadcast Presentatiemodus.',
           },
         ],
       },

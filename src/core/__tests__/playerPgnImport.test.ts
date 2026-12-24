@@ -4,7 +4,10 @@ import {
   buildLichessUserGamesUrl,
   computeBackoffDelayMs,
   countPgnGames,
+  filterStandardCompletedGames,
+  formatOnlineSourceName,
   importPlayerGamesPgn,
+  makeOnlineSourceId,
   sanitizeUsername,
 } from '../playerPgnImport';
 
@@ -98,5 +101,72 @@ describe('playerPgnImport (Lichess & Chess.com)', () => {
     });
     expect(res.ok).toBe(true);
     expect(res.gameCount).toBe(2);
+  });
+
+  it('clamps maxGames down to 20 and formats stable online source names and IDs', () => {
+    const liUrl = buildLichessUserGamesUrl('https://lichess.org', '@User-1', 5, 'all', 'both');
+    expect(liUrl).toContain('max=20');
+    expect(formatOnlineSourceName('lichess', '@DrNykterstein')).toBe('Lichess — DrNykterstein');
+    expect(formatOnlineSourceName('chesscom', 'Hikaru')).toBe('Chess.com — Hikaru');
+    expect(makeOnlineSourceId('lichess', 'DrNykterstein')).toBe('online_lichess_drnykterstein');
+    expect(makeOnlineSourceId('chesscom', 'Hikaru')).toBe('online_chesscom_hikaru');
+  });
+
+  it('filters aborted and non-standard variant games while preserving [%clk] comments', () => {
+    const raw = [
+      '[Event "Rated Rapid"]',
+      '[Variant "Standard"]',
+      '[Termination "Normal"]',
+      '',
+      '1. e4 { [%clk 0:10:00] } e5 { [%clk 0:09:58] } 1-0',
+      '',
+      '[Event "Rated Chess960"]',
+      '[Variant "Chess960"]',
+      '[Termination "Normal"]',
+      '',
+      '1. e4 e5 0-1',
+      '',
+      '[Event "Aborted Game"]',
+      '[Termination "Aborted"]',
+      '',
+      '1. d4 *',
+      '',
+      '[Event "Zero Ply"]',
+      '',
+      '*',
+    ].join('\n');
+
+    const res = filterStandardCompletedGames(raw);
+    expect(res.keptCount).toBe(1);
+    expect(res.skippedCount).toBe(3);
+    expect(res.pgnText).toContain('[%clk 0:10:00]');
+    expect(res.pgnText).toContain('[%clk 0:09:58]');
+    expect(res.pgnText).not.toContain('Chess960');
+    expect(res.pgnText).not.toContain('Aborted Game');
+  });
+
+  it('reports 404 statusCode and 429 retryAfterSec cleanly', async () => {
+    const notFound = await importPlayerGamesPgn({
+      platform: 'chesscom',
+      username: 'nobody_here_xyz',
+      maxGames: 20,
+      timeControl: 'all',
+      fetchFn: async () => new Response('', { status: 404 }),
+    });
+    expect(notFound.ok).toBe(false);
+    expect(notFound.statusCode).toBe(404);
+
+    const rate = await importPlayerGamesPgn({
+      platform: 'lichess',
+      username: 'testbot',
+      maxGames: 20,
+      timeControl: 'all',
+      fetchFn: async () =>
+        new Response('', { status: 429, headers: { 'Retry-After': '45' } }),
+    });
+    expect(rate.ok).toBe(false);
+    expect(rate.rateLimited).toBe(true);
+    expect(rate.statusCode).toBe(429);
+    expect(rate.retryAfterSec).toBe(45);
   });
 });

@@ -2,9 +2,14 @@ import { Activity, AlertCircle, BookOpen, Layers, Loader2, Sparkles, Square } fr
 import React, { useMemo, useState } from 'react';
 import { Button } from './ui/Button';
 import { normalizeEpd } from '../core/chessRules';
-import { getMainlineNodes, type GameReviewSummary } from '../core/gameTree';
+import {
+  extractPgnCommentMeta,
+  getMainlineNodes,
+  type GameReviewSummary,
+} from '../core/gameTree';
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
+import { CLASSIFICATION_META, getClassificationLabel } from '../core/moveClassification';
 import { isOpeningBookFen } from '../core/openings';
 import type { GameTree, LanguageId, MoveNode } from '../types/chess';
 
@@ -62,28 +67,12 @@ interface EvalGraphPanelProps {
   evalSpoilerLocked?: boolean;
 }
 
-const CLASS_LABEL: Record<LanguageId, Record<string, string>> = {
-  en: {
-    brilliant: 'Brilliant',
-    great: 'Great',
-    best: 'Best move',
-    good: 'Good',
-    book: 'Book',
-    inaccuracy: 'Inaccuracy',
-    mistake: 'Mistake',
-    blunder: 'Blunder',
-  },
-  nl: {
-    brilliant: 'Briljant',
-    great: 'Sterk',
-    best: 'Beste zet',
-    good: 'Goed',
-    book: 'Boekzet',
-    inaccuracy: 'Onnauwkeurigheid',
-    mistake: 'Fout',
-    blunder: 'Blunder',
-  },
-};
+function formatEvalGraphClassLabel(cls: string, lang: LanguageId): string {
+  if (cls === 'great') return lang === 'nl' ? 'Sterk' : 'Great';
+  if (cls === 'best') return lang === 'nl' ? 'Beste zet' : 'Best move';
+  if (cls === 'book') return lang === 'nl' ? 'Boekzet' : 'Book';
+  return getClassificationLabel(cls, lang);
+}
 
 export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
   lang,
@@ -484,13 +473,14 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                 if (cls !== 'blunder' && cls !== 'mistake' && cls !== 'inaccuracy') {
                   return null;
                 }
-                const label = `${pt.moveLabel} (${pt.evalLabel}) — ${CLASS_LABEL[lang][cls]}`;
+                const label = `${pt.moveLabel} (${pt.evalLabel}) — ${formatEvalGraphClassLabel(cls, lang)}`;
+                const dotColor = CLASSIFICATION_META[cls].darkColor;
                 const shapeClass =
                   cls === 'blunder'
-                    ? 'h-2.5 w-2.5 rounded-full bg-[#C85A53] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
+                    ? 'h-2.5 w-2.5 rounded-full ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
                     : cls === 'mistake'
-                      ? 'h-2 w-2 rotate-45 rounded-[1px] bg-[#D27D56] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
-                      : 'h-1.5 w-1.5 rounded-[1px] bg-[#D4AF5A] ring-1 ring-[var(--dv-group-view-background-color,#161514)]';
+                      ? 'h-2 w-2 rotate-45 rounded-[1px] ring-1 ring-[var(--dv-group-view-background-color,#161514)]'
+                      : 'h-1.5 w-1.5 rounded-[1px] ring-1 ring-[var(--dv-group-view-background-color,#161514)]';
                 return (
                   <button
                     key={pt.node.id}
@@ -507,6 +497,7 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
                     style={{
                       left: `${(pt.x / 1000) * 100}%`,
                       top: `${pt.y}%`,
+                      backgroundColor: dotColor,
                     }}
                   />
                 );
@@ -514,29 +505,35 @@ export const EvalGraphPanel: React.FC<EvalGraphPanelProps> = ({
             </div>
 
             {/* Hover Tooltip Badge */}
-            {hoveredPoint && (
-              <div
-                className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-sh-primary shadow-lg"
-                style={{
-                  left:
-                    hoveredPoint.x > 750
-                      ? undefined
-                      : `${Math.max(6, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
-                  right:
-                    hoveredPoint.x > 750
-                      ? `${Math.max(1, ((1000 - hoveredPoint.x) / 1000) * 100 + 1.5)}%`
-                      : undefined,
-                }}
-              >
-                <span className="font-semibold text-sh-primary">{hoveredPoint.moveLabel}</span>
-                <span className="ml-2 text-sh-accent-text">{hoveredPoint.evalLabel}</span>
-                {hoveredPoint.node.classification && (
-                  <span className="ml-2 font-sans text-[10px] text-[#A8A095]">
-                    {CLASS_LABEL[lang][hoveredPoint.node.classification]}
-                  </span>
-                )}
-              </div>
-            )}
+            {hoveredPoint && (() => {
+              const clockText = extractPgnCommentMeta(hoveredPoint.node.comment).clockText;
+              return (
+                <div
+                  className="pointer-events-none absolute top-1.5 z-20 rounded border border-[#3B352E] bg-[#1A1917]/95 px-2 py-1 font-mono text-[11px] tabular-nums text-sh-primary shadow-lg"
+                  style={{
+                    left:
+                      hoveredPoint.x > 750
+                        ? undefined
+                        : `${Math.max(6, (hoveredPoint.x / 1000) * 100 + 1.5)}%`,
+                    right:
+                      hoveredPoint.x > 750
+                        ? `${Math.max(1, ((1000 - hoveredPoint.x) / 1000) * 100 + 1.5)}%`
+                        : undefined,
+                  }}
+                >
+                  <span className="font-semibold text-sh-primary">{hoveredPoint.moveLabel}</span>
+                  <span className="ml-2 text-sh-accent-text">{hoveredPoint.evalLabel}</span>
+                  {clockText && (
+                    <span className="ml-2 text-[var(--sh-text-muted)]">{clockText}</span>
+                  )}
+                  {hoveredPoint.node.classification && (
+                    <span className="ml-2 font-sans text-[10px] text-[#A8A095]">
+                      {formatEvalGraphClassLabel(hoveredPoint.node.classification, lang)}
+                    </span>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>

@@ -40,7 +40,8 @@ import {
 } from '../core/gameTree';
 import { formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
-import type { GameHeaders, GameTree, LanguageId, MoveNode } from '../types/chess';
+import { CLASSIFICATION_META, getClassificationLabel } from '../core/moveClassification';
+import type { GameHeaders, GameTree, LanguageId, MoveNode, UiThemeId } from '../types/chess';
 import type { LiveShadowSyncStatus } from '../hooks/useLiveBroadcast';
 
 export interface MultiPgnEntry {
@@ -56,6 +57,7 @@ export interface VariationPickerState {
 
 interface MoveTreePanelProps {
   lang: LanguageId;
+  uiTheme?: UiThemeId;
   tree: GameTree;
   multiPgnList: MultiPgnEntry[];
   activeMultiPgnIndex: number;
@@ -85,12 +87,7 @@ interface MoveTreePanelProps {
   onJumpToLiveTip?: () => void;
 }
 
-const CLASSIFICATION_DOT: Record<string, string> = {
-  blunder: '#C85A53',
-  mistake: '#D27D56',
-  inaccuracy: '#D4A253',
-  brilliant: '#5EC2B7',
-};
+const BADGE_VISIBLE_CLASSES = new Set(['blunder', 'mistake', 'inaccuracy', 'brilliant']);
 
 const DEPTH_BORDER_COLORS = ['#C99A5B', '#6CA6D9', '#78A989', '#B98AD9'];
 
@@ -113,6 +110,7 @@ function formatMoveHeaderLabel(node: MoveNode): string {
 
 export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   lang,
+  uiTheme = 'dark',
   tree,
   multiPgnList,
   activeMultiPgnIndex,
@@ -142,10 +140,12 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
   onJumpToLiveTip,
 }) => {
   const isNl = lang === 'nl';
+  const isLightTheme = uiTheme.startsWith('light');
   const [viewMode, setViewMode] = useState<'tree' | 'columns'>('columns');
   const [showEvals, setShowEvals] = useState<boolean>(false);
   const [showComments, setShowComments] = useState<boolean>(true);
   const [showClocks, setShowClocks] = useState<boolean>(false);
+  const [showBadges, setShowBadges] = useState<boolean>(true);
   const [showAnnotator, setShowAnnotator] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [showHeaderEditor, setShowHeaderEditor] = useState(false);
@@ -357,6 +357,34 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     });
   };
 
+  const renderClassificationBadge = (node: MoveNode) => {
+    if (
+      !showBadges ||
+      !node.classification ||
+      node.nags.length > 0 ||
+      !BADGE_VISIBLE_CLASSES.has(node.classification)
+    ) {
+      return null;
+    }
+    const meta =
+      CLASSIFICATION_META[node.classification as keyof typeof CLASSIFICATION_META];
+    if (!meta) return null;
+    const color = isLightTheme ? meta.lightColor : meta.darkColor;
+    const label = `${getClassificationLabel(node.classification, lang)} (${meta.glyph})`;
+    return (
+      <span
+        data-testid="move-classification-badge"
+        data-classification={node.classification}
+        aria-label={label}
+        title={label}
+        className="ml-0.5 inline-flex shrink-0 items-center font-mono text-[10px] font-bold leading-none"
+        style={{ color }}
+      >
+        {meta.glyph}
+      </span>
+    );
+  };
+
   const renderMoveChip = (node: MoveNode, forceMoveNum: boolean, compact = false) => {
     const isCurrent = node.id === tree.currentNodeId;
     const isAncestor =
@@ -364,7 +392,6 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
     const showNum = node.turnBefore === 'w' || forceMoveNum;
     const mNum = node.moveNumber ?? Math.ceil(node.ply / 2);
     const numPrefix = showNum ? (node.turnBefore === 'w' ? `${mNum}.` : `${mNum}...`) : '';
-    const dotColor = node.classification ? CLASSIFICATION_DOT[node.classification] : undefined;
     const meta = extractPgnCommentMeta(node.comment);
     const startingMeta = node.startingComment ? extractPgnCommentMeta(node.startingComment) : null;
     const evalDisplay = showEvals ? getNodeEvalDisplay(node, meta) : null;
@@ -407,12 +434,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           )}
           <span>{node.san}</span>
           {renderNagGlyphs(node.nags)}
-          {!isCurrent && dotColor && node.nags.length === 0 && (
-            <span
-              className="ml-1 inline-block h-1.5 w-1.5 rounded-full align-middle"
-              style={{ backgroundColor: dotColor }}
-            />
-          )}
+          {renderClassificationBadge(node)}
           {evalDisplay && (
             <span
               className={`ml-1 rounded px-1 py-0 text-[9.5px] font-normal tabular-nums ${
@@ -855,6 +877,24 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
           >
             <Clock className="h-3 w-3" />
             <span>{isNl ? 'Klok' : 'Clocks'}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="movetree-toggle-badges"
+            onClick={() => setShowBadges((v) => !v)}
+            title={t(lang, 'moveBadgesToggle')}
+            aria-pressed={showBadges}
+            className={`inline-flex shrink-0 items-center gap-1 rounded border py-0.5 text-[10px] transition ${
+              isCompactToolbar ? 'px-1' : 'px-1.5'
+            } ${
+              showBadges
+                ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] text-sh-accent-text'
+                : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
+            }`}
+          >
+            <span className="font-mono text-[9.5px] font-bold">?!</span>
+            <span>{t(lang, 'moveBadgesToggle')}</span>
           </button>
         </div>
 
@@ -1340,9 +1380,6 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                   const resolvedMeta = meta ?? extractPgnCommentMeta(node.comment);
                   const evalDisplay = showEvals ? getNodeEvalDisplay(node, resolvedMeta) : null;
                   const clockDisplay = showClocks ? resolvedMeta.clockText : undefined;
-                  const dotColor = node.classification
-                    ? CLASSIFICATION_DOT[node.classification]
-                    : undefined;
                   const hasVars = varIds.length > 0;
 
                   return (
@@ -1363,12 +1400,7 @@ export const MoveTreePanel: React.FC<MoveTreePanelProps> = ({
                       <span className="flex min-w-0 items-center gap-1 overflow-hidden">
                         <span className="truncate">{node.san}</span>
                         {renderNagGlyphs(node.nags)}
-                        {!isCur && dotColor && node.nags.length === 0 && (
-                          <span
-                            className="inline-block h-1.5 w-1.5 shrink-0 rounded-full align-middle"
-                            style={{ backgroundColor: dotColor }}
-                          />
-                        )}
+                        {renderClassificationBadge(node)}
                         {hasVars && (
                           <span
                             className="shrink-0 rounded bg-[var(--sh-bg-subtle)] px-1 text-[9.5px] text-[var(--sh-accent-text)]"

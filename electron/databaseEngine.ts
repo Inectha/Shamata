@@ -470,6 +470,124 @@ export class PersistentDatabaseEngine {
     };
   }
 
+  async importPgnText(params: {
+    pgnText: string;
+    sourceName: string;
+    sourceId?: string;
+    replaceExisting?: boolean;
+  }): Promise<{
+    ok: boolean;
+    source?: DatabaseSourceInfo;
+    gameCount?: number;
+    error?: string;
+  }> {
+    const task = this.addGameQueue.then(() => this.runImportPgnText(params));
+    this.addGameQueue = task.catch(() => undefined);
+    return task;
+  }
+
+  private async runImportPgnText(params: {
+    pgnText: string;
+    sourceName: string;
+    sourceId?: string;
+    replaceExisting?: boolean;
+  }): Promise<{
+    ok: boolean;
+    source?: DatabaseSourceInfo;
+    gameCount?: number;
+    error?: string;
+  }> {
+    if (this.initPromise) {
+      await this.initPromise;
+    } else if (fs.existsSync(this.manifestPath)) {
+      await this.init();
+    }
+
+    const cleanedPgn = (params.pgnText ?? '').replace(/^\uFEFF/, '').trim();
+    if (!cleanedPgn) {
+      return { ok: false, error: 'Invalid or empty PGN.' };
+    }
+
+    const sanitizedId = params.sourceId
+      ? params.sourceId
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, '_')
+          .replace(/^_+|_+$/g, '')
+      : '';
+    const effectiveSourceId =
+      sanitizedId || `db_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+    const sourceName = params.sourceName.trim() || 'Imported PGN';
+    const cacheFile = `${effectiveSourceId}.shdb`;
+    const cachePath = path.join(this.storageDir, cacheFile);
+
+    const indexed = await indexPgnStringFast({
+      pgnText: cleanedPgn,
+      sourceId: effectiveSourceId,
+      sourceName,
+    });
+    if (indexed.length === 0) {
+      return { ok: false, error: 'No valid chess games found.' };
+    }
+
+    const stampedGames = indexed.map((g, idx) => ({
+      ...g,
+      id: `${effectiveSourceId}_${idx + 1}`,
+      sourceId: effectiveSourceId,
+      sourceName,
+    }));
+
+    writeShdbV3File(cachePath, stampedGames);
+    const pagedGames = await loadShdbV3Metadata(cachePath);
+
+    if (params.replaceExisting) {
+      const legacyDuplicates = this.sources.filter(
+        (s) => s.fileName === sourceName && s.id !== effectiveSourceId
+      );
+      if (legacyDuplicates.length > 0) {
+        const dupIds = new Set(legacyDuplicates.map((s) => s.id));
+        for (const dup of legacyDuplicates) {
+          const dupCachePath = path.join(this.storageDir, dup.cacheFile);
+          if (fs.existsSync(dupCachePath)) {
+            try {
+              fs.unlinkSync(dupCachePath);
+            } catch {
+              // ignore unlink error
+            }
+          }
+        }
+        this.sources = this.sources.filter((s) => !dupIds.has(s.id));
+        this.games = this.games.filter((g) => !dupIds.has(g.sourceId));
+      }
+    }
+
+    const sourceInfo: DatabaseSourceInfo = {
+      id: effectiveSourceId,
+      name: sourceName,
+      fileName: sourceName,
+      gameCount: pagedGames.length,
+      addedAt: Date.now(),
+      isBuiltIn: false,
+      cacheFile,
+      needsPositionIndex: false,
+    };
+
+    const existingIdx = this.sources.findIndex((s) => s.id === effectiveSourceId);
+    if (existingIdx >= 0) {
+      this.sources[existingIdx] = sourceInfo;
+    } else {
+      this.sources = [sourceInfo, ...this.sources];
+    }
+
+    this.replaceSourceGamesInMemory(effectiveSourceId, pagedGames);
+    this.saveManifest();
+
+    return {
+      ok: true,
+      source: sourceInfo,
+      gameCount: pagedGames.length,
+    };
+  }
+
   async importPgnFile(
     filePath: string,
     onProgress?: (prog: DatabaseImportProgress) => void

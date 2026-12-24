@@ -71,6 +71,7 @@ interface StudioTopBarProps {
   isAnalyzing: boolean;
   isThreatMode: boolean;
   showEngineArrows: boolean;
+  showBoardMoveBadge?: boolean;
   pieceSet: PieceSetId;
   boardTheme: BoardThemeId;
   uiTheme: UiThemeId;
@@ -119,6 +120,7 @@ interface StudioTopBarProps {
   onToggleAnalysis: () => void;
   onToggleThreat: () => void;
   onToggleEngineArrows: () => void;
+  onToggleBoardMoveBadge?: () => void;
   onRunHorizonExplore: () => void;
   onRunBatchReview: (movetimeMs: number) => void;
   onChangePieceSet: (set: PieceSetId) => void;
@@ -190,6 +192,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   isAnalyzing,
   isThreatMode,
   showEngineArrows,
+  showBoardMoveBadge = true,
   pieceSet,
   boardTheme,
   uiTheme,
@@ -238,6 +241,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
   onToggleAnalysis,
   onToggleThreat,
   onToggleEngineArrows,
+  onToggleBoardMoveBadge,
   onRunHorizonExplore,
   onRunBatchReview,
   onChangePieceSet,
@@ -512,6 +516,14 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = React.memo(({
                             compact
                             onSelect={() => runAction(onToggleEngineArrows)}
                           />
+                          {onToggleBoardMoveBadge && (
+                            <MenuItem
+                              label={t(lang, 'boardBadgeToggle')}
+                              checked={Boolean(showBoardMoveBadge)}
+                              compact
+                              onSelect={() => runAction(onToggleBoardMoveBadge)}
+                            />
+                          )}
                         </div>
                         <MenuItem
                           label={

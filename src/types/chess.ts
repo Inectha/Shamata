@@ -1153,6 +1153,28 @@ export interface ShamataElectronAPI {
   onHubDownloadProgress: (
     callback: (prog: { itemId: string; label: string; percent: number; status: string }) => void
   ) => () => void;
+  hubImportOnlineGames?: (payload: {
+    platform: 'lichess' | 'chesscom';
+    username: string;
+    maxGames: number;
+    timeControl: 'all' | 'bullet' | 'blitz' | 'rapid' | 'classical';
+    color?: 'both' | 'white' | 'black';
+  }) => Promise<{
+    ok: boolean;
+    platform: 'lichess' | 'chesscom';
+    username: string;
+    sourceName: string;
+    source?: DatabaseSourceInfo;
+    gameCount: number;
+    skippedCount: number;
+    rateLimited?: boolean;
+    retryAfterSec?: number;
+    statusCode?: number;
+    canceled?: boolean;
+    error?: string;
+    sources?: DatabaseSourceInfo[];
+    totalAll?: number;
+  }>;
   dbInit: (
     builtInPgnText?: string
   ) => Promise<{ sources: DatabaseSourceInfo[]; totalAll: number }>;
@@ -1176,6 +1198,19 @@ export interface ShamataElectronAPI {
     options?: { minElo?: number; sourceId?: string }
   ) => Promise<{ moveStats: PositionMoveStat[]; matchingCount: number }>;
   dbGetGamePgn: (gameId: string) => Promise<string | null>;
+  dbImportPgnText?: (payload: {
+    pgnText: string;
+    sourceName: string;
+    sourceId?: string;
+    replaceExisting?: boolean;
+  }) => Promise<{
+    ok: boolean;
+    source?: DatabaseSourceInfo;
+    gameCount?: number;
+    sources?: DatabaseSourceInfo[];
+    totalAll?: number;
+    error?: string;
+  }>;
   dbAddGamePgn?: (payload: { pgn: string; sourceName?: string }) => Promise<DbAddGamePgnResult>;
   broadcastFetchPgnUrl?: (payload: {
     url: string;

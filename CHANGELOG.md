@@ -2,6 +2,21 @@
 
 All notable changes to **Shamata** are documented in this file.
 
+## [2.3.1] — 2026-12-24
+
+### Online Games Import (Lichess & Chess.com)
+- **Online Games Tab (`DownloadHubModal.tsx`, `electron/onlineGamesImport.ts`, `src/core/playerPgnImport.ts`):** Added a dedicated **Online Games** tab in **Download Hub** (also reachable via `Ctrl+K` → *Import Online Games* and the empty-state CTA in `DatabaseBrowserModal`). Fetches public Lichess and Chess.com games via the Electron main process with an explicit `User-Agent`, live progress, `hub:cancel` support, HTTP `429` retry countdown, and actionable `404` / empty-profile recovery.
+- **Replace-in-Place Local Database Sync (`electron/databaseEngine.ts`):** Imports fetched PGNs directly into Shamata's indexed database as `Lichess — <user>` / `Chess.com — <user>` without duplicates on re-sync (`importPgnText`). Preserves `[%clk]` clock tags while filtering aborted, 0-ply, and non-standard variant games, and exposes max games (`20–500`), time control (with Bullet noise hint), and color filters plus 1-click **Open & Analyse** and **Re-sync**.
+
+### Move-by-Move Board Studio Badges & MoveTree Toggle
+- **Shared `CLASSIFICATION_META` Foundation (`src/core/moveClassification.ts`):** Unified classification colors, shapes, glyphs, and EN/NL labels across `EvalGraphPanel.tsx` and `MoveTreePanel.tsx` (fixing `#D4AF5A` vs `#D4A253` drift) with `>= 4.5:1` Light-theme WCAG contrast against both `#FFFFFF` and `#ECEAE6`. Also displays `[%clk]` clock times in `EvalGraphPanel` hover tooltips.
+- **Calm Click-Through Board Badges (`ChessBoardPanel.tsx`, `StudioDockPanels.tsx`, `StudioTopBar.tsx`, `App.tsx`):** Added non-blocking (`pointer-events-none`) studio badges on the last played move square (default **ON**, PGN NAG fallback `4/2/6/3/1`). Uses a centered SVG open-book icon for book/theory moves, a mathematically centered 5-point SVG star for best moves, and colorblind-safe shapes for `?!` (rounded square), `?` (triangle), `??` (octagon), and `!!` (diamond). Auto-hides during active refutation arrows, Blind Calc, and Broadcast Presentation Mode, and toggles via **`Board → Board badge`**, the board appearance palette, or `Ctrl+K`.
+- **MoveTree `?! Badges` Toggle (`MoveTreePanel.tsx`):** Added a compact `movetree-toggle-badges` (`aria-pressed`) toggle next to `Eval` / `Comments` / `Clocks` using theme-aware `CLASSIFICATION_META` colors with zero double-noise alongside NAG glyphs.
+
+### Documentation, Accessibility & QA
+- Upgraded `DownloadHubModal` tabs to ARIA `tablist`/`tab`/`tabpanel` (`ArrowLeft`/`ArrowRight`), `aria-live="polite"`, `role="alert"`, focus restoration, and zero raw hexes in the new tab (cleaning up legacy `placeholder-[#736D65]` and `accent-[#C99A5B]`).
+- Synced EN/NL in-app Help (`chaptersCore.ts`, `chaptersAdvanced.ts`), `USER_GUIDE.md`, and `ROADMAP.md`; added unit tests (`moveClassification.test.ts`, expanded `playerPgnImport.test.ts`) and Playwright E2E coverage (`tests/e2e/specs/17-online-games-and-move-badges.spec.ts`).
+
 ## [2.3.0] — 2026-12-22
 
 ### E-Board Core, 13-State FSM & Honest 3-Tier Support

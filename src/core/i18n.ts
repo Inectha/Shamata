@@ -631,6 +631,45 @@ export const TRANSLATIONS = {
     eboardErrUnsupportedInRuntimeExplain: 'Direct hardware access or non-loopback bridges are blocked in this environment.',
     eboardErrUnsupportedInRuntimeRecovery: 'Switch to the built-in Virtual E-Board Simulator or use the desktop app.',
     eboardErrUnsupportedInRuntimeCta: 'Switch to Virtual E-Board',
+
+    // Online Games Import & Move Badges
+    onlineGamesTab: 'Online Games',
+    onlineGamesSubtitle:
+      "Import your latest Lichess or Chess.com games directly into Shamata's local database.",
+    onlinePlatformLabel: 'Platform',
+    onlineUsernameLabel: 'Username',
+    onlineUsernamePlaceholder: 'e.g. DrNykterstein or Hikaru',
+    onlineFiltersToggle: 'Filters',
+    onlineMaxGamesLabel: 'Max games',
+    onlineTimeControlLabel: 'Time control',
+    onlineColorLabel: 'Color',
+    onlineColorBoth: 'Both',
+    onlineColorWhite: 'White',
+    onlineColorBlack: 'Black',
+    onlineTcAll: 'All',
+    onlineTcBullet: 'Bullet',
+    onlineTcBlitz: 'Blitz',
+    onlineTcRapid: 'Rapid',
+    onlineTcClassical: 'Classical',
+    fetchGamesBtn: 'Fetch',
+    fetchingGamesBtn: 'Fetching...',
+    resyncGamesBtn: 'Re-sync',
+    openAnalyseBtn: 'Open & Analyse',
+    replaceSourceHint:
+      'Re-importing updates "{source}" in place without duplicates (your own saved notes remain untouched).',
+    onlineBulletHint:
+      'Bullet games often add time-scramble noise to accuracy stats — filter on Rapid or Classical for cleaner analysis.',
+    onlineFilteredSkippedNote: 'Skipped {count} aborted or non-standard variant game(s).',
+    onlineError429: 'Rate limit reached — import paused; wait {seconds}s and retry.',
+    onlineError404: 'User not found — nothing imported; check platform and username.',
+    onlineErrorEmpty:
+      'No matching games found — check if the profile is public or widen your filters.',
+    onlineImportCta: 'Import Lichess / Chess.com',
+    onlineSyncedSourcesTitle: 'Synced online accounts',
+    onlineLastSyncedLabel: 'Synced {date}',
+    onlineRetryCountdown: 'Retry in {seconds}s',
+    moveBadgesToggle: 'Badges',
+    boardBadgeToggle: 'Board badge',
   },
   nl: {
     // Menubar & TopBar
@@ -1263,6 +1302,45 @@ export const TRANSLATIONS = {
     eboardErrUnsupportedInRuntimeExplain: 'Directe hardwaretoegang of externe adressen zijn hier geblokkeerd.',
     eboardErrUnsupportedInRuntimeRecovery: 'Schakel naar de Virtuele E-Board Simulator of gebruik de desktopapp.',
     eboardErrUnsupportedInRuntimeCta: 'Schakel naar Virtueel E-Board',
+
+    // Online Games Import & Move Badges
+    onlineGamesTab: 'Online partijen',
+    onlineGamesSubtitle:
+      "Importeer je nieuwste Lichess- of Chess.com-partijen direct in Shamata's lokale database.",
+    onlinePlatformLabel: 'Platform',
+    onlineUsernameLabel: 'Gebruikersnaam',
+    onlineUsernamePlaceholder: 'bijv. DrNykterstein of Hikaru',
+    onlineFiltersToggle: 'Filters',
+    onlineMaxGamesLabel: 'Max. partijen',
+    onlineTimeControlLabel: 'Tijdcontrole',
+    onlineColorLabel: 'Kleur',
+    onlineColorBoth: 'Beide',
+    onlineColorWhite: 'Wit',
+    onlineColorBlack: 'Zwart',
+    onlineTcAll: 'Alle',
+    onlineTcBullet: 'Bullet',
+    onlineTcBlitz: 'Blitz',
+    onlineTcRapid: 'Rapid',
+    onlineTcClassical: 'Classical',
+    fetchGamesBtn: 'Ophalen',
+    fetchingGamesBtn: 'Ophalen...',
+    resyncGamesBtn: 'Vernieuwen',
+    openAnalyseBtn: 'Open & analyseer',
+    replaceSourceHint:
+      'Opnieuw ophalen werkt "{source}" bij zonder duplicaten (je eigen notities blijven ongemoeid).',
+    onlineBulletHint:
+      'Bullet-partijen geven tijdnood-ruis in statistieken — filter op Rapid of Classical voor zuiverdere analyse.',
+    onlineFilteredSkippedNote: '{count} afgebroken of niet-standaard variant-partij(en) overgeslagen.',
+    onlineError429: 'Rate limit bereikt — import gepauzeerd; wacht {seconds}s en probeer opnieuw.',
+    onlineError404: 'Gebruiker niet gevonden — geen import; controleer platform en gebruikersnaam.',
+    onlineErrorEmpty:
+      'Geen partijen gevonden — controleer of het profiel openbaar is of verruim je filters.',
+    onlineImportCta: 'Importeer Lichess / Chess.com',
+    onlineSyncedSourcesTitle: 'Gesynchroniseerde online accounts',
+    onlineLastSyncedLabel: 'Bijgewerkt {date}',
+    onlineRetryCountdown: 'Opnieuw over {seconds}s',
+    moveBadgesToggle: 'Zetbadges',
+    boardBadgeToggle: 'Bordbadge',
   },
 } as const;
 

@@ -3,6 +3,8 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cpu,
   Database,
   Download,
@@ -30,6 +32,16 @@ import {
   type HubEngineCpuFilter,
   type HubEngineStyleFilter,
 } from '../core/downloadHubMatch';
+import { t } from '../core/i18n';
+import {
+  formatOnlineSourceName,
+  importPlayerGamesPgn,
+  makeOnlineSourceId,
+  sanitizeUsername,
+  type ImportPlatformId,
+  type ImportTimeControlId,
+} from '../core/playerPgnImport';
+import { STORAGE_KEYS } from '../core/storageKeys';
 import type {
   DatabaseSourceInfo,
   DiscoveredEngine,
@@ -39,8 +51,97 @@ import type {
   PolyglotBookInfo,
 } from '../types/chess';
 
+export type DownloadHubTab = 'pgn' | 'online' | 'books' | 'engines' | 'syzygy';
+
+interface OnlineImportPrefs {
+  platform: ImportPlatformId;
+  username: string;
+  maxGames: number;
+  timeControl: ImportTimeControlId;
+  color: 'both' | 'white' | 'black';
+  syncedAtBySource: Record<string, number>;
+}
+
+const DEFAULT_ONLINE_PREFS: OnlineImportPrefs = {
+  platform: 'lichess',
+  username: '',
+  maxGames: 50,
+  timeControl: 'all',
+  color: 'both',
+  syncedAtBySource: {},
+};
+
+const ONLINE_MAX_GAME_OPTIONS = [20, 50, 100, 200, 500] as const;
+
+function loadOnlineImportPrefs(): OnlineImportPrefs {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.ONLINE_IMPORT_PREFS);
+    if (!raw) return DEFAULT_ONLINE_PREFS;
+    const parsed = JSON.parse(raw) as Partial<OnlineImportPrefs>;
+    return {
+      platform: parsed.platform === 'chesscom' ? 'chesscom' : 'lichess',
+      username: typeof parsed.username === 'string' ? parsed.username : '',
+      maxGames:
+        typeof parsed.maxGames === 'number' && Number.isFinite(parsed.maxGames)
+          ? Math.max(20, Math.min(1000, Math.round(parsed.maxGames)))
+          : 50,
+      timeControl:
+        parsed.timeControl === 'bullet' ||
+        parsed.timeControl === 'blitz' ||
+        parsed.timeControl === 'rapid' ||
+        parsed.timeControl === 'classical'
+          ? parsed.timeControl
+          : 'all',
+      color:
+        parsed.color === 'white' || parsed.color === 'black' ? parsed.color : 'both',
+      syncedAtBySource:
+        parsed.syncedAtBySource && typeof parsed.syncedAtBySource === 'object'
+          ? parsed.syncedAtBySource
+          : {},
+    };
+  } catch {
+    return DEFAULT_ONLINE_PREFS;
+  }
+}
+
+function saveOnlineImportPrefs(prefs: OnlineImportPrefs): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.ONLINE_IMPORT_PREFS, JSON.stringify(prefs));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function formatSyncDate(ts: number, lang: LanguageId): string {
+  try {
+    return new Date(ts).toLocaleDateString(lang === 'nl' ? 'nl-NL' : 'en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
+function isOnlineSource(src: DatabaseSourceInfo): boolean {
+  return src.fileName.startsWith('Lichess — ') || src.fileName.startsWith('Chess.com — ');
+}
+
+function parseOnlineSourceInfo(
+  src: DatabaseSourceInfo
+): { platform: ImportPlatformId; username: string } | null {
+  if (src.fileName.startsWith('Lichess — ')) {
+    return { platform: 'lichess', username: src.fileName.slice('Lichess — '.length) };
+  }
+  if (src.fileName.startsWith('Chess.com — ')) {
+    return { platform: 'chesscom', username: src.fileName.slice('Chess.com — '.length) };
+  }
+  return null;
+}
+
 interface DownloadHubModalProps {
   lang: LanguageId;
+  initialTab?: DownloadHubTab;
   dbSources: DatabaseSourceInfo[];
   polyglotBooks: PolyglotBookInfo[];
   engines: EngineConfig[];
@@ -49,13 +150,14 @@ interface DownloadHubModalProps {
   onDatabaseImported: (sources: DatabaseSourceInfo[], totalAll: number, title: string) => void;
   onBooksUpdated: (books: PolyglotBookInfo[], bookName: string) => void;
   onEngineInstalled: (eng: DiscoveredEngine) => void;
-  onOpenDatabaseBrowser?: () => void;
+  onOpenDatabaseBrowser?: (sourceNameFilter?: string) => void;
   onActivateBook?: () => void;
   onUseEngine?: (eng: DiscoveredEngine) => void;
   onLinkSyzygyPath?: (syzygyDir: string) => number;
 }
 
-type HubTab = 'pgn' | 'books' | 'engines' | 'syzygy';
+type HubTab = DownloadHubTab;
+const HUB_TAB_ORDER: readonly HubTab[] = ['pgn', 'online', 'books', 'engines', 'syzygy'];
 type PgnSourceFilter =
   | 'all'
   | 'twic'
@@ -76,6 +178,7 @@ function formatMb(bytes: number): string {
 
 export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   lang,
+  initialTab = 'pgn',
   dbSources,
   polyglotBooks,
   engines,
@@ -90,7 +193,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   onLinkSyzygyPath,
 }) => {
   const isNl = lang === 'nl';
-  const [tab, setTab] = useState<HubTab>('pgn');
+  const [tab, setTab] = useState<HubTab>(initialTab);
   const [loadingCatalog, setLoadingCatalog] = useState(true);
   const [catalog, setCatalog] = useState<
     Awaited<ReturnType<NonNullable<typeof window.shamata>['hubFetchCatalog']>> | null
@@ -105,8 +208,29 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   const [lastInstalledAction, setLastInstalledAction] = useState<{
     kind: HubTab;
     label: string;
+    sourceName?: string;
     engine?: DiscoveredEngine;
   } | null>(null);
+  const initialOnlinePrefs = useMemo(() => loadOnlineImportPrefs(), []);
+  const [onlinePlatform, setOnlinePlatform] = useState<ImportPlatformId>(
+    initialOnlinePrefs.platform
+  );
+  const [onlineUsername, setOnlineUsername] = useState(initialOnlinePrefs.username);
+  const [onlineMaxGames, setOnlineMaxGames] = useState(initialOnlinePrefs.maxGames);
+  const [onlineTimeControl, setOnlineTimeControl] = useState<ImportTimeControlId>(
+    initialOnlinePrefs.timeControl
+  );
+  const [onlineColor, setOnlineColor] = useState<'both' | 'white' | 'black'>(
+    initialOnlinePrefs.color
+  );
+  const [onlineFiltersOpen, setOnlineFiltersOpen] = useState(false);
+  const [onlineSyncedAt, setOnlineSyncedAt] = useState<Record<string, number>>(
+    initialOnlinePrefs.syncedAtBySource
+  );
+  const [retryCountdownSec, setRetryCountdownSec] = useState(0);
+  const onlineAbortRef = useRef<AbortController | null>(null);
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  const tabBtnRefs = useRef<Partial<Record<HubTab, HTMLButtonElement | null>>>({});
   const [searchQuery, setSearchQuery] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
   const [manualTwic, setManualTwic] = useState('');
@@ -142,6 +266,43 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
   const manifestEntries = hubStatus?.entries ?? [];
 
   useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    return () => {
+      prevFocusRef.current?.focus?.();
+    };
+  }, []);
+
+  useEffect(() => {
+    saveOnlineImportPrefs({
+      platform: onlinePlatform,
+      username: onlineUsername,
+      maxGames: onlineMaxGames,
+      timeControl: onlineTimeControl,
+      color: onlineColor,
+      syncedAtBySource: onlineSyncedAt,
+    });
+  }, [
+    onlinePlatform,
+    onlineUsername,
+    onlineMaxGames,
+    onlineTimeControl,
+    onlineColor,
+    onlineSyncedAt,
+  ]);
+
+  useEffect(() => {
+    if (retryCountdownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setRetryCountdownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [retryCountdownSec]);
+
+  useEffect(() => {
     onBusyChange?.(Boolean(busyId));
   }, [busyId, onBusyChange]);
 
@@ -151,14 +312,17 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
   useEffect(() => {
     if (!busyId) return;
-    const blockEscape = (e: KeyboardEvent) => {
+    const handleEscapeCancel = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
+        if (busyId === 'online-games') {
+          void handleCancelDownload();
+        }
       }
     };
-    window.addEventListener('keydown', blockEscape, true);
-    return () => window.removeEventListener('keydown', blockEscape, true);
+    window.addEventListener('keydown', handleEscapeCancel, true);
+    return () => window.removeEventListener('keydown', handleEscapeCancel, true);
   }, [busyId]);
 
   const refreshStatus = async () => {
@@ -242,9 +406,187 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
   const handleCancelDownload = async () => {
     batchCancelRef.current = true;
+    onlineAbortRef.current?.abort();
+    onlineAbortRef.current = null;
     if (window.shamata?.hubCancelDownload) {
       await window.shamata.hubCancelDownload(busyId ?? undefined);
     }
+  };
+
+  const sanitizedOnlineUsername = sanitizeUsername(onlineUsername);
+  const targetOnlineSourceName = sanitizedOnlineUsername
+    ? formatOnlineSourceName(onlinePlatform, sanitizedOnlineUsername)
+    : '';
+  const targetOnlineSourceExists = Boolean(
+    targetOnlineSourceName && dbSources.some((s) => s.fileName === targetOnlineSourceName)
+  );
+  const syncedOnlineSources = useMemo(() => dbSources.filter(isOnlineSource), [dbSources]);
+
+  const handleImportOnlineGames = async (
+    overridePlatform?: ImportPlatformId,
+    overrideUsername?: string
+  ) => {
+    if (busyId || retryCountdownSec > 0) return;
+    const platform = overridePlatform ?? onlinePlatform;
+    const rawUser = overrideUsername ?? onlineUsername;
+    const username = sanitizeUsername(rawUser);
+    if (!username) {
+      setErrorMsg(
+        isNl ? 'Voer een geldige gebruikersnaam in.' : 'Please enter a valid username.'
+      );
+      return;
+    }
+    if (overridePlatform) setOnlinePlatform(overridePlatform);
+    if (overrideUsername) setOnlineUsername(overrideUsername);
+
+    const sourceName = formatOnlineSourceName(platform, username);
+    const sourceId = makeOnlineSourceId(platform, username);
+    setBusyId('online-games');
+    setProgressPct(5);
+    setProgressText(
+      isNl
+        ? `Partijen van ${username} ophalen...`
+        : `Fetching games for ${username}...`
+    );
+    setErrorMsg(null);
+    setWarningMsg(null);
+
+    try {
+      if (window.shamata?.hubImportOnlineGames) {
+        const res = await window.shamata.hubImportOnlineGames({
+          platform,
+          username,
+          maxGames: onlineMaxGames,
+          timeControl: onlineTimeControl,
+          color: onlineColor,
+        });
+
+        if (res.canceled) {
+          setWarningMsg(isNl ? 'Import geannuleerd.' : 'Import canceled.');
+          return;
+        }
+        if (res.rateLimited) {
+          const secs = Math.max(5, res.retryAfterSec ?? 60);
+          setRetryCountdownSec(secs);
+          setErrorMsg(t(lang, 'onlineError429').replace('{seconds}', String(secs)));
+          return;
+        }
+        if (res.statusCode === 404) {
+          setErrorMsg(t(lang, 'onlineError404'));
+          return;
+        }
+        if (!res.ok || res.gameCount === 0) {
+          setErrorMsg(
+            res.error && !res.error.toLowerCase().includes('no games matched')
+              ? res.error
+              : t(lang, 'onlineErrorEmpty')
+          );
+          return;
+        }
+
+        if (res.skippedCount > 0) {
+          setWarningMsg(
+            t(lang, 'onlineFilteredSkippedNote').replace('{count}', String(res.skippedCount))
+          );
+        }
+        setOnlineSyncedAt((prev) => ({ ...prev, [sourceName]: Date.now() }));
+        if (res.sources) {
+          onDatabaseImported(res.sources, res.totalAll ?? res.gameCount, sourceName);
+        }
+        setLastInstalledAction({
+          kind: 'online',
+          label: `${sourceName} (${res.gameCount})`,
+          sourceName,
+        });
+      } else {
+        const controller = new AbortController();
+        onlineAbortRef.current = controller;
+        const fetched = await importPlayerGamesPgn({
+          platform,
+          username,
+          maxGames: onlineMaxGames,
+          timeControl: onlineTimeControl,
+          color: onlineColor,
+          signal: controller.signal,
+          onProgress: (info) => {
+            const pct = info.target > 0 ? Math.min(80, Math.round((info.loaded / info.target) * 75)) : 35;
+            setProgressPct(Math.max(10, pct));
+            setProgressText(info.status);
+          },
+        });
+        if (fetched.canceled) {
+          setWarningMsg(isNl ? 'Import geannuleerd.' : 'Import canceled.');
+          return;
+        }
+        if (fetched.rateLimited) {
+          const secs = Math.max(5, fetched.retryAfterSec ?? 60);
+          setRetryCountdownSec(secs);
+          setErrorMsg(t(lang, 'onlineError429').replace('{seconds}', String(secs)));
+          return;
+        }
+        if (fetched.statusCode === 404) {
+          setErrorMsg(t(lang, 'onlineError404'));
+          return;
+        }
+        if (!fetched.ok || fetched.gameCount === 0) {
+          setErrorMsg(t(lang, 'onlineErrorEmpty'));
+          return;
+        }
+        if ((fetched.skippedCount ?? 0) > 0) {
+          setWarningMsg(
+            t(lang, 'onlineFilteredSkippedNote').replace(
+              '{count}',
+              String(fetched.skippedCount)
+            )
+          );
+        }
+        if (window.shamata?.dbImportPgnText) {
+          const imported = await window.shamata.dbImportPgnText({
+            pgnText: fetched.pgnText,
+            sourceName,
+            sourceId,
+            replaceExisting: true,
+          });
+          if (!imported.ok) {
+            setErrorMsg(imported.error || t(lang, 'onlineErrorEmpty'));
+            return;
+          }
+          if (imported.sources) {
+            onDatabaseImported(
+              imported.sources,
+              imported.totalAll ?? fetched.gameCount,
+              sourceName
+            );
+          }
+        }
+        setOnlineSyncedAt((prev) => ({ ...prev, [sourceName]: Date.now() }));
+        setLastInstalledAction({
+          kind: 'online',
+          label: `${sourceName} (${fetched.gameCount})`,
+          sourceName,
+        });
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      onlineAbortRef.current = null;
+      setBusyId(null);
+      setProgressText(null);
+      setProgressPct(0);
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, currentId: HubTab) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const idx = HUB_TAB_ORDER.indexOf(currentId);
+    const nextIdx =
+      e.key === 'ArrowRight'
+        ? (idx + 1) % HUB_TAB_ORDER.length
+        : (idx - 1 + HUB_TAB_ORDER.length) % HUB_TAB_ORDER.length;
+    const nextTab = HUB_TAB_ORDER[nextIdx];
+    setTab(nextTab);
+    tabBtnRefs.current[nextTab]?.focus();
   };
 
   const handleOpenFolder = async () => {
@@ -679,13 +1021,22 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
         {/* Navigation Tabs + Search/Filter */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-surface)] px-5 py-2 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label={isNl ? 'Download Hub tabbladen' : 'Download Hub tabs'}
+            className="flex flex-wrap items-center gap-2"
+          >
             {(
               [
                 {
                   id: 'pgn' as const,
                   icon: <Database className="h-3.5 w-3.5" />,
                   label: 'PGN',
+                },
+                {
+                  id: 'online' as const,
+                  icon: <Globe2 className="h-3.5 w-3.5" />,
+                  label: t(lang, 'onlineGamesTab'),
                 },
                 {
                   id: 'books' as const,
@@ -706,9 +1057,19 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             ).map((item) => (
               <button
                 key={item.id}
+                ref={(el) => {
+                  tabBtnRefs.current[item.id] = el;
+                }}
+                id={`hub-tab-${item.id}`}
+                data-testid={`hub-tab-${item.id}`}
+                role="tab"
+                type="button"
+                aria-selected={tab === item.id}
+                aria-controls={`hub-tabpanel-${item.id}`}
+                tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
-                aria-pressed={tab === item.id}
-                className={`flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-medium transition ${
+                onKeyDown={(e) => handleTabKeyDown(e, item.id)}
+                className={`flex items-center gap-1.5 rounded-[2px] border px-3 py-1.5 font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)] ${
                   tab === item.id
                     ? 'border-[var(--sh-border-strong)] bg-[var(--sh-bg-subtle)] font-semibold text-[var(--sh-text-primary)] shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)]'
                     : 'border-[var(--sh-border-subtle)] bg-[var(--sh-bg-panel)] text-[var(--sh-text-muted)] hover:text-[var(--sh-text-primary)]'
@@ -720,7 +1081,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             ))}
           </div>
 
-          {tab !== 'syzygy' && (
+          {tab !== 'syzygy' && tab !== 'online' && (
             <div className="flex items-center gap-2">
               <div className="relative">
                 <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-sh-muted" />
@@ -729,7 +1090,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isNl ? 'Zoeken in catalogus...' : 'Search catalog...'}
-                  className="w-44 rounded-md border border-sh-border-subtle bg-sh-app py-1 pr-2.5 pl-8 text-xs text-sh-primary placeholder-[#736D65] outline-none focus:border-sh-accent"
+                  className="w-44 rounded-md border border-sh-border-subtle bg-sh-app py-1 pr-2.5 pl-8 text-xs text-sh-primary placeholder:text-[var(--sh-text-muted)] outline-none focus:border-sh-accent"
                 />
               </div>
               <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-sh-secondary select-none">
@@ -737,7 +1098,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
                   type="checkbox"
                   checked={onlyMissing}
                   onChange={(e) => setOnlyMissing(e.target.checked)}
-                  className="accent-[#C99A5B]"
+                  className="accent-[var(--shamata-accent)]"
                 />
                 <span>{isNl ? 'Alleen nieuw' : 'Not installed'}</span>
               </label>
@@ -747,17 +1108,23 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
 
         {/* Live Progress / Cancel Banner */}
         {busyId && progressText && (
-          <div className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-2 text-xs">
+          <div
+            aria-live="polite"
+            className="border-b border-[var(--sh-border-subtle)] bg-[var(--sh-bg-subtle)] px-5 py-2 text-xs"
+          >
             <div className="mb-1 flex items-center justify-between gap-2 text-[var(--sh-text-primary)]">
               <span className="flex min-w-0 items-center gap-2">
                 <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-[var(--sh-accent-text)]" />
                 <span className="truncate">{progressText}</span>
               </span>
               <div className="flex shrink-0 items-center gap-3">
-                <span className="font-mono text-[var(--sh-accent-text)]">{progressPct}%</span>
+                <span className="font-mono tabular-nums text-[var(--sh-accent-text)]">
+                  {progressPct}%
+                </span>
                 <button
+                  type="button"
                   onClick={() => void handleCancelDownload()}
-                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)]"
+                  className="rounded border border-[var(--sh-border-strong)] bg-[var(--sh-bg-elevated)] px-2 py-0.5 text-[11px] font-medium text-[var(--sh-text-secondary)] hover:border-[var(--sh-status-danger-border)] hover:text-[var(--sh-status-danger)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)]"
                 >
                   {isNl ? 'Annuleren' : 'Cancel'}
                 </button>
@@ -765,7 +1132,7 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--sh-bg-elevated)]">
               <div
-                className="h-full bg-[var(--shamata-accent,#C99A5B)] transition-all duration-150"
+                className="h-full bg-[var(--shamata-accent)] transition-all duration-150"
                 style={{ width: `${Math.max(5, progressPct)}%` }}
               />
             </div>
@@ -784,18 +1151,21 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
               </span>
             </span>
             <div className="flex items-center gap-2">
-              {lastInstalledAction.kind === 'pgn' && onOpenDatabaseBrowser && (
-                <button
-                  onClick={() => {
-                    onClose();
-                    onOpenDatabaseBrowser();
-                  }}
-                  className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
-                >
-                  <span>{isNl ? 'Open Database' : 'Open Database'}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
-              )}
+              {(lastInstalledAction.kind === 'pgn' || lastInstalledAction.kind === 'online') &&
+                onOpenDatabaseBrowser && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const filter = lastInstalledAction.sourceName;
+                      onClose();
+                      onOpenDatabaseBrowser(filter);
+                    }}
+                    className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-[var(--sh-text-primary)] hover:bg-[var(--sh-primary-bg-hover)]"
+                  >
+                    <span>{t(lang, 'openAnalyseBtn')}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                )}
               {lastInstalledAction.kind === 'books' && onActivateBook && (
                 <button
                   onClick={() => {
@@ -838,14 +1208,265 @@ export const DownloadHubModal: React.FC<DownloadHubModalProps> = ({
         )}
 
         {errorMsg && (
-          <div className="border-b border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-5 py-2 text-xs text-[var(--sh-status-danger)]">
+          <div
+            role="alert"
+            className="border-b border-[var(--sh-status-danger-border)] bg-[var(--sh-status-danger-bg)] px-5 py-2 text-xs text-[var(--sh-status-danger)]"
+          >
             {errorMsg}
           </div>
         )}
 
         {/* Body */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-5">
-          {loadingCatalog && !catalog ? (
+        <div
+          id={`hub-tabpanel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`hub-tab-${tab}`}
+          className="min-h-0 flex-1 overflow-y-auto p-5"
+        >
+          {tab === 'online' ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-sh-border-subtle bg-sh-surface p-4">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-semibold text-sh-primary">
+                      <Globe2 className="h-4 w-4 text-sh-accent-text" />
+                      <span>{t(lang, 'onlineGamesTab')}</span>
+                    </h3>
+                    <p className="mt-0.5 text-xs text-sh-muted">
+                      {t(lang, 'onlineGamesSubtitle')}
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void handleImportOnlineGames();
+                  }}
+                  className="space-y-3"
+                >
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex flex-col gap-1">
+                      <span className="text-[11px] font-medium text-sh-muted">
+                        {t(lang, 'onlinePlatformLabel')}
+                      </span>
+                      <div className="flex items-center gap-1 rounded border border-sh-border-subtle bg-sh-app p-0.5">
+                        {(
+                          [
+                            { id: 'lichess' as const, label: 'Lichess' },
+                            { id: 'chesscom' as const, label: 'Chess.com' },
+                          ] as const
+                        ).map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            aria-pressed={onlinePlatform === p.id}
+                            onClick={() => setOnlinePlatform(p.id)}
+                            className={`rounded-[2px] px-3 py-1 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)] ${
+                              onlinePlatform === p.id
+                                ? 'bg-[var(--sh-primary-bg)] font-semibold text-sh-primary ring-1 ring-[var(--sh-primary-border)]'
+                                : 'text-sh-muted hover:text-sh-primary'
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <label className="flex min-w-[200px] flex-1 flex-col gap-1">
+                      <span className="text-[11px] font-medium text-sh-muted">
+                        {t(lang, 'onlineUsernameLabel')}
+                      </span>
+                      <input
+                        data-testid="online-username-input"
+                        type="text"
+                        value={onlineUsername}
+                        onChange={(e) => setOnlineUsername(e.target.value)}
+                        placeholder={t(lang, 'onlineUsernamePlaceholder')}
+                        className="w-full rounded-md border border-sh-border-subtle bg-sh-app px-3 py-1.5 text-xs text-sh-primary placeholder:text-[var(--sh-text-muted)] outline-none focus:border-sh-accent"
+                      />
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={() => setOnlineFiltersOpen((v) => !v)}
+                      aria-expanded={onlineFiltersOpen}
+                      className="flex items-center gap-1 rounded border border-sh-border-subtle bg-sh-panel px-3 py-1.5 text-xs font-medium text-sh-secondary hover:border-sh-accent hover:text-sh-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)]"
+                    >
+                      <span>{t(lang, 'onlineFiltersToggle')}</span>
+                      {onlineFiltersOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+
+                    <button
+                      data-testid="online-fetch-btn"
+                      type="submit"
+                      disabled={
+                        Boolean(busyId) || !sanitizedOnlineUsername || retryCountdownSec > 0
+                      }
+                      className="flex items-center gap-1.5 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-4 py-1.5 text-xs font-semibold text-sh-primary transition hover:bg-[var(--sh-primary-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--shamata-accent)] disabled:opacity-45"
+                    >
+                      {busyId === 'online-games' ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <span>{t(lang, 'fetchingGamesBtn')}</span>
+                        </>
+                      ) : retryCountdownSec > 0 ? (
+                        <span className="font-mono tabular-nums">
+                          {t(lang, 'onlineRetryCountdown').replace(
+                            '{seconds}',
+                            String(retryCountdownSec)
+                          )}
+                        </span>
+                      ) : (
+                        <>
+                          <Download className="h-3.5 w-3.5" />
+                          <span>{t(lang, 'fetchGamesBtn')}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {onlineFiltersOpen && (
+                    <div className="flex flex-wrap items-center gap-4 rounded-md border border-sh-border-subtle bg-sh-panel p-3">
+                      <label className="flex items-center gap-2 text-xs text-sh-secondary">
+                        <span>{t(lang, 'onlineMaxGamesLabel')}</span>
+                        <select
+                          value={onlineMaxGames}
+                          onChange={(e) => setOnlineMaxGames(Number(e.target.value))}
+                          className="rounded border border-sh-border-subtle bg-sh-app px-2 py-1 font-mono text-xs text-sh-primary outline-none focus:border-sh-accent"
+                        >
+                          {ONLINE_MAX_GAME_OPTIONS.map((n) => (
+                            <option key={n} value={n}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label className="flex items-center gap-2 text-xs text-sh-secondary">
+                        <span>{t(lang, 'onlineTimeControlLabel')}</span>
+                        <select
+                          value={onlineTimeControl}
+                          onChange={(e) =>
+                            setOnlineTimeControl(e.target.value as ImportTimeControlId)
+                          }
+                          className="rounded border border-sh-border-subtle bg-sh-app px-2 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
+                        >
+                          <option value="all">{t(lang, 'onlineTcAll')}</option>
+                          <option value="rapid">{t(lang, 'onlineTcRapid')}</option>
+                          <option value="classical">{t(lang, 'onlineTcClassical')}</option>
+                          <option value="blitz">{t(lang, 'onlineTcBlitz')}</option>
+                          <option value="bullet">{t(lang, 'onlineTcBullet')}</option>
+                        </select>
+                      </label>
+
+                      <label className="flex items-center gap-2 text-xs text-sh-secondary">
+                        <span>{t(lang, 'onlineColorLabel')}</span>
+                        <select
+                          value={onlineColor}
+                          onChange={(e) =>
+                            setOnlineColor(e.target.value as 'both' | 'white' | 'black')
+                          }
+                          className="rounded border border-sh-border-subtle bg-sh-app px-2 py-1 text-xs text-sh-primary outline-none focus:border-sh-accent"
+                        >
+                          <option value="both">{t(lang, 'onlineColorBoth')}</option>
+                          <option value="white">{t(lang, 'onlineColorWhite')}</option>
+                          <option value="black">{t(lang, 'onlineColorBlack')}</option>
+                        </select>
+                      </label>
+                    </div>
+                  )}
+
+                  {onlineTimeControl === 'bullet' && (
+                    <div className="flex items-center gap-2 rounded border border-[var(--sh-status-warning-border)] bg-[var(--sh-status-warning-bg)] px-3 py-1.5 text-[11px] text-[var(--sh-status-warning)]">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                      <span>{t(lang, 'onlineBulletHint')}</span>
+                    </div>
+                  )}
+
+                  {targetOnlineSourceExists && (
+                    <p className="text-[11px] text-sh-muted">
+                      {t(lang, 'replaceSourceHint').replace('{source}', targetOnlineSourceName)}
+                    </p>
+                  )}
+                </form>
+              </div>
+
+              {syncedOnlineSources.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-[11px] font-semibold tracking-wide text-sh-muted uppercase">
+                    {t(lang, 'onlineSyncedSourcesTitle')}
+                  </h4>
+                  <div className="grid gap-2">
+                    {syncedOnlineSources.map((src) => {
+                      const parsed = parseOnlineSourceInfo(src);
+                      const syncedAt = onlineSyncedAt[src.fileName] ?? src.addedAt;
+                      return (
+                        <div
+                          key={src.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-sh-border-subtle bg-sh-surface px-3.5 py-2.5"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-sh-primary">
+                              {src.fileName}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums text-sh-muted">
+                              <span>
+                                {src.gameCount.toLocaleString()}{' '}
+                                {isNl ? 'partijen' : 'games'}
+                              </span>
+                              {syncedAt > 0 && (
+                                <span>
+                                  ·{' '}
+                                  {t(lang, 'onlineLastSyncedLabel').replace(
+                                    '{date}',
+                                    formatSyncDate(syncedAt, lang)
+                                  )}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {parsed && (
+                              <button
+                                type="button"
+                                disabled={Boolean(busyId) || retryCountdownSec > 0}
+                                onClick={() =>
+                                  void handleImportOnlineGames(parsed.platform, parsed.username)
+                                }
+                                className="flex items-center gap-1 rounded border border-sh-border-subtle bg-sh-panel px-2.5 py-1 text-[11px] font-medium text-sh-secondary hover:border-sh-accent hover:text-sh-primary disabled:opacity-45"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                <span>{t(lang, 'resyncGamesBtn')}</span>
+                              </button>
+                            )}
+                            {onOpenDatabaseBrowser && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onClose();
+                                  onOpenDatabaseBrowser(src.fileName);
+                                }}
+                                className="flex items-center gap-1 rounded border border-[var(--sh-primary-border)] bg-[var(--sh-primary-bg)] px-2.5 py-1 text-[11px] font-semibold text-sh-primary hover:bg-[var(--sh-primary-bg-hover)]"
+                              >
+                                <span>{t(lang, 'openAnalyseBtn')}</span>
+                                <ArrowRight className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : loadingCatalog && !catalog ? (
             <div className="flex h-44 items-center justify-center gap-2 text-xs text-sh-accent-text">
               <Loader2 className="h-4 w-4 animate-spin text-sh-accent-text" />
               <span>{isNl ? 'Gratis bronnen ophalen...' : 'Fetching free sources...'}</span>

@@ -38,6 +38,8 @@ describe('App domain hooks & storageKeys contract (R1.3)', () => {
       SHOW_BOARD_TRANSPORT_BAR: 'shamata.showBoardTransportBar.v1',
       BROADCAST_STRIP_EDGE: 'shamata.broadcastStripEdge.v1',
       EBOARD_SETTINGS: 'shamata.eboard.settings.v1',
+      ONLINE_IMPORT_PREFS: 'shamata.onlineImportPrefs.v1',
+      SHOW_BOARD_MOVE_BADGE: 'shamata.showBoardMoveBadge.v1',
     });
   });
 

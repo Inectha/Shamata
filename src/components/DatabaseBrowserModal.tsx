@@ -57,6 +57,7 @@ interface DatabaseBrowserModalProps {
   onLoadGameByIdAtPly: (gameId: string, plyIndex: number) => void;
   onSparFromGameByIdAtPly: (gameId: string, plyIndex: number) => void;
   onScoutPlayer?: (playerName: string) => void;
+  onOpenOnlineGames?: () => void;
 }
 
 const ROW_HEIGHT = 34;
@@ -88,6 +89,7 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
   onLoadGameByIdAtPly,
   onSparFromGameByIdAtPly,
   onScoutPlayer,
+  onOpenOnlineGames,
 }) => {
   const hasElectronDb = Boolean(window.shamata?.dbQueryGames);
 
@@ -903,6 +905,15 @@ export const DatabaseBrowserModal: React.FC<DatabaseBrowserModalProps> = ({
                           {lang === 'nl'
                             ? `Toon alle ${totalAll.toLocaleString()} partijen`
                             : `Show all ${totalAll.toLocaleString()} games`}
+                        </button>
+                      )}
+                      {onOpenOnlineGames && (
+                        <button
+                          type="button"
+                          onClick={onOpenOnlineGames}
+                          className="mt-1 rounded border border-sh-border-subtle bg-sh-panel px-3 py-1.5 text-xs font-medium text-sh-secondary transition hover:border-sh-accent hover:text-sh-primary"
+                        >
+                          {t(lang, 'onlineImportCta')}
                         </button>
                       )}
                     </>

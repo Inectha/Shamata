@@ -233,3 +233,21 @@ Alle 11 design-specialisten hebben de `v1.5.4`-codebase gegrild met drie represe
 | **`08-ux-and-workflows`** | **`L3`** | Volledig gedekt incl. `v1.5.3` unified 6-preset topbar, 2-koloms menu's, full-height bord/MoveTree (`CUSTOM_LAYOUT_SCHEMA_VERSION = 3`) en live `NL ↔ EN` |
 | **`09-download-hub`** | **`L3`** | TWIC 4-weken batch geannuleerd op item 2; `removeHubItem` verwijdert fysieke bestanden + schoont `hub-manifest.json` op (`07-download-hub.spec.ts` `2/2`) |
 | `07-auto-updater` | `L2` | Unit/contract dry-run (`ShowWindow=0`, SHA-512, niet-schrijfbaar `%TEMP%\shamata-update-last.log`) groen (`updaterRelaunch.test.ts` `27/27`); packaged `win-unpacked` dry-run wacht op unsandboxed `dist:win` |
+
+---
+
+## Online Games Import & Move-by-Move Badges (Reddit `u/Opposite-Trouble6961`, `2026-12-24`)
+
+### Fase 0 — Gedeelde basis (`CLASSIFICATION_META` & `i18n.ts`)
+- [x] Gedeeld `CLASSIFICATION_META`-token (`src/core/moveClassification.ts`) met Light-theme contrast (`>= 4.5:1` vs `#FFFFFF`) en kleurblind-veilige vorm+symbool codering; `#D4AF5A` vs `#D4A253` drift opgelost in `EvalGraphPanel.tsx` & `MoveTreePanel.tsx` + `[%clk]` in `EvalGraphPanel`-tooltip
+- [x] EN/NL `i18n.ts`-pariteit + `STORAGE_KEYS.ONLINE_IMPORT_PREFS` voor Online Games & P2 zetbadges
+
+### Fase 1 (P1) — Online Games Import (Lichess & Chess.com)
+- [x] `src/core/playerPgnImport.ts` uitgebreid (`20..1000` clamp, abort/variant-filter met `[%clk]` behoud, `429` `retryAfterSec`, `404` `statusCode`, stabiele bronnamen `Lichess — <user>` / `Chess.com — <user>`)
+- [x] Electron main-process import (`electron/onlineGamesImport.ts`) + replace-in-place `db:importPgnText` (`electron/databaseEngine.ts`) met `User-Agent`, `hub:cancel` en `hub:importOnlineGames` IPC
+- [x] Tab **Online Games** in `DownloadHubModal.tsx` (ARIA `tablist`/`tab`/`tabpanel`, gelaagde `Escape`, `aria-live="polite"`, `role="alert"`, 0 raw hexes, `placeholder-[#736D65]` & `accent-[#C99A5B]` opgeruimd), `onOpenDatabaseBrowser(sourceFilter)` + empty-state CTA in `DatabaseBrowserModal.tsx` + Command Palette command
+
+### Fase 2 (P2) — Move-by-Move Classificatie-Iconen (`2026-12-24`)
+- [x] `MoveTreePanel.tsx`: `movetree-toggle-badges` (`aria-pressed`) naast `evals`/`clocks`/`comments`, theme-aware `CLASSIFICATION_META` (`darkColor`/`lightColor` `>= 4.5:1` op `#FFFFFF` & `#ECEAE6`), zonder dubbele ruis naast NAG's
+- [x] `ChessBoardPanel.tsx`: studio-penning (standaard AAN, `pointer-events-none`, boven-rechterhoek `lastMove.to`, NAG-fallback, auto-hide bij actieve refutation-pijl & `blindCalcMode`/spoiler-lock, instant render bij `ArrowLeft`/`ArrowRight`, gecentreerde SVG `<polygon>`-ster, toggle in `Board`-menu, Appearance-menu & Command Palette)
+- [x] Visual Design QA (`tests/e2e/specs/17-online-games-and-move-badges.spec.ts` `2/2` + `07-download-hub.spec.ts` `2/2`): PNG-inspectie in Dark (`1280×720`) & Light Warm Parchment (`1280×720` & `1400×900`, `flipped=true`), `0px` toolbar/layout overflow

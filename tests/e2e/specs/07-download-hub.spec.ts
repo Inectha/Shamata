@@ -256,7 +256,7 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
       });
 
       // Switch to Opening Books tab
-      await dialog.getByRole('button', { name: /Boeken \(\.bin\)|Books \(\.bin\)|Openingsboeken|Opening Books/i }).click();
+      await dialog.getByRole('tab', { name: /Boeken \(\.bin\)|Books \(\.bin\)|Openingsboeken|Opening Books/i }).click();
 
       // Verify Book category dropdown
       const bookCatSelect = dialog.getByTestId('hub-book-category-select');
@@ -296,7 +296,7 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
 
       // Engines tab: verify style & CPU dropdowns, Lc0 weights badge, and custom owner/repo form
       await searchInput.fill('');
-      await dialog.getByRole('button', { name: /^(UCI )?Engines$/i }).click();
+      await dialog.getByRole('tab', { name: /^(UCI )?Engines$/i }).click();
       await expect(dialog.getByText(/Weights \(\.pb\.gz\)/i)).toBeVisible();
 
       const styleSelect = dialog.getByTestId('hub-engine-style-select');
@@ -337,7 +337,7 @@ test.describe('07 — Download Hub Contract, Lock & UX Audit', () => {
 
       // Wait for busy state to clear and focus dialog before pressing Escape
       await expect(dialog.getByRole('button', { name: /^(Annuleren|Cancel)$/i })).toHaveCount(0);
-      await dialog.getByRole('button', { name: /^(UCI )?Engines$/i }).click();
+      await dialog.getByRole('tab', { name: /^(UCI )?Engines$/i }).click();
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
     } finally {

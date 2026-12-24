@@ -32,6 +32,7 @@ import {
 import { evalToWhiteBarPercent, formatEval } from '../core/gmMetrics';
 import { t } from '../core/i18n';
 import type { StrategicTelemetry } from '../core/positionTelemetry';
+import { getClassificationMeta } from '../core/moveClassification';
 import {
   deriveRefutationSanMoves,
   formatRefutationPlyLabel,
@@ -47,6 +48,7 @@ import type {
   EffectiveBoardBarLayout,
   LanguageId,
   LegalMoveStyleId,
+  MoveNode,
   OpeningInfo,
   PieceColor,
   PieceRole,
@@ -82,6 +84,9 @@ interface ChessBoardPanelProps {
   checkColor?: string;
   uiTheme: UiThemeId;
   showEngineArrows: boolean;
+  currentMoveClassification?: MoveNode['classification'];
+  showMoveBadge?: boolean;
+  onToggleMoveBadge?: () => void;
   showXRay: boolean;
   blindCalcMode: boolean;
   telemetry: StrategicTelemetry | null;
@@ -210,6 +215,9 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
   checkColor = '#D2443C',
   uiTheme,
   showEngineArrows,
+  currentMoveClassification,
+  showMoveBadge = false,
+  onToggleMoveBadge,
   showXRay,
   blindCalcMode,
   telemetry,
@@ -802,6 +810,33 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
     !spoilerLock.hideRefutationArrows &&
     Array.isArray(refutationArrows) &&
     refutationArrows.length > 0;
+
+  const isLightUiTheme = uiTheme.startsWith('light');
+  const activeMoveBadgeMeta = useMemo(() => {
+    if (
+      !showMoveBadge ||
+      blindCalcMode ||
+      evalSpoilerLocked ||
+      spoilerLock.hideEngineArrows ||
+      broadcastPresentationActive ||
+      hasActiveRefutation ||
+      !lastMove?.to ||
+      !currentMoveClassification ||
+      currentMoveClassification === 'good'
+    ) {
+      return null;
+    }
+    return getClassificationMeta(currentMoveClassification) ?? null;
+  }, [
+    showMoveBadge,
+    blindCalcMode,
+    evalSpoilerLocked,
+    spoilerLock.hideEngineArrows,
+    broadcastPresentationActive,
+    hasActiveRefutation,
+    lastMove?.to,
+    currentMoveClassification,
+  ]);
 
   const allArrowsToRender = useMemo(() => {
     const list: Array<BoardArrow & { offsetPx?: number; kind?: 'engine' | 'threat' | 'hint' | 'user' | 'drag' }> = [];
@@ -1856,6 +1891,149 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                       </span>
                     )}
 
+                    {/* Opt-in Move Classification Studio-Penning (strictly pointer-events-none, top-right, auto-hides on refutation/spoiler) */}
+                    {activeMoveBadgeMeta && sq === lastMove?.to && (() => {
+                      const badgeColor = isLightUiTheme
+                        ? activeMoveBadgeMeta.lightColor
+                        : activeMoveBadgeMeta.darkColor;
+                      const glyphY = activeMoveBadgeMeta.shape === 'triangle' ? 14 : 12.2;
+                      const glyphSize = activeMoveBadgeMeta.glyph.length > 1 ? 9.5 : 12;
+                      return (
+                        <div
+                          data-testid="board-move-badge"
+                          data-classification={activeMoveBadgeMeta.id}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-[2%] right-[2%] z-[8] h-[28%] w-[28%] min-h-[14px] min-w-[14px] max-h-[26px] max-w-[26px] motion-reduce:transition-none"
+                        >
+                          <svg viewBox="0 0 24 24" className="h-full w-full overflow-visible">
+                            {activeMoveBadgeMeta.shape === 'octagon' ? (
+                              <>
+                                <polygon
+                                  points="7.5,2.2 16.5,2.2 21.8,7.5 21.8,16.5 16.5,21.8 7.5,21.8 2.2,16.5 2.2,7.5"
+                                  fill="none"
+                                  stroke="var(--sh-bg-app)"
+                                  strokeWidth={3.2}
+                                />
+                                <polygon
+                                  points="7.5,2.2 16.5,2.2 21.8,7.5 21.8,16.5 16.5,21.8 7.5,21.8 2.2,16.5 2.2,7.5"
+                                  fill="var(--sh-bg-panel)"
+                                  stroke={badgeColor}
+                                  strokeWidth={1.9}
+                                />
+                              </>
+                            ) : activeMoveBadgeMeta.shape === 'triangle' ? (
+                              <>
+                                <polygon
+                                  points="12,2.4 21.8,20.2 2.2,20.2"
+                                  fill="none"
+                                  stroke="var(--sh-bg-app)"
+                                  strokeWidth={3.2}
+                                  strokeLinejoin="round"
+                                />
+                                <polygon
+                                  points="12,2.4 21.8,20.2 2.2,20.2"
+                                  fill="var(--sh-bg-panel)"
+                                  stroke={badgeColor}
+                                  strokeWidth={1.9}
+                                  strokeLinejoin="round"
+                                />
+                              </>
+                            ) : activeMoveBadgeMeta.shape === 'rounded-square' ? (
+                              <>
+                                <rect
+                                  x="2.6"
+                                  y="2.6"
+                                  width="18.8"
+                                  height="18.8"
+                                  rx="4.2"
+                                  fill="none"
+                                  stroke="var(--sh-bg-app)"
+                                  strokeWidth={3.2}
+                                />
+                                <rect
+                                  x="2.6"
+                                  y="2.6"
+                                  width="18.8"
+                                  height="18.8"
+                                  rx="4.2"
+                                  fill="var(--sh-bg-panel)"
+                                  stroke={badgeColor}
+                                  strokeWidth={1.9}
+                                />
+                              </>
+                            ) : activeMoveBadgeMeta.shape === 'diamond' ? (
+                              <>
+                                <polygon
+                                  points="12,2 22,12 12,22 2,12"
+                                  fill="none"
+                                  stroke="var(--sh-bg-app)"
+                                  strokeWidth={3.2}
+                                  strokeLinejoin="round"
+                                />
+                                <polygon
+                                  points="12,2 22,12 12,22 2,12"
+                                  fill="var(--sh-bg-panel)"
+                                  stroke={badgeColor}
+                                  strokeWidth={1.9}
+                                  strokeLinejoin="round"
+                                />
+                              </>
+                            ) : (
+                              <>
+                                <circle
+                                  cx="12"
+                                  cy="12"
+                                  r="9.6"
+                                  fill="none"
+                                  stroke="var(--sh-bg-app)"
+                                  strokeWidth={3.2}
+                                />
+                                <circle
+                                  cx="12"
+                                  cy="12"
+                                  r="9.6"
+                                  fill="var(--sh-bg-panel)"
+                                  stroke={badgeColor}
+                                  strokeWidth={1.9}
+                                />
+                              </>
+                            )}
+                            {activeMoveBadgeMeta.id === 'best' ? (
+                              <polygon
+                                points="12,6.35 13.56,10.41 17.90,10.63 14.52,13.37 15.64,17.57 12,15.20 8.36,17.57 9.48,13.37 6.10,10.63 10.44,10.41"
+                                fill={badgeColor}
+                              />
+                            ) : activeMoveBadgeMeta.id === 'book' ? (
+                              <g
+                                fill="none"
+                                stroke={badgeColor}
+                                strokeWidth={1.7}
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                              >
+                                <path d="M12 8.6c-1.3-.9-3.1-1.1-4.8-.8v7.6c1.7-.3 3.5-.1 4.8.8" />
+                                <path d="M12 8.6c1.3-.9 3.1-1.1 4.8-.8v7.6c-1.7-.3-3.5-.1-4.8.8" />
+                                <line x1="12" y1="8.6" x2="12" y2="16.2" />
+                              </g>
+                            ) : (
+                              <text
+                                x="12"
+                                y={glyphY}
+                                textAnchor="middle"
+                                dominantBaseline="central"
+                                fill={badgeColor}
+                                fontFamily="JetBrains Mono, Consolas, monospace"
+                                fontWeight={800}
+                                fontSize={glyphSize}
+                              >
+                                {activeMoveBadgeMeta.glyph}
+                              </text>
+                            )}
+                          </svg>
+                        </div>
+                      );
+                    })()}
+
                     {/* Piece SVG */}
                     {piece && !isHiddenDuringDrag && (
                       <div
@@ -2827,9 +3005,21 @@ export const ChessBoardPanel: React.FC<ChessBoardPanelProps> = ({
                 type="checkbox"
                 checked={showEngineArrows}
                 onChange={onToggleEngineArrows}
-                className="accent-[var(--shamata-accent,#C99A5B)]"
+                className="accent-[var(--shamata-accent)]"
               />
             </label>
+            {onToggleMoveBadge && (
+              <label className="mt-1.5 flex cursor-pointer items-center justify-between text-[11.5px] text-[var(--sh-text-secondary)]">
+                <span>{t(lang, 'boardBadgeToggle')}</span>
+                <input
+                  data-testid="board-toggle-move-badge"
+                  type="checkbox"
+                  checked={Boolean(showMoveBadge)}
+                  onChange={onToggleMoveBadge}
+                  className="accent-[var(--shamata-accent)]"
+                />
+              </label>
+            )}
             {onOpenThemeStudio && (
               <button
                 type="button"

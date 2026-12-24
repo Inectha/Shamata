@@ -165,6 +165,9 @@ export const App: React.FC = () => {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [openWorkspacePresetInputSignal, setOpenWorkspacePresetInputSignal] = useState(0);
   const [showDownloadHubModal, setShowDownloadHubModal] = useState(false);
+  const [downloadHubInitialTab, setDownloadHubInitialTab] = useState<
+    'pgn' | 'online' | 'books' | 'engines' | 'syzygy'
+  >('pgn');
   const [downloadHubBusy, setDownloadHubBusy] = useState(false);
   const [showThemeStudioModal, setShowThemeStudioModal] = useState(false);
   const [showLiveBroadcastsModal, setShowLiveBroadcastsModal] = useState(false);
@@ -242,6 +245,7 @@ export const App: React.FC = () => {
     return false;
   });
   const [showEngineArrows, setShowEngineArrows] = useState(true);
+  const [showBoardMoveBadge, setShowBoardMoveBadge] = useState<boolean>(() => { try { return localStorage.getItem(STORAGE_KEYS.SHOW_BOARD_MOVE_BADGE) !== 'false'; } catch { return true; } });
   const [boardBarMode, setBoardBarMode] = useState<BoardBarModeId>(() => {
     const s = localStorage.getItem(STORAGE_KEYS.BOARD_BAR_MODE);
     return s === 'auto' || s === 'stacked' || s === 'side_rail' || s === 'hidden' ? s : 'auto';
@@ -1034,6 +1038,7 @@ export const App: React.FC = () => {
     localStorage.setItem(STORAGE_KEYS.BOARD_BAR_MODE, mode);
   }, []);
   const handleToggleBoardPlayerStrips = useCallback(() => setShowBoardPlayerStrips((p) => { localStorage.setItem(STORAGE_KEYS.SHOW_BOARD_PLAYER_STRIPS, String(!p)); return !p; }), []);
+  const handleToggleBoardMoveBadge = useCallback(() => setShowBoardMoveBadge((p) => { try { localStorage.setItem(STORAGE_KEYS.SHOW_BOARD_MOVE_BADGE, String(!p)); } catch { /* ignore */ } return !p; }), []);
   const handleToggleBoardTransportBar = useCallback(() => setShowBoardTransportBar((p) => { localStorage.setItem(STORAGE_KEYS.SHOW_BOARD_TRANSPORT_BAR, String(!p)); return !p; }), []);
 
   const handleImportDatabasePgnFile = useCallback(async () => {
@@ -1321,9 +1326,12 @@ export const App: React.FC = () => {
     setShowBoardSetupModal,
     setFlipped,
     setShowDownloadHubModal,
+    setDownloadHubInitialTab,
     setShowLiveBroadcastsModal,
     setShowBroadcastModal,
     setShowThemeStudioModal,
+    showBoardMoveBadge,
+    onToggleBoardMoveBadge: handleToggleBoardMoveBadge,
     eboard,
   });
 
@@ -1346,6 +1354,8 @@ export const App: React.FC = () => {
     checkColor: customTheme.checkColor ?? '#D2443C',
     uiTheme,
     showEngineArrows,
+    showBoardMoveBadge,
+    handleToggleBoardMoveBadge,
     showXRay,
     blindCalcMode,
     telemetry,
@@ -1718,6 +1728,8 @@ export const App: React.FC = () => {
     setShowBoardSetupModal,
     showDownloadHubModal,
     setShowDownloadHubModal,
+    downloadHubInitialTab,
+    setDownloadHubInitialTab,
     setDownloadHubBusy,
     showLiveBroadcastsModal,
     setShowLiveBroadcastsModal,
@@ -1823,6 +1835,8 @@ export const App: React.FC = () => {
             isAnalyzing={isAnalyzing}
             isThreatMode={isThreatMode}
             showEngineArrows={showEngineArrows}
+            showBoardMoveBadge={showBoardMoveBadge}
+            onToggleBoardMoveBadge={handleToggleBoardMoveBadge}
             pieceSet={pieceSet}
             boardTheme={boardTheme}
             uiTheme={uiTheme}
@@ -1849,7 +1863,10 @@ export const App: React.FC = () => {
             onOpenCommandPalette={() => setShowCommandPalette(true)}
             onOpenBoardSetup={() => setShowBoardSetupModal(true)}
             onOpenDatabaseBrowser={() => { setDbBrowserScope('all'); handleOpenPanel('database'); }}
-            onOpenDownloadHub={() => setShowDownloadHubModal(true)}
+            onOpenDownloadHub={() => {
+              setDownloadHubInitialTab('pgn');
+              setShowDownloadHubModal(true);
+            }}
             onOpenLiveBroadcasts={() => setShowLiveBroadcastsModal(true)}
             onOpenThemeStudio={() => setShowThemeStudioModal(true)}
             onOpenEngineManager={() => setShowEngineManagerModal(true)}
