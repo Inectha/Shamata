@@ -26,13 +26,13 @@ jobs:
 
     steps:
       - name: Checkout Shamata App
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: shamata-app
           fetch-depth: 0
 
       - name: Checkout Shamata NNUE Engine
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: Inectha/Shamata-NNUE
           ref: ${{ github.event.client_payload.ref || inputs.ref || 'main' }}
